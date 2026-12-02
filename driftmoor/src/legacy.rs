@@ -71,11 +71,6 @@ pub const fn legacy(x: i32, y: i32) -> TilePos {
     }
 }
 
-/// Translate a rectangle of the original map (both corners must share a site).
-pub const fn legacy_rect(x0: i32, y0: i32, x1: i32, y1: i32) -> (TilePos, TilePos) {
-    (legacy(x0, y0), legacy(x1, y1))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

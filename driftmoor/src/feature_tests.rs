@@ -393,7 +393,7 @@ fn firemaking() -> Outcome {
             .world
             .objects
             .iter()
-            .any(|o| o.kind == ObjectKind::Fire)),
+            .any(|o| o.kind == ObjectKind::Fire && o.pos == here)),
         "fire never burnt out"
     );
     Ok(())

@@ -41,7 +41,8 @@ pub fn stamp(b: &mut Builder) {
     for obj in objects {
         if let Some(site) = site_of(obj.pos.x, obj.pos.y) {
             let p = TilePos::new(obj.pos.x + site.dx, obj.pos.y + site.dy);
-            if b.get(p).is_some_and(|t| t.is_walkable()) {
+            let fishing = matches!(obj.kind, crate::world::ObjectKind::FishingSpotNet);
+            if b.get(p).is_some_and(|t| t.is_walkable() || (fishing && t == Terrain::Water)) {
                 b.object(p, obj.kind);
             }
         }

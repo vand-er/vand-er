@@ -170,4 +170,11 @@ pub fn build(b: &mut Builder) {
             stop(b, kind, x, y, name, net, cost);
         }
     }
+    // The wizards' portal: a standing stone by Tidewatch Tower opens onto the
+    // Shimmering Glade under the mountains.
+    let tower = near(b, at(3109, 3160));
+    let glade = near(b, TilePos::new(1345, 1300));
+    if let (Some((ta, tb)), Some((ga, gb))) = (tower, glade) {
+        b.link("Wizards' portal", K::Portal, ta, tb, "Tidewatch portal", K::Portal, ga, gb, "Shimmering Glade portal");
+    }
 }

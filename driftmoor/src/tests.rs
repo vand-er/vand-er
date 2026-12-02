@@ -8,7 +8,7 @@ mod tests {
     use crate::items::{EquipmentBonus, Inventory};
     use crate::pvm::PvmState;
     use crate::random_events::RandomEventManager;
-    use crate::types::{CombatStyle, ItemId, Skill, SkillSet, TilePos};
+    use crate::types::{CombatStyle, ItemId, Skill, SkillSet};
     use crate::world::World;
     use std::collections::HashSet;
 

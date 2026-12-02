@@ -2957,7 +2957,7 @@ async fn main() {
             ..Default::default()
         };
         // Daylight sky above ground; darkness in the dungeons.
-        if state.player_pos.y >= crate::types::SURFACE_H {
+        if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
             clear_background(Color::from_rgba(8, 7, 6, 255));
         } else {
             clear_background(Color::from_rgba(112, 150, 196, 255));

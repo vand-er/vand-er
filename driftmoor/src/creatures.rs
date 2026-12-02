@@ -26,7 +26,6 @@ pub enum Shape {
     Demon,
     Bat,
     Insect,
-    Plant,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -65,6 +64,7 @@ macro_rules! creatures {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
         pub enum Cr { $($v,)* }
         impl Cr {
+            #[cfg(test)]
             pub const ALL: &'static [Cr] = &[$(Cr::$v,)*];
             pub fn def(self) -> CrDef {
                 match self { $(Cr::$v => $def,)* }

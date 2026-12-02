@@ -152,11 +152,5 @@ pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
             cube(vec3(0.24, 1.8, -0.09) * s, vec3(0.03, 0.05, 0.05) * s, YELLOW);
             true
         }
-        Shape::Plant => {
-            cube(vec3(0.0, 0.5, 0.0) * s, vec3(0.25, 1.0, 0.25) * s, darker(body, 0.7));
-            cube(vec3(0.0, 1.1, 0.0) * s, vec3(0.7, 0.4, 0.7) * s, body);
-            cube(vec3(0.0, 1.35, 0.0) * s, vec3(0.3, 0.2, 0.3) * s, head);
-            true
-        }
     }
 }

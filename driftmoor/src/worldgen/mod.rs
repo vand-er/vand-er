@@ -727,7 +727,29 @@ impl Builder {
     }
 
     /// Turn everything into the parts a `World` needs.
-    pub fn finish(self) -> Built {
+    pub fn finish(mut self) -> Built {
+        // A later pass may have flooded the shore under a fishing spot; drop any
+        // spot that no longer has dry land beside it.
+        let tiles = &self.tiles;
+        let dry = |x: i32, y: i32| in_map(x, y) && tiles[tile_index(x, y)].is_walkable();
+        self.objects.retain(|o| {
+            o.kind != ObjectKind::FishingSpotNet
+                || dry(o.pos.x, o.pos.y)
+                || [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| dry(o.pos.x + dx, o.pos.y + dy))
+        });
+        // Walls drawn after a creature was placed can land on top of it: move such
+        // spawns to the nearest open tile, or drop them.
+        let tiles = &self.tiles;
+        let open = |p: TilePos| in_map(p.x, p.y) && tiles[tile_index(p.x, p.y)].is_walkable();
+        self.spawns = std::mem::take(&mut self.spawns)
+            .into_iter()
+            .filter_map(|(k, p)| {
+                (0..=3i32)
+                    .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| TilePos::new(p.x + dx, p.y + dy))))
+                    .find(|&q| open(q))
+                    .map(|q| (k, q))
+            })
+            .collect();
         Built {
             tiles: self.tiles,
             objects: self.objects,
