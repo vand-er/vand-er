@@ -160,6 +160,10 @@ impl Default for GeneralStore {
                     amount: 500,
                 },
                 ItemStack {
+                    id: ItemId::Antipoison,
+                    amount: 10,
+                },
+                ItemStack {
                     id: ItemId::Shortbow,
                     amount: 3,
                 },

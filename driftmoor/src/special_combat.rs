@@ -126,6 +126,30 @@ impl SpecialState {
                     ),
                 ))
             }
+            Some(ItemId::VoidlashWhip) => {
+                // Lash: two accuracy rolls, keep the better one.
+                let roll = || {
+                    calculate_melee_hit(
+                        skills,
+                        &bonus,
+                        style,
+                        prayers,
+                        target_def_level,
+                        target_def_bonus,
+                        false,
+                    )
+                };
+                let hit = roll().max(roll());
+                hitsplats_out.push(HitSplat {
+                    damage: hit,
+                    ticks_remaining: 3,
+                    is_heal: false,
+                });
+                Some((
+                    hit,
+                    format!("Special Attack ({}): {} damage!", spec_name, hit),
+                ))
+            }
             Some(ItemId::WarlordGreatsword) => {
                 let base = calculate_melee_hit(
                     skills,

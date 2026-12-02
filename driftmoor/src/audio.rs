@@ -1,13 +1,14 @@
 use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound};
 use std::f32::consts::PI;
 
+/// All sounds are optional: without an audio device (or in headless tests) the game runs silently.
 pub struct SoundBank {
-    pub hit_dmg: Sound,
-    pub hit_zero: Sound,
-    pub chop_mine: Sound,
-    pub level_up: Sound,
-    pub coin_jingle: Sound,
-    pub bgm_theme: Sound,
+    pub hit_dmg: Option<Sound>,
+    pub hit_zero: Option<Sound>,
+    pub chop_mine: Option<Sound>,
+    pub level_up: Option<Sound>,
+    pub coin_jingle: Option<Sound>,
+    pub bgm_theme: Option<Sound>,
 }
 
 fn build_wav_mono_16bit(sample_rate: u32, samples: &[f32]) -> Vec<u8> {
@@ -37,7 +38,7 @@ fn build_wav_mono_16bit(sample_rate: u32, samples: &[f32]) -> Vec<u8> {
     buf
 }
 
-fn synth_tone_seq(notes: &[(f32, f32)], square_mix: f32) -> Vec<u8> {
+pub(crate) fn synth_tone_seq(notes: &[(f32, f32)], square_mix: f32) -> Vec<u8> {
     let sr = 22050u32;
     let mut out = Vec::new();
     for &(freq, dur) in notes {
@@ -62,14 +63,14 @@ impl SoundBank {
     pub async fn load() -> Self {
         let hit_dmg = load_sound_from_bytes(&synth_tone_seq(&[(190.0, 0.06), (110.0, 0.09)], 0.5))
             .await
-            .unwrap();
+            .ok();
         let hit_zero = load_sound_from_bytes(&synth_tone_seq(&[(320.0, 0.05), (260.0, 0.05)], 0.2))
             .await
-            .unwrap();
+            .ok();
         let chop_mine =
             load_sound_from_bytes(&synth_tone_seq(&[(440.0, 0.04), (220.0, 0.06)], 0.4))
                 .await
-                .unwrap();
+                .ok();
         let level_up = load_sound_from_bytes(&synth_tone_seq(
             &[
                 (523.25, 0.12),
@@ -80,11 +81,11 @@ impl SoundBank {
             0.35,
         ))
         .await
-        .unwrap();
+        .ok();
         let coin_jingle =
             load_sound_from_bytes(&synth_tone_seq(&[(1318.5, 0.06), (1567.98, 0.11)], 0.15))
                 .await
-                .unwrap();
+                .ok();
 
         // Original pastoral theme in G major (8 bars, loops)
         const G3: f32 = 196.00;
@@ -152,7 +153,7 @@ impl SoundBank {
         ];
         let bgm_theme = load_sound_from_bytes(&synth_tone_seq(&theme_notes, 0.22))
             .await
-            .unwrap();
+            .ok();
 
         Self {
             hit_dmg,
@@ -164,23 +165,46 @@ impl SoundBank {
         }
     }
 
-    pub fn start_music(&self) {
-        play_sound(
-            &self.bgm_theme,
-            PlaySoundParams {
-                looped: true,
-                volume: 0.22,
-            },
-        );
+    /// A sound bank with no sounds, for headless runs.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn silent() -> Self {
+        Self {
+            hit_dmg: None,
+            hit_zero: None,
+            chop_mine: None,
+            level_up: None,
+            coin_jingle: None,
+            bgm_theme: None,
+        }
     }
 
-    pub fn play_sfx(&self, sound: &Sound) {
-        play_sound(
-            sound,
-            PlaySoundParams {
-                looped: false,
-                volume: 0.45,
-            },
-        );
+    pub fn start_music(&self) {
+        if let Some(theme) = &self.bgm_theme {
+            play_sound(
+                theme,
+                PlaySoundParams {
+                    looped: true,
+                    volume: 0.22,
+                },
+            );
+        }
+    }
+
+    pub fn stop_music(&self) {
+        if let Some(theme) = &self.bgm_theme {
+            macroquad::audio::stop_sound(theme);
+        }
+    }
+
+    pub fn play_sfx(&self, sound: &Option<Sound>) {
+        if let Some(sound) = sound {
+            play_sound(
+                sound,
+                PlaySoundParams {
+                    looped: false,
+                    volume: 0.45,
+                },
+            );
+        }
     }
 }

@@ -23,6 +23,7 @@ impl Terrain {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ObjectKind {
+    EmberPitEntrance,
     AirRunebindingAltar,
     SilkStall,
     AgilityLogBalance,
@@ -67,6 +68,7 @@ impl ObjectKind {
             ObjectKind::MarketBooth => "Trading Post booth",
             ObjectKind::CryptChest => "Crypt chest",
             ObjectKind::KeepDoor => "Keep Door",
+            ObjectKind::EmberPitEntrance => "Ember Pit entrance",
             ObjectKind::AirRunebindingAltar => "Air altar",
             ObjectKind::SilkStall => "Silk stall",
             ObjectKind::AgilityLogBalance => "Log balance",
@@ -89,6 +91,7 @@ impl ObjectKind {
             ObjectKind::MarketBooth => "Exchange",
             ObjectKind::CryptChest => "Open",
             ObjectKind::KeepDoor => "Open",
+            ObjectKind::EmberPitEntrance => "Enter",
             ObjectKind::AirRunebindingAltar => "Craft-rune",
             ObjectKind::SilkStall => "Steal-from",
             ObjectKind::AgilityLogBalance => "Walk-across",
@@ -500,6 +503,13 @@ impl World {
             id: next_obj_id,
             kind: ObjectKind::FarmingHerbPatch,
             pos: TilePos::new(31, 112),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::EmberPitEntrance,
+            pos: crate::pvm::EMBER_PIT_ENTRANCE,
             depleted_ticks: 0,
         });
         next_obj_id += 1;

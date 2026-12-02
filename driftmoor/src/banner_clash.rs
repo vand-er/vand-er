@@ -115,7 +115,8 @@ impl BannerClashMatch {
                             .to_string(),
                     );
                 }
-                if self.player_has_enemy_flag && player_pos.chebyshev_distance(AZURE_BASE_POS) <= 1 {
+                if self.player_has_enemy_flag && player_pos.chebyshev_distance(AZURE_BASE_POS) <= 1
+                {
                     self.player_has_enemy_flag = false;
                     self.azure_score += 1;
                     self.crimson_flag_pos = CRIMSON_BASE_POS;
@@ -135,7 +136,8 @@ impl BannerClashMatch {
                             .to_string(),
                     );
                 }
-                if self.player_has_enemy_flag && player_pos.chebyshev_distance(CRIMSON_BASE_POS) <= 1
+                if self.player_has_enemy_flag
+                    && player_pos.chebyshev_distance(CRIMSON_BASE_POS) <= 1
                 {
                     self.player_has_enemy_flag = false;
                     self.crimson_score += 1;

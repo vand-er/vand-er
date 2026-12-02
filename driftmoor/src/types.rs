@@ -189,6 +189,13 @@ impl Prayer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ItemId {
+    Wool,
+    Stake,
+    LoveLetter,
+    ReplyLetter,
+    StrangeTalisman,
+    ResearchNotes,
+    Antipoison,
     GenieLamp,
     Baguette,
     Kebab,

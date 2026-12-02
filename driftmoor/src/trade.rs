@@ -55,7 +55,7 @@ impl TradeSession {
                     amount: gen_range(1, 5),
                 },
             ],
-            BotRole::GrandExchangeTrader | BotRole::BankStanderMerchant => vec![
+            BotRole::MarketTrader | BotRole::BankStanderMerchant => vec![
                 ItemStack {
                     id: ItemId::StarmetalScimitar,
                     amount: 1,

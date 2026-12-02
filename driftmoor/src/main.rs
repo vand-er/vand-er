@@ -7,6 +7,8 @@ mod bots;
 mod clues;
 mod combat;
 mod economy;
+#[cfg(test)]
+mod feature_tests;
 mod items;
 mod keep;
 mod projectiles;
@@ -98,13 +100,25 @@ struct GameState {
     spec: special_combat::SpecialState,
     random_events: random_events::RandomEventManager,
     known_levels: std::collections::HashMap<Skill, u32>,
+    /// NPC ids are never reused, so stale references can't retarget a new NPC.
+    next_npc_id: usize,
 }
 
 impl GameState {
     async fn new() -> Self {
         let sfx = SoundBank::load().await;
         sfx.start_music();
+        Self::with_sound(sfx)
+    }
 
+    /// A game with no window or audio, driven entirely through `execute_action` and
+    /// `game_tick` (used by the feature tests).
+    #[cfg(test)]
+    fn new_headless() -> Self {
+        Self::with_sound(SoundBank::silent())
+    }
+
+    fn with_sound(sfx: SoundBank) -> Self {
         let world = World::new();
         let mut npcs = Vec::new();
         let mut next_npc_id = 1;
@@ -159,7 +173,18 @@ impl GameState {
             (NpcKind::Brannoc, TilePos::new(104, 127)),
             (NpcKind::Sylas, TilePos::new(108, 127)),
             (NpcKind::Ezrin, TilePos::new(112, 127)),
-            (NpcKind::Magmaw, TilePos::new(108, 145)),
+            (NpcKind::Corwin, TilePos::new(16, 128)),
+            (NpcKind::NightStalker, TilePos::new(24, 140)),
+            (NpcKind::Ada, TilePos::new(55, 98)),
+            (NpcKind::Sheep, TilePos::new(57, 100)),
+            (NpcKind::Sheep, TilePos::new(59, 99)),
+            (NpcKind::Sheep, TilePos::new(58, 102)),
+            (NpcKind::Sheep, TilePos::new(55, 101)),
+            (NpcKind::Tomas, TilePos::new(88, 60)),
+            (NpcKind::Elsie, TilePos::new(36, 110)),
+            (NpcKind::Aldwin, TilePos::new(30, 104)),
+            (NpcKind::Mirela, TilePos::new(92, 64)),
+            (NpcKind::Grubfoot, TilePos::new(56, 108)),
         ];
         for (kind, pos) in spawns {
             npcs.push(Npc::new(next_npc_id, kind, pos));
@@ -321,7 +346,11 @@ impl GameState {
             music_muted: false,
             spec: special_combat::SpecialState::default(),
             random_events: random_events::RandomEventManager::default(),
-            known_levels: std::collections::HashMap::new(),
+            next_npc_id: 1_000_000,
+            known_levels: Skill::ALL
+                .iter()
+                .map(|&s| (s, SkillSet::default().get_level(s)))
+                .collect(),
         }
     }
 
@@ -373,6 +402,23 @@ impl GameState {
     }
 
     fn handle_npc_death(&mut self, kind: NpcKind, drop_pos: TilePos) {
+        if kind == NpcKind::NightStalker {
+            let (slain, msg) = self
+                .quests
+                .night_stalker_slain(&mut self.inventory, &mut self.skills);
+            self.log_game(msg);
+            if !slain {
+                if let Some(n) = self
+                    .npcs
+                    .iter_mut()
+                    .find(|n| n.kind == NpcKind::NightStalker && !n.is_alive())
+                {
+                    n.current_hp = n.kind.stats().max_hp / 2;
+                    n.respawn_timer = 0;
+                }
+                return;
+            }
+        }
         let drops = kind.roll_drops();
         for d in drops {
             self.world.spawn_ground_item(d, drop_pos);
@@ -392,6 +438,61 @@ impl GameState {
         }
     }
     /// Drops anything that didn't fit in the inventory at the player's feet.
+    fn spawn_ember_wave(&mut self) {
+        self.pvm.ember_wave_npcs.clear();
+        for (i, &kind) in pvm::ember_wave(self.pvm.ember_pit_wave).iter().enumerate() {
+            let off = [(3, 0), (-3, 0), (0, 3), (0, -3)][i % 4];
+            let mut pos = TilePos::new(
+                pvm::EMBER_PIT_ARENA.x + off.0,
+                pvm::EMBER_PIT_ARENA.y + off.1,
+            );
+            if !self.world.is_tile_walkable(pos) {
+                pos = pvm::EMBER_PIT_ARENA;
+            }
+            let id = self.next_npc_id;
+            self.next_npc_id += 1;
+            let mut npc = Npc::new(id, kind, pos);
+            npc.target_player = true;
+            self.pvm.ember_wave_npcs.push(id);
+            self.npcs.push(npc);
+        }
+    }
+
+    fn end_ember_pits(&mut self) {
+        let ids = std::mem::take(&mut self.pvm.ember_wave_npcs);
+        self.npcs.retain(|n| !ids.contains(&n.id));
+        self.pvm.ember_pit_wave = 0;
+    }
+
+    /// Advances the Ember Pits when a wave is cleared.
+    fn tick_ember_pits(&mut self) {
+        if self.pvm.ember_pit_wave == 0 {
+            return;
+        }
+        // Wave monsters never respawn: remove each one as soon as it dies.
+        let ids = self.pvm.ember_wave_npcs.clone();
+        self.npcs
+            .retain(|n| !(ids.contains(&n.id) && !n.is_alive()));
+        let alive = self.npcs.iter().any(|n| ids.contains(&n.id));
+        if alive {
+            return;
+        }
+        if self.pvm.ember_pit_wave >= 5 {
+            self.pvm.ember_wave_npcs.clear();
+            self.pvm.ember_pit_wave = 0;
+            self.log_game("You have conquered the Ember Pits! Claim your Ember cape.");
+        } else {
+            self.pvm.ember_pit_wave += 1;
+            self.spawn_ember_wave();
+            let wave = self.pvm.ember_pit_wave;
+            if wave == 5 {
+                self.log_game("Final wave: Magmaw rises from the lava!");
+            } else {
+                self.log_game(format!("Wave {} of 5.", wave));
+            }
+        }
+    }
+
     fn teleport_player(&mut self, pos: TilePos) {
         self.player_pos = pos;
         self.player_prev_pos = pos;
@@ -550,6 +651,12 @@ impl GameState {
                                     )
                                 {
                                     self.log_game(spec_msg);
+                                    if matches!(
+                                        self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+                                        Some(ItemId::VenomfangDagger)
+                                    ) {
+                                        self.npcs[idx].poison = self.npcs[idx].poison.max(6);
+                                    }
                                     spec_dmg
                                 } else {
                                     calculate_melee_hit(
@@ -716,6 +823,38 @@ impl GameState {
                                     };
                                     self.log_game(reply);
                                 }
+                                NpcKind::Corwin => {
+                                    let reply = self.quests.interact_corwin(&mut self.inventory);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Ada => {
+                                    let reply = self
+                                        .quests
+                                        .interact_ada(&mut self.inventory, &mut self.skills);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Tomas => {
+                                    let reply = self.quests.interact_tomas(&mut self.inventory);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Elsie => {
+                                    let reply = self.quests.interact_elsie(&mut self.inventory);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Aldwin => {
+                                    let reply = self.quests.interact_aldwin(&mut self.inventory);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Mirela => {
+                                    let reply = self.quests.interact_mirela(&mut self.inventory);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Grubfoot => {
+                                    let reply = self
+                                        .quests
+                                        .interact_grubfoot(&mut self.inventory, &mut self.skills);
+                                    self.log_game(reply);
+                                }
                                 NpcKind::Orrin => {
                                     let reply = self.pvm.assign_slayer_task(&self.skills);
                                     self.log_game(reply);
@@ -789,6 +928,8 @@ impl GameState {
             Some(ItemId::AntiDragonShield)
         );
         let mut total_dmg_to_player = 0;
+        let mut poisoned_now = false;
+        let mut poison_deaths: Vec<(NpcKind, TilePos)> = Vec::new();
         for npc in &mut self.npcs {
             npc.prev_pos = npc.pos;
             npc.hitsplats.retain_mut(|h| {
@@ -810,6 +951,27 @@ impl GameState {
                     npc.path.clear();
                 }
                 continue;
+            }
+            if npc.poison > 0 {
+                npc.poison_timer += 1;
+                if npc.poison_timer >= 20 {
+                    npc.poison_timer = 0;
+                    let dmg = npc.poison.min(npc.current_hp);
+                    npc.current_hp -= dmg;
+                    npc.hitsplats.push(HitSplat {
+                        damage: dmg,
+                        ticks_remaining: 3,
+                        is_heal: false,
+                    });
+                    npc.poison -= 1;
+                    if npc.current_hp == 0 {
+                        npc.respawn_timer = npc.kind.stats().respawn_ticks;
+                        npc.target_player = false;
+                        npc.poison = 0;
+                        poison_deaths.push((npc.kind, npc.pos));
+                        continue;
+                    }
+                }
             }
             if npc.attack_cooldown > 0 {
                 npc.attack_cooldown -= 1;
@@ -844,6 +1006,14 @@ impl GameState {
                                 &self.active_prayers,
                             )
                         };
+                        if dmg > 0
+                            && matches!(npc.kind, NpcKind::GiantFrog | NpcKind::NightStalker)
+                            && self.spec.player_poison_dmg == 0
+                            && macroquad::rand::gen_range(0, 6) == 0
+                        {
+                            self.spec.player_poison_dmg = 3;
+                            poisoned_now = true;
+                        }
                         total_dmg_to_player += dmg;
                         self.player_hitsplats.push(HitSplat {
                             damage: dmg,
@@ -874,6 +1044,12 @@ impl GameState {
                 }
             }
         }
+        if poisoned_now {
+            self.log_game("You have been poisoned!");
+        }
+        for (kind, pos) in poison_deaths {
+            self.handle_npc_death(kind, pos);
+        }
         for bot in &mut self.bots {
             let bot_dmg = bot.tick(
                 &mut self.world,
@@ -901,6 +1077,10 @@ impl GameState {
                 self.pending_interaction = None;
                 self.player_hp = self.skills.get_level(Skill::Hitpoints);
                 self.active_prayers.clear();
+                if self.pvm.ember_pit_wave > 0 {
+                    self.end_ember_pits();
+                    self.log_game("You were driven out of the Ember Pits.");
+                }
                 if self.cw.active {
                     // Dying forfeits the match and drops any carried standard.
                     self.cw = BannerClashMatch::default();
@@ -928,6 +1108,10 @@ impl GameState {
             self.log_game(re_msg);
             // Make sure a freshly spawned rooster stands somewhere it can move.
             if let Some(npc) = self.npcs.last_mut() {
+                if npc.kind == NpcKind::RabidRooster {
+                    npc.id = self.next_npc_id;
+                    self.next_npc_id += 1;
+                }
                 if npc.kind == NpcKind::RabidRooster && !self.world.is_tile_walkable(npc.pos) {
                     npc.pos = self.player_pos;
                     npc.prev_pos = self.player_pos;
@@ -938,6 +1122,7 @@ impl GameState {
         // Random-event roosters don't respawn once defeated.
         self.npcs
             .retain(|n| !(n.kind == NpcKind::RabidRooster && !n.is_alive()));
+        self.tick_ember_pits();
         self.world.tick();
     }
     fn handle_object_interaction(&mut self, obj_id: usize) {
@@ -1092,6 +1277,17 @@ impl GameState {
                 self.sfx.play_sfx(&self.sfx.level_up);
                 self.log_game(msg);
             }
+            ObjectKind::EmberPitEntrance => {
+                self.pending_interaction = None;
+                if self.pvm.ember_pit_wave > 0 {
+                    self.log_game("You're already fighting in the Ember Pits.");
+                } else {
+                    self.teleport_player(pvm::EMBER_PIT_ARENA);
+                    self.pvm.ember_pit_wave = 1;
+                    self.spawn_ember_wave();
+                    self.log_game("Wave 1 of 5: Survive the Ember Pits! Magmaw waits at the end.");
+                }
+            }
             ObjectKind::KeepDoor => {
                 self.pending_interaction = None;
                 match self.keep.try_enter_grukk_room() {
@@ -1135,6 +1331,14 @@ impl GameState {
                 } else {
                     self.log_game("You need Copper ore and Tin ore to smelt bronze.");
                 }
+            }
+            ObjectKind::AirRunebindingAltar
+                if self.quests.the_sealed_letter != QuestStatus::Completed =>
+            {
+                self.pending_interaction = None;
+                self.log_game(
+                    "The altar's power eludes you. (Complete The Sealed Letter for Lord Aldwin.)",
+                );
             }
             ObjectKind::AirRunebindingAltar => {
                 self.pending_interaction = None;
@@ -1305,6 +1509,12 @@ impl GameState {
                     if xp > 0 {
                         self.grant_xp(skill, xp);
                     }
+                    return;
+                }
+                if stack.id == ItemId::Antipoison {
+                    self.inventory.remove_one_at(idx);
+                    self.spec.player_poison_dmg = 0;
+                    self.log_game("You drink the antipoison. The poison is cured.");
                     return;
                 }
                 if stack.id == ItemId::ClueScroll {
@@ -1654,7 +1864,7 @@ impl GameState {
             ContextAction::ToggleMuteMusic => {
                 self.music_muted = !self.music_muted;
                 if self.music_muted {
-                    macroquad::audio::stop_sound(&self.sfx.bgm_theme);
+                    self.sfx.stop_music();
                 } else {
                     self.sfx.start_music();
                 }
@@ -2283,6 +2493,22 @@ async fn main() {
                         Color::from_rgba(115, 85, 145, 255),
                     );
                     draw_cube(p + vec3(0.0, 0.92, 0.0), vec3(0.75, 0.08, 0.50), None, GOLD);
+                }
+                ObjectKind::EmberPitEntrance => {
+                    draw_cylinder(
+                        p + vec3(0.0, 0.02, 0.0),
+                        0.5,
+                        0.5,
+                        0.05,
+                        None,
+                        Color::from_rgba(255, 110, 30, 255),
+                    );
+                    draw_cube(
+                        p + vec3(0.0, 0.3, 0.0),
+                        vec3(0.9, 0.6, 0.9),
+                        None,
+                        Color::from_rgba(60, 35, 30, 255),
+                    );
                 }
                 ObjectKind::KeepDoor => {
                     draw_cube(

@@ -13,7 +13,7 @@ pub enum BotRole {
     SwampFisher,
     SwampMiner,
     BankStanderMerchant,
-    GrandExchangeTrader,
+    MarketTrader,
     RaiderBrawler,
     BlightPker,
 }
@@ -206,7 +206,7 @@ impl SimBot {
             // Ashford Square & Trading Post Traders
             (
                 "Market_Mercher",
-                BotRole::GrandExchangeTrader,
+                BotRole::MarketTrader,
                 TilePos::new(66, 42),
                 55,
                 55,
@@ -218,7 +218,7 @@ impl SimBot {
             ),
             (
                 "doubling_money",
-                BotRole::GrandExchangeTrader,
+                BotRole::MarketTrader,
                 TilePos::new(69, 43),
                 3,
                 3,
@@ -230,7 +230,7 @@ impl SimBot {
             ),
             (
                 "AshfordKing99",
-                BotRole::GrandExchangeTrader,
+                BotRole::MarketTrader,
                 TilePos::new(85, 60),
                 70,
                 72,
@@ -242,7 +242,7 @@ impl SimBot {
             ),
             (
                 "TrimmingStars",
-                BotRole::GrandExchangeTrader,
+                BotRole::MarketTrader,
                 TilePos::new(80, 58),
                 40,
                 40,
@@ -483,7 +483,7 @@ impl SimBot {
                     let lines = ["mining lvls?", "buying starmetal pick 32k", "full inv brb"];
                     self.say(lines[gen_range(0, lines.len())], chat_log, false);
                 }
-                BotRole::BankStanderMerchant | BotRole::GrandExchangeTrader => {
+                BotRole::BankStanderMerchant | BotRole::MarketTrader => {
                     let lines = [
                         "selling starmetal sabre 25.5k!!",
                         "buying cowhides 100gp ea - press 123",
@@ -550,7 +550,7 @@ impl SimBot {
             BotRole::RaiderBrawler => {
                 self.behave_combat(world, npcs, NpcKind::Raider, chat_log);
             }
-            BotRole::BankStanderMerchant | BotRole::GrandExchangeTrader => {
+            BotRole::BankStanderMerchant | BotRole::MarketTrader => {
                 if gen_range(0, 22) == 0 && self.path.is_empty() {
                     let rx = self.spawn_pos.x + gen_range(-3, 4);
                     let ry = self.spawn_pos.y + gen_range(-3, 4);

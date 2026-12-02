@@ -138,12 +138,22 @@ mod tests {
                 .sum();
             // Offering one coin less than the goods are worth is refused...
             if want > 1 {
-                t.player_offer = vec![crate::types::ItemStack { id: ItemId::Coins, amount: want - 1 }];
+                t.player_offer = vec![crate::types::ItemStack {
+                    id: ItemId::Coins,
+                    amount: want - 1,
+                }];
                 t.update_bot_acceptance();
-                assert!(!t.bot_accepted, "{} accepted an underpriced offer", bot.name);
+                assert!(
+                    !t.bot_accepted,
+                    "{} accepted an underpriced offer",
+                    bot.name
+                );
             }
             // ...and full price is accepted.
-            t.player_offer = vec![crate::types::ItemStack { id: ItemId::Coins, amount: want }];
+            t.player_offer = vec![crate::types::ItemStack {
+                id: ItemId::Coins,
+                amount: want,
+            }];
             t.update_bot_acceptance();
             assert!(t.bot_accepted);
         }

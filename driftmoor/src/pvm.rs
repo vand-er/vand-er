@@ -1,6 +1,6 @@
 use crate::combat::NpcKind;
 use crate::items::Inventory;
-use crate::types::{ItemId, Skill, SkillSet};
+use crate::types::{ItemId, Skill, SkillSet, TilePos};
 use macroquad::rand::gen_range;
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +18,23 @@ pub struct PvmState {
     pub slayer_streak: u32,
     pub crypt_kills: [bool; 6], // Morvane, Ulrich, Kessa, Brannoc, Sylas, Ezrin
     pub ember_pit_wave: u8,     // 0 = outside, 1..=5 = active waves (Wave 5 = Magmaw)
+    /// NPC ids of the current wave's monsters.
+    #[serde(skip, default)]
+    pub ember_wave_npcs: Vec<usize>,
+}
+
+pub const EMBER_PIT_ENTRANCE: TilePos = TilePos::new(108, 139);
+pub const EMBER_PIT_ARENA: TilePos = TilePos::new(108, 145);
+
+/// Monsters in each Ember Pit wave; wave 5 is Magmaw.
+pub fn ember_wave(wave: u8) -> &'static [NpcKind] {
+    match wave {
+        1 => &[NpcKind::EmberImp, NpcKind::EmberImp],
+        2 => &[NpcKind::EmberImp, NpcKind::EmberImp, NpcKind::EmberImp],
+        3 => &[NpcKind::CinderHound, NpcKind::CinderHound],
+        4 => &[NpcKind::MagmaGolem, NpcKind::CinderHound],
+        _ => &[NpcKind::Magmaw],
+    }
 }
 
 impl Default for PvmState {
@@ -27,6 +44,7 @@ impl Default for PvmState {
             slayer_streak: 0,
             crypt_kills: [false; 6],
             ember_pit_wave: 0,
+            ember_wave_npcs: Vec::new(),
         }
     }
 }
