@@ -10,6 +10,25 @@ use std::io::{BufReader, BufWriter, Error, ErrorKind, Read, Result, Write};
 
 const SAVE_MAGIC: &[u8; 8] = b"BLKHLD02";
 
+/// Where the world is saved: the per-user app data folder, so it works even when the
+/// game itself sits in a read-only place (e.g. a macOS app bundle).
+/// Windows: %APPDATA%\Blockhold   macOS: ~/Library/Application Support/Blockhold
+/// Linux: $XDG_DATA_HOME/blockhold or ~/.local/share/blockhold
+pub fn save_path() -> std::path::PathBuf {
+    use std::env::var_os;
+    use std::path::PathBuf;
+    let dir = if cfg!(windows) {
+        var_os("APPDATA").map(|d| PathBuf::from(d).join("Blockhold"))
+    } else if cfg!(target_os = "macos") {
+        var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/Blockhold"))
+    } else {
+        var_os("XDG_DATA_HOME")
+            .map(|d| PathBuf::from(d).join("blockhold"))
+            .or_else(|| var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/blockhold")))
+    };
+    dir.unwrap_or_else(|| PathBuf::from(".")).join("blockhold_world.dat")
+}
+
 pub fn save_game(path: &str, dim: Dimension, world_time: f32, player: &Player, overworld: &World, under: &World) -> Result<()> {
     let mut w = BufWriter::new(File::create(path)?);
     w.write_all(SAVE_MAGIC)?;

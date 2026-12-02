@@ -2,6 +2,9 @@
 //!
 //! Controls are listed in README.md and in the pause screen (Esc).
 
+// No console window behind the game on Windows release builds.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod atlas;
 mod audio;
 mod item;
@@ -19,7 +22,6 @@ use mob::{blast_damage, MobManager};
 use player::{Player, MAX_HEALTH};
 use world::{Dimension, World};
 
-const SAVE_PATH: &str = "blockhold_world.dat";
 const DAY_LENGTH: f32 = 1200.0; // 20 minutes: 10 day, 10 night
 const REACH: f32 = 5.0;
 const VIEW_DISTANCES: [(i32, &str); 4] = [(5, "Far"), (4, "Normal"), (2, "Short"), (1, "Tiny")];
@@ -394,14 +396,20 @@ fn handle_global_keys(g: &mut Game) {
         g.show_debug = !g.show_debug;
     }
     if is_key_pressed(KeyCode::F5) {
-        let r = save::save_game(SAVE_PATH, g.dim, g.world_time, &g.player, &g.overworld, &g.under);
+        let path = save::save_path();
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let path_str = path.to_string_lossy().to_string();
+        let r = save::save_game(&path_str, g.dim, g.world_time, &g.player, &g.overworld, &g.under);
         match r {
-            Ok(_) => g.say(format!("World saved to {SAVE_PATH}")),
+            Ok(_) => g.say(format!("World saved to {path_str}")),
             Err(e) => g.say(format!("Save failed: {e}")),
         }
     }
     if is_key_pressed(KeyCode::F9) {
-        match save::load_game(SAVE_PATH, &mut g.player, &mut g.overworld, &mut g.under) {
+        let path = save::save_path().to_string_lossy().to_string();
+        match save::load_game(&path, &mut g.player, &mut g.overworld, &mut g.under) {
             Ok((dim, t)) => {
                 g.dim = dim;
                 g.world_time = t;

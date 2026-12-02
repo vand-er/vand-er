@@ -3,7 +3,20 @@
 An Alpha-era style voxel survival sandbox written in Rust with [macroquad](https://macroquad.rs).
 It needs no asset files: every texture and sound is generated when the game starts.
 
-## Run
+## Download
+
+Ready-to-play builds for Windows, Mac and Linux are on the
+[latest release](https://github.com/vand-er/vand-er/releases/latest) page. Unzip and run:
+
+- **Windows**: `Blockhold.exe`. If SmartScreen warns, click *More info* → *Run anyway*.
+- **Mac**: `Blockhold.app`. The first time, right-click it → *Open*
+  (or System Settings → Privacy & Security → *Open Anyway*).
+- **Linux**: `./blockhold`.
+
+Saves go to `%APPDATA%\Blockhold` (Windows), `~/Library/Application Support/Blockhold` (Mac)
+or `~/.local/share/blockhold` (Linux).
+
+## Build from source
 
 ```sh
 cargo run --release
@@ -31,7 +44,7 @@ portals, explosions, meshing and save/load.
 | E | Inventory (2×2 crafting + armor) |
 | F | Cycle render distance (Far / Normal / Short / Tiny) |
 | F3 | Debug info |
-| F5 / F9 | Save / load `blockhold_world.dat` |
+| F5 / F9 | Save / load the world |
 | Esc | Pause + help screen / close a menu |
 
 In menus, left click picks up or drops a whole stack; right click splits a stack or drops one item.

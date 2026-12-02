@@ -1,0 +1,107 @@
+name: Build downloads
+
+# Builds Blockhold for Windows, macOS and Linux and publishes them as a GitHub Release.
+# The newest build is always at: https://github.com/<owner>/<repo>/releases/latest
+on:
+  push:
+    branches: [main, claude/awesome-cray-a31gad]
+    paths: ["src/**", "Cargo.toml", "Cargo.lock", ".github/workflows/release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos
+          - os: ubuntu-22.04
+            name: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Linux libraries
+        if: matrix.name == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          cargo build --release
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/blockhold.exe dist/Blockhold.exe
+          Compress-Archive -Path dist/Blockhold.exe -DestinationPath Blockhold-windows.zip
+
+      - name: Build (macOS, Intel + Apple Silicon)
+        if: matrix.name == 'macos'
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          APP=dist/Blockhold.app
+          mkdir -p "$APP/Contents/MacOS"
+          lipo -create -output "$APP/Contents/MacOS/blockhold" \
+            target/aarch64-apple-darwin/release/blockhold target/x86_64-apple-darwin/release/blockhold
+          cat > "$APP/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Blockhold</string>
+            <key>CFBundleDisplayName</key><string>Blockhold</string>
+            <key>CFBundleIdentifier</key><string>io.github.blockhold</string>
+            <key>CFBundleExecutable</key><string>blockhold</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>CFBundleShortVersionString</key><string>0.1</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+          </dict></plist>
+          PLIST
+          sed -i '' 's/^          //' "$APP/Contents/Info.plist"
+          codesign --force --deep -s - "$APP"
+          ditto -c -k --keepParent "$APP" Blockhold-macos.zip
+
+      - name: Build (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          cargo build --release
+          mkdir -p dist && cp target/release/blockhold dist/blockhold
+          tar -czf Blockhold-linux.tar.gz -C dist blockhold
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: Blockhold-*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Blockhold build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            Download the file for your computer, unzip it, and run Blockhold.
+            - **Windows**: `Blockhold-windows.zip` → `Blockhold.exe`. If SmartScreen warns, click *More info* → *Run anyway*.
+            - **Mac** (Intel or Apple Silicon): `Blockhold-macos.zip` → `Blockhold.app`. The first time, right-click it → *Open* (or System Settings → Privacy & Security → *Open Anyway*).
+            - **Linux**: `Blockhold-linux.tar.gz` → `./blockhold`.
+          files: out/*
