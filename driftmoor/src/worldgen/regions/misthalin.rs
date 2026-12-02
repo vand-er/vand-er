@@ -303,7 +303,7 @@ fn millbrook(b: &mut Builder) {
     spawn(b, 825, 583, I::Feather, 5, 60);
     spawn(b, 818, 583, I::Feather, 5, 60);
     b.group(N::Chicken, t(823, 581), 6, 4);
-    path(b, &[(821, 587), (821, 604), (826, 613)], 1);
+    path(b, &[(821, 588), (809, 589), (809, 606)], 2);
 
     // ---- roads to the wheat field, the cow field and the farm strip
     path(b, &[(853, 580), (835, 572), (815, 556)], 2);
@@ -311,7 +311,9 @@ fn millbrook(b: &mut Builder) {
     path(b, &[(876, 580), (876, 594)], 2);
 
     // ---- a footbridge over the castle river to the goblin fields
-    path(b, &[(858, 630), (858, 636), (884, 636)], 2);
+    path(b, &[(858, 619), (858, 636), (884, 636)], 2);
+    // ... and the lane from the courtyard road to the farm-strip bridge.
+    path(b, &[(854, 611), (862, 611)], 2);
     house(b, 874, 646, 881, 652, (877, 646));
     spawn(b, 878, 649, I::GoblinMail, 1, 300);
     b.group(N::Goblin, t(877, 634), 8, 8);
@@ -327,7 +329,9 @@ fn millbrook(b: &mut Builder) {
     spawn(b, 828, 542, I::Wool, 1, 100);
     b.label("Spring meadow", t(838, 545), L::Area);
 
-    // ---- townsfolk
+    // ---- townsfolk (and a name for the west quarter, which is nearer Fenwick's
+    // sewer label than the town's own)
+    b.region("Millbrook", t(812, 600));
     b.group(N::Man, t(810, 607), 3, 8);
     b.group(N::Woman, t(805, 612), 3, 8);
     b.group(N::Man, t(852, 594), 1, 4);
@@ -436,6 +440,7 @@ fn fenwick(b: &mut Builder) {
     b.label("Willow grove", t(742, 636), L::Area);
     fishing(b, 716, 632, 760, 662, 3);
 
+    b.region("Fenwick market", t(773, 590));
     b.group(N::Man, t(772, 588), 3, 8);
     b.group(N::Woman, t(770, 590), 3, 8);
 }
@@ -461,6 +466,7 @@ fn gloomwood(b: &mut Builder) {
     // Library (north-west), kitchen (south-west), dining room and parlour (east).
     spawn(b, 751, 503, I::MindRune, 5, 150);
     spawn(b, 754, 506, I::AirRune, 8, 150);
+    b.object(t(750, 516), O::CookingRange);
     spawn(b, 751, 515, I::Knife, 1, 150);
     spawn(b, 754, 512, I::Bones, 1, 100);
     spawn(b, 768, 503, I::Coins, 25, 200);
@@ -513,7 +519,7 @@ fn ashford(b: &mut Builder) {
     wall_v(b, 840, 392, 403, &[398], T::CastleWall);
     wall_v(b, 862, 392, 403, &[398], T::CastleWall);
     b.fill(t(849, 410), t(853, 413), T::Water);
-    b.group(N::Guard, t(851, 414), 6, 8);
+    b.group(N::Guard, t(851, 414), 6, 5);
     b.group(N::Guard, t(851, 397), 3, 5);
     spawn(b, 834, 394, I::Coins, 30, 300);
     spawn(b, 868, 394, I::ClueScroll, 1, 600);
@@ -681,6 +687,7 @@ fn ashford(b: &mut Builder) {
     house(b, 826, 465, 838, 474, (832, 474));
     house(b, 848, 465, 857, 474, (852, 474));
     b.label("Ashford sewers", t(845, 469), L::Dungeon);
+    b.region("Ashford", t(842, 482));
     for (x0, x1, d) in [
         (814, 822, 818),
         (826, 837, 831),
@@ -799,6 +806,7 @@ fn edgemere(b: &mut Builder) {
     // The ruined house over the dungeon trapdoor.
     house(b, 757, 414, 765, 421, (761, 414));
     b.label("Edgemere dungeon", t(761, 418), L::Dungeon);
+    b.region("Edgemere", t(768, 404));
 
     // The monastery to the north-west, between Blackspire Fort and the village.
     hall(b, 721, 377, 737, 389, &[(729, 389)]);
@@ -838,6 +846,7 @@ fn countryside(b: &mut Builder) {
     field(b, t(788, 522), t(806, 536), t(797, 536), None);
     path(b, &[(797, 538), (816, 540), (816, 556)], 2);
     b.group(N::Cow, t(797, 529), 3, 5);
+    b.region("Millbrook pasture", t(797, 529));
 }
 
 // ---------------------------------------------------------------------- dungeons
