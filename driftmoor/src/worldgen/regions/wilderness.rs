@@ -591,6 +591,8 @@ fn riftspawn_arena(b: &mut Builder) {
     let c = t(945, 42);
     b.ellipse(c, 12, 9, Terrain::Lava);
     b.ellipse(c, 9, 6, Terrain::StoneFloor);
+    // A stone causeway through the lava from the southern track.
+    b.fill(t(944, 48), t(946, 52), Terrain::StoneFloor);
     b.creature(Cr::Riftspawn, c);
     b.label("Rift Arena", t(945, 48), LabelKind::Area);
     b.label("Riftspawn", c, LabelKind::Boss);
@@ -634,6 +636,8 @@ fn tracks(b: &mut Builder) {
         &[(830, 286), (836, 251)],
         &[(860, 295), (874, 296), (881, 250)],
         &[(881, 248), (900, 262)],
+        // Ashford's north gate over the ditch, past the Sunken Barrow to the temple track.
+        &[(886, 376), (893, 345), (893, 318), (874, 297)],
         // The northern spine: up past the dwarves to the forge yard.
         &[(786, 262), (786, 230), (792, 194)],
         &[
