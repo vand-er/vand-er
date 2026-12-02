@@ -78,6 +78,109 @@ fn tree_row(b: &mut Builder, a: TilePos, c: TilePos, step: i32, kind: O) {
     }
 }
 
+/// A lived-in cottage: a timber house with a cooking range in the corner farthest
+/// from the door.
+pub(crate) fn cottage(b: &mut Builder, a: TilePos, c: TilePos, door: TilePos) {
+    b.house(a, c, door);
+    furnish(b, a, c, door, O::CookingRange);
+}
+
+/// Put `kind` in the interior corner of the rectangle `a`..`c` farthest from `door`.
+pub(crate) fn furnish(b: &mut Builder, a: TilePos, c: TilePos, door: TilePos, kind: O) {
+    let (x0, x1, y0, y1) = (a.x.min(c.x) + 1, a.x.max(c.x) - 1, a.y.min(c.y) + 1, a.y.max(c.y) - 1);
+    let corners = [t(x0, y0), t(x1, y0), t(x0, y1), t(x1, y1)];
+    let far = corners
+        .iter()
+        .copied()
+        .max_by_key(|p| (p.x - door.x).abs() + (p.y - door.y).abs())
+        .unwrap();
+    b.object(far, kind);
+}
+
+/// A shop counter: a booth one step from the shopkeeper towards the shop door.
+pub(crate) fn counter(b: &mut Builder, keeper: TilePos, door: TilePos) {
+    let (dx, dy) = (door.x - keeper.x, door.y - keeper.y);
+    let p = if dx.abs() > dy.abs() {
+        t(keeper.x + dx.signum(), keeper.y)
+    } else {
+        t(keeper.x, keeper.y + dy.signum())
+    };
+    b.object(p, O::MarketBooth);
+}
+
+/// An open-cast mine: a dirt floor in a ring of boulders, the ore rocks on the floor.
+pub(crate) fn quarry(b: &mut Builder, c: TilePos, rx: i32, ry: i32, rocks: &[(O, u32)]) {
+    b.ellipse_ground(c, rx, ry, Terrain::DirtPath);
+    for y in c.y - ry - 2..=c.y + ry + 2 {
+        for x in c.x - rx - 2..=c.x + rx + 2 {
+            let d = ((x - c.x) as f32 / (rx + 1) as f32).powi(2) + ((y - c.y) as f32 / (ry + 1) as f32).powi(2);
+            if d > 0.85 && d <= 1.25 && hash(x * 5, y * 3) % 3 == 0 {
+                b.block(t(x, y), Terrain::Rock);
+            }
+        }
+    }
+    let mut k = 0;
+    for &(kind, n) in rocks {
+        let mut placed = 0;
+        while placed < n && k < 600 {
+            let h = hash(c.x * 29 + k, c.y * 13 - k * 7);
+            k += 1;
+            let p = t(
+                c.x + (h % (2 * rx as u32 - 1)) as i32 - rx + 1,
+                c.y + ((h >> 9) % (2 * ry as u32 - 1)) as i32 - ry + 1,
+            );
+            if b.get(p) != Some(Terrain::DirtPath) || b.occupied(p) || b.is_reserved(p) {
+                continue;
+            }
+            let open = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .filter(|(dx, dy)| b.walkable(t(p.x + dx, p.y + dy)))
+                .count();
+            if open >= 3 {
+                b.object(p, kind);
+                placed += 1;
+            }
+        }
+    }
+}
+
+/// Close one-tile notches in the cave walls of a dungeon rectangle (dead-end pockets
+/// with rock on three sides), leaving anything protected or occupied alone.
+pub(crate) fn smooth_caves(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32) {
+    for _ in 0..6 {
+        let mut notches = Vec::new();
+        for y in y0 + 1..y1 {
+            for x in x0 + 1..x1 {
+                let p = t(x, y);
+                if b.get(p) != Some(Terrain::CaveFloor) {
+                    continue;
+                }
+                let walls = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .filter(|(dx, dy)| b.get(t(x + dx, y + dy)).is_some_and(|g| !g.is_walkable()))
+                    .count();
+                if walls >= 3 {
+                    notches.push(p);
+                }
+            }
+        }
+        for p in notches {
+            b.block(p, Terrain::CaveWall);
+            if b.get(p) != Some(Terrain::CaveFloor) {
+                continue;
+            }
+            // Someone stands in the pocket: widen it into a bay instead.
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let open = b.walkable(t(p.x - dx, p.y - dy)) || b.walkable(t(p.x + dx, p.y + dy));
+                let side = t(p.x + dy, p.y + dx);
+                if open && b.get(side) == Some(Terrain::CaveWall) {
+                    b.set(side, Terrain::CaveFloor);
+                }
+            }
+        }
+    }
+}
+
 /// A ring of standing stones around an altar.
 fn stone_circle(b: &mut Builder, c: TilePos, r: i32) {
     b.ellipse_ground(c, r + 2, r + 2, Terrain::DirtPath);
@@ -131,7 +234,7 @@ fn whitehold(b: &mut Builder) {
     b.street(&[t(622, 462), t(622, 485)], 3);
 
     // North-west: cottages and the shield smith.
-    b.house(t(608, 468), t(616, 473), t(612, 473));
+    cottage(b, t(608, 468), t(616, 473), t(612, 473));
     b.building(
         t(608, 475),
         t(618, 482),
@@ -144,6 +247,7 @@ fn whitehold(b: &mut Builder) {
         t(613, 478),
         &[(I::WoodenShield, 10), (I::IronKiteshield, 5)],
     );
+    counter(b, t(613, 478), t(613, 482));
     b.object(t(610, 477), O::Anvil);
 
     // The White Hart inn.
@@ -165,6 +269,11 @@ fn whitehold(b: &mut Builder) {
         t(637, 471),
         &[(I::Beer, 30), (I::CookedMeat, 10), (I::Baguette, 10)],
     );
+    // The bar counter and the tables of the taproom.
+    b.object(t(637, 472), O::MarketBooth);
+    b.object(t(636, 472), O::MarketBooth);
+    b.object(t(629, 477), O::MarketBooth);
+    b.object(t(637, 477), O::MarketBooth);
     b.item_spawn(t(628, 479), I::Beer, 1, 60);
     b.group(NpcKind::Man, t(636, 478), 2, 3);
     b.group(NpcKind::Woman, t(630, 478), 1, 2);
@@ -180,6 +289,10 @@ fn whitehold(b: &mut Builder) {
     for (x, y, door) in [(649, 470, (651, 470)), (673, 470, (671, 470)), (649, 478, (651, 478)), (673, 478, (671, 478))] {
         b.tower(t(x, y), 2, t(door.0, door.1));
     }
+    // The chapel altar in the keep, the armoury and the kitchen in the towers.
+    b.object(t(661, 470), O::Altar);
+    b.object(t(648, 469), O::Anvil);
+    b.object(t(674, 479), O::CookingRange);
     b.creatures(Cr::WhiteKnight, t(661, 479), 4, 3);
     b.creatures(Cr::WhiteKnight, t(661, 472), 3, 3);
     b.creature(Cr::WhiteKnight, t(651, 479));
@@ -205,14 +318,15 @@ fn whitehold(b: &mut Builder) {
             (I::BucketOfMilk, 5),
         ],
     );
+    counter(b, t(614, 491), t(614, 487));
     b.bank(t(608, 497), t(622, 508));
     b.plaza(t(625, 488), t(641, 507));
     b.object(t(628, 491), O::SilkStall);
     b.object(t(638, 491), O::MarketBooth);
     b.object(t(628, 504), O::MarketBooth);
     b.object(t(638, 504), O::MarketBooth);
-    b.set(t(633, 497), Terrain::Water);
-    b.set(t(633, 498), Terrain::Water);
+    // The fountain basin in the middle of the square.
+    b.fill(t(632, 496), t(635, 498), Terrain::Water);
     b.group(NpcKind::Man, t(633, 495), 3, 5);
     b.group(NpcKind::Woman, t(633, 500), 3, 5);
 
@@ -230,6 +344,8 @@ fn whitehold(b: &mut Builder) {
             (I::IronPlatelegs, 3),
         ],
     );
+    counter(b, t(652, 491), t(652, 487));
+    b.object(t(656, 489), O::Anvil);
     b.bank(t(647, 497), t(659, 508));
     b.building(
         t(662, 488),
@@ -240,19 +356,25 @@ fn whitehold(b: &mut Builder) {
     );
     b.group(NpcKind::Man, t(670, 497), 3, 5);
     b.group(NpcKind::Woman, t(670, 497), 3, 5);
+    b.object(t(664, 490), O::CookingRange);
+    for x in [666, 670, 674] {
+        b.object(t(x, 493), O::MarketBooth);
+    }
     b.item_spawn(t(665, 491), I::Beer, 1, 60);
     b.item_spawn(t(675, 491), I::Baguette, 1, 80);
     b.label("Party Hall", t(670, 497), L::Area);
 
     // South-west: cottages and the Mining Guild.
-    b.house(t(608, 513), t(615, 519), t(611, 513));
-    b.house(t(617, 513), t(623, 519), t(620, 513));
-    b.house(t(608, 521), t(615, 528), t(615, 524));
-    b.house(t(617, 521), t(623, 528), t(620, 521));
+    cottage(b, t(608, 513), t(615, 519), t(611, 513));
+    cottage(b, t(617, 513), t(623, 519), t(620, 513));
+    cottage(b, t(608, 521), t(615, 528), t(615, 524));
+    cottage(b, t(617, 521), t(623, 528), t(620, 521));
     b.hall(t(626, 513), t(641, 527), &[t(633, 513)]);
     b.ring(t(626, 518), t(641, 518), Terrain::CastleWall, &|p| {
         (632..=634).contains(&p.x)
     });
+    b.object(t(628, 515), O::Anvil);
+    b.object(t(639, 515), O::Furnace);
     b.creature(Cr::Dwarf, t(630, 515));
     b.npc(NpcKind::Guard, t(636, 515));
     b.label("Mining Guild", t(633, 520), L::Area);
@@ -261,8 +383,16 @@ fn whitehold(b: &mut Builder) {
     b.ring(t(648, 513), t(678, 528), Terrain::Fence, &|p| {
         (p.x == 648 && (519..=522).contains(&p.y)) || (p.y == 513 && (662..=665).contains(&p.x))
     });
+    // The old pond becomes a paved pool: clear its ragged edges first.
+    for y in 514..=527 {
+        for x in 649..=677 {
+            if b.get(t(x, y)) == Some(Terrain::Water) {
+                b.set(t(x, y), Terrain::Grass);
+            }
+        }
+    }
     b.ellipse(t(663, 521), 6, 4, Terrain::StoneFloor);
-    b.ellipse(t(663, 521), 2, 1, Terrain::Water);
+    b.ellipse(t(663, 521), 3, 2, Terrain::Water);
     for (a, c) in [
         ((650, 515), (676, 515)),
         ((650, 526), (676, 526)),
@@ -290,11 +420,11 @@ fn rimwick(b: &mut Builder) {
     b.road(&[t(640, 620), t(640, 612)], 3);
     b.road(&[t(611, 620), t(611, 606), t(614, 602)], 2);
     // Cottages along the lane.
-    b.house(t(614, 623), t(621, 630), t(617, 623));
-    b.house(t(624, 623), t(631, 630), t(627, 623));
-    b.house(t(614, 610), t(621, 617), t(617, 617));
-    b.house(t(624, 610), t(631, 617), t(627, 617));
-    b.house(t(645, 608), t(652, 616), t(648, 616));
+    cottage(b, t(614, 623), t(621, 630), t(617, 623));
+    cottage(b, t(624, 623), t(631, 630), t(627, 623));
+    cottage(b, t(614, 610), t(621, 617), t(617, 617));
+    cottage(b, t(624, 610), t(631, 617), t(627, 617));
+    cottage(b, t(645, 608), t(652, 616), t(648, 616));
     b.house(t(634, 623), t(643, 631), t(638, 623));
     b.shop(
         "Rimwick Crafting Supplies",
@@ -306,17 +436,20 @@ fn rimwick(b: &mut Builder) {
             (I::Wool, 20),
         ],
     );
+    counter(b, t(638, 627), t(638, 623));
     b.npc(NpcKind::Woman, t(618, 627));
     b.npc(NpcKind::Man, t(628, 613));
-    b.object(t(621, 612), O::CookingRange);
     // A chicken run.
     b.fenced(t(597, 606), t(607, 616), t(607, 611), None);
     b.group(NpcKind::Chicken, t(602, 611), 4, 3);
     b.item_spawn(t(600, 609), I::Egg, 1, 80);
     b.item_spawn(t(604, 614), I::Feather, 5, 80);
     // The mine north-west of the village.
-    b.mine(
+    quarry(
+        b,
         t(615, 597),
+        7,
+        5,
         &[
             (O::CopperRock, 5),
             (O::TinRock, 5),
@@ -354,13 +487,12 @@ fn crafters_guild(b: &mut Builder) {
     // Its garden and a small seam of ore out the back.
     b.fenced(
         t(600, 556),
-        t(606, 571),
         t(606, 566),
+        t(603, 566),
         Some(Terrain::DarkGrass),
     );
     b.object(t(603, 560), O::FarmingHerbPatch);
-    b.object(t(603, 567), O::IronRock);
-    b.object(t(602, 563), O::CopperRock);
+    quarry(b, t(603, 572), 3, 2, &[(O::IronRock, 1), (O::CopperRock, 1)]);
     b.label("Crafters' Guild", t(618, 564), L::Area);
 }
 
@@ -405,6 +537,7 @@ fn saltmouth(b: &mut Builder) {
             (I::BronzeArrow, 200),
         ],
     );
+    counter(b, t(672, 611), t(672, 616));
     b.building(
         t(680, 607),
         t(692, 616),
@@ -417,6 +550,8 @@ fn saltmouth(b: &mut Builder) {
         t(689, 610),
         &[(I::Beer, 30), (I::Kebab, 10)],
     );
+    b.object(t(689, 611), O::MarketBooth);
+    b.object(t(688, 611), O::MarketBooth);
     b.object(t(682, 609), O::CookingRange);
     b.item_spawn(t(684, 613), I::Beer, 1, 60);
     b.group(NpcKind::Man, t(685, 612), 2, 2);
@@ -431,6 +566,7 @@ fn saltmouth(b: &mut Builder) {
             (I::RawShrimps, 20),
         ],
     );
+    counter(b, t(688, 625), t(693, 625));
     b.house(t(684, 631), t(693, 639), t(693, 635));
     b.shop(
         "Harbour Provisions",
@@ -443,10 +579,11 @@ fn saltmouth(b: &mut Builder) {
             (I::BucketOfMilk, 5),
         ],
     );
+    counter(b, t(688, 635), t(693, 635));
     b.item_spawn(t(686, 637), I::Knife, 1, 100);
-    b.house(t(672, 622), t(680, 629), t(676, 622));
-    b.house(t(655, 622), t(663, 629), t(659, 622));
-    b.house(t(655, 609), t(664, 616), t(659, 616));
+    cottage(b, t(672, 622), t(680, 629), t(676, 622));
+    cottage(b, t(655, 622), t(663, 629), t(659, 622));
+    cottage(b, t(655, 609), t(664, 616), t(659, 616));
     // The jail, with two cells.
     b.hall(t(700, 592), t(716, 603), &[t(708, 603)]);
     b.hall(t(700, 592), t(708, 597), &[t(704, 597)]);
@@ -457,8 +594,8 @@ fn saltmouth(b: &mut Builder) {
     b.npc(NpcKind::Guard, t(703, 600));
     b.label("Saltmouth Jail", t(708, 598), L::Area);
     // East quay cottages.
-    b.house(t(724, 608), t(732, 616), t(724, 612));
-    b.house(t(724, 620), t(732, 628), t(724, 624));
+    cottage(b, t(724, 608), t(732, 616), t(724, 612));
+    cottage(b, t(724, 620), t(732, 628), t(724, 624));
     b.group(NpcKind::Man, t(697, 625), 3, 4);
     b.group(NpcKind::Woman, t(680, 619), 2, 4);
     b.creatures(Cr::Seagull, t(705, 640), 3, 3);
@@ -472,8 +609,8 @@ fn saltmouth(b: &mut Builder) {
         t(706, 634),
         "Saltmouth ferry",
         K::Gangplank,
-        t(561, 572),
-        t(560, 572),
+        t(568, 572),
+        t(567, 572),
         "Dragon's Isle beach",
     );
     b.label("Saltmouth", t(690, 612), L::Town);
@@ -483,8 +620,11 @@ fn mudflats(b: &mut Builder) {
     b.road(&[t(666, 621), t(666, 650), t(668, 686), t(676, 688)], 2);
     b.blob(t(676, 668), 7, 10, Terrain::Swamp, true);
     b.blob(t(670, 692), 6, 4, Terrain::Sand, true);
-    b.creatures(Cr::SandCrab, t(664, 676), 4, 4);
-    b.creatures(Cr::SandCrab, t(684, 660), 3, 4);
+    // Sandbanks along both shores, where the crabs bask.
+    b.blob(t(663, 677), 3, 6, Terrain::Sand, true);
+    b.blob(t(684, 658), 3, 4, Terrain::Sand, true);
+    b.creatures(Cr::SandCrab, t(663, 677), 4, 2);
+    b.creatures(Cr::SandCrab, t(684, 658), 3, 2);
     b.creatures(Cr::SandCrab, t(666, 695), 3, 3);
     b.creatures(Cr::Seagull, t(676, 660), 2, 4);
     for p in [t(662, 660), t(662, 685), t(686, 668), t(678, 703)] {
@@ -499,6 +639,7 @@ fn mudflats(b: &mut Builder) {
 fn druidmere(b: &mut Builder) {
     b.plaza(t(586, 432), t(596, 440));
     b.house(t(596, 424), t(604, 431), t(596, 428));
+    furnish(b, t(596, 424), t(604, 431), t(596, 428), O::CookingRange);
     b.shop(
         "Druidmere Herbalist",
         t(600, 427),
@@ -510,9 +651,10 @@ fn druidmere(b: &mut Builder) {
             (I::Antipoison, 3),
         ],
     );
+    counter(b, t(600, 427), t(596, 428));
     b.item_spawn(t(602, 429), I::VialOfWater, 1, 80);
-    b.house(t(596, 414), t(603, 421), t(596, 418));
-    b.house(t(581, 410), t(588, 417), t(588, 414));
+    cottage(b, t(596, 414), t(603, 421), t(596, 418));
+    cottage(b, t(581, 410), t(588, 417), t(588, 414));
     b.building(
         t(574, 438),
         t(586, 447),
@@ -521,7 +663,7 @@ fn druidmere(b: &mut Builder) {
         &[t(586, 442)],
     );
     b.object(t(576, 440), O::CookingRange);
-    b.house(t(604, 432), t(610, 438), t(604, 435));
+    cottage(b, t(604, 432), t(610, 438), t(604, 435));
     b.fenced(
         t(564, 418),
         t(572, 426),
@@ -549,6 +691,9 @@ fn thornhold(b: &mut Builder) {
     // The castle.
     b.hall(t(562, 346), t(582, 362), &[t(582, 354)]);
     b.hall(t(566, 349), t(576, 358), &[t(576, 353)]);
+    b.object(t(571, 350), O::Altar);
+    b.object(t(580, 360), O::CookingRange);
+    b.object(t(564, 348), O::Anvil);
     b.npc(NpcKind::Guard, t(579, 351));
     b.npc(NpcKind::Guard, t(579, 357));
     b.npc(NpcKind::Guard, t(584, 354));
@@ -575,8 +720,9 @@ fn thornhold(b: &mut Builder) {
             (I::IronKiteshield, 2),
         ],
     );
-    b.house(t(578, 366), t(586, 373), t(586, 369));
-    b.house(t(597, 370), t(605, 376), t(597, 373));
+    counter(b, t(602, 364), t(597, 364));
+    cottage(b, t(578, 366), t(586, 373), t(586, 369));
+    cottage(b, t(597, 370), t(605, 376), t(597, 373));
     b.npc(NpcKind::Woman, t(590, 368));
     b.label("Thornhold", t(590, 360), L::Town);
     b.label("Troll path", t(580, 328), L::Area);
@@ -644,29 +790,45 @@ fn frostpeak(b: &mut Builder) {
 }
 
 fn blackspire(b: &mut Builder) {
+    // The fort stands on the open downs north of Whitehold, between Grubtown and
+    // Frostpeak (it used to sit on top of the monastery further east).
     b.hall(
-        t(694, 377),
-        t(718, 394),
-        &[t(705, 394), t(706, 394), t(707, 394)],
+        t(622, 416),
+        t(646, 433),
+        &[t(633, 433), t(634, 433), t(635, 433), t(622, 425)],
     );
-    b.hall(t(699, 380), t(713, 389), &[t(706, 389)]);
-    b.tower(t(696, 379), 2, t(697, 381));
-    b.tower(t(716, 379), 2, t(715, 381));
-    b.creatures(Cr::BlackKnight, t(706, 391), 3, 2);
-    b.creatures(Cr::BlackKnight, t(706, 384), 4, 3);
-    // Postern gate into the west ward (the tower and the west passage).
-    b.set_raw(t(694, 386), Terrain::StoneFloor);
-    b.creature(Cr::BlackKnight, t(697, 386));
-    b.creature(Cr::BlackKnight, t(712, 392));
-    b.object(t(701, 382), O::Anvil);
-    b.item_spawn(t(711, 382), I::IronFullHelm, 1, 200);
-    b.label("Blackspire Fort", t(706, 386), L::Area);
+    b.hall(t(627, 419), t(641, 428), &[t(634, 428)]);
+    b.tower(t(624, 418), 2, t(625, 420));
+    b.tower(t(644, 418), 2, t(643, 420));
+    // The keep's hall: a war table, a forge and the kitchen.
+    for x in [632, 634, 636] {
+        b.object(t(x, 423), O::MarketBooth);
+    }
+    b.object(t(629, 420), O::Anvil);
+    b.object(t(630, 420), O::Furnace);
+    b.object(t(640, 420), O::CookingRange);
+    b.creatures(Cr::BlackKnight, t(634, 430), 3, 2);
+    b.creatures(Cr::BlackKnight, t(634, 425), 4, 3);
+    b.creature(Cr::BlackKnight, t(625, 425));
+    b.creature(Cr::BlackKnight, t(640, 431));
+    b.item_spawn(t(639, 421), I::IronFullHelm, 1, 200);
+    b.road(&[t(634, 434), t(630, 448), t(623, 461)], 2);
+    b.label("Blackspire Fort", t(634, 425), L::Area);
 }
 
 fn holy_isle(b: &mut Builder) {
     b.road(&[t(542, 522), t(540, 498)], 2);
+    // The landing stage on the south beach.
+    for y in 522..=528 {
+        for x in 541..=543 {
+            if b.get(t(x, y)) == Some(Terrain::Water) {
+                b.set(t(x, y), Terrain::Bridge);
+            }
+        }
+    }
     b.hall(t(530, 484), t(550, 497), &[t(540, 497)]);
     b.object(t(540, 487), O::Altar);
+    b.object(t(532, 486), O::CookingRange);
     b.group(NpcKind::Man, t(540, 491), 4, 4);
     b.item_spawn(t(546, 487), I::VialOfWater, 1, 100);
     b.ring(t(528, 500), t(552, 514), Terrain::Fence, &|p| {
@@ -697,7 +859,15 @@ fn dragons_isle(b: &mut Builder) {
     b.ring(t(538, 566), t(546, 573), Terrain::CastleWall, &|p| {
         hash(p.x * 3, p.y) % 3 == 0 || p.y == 573 && p.x == 542
     });
-    b.road(&[t(559, 572), t(552, 570)], 2);
+    // A rough jetty for the ferry on the east beach.
+    for y in 571..=572 {
+        for x in 556..=569 {
+            if b.get(t(x, y)) == Some(Terrain::Water) {
+                b.set(t(x, y), Terrain::Bridge);
+            }
+        }
+    }
+    b.road(&[t(561, 572), t(552, 570)], 2);
     b.creatures(Cr::Skeleton, t(542, 570), 5, 6);
     b.creatures(Cr::GreenDragon, t(535, 584), 3, 4);
     b.creatures(Cr::GreenDragon, t(548, 558), 2, 4);
@@ -708,9 +878,9 @@ fn dragons_isle(b: &mut Builder) {
 }
 
 fn roads_and_wilds(b: &mut Builder) {
-    // Grubtown to Blackspire Fort, down past Frostpeak to Whitehold's east road.
-    b.road(&[t(652, 389), t(690, 388), t(705, 396)], 2);
-    b.road(&[t(706, 396), t(700, 420), t(691, 440), t(690, 477)], 2);
+    // Grubtown east along the foot of Frostpeak, then down to Whitehold's east road.
+    b.road(&[t(652, 389), t(690, 388), t(697, 398)], 2);
+    b.road(&[t(697, 398), t(697, 412), t(691, 440), t(690, 477)], 2);
     // Highwaymen.
     b.creatures(Cr::Highwayman, t(642, 580), 2, 3);
     b.creatures(Cr::Highwayman, t(644, 545), 1, 2);
@@ -720,6 +890,7 @@ fn roads_and_wilds(b: &mut Builder) {
     b.fenced(t(650, 552), t(664, 566), t(650, 559), Some(Terrain::Wheat));
     b.fenced(t(620, 538), t(636, 550), t(636, 544), None);
     b.group(NpcKind::Cow, t(628, 544), 4, 4);
+    b.fenced(t(651, 535), t(664, 545), t(651, 540), None);
     b.group(NpcKind::Sheep, t(657, 540), 3, 3);
 }
 
@@ -733,6 +904,7 @@ fn dungeons(b: &mut Builder) {
     burrowmaw_lair(b);
     mining_guild_mine(b);
     frozen_dungeon(b);
+    smooth_caves(b, x0, y0, x1, y1);
 }
 
 fn druidmere_dungeon(b: &mut Builder) {
@@ -776,7 +948,7 @@ fn druidmere_dungeon(b: &mut Builder) {
     b.hall(
         t(354, 1074),
         t(372, 1083),
-        &[t(354, 1078), t(372, 1078), t(363, 1083)],
+        &[t(354, 1078), t(372, 1078)],
     );
     b.link(
         "asgarnia: Druidmere dungeon",
@@ -850,6 +1022,7 @@ fn dwarven_mine(b: &mut Builder) {
             (I::Hammer, 5),
         ],
     );
+    counter(b, t(448, 1104), t(448, 1109));
     b.creature(Cr::Dwarf, t(450, 1105));
     b.object(t(458, 1105), O::Anvil);
     b.object(t(462, 1105), O::Furnace);

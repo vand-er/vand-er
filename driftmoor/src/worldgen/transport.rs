@@ -52,11 +52,13 @@ type Stop = (i32, i32, &'static str);
 
 const SHIP_PAIRS: &[(&str, Stop, Stop, u32)] = &[
     ("Ship: Saltmouth - Palmreach", (3030, 3214, "Saltmouth docks"), (2952, 3148, "Palmreach jetty"), 30),
-    ("Ship: Saltmouth - the Holy Isle", (3048, 3232, "Saltmouth pier"), (2838, 3336, "Holy Isle landing"), 0),
+    // world-2: the Holy Isle landing sits at the end of its new jetty.
+    ("Ship: Saltmouth - the Holy Isle", (3048, 3232, "Saltmouth pier"), (2838, 3330, "Holy Isle landing"), 0),
     ("Ship: Ardenmoor - Brimharbour", (2682, 3272, "Ardenmoor harbour"), (2774, 3226, "Brimharbour docks"), 30),
     ("Ship: Skjoldvik - Dagannoth Isle", (2621, 3684, "Skjoldvik west pier"), (2546, 3758, "Dagannoth Isle shore"), 0),
     ("Ship: Skjoldvik - the Kingdom Isles", (2630, 3694, "Skjoldvik north pier"), (2582, 3846, "Kingdom Isles harbour"), 0),
-    ("Ship: Skjoldvik - Frostwyrm Isle", (2640, 3676, "Skjoldvik ice pier"), (2302, 3790, "Frostwyrm Isle beach"), 0),
+    // world-2: the Frostwyrm Isle stop moved onto the isle's jetty.
+    ("Ship: Skjoldvik - Frostwyrm Isle", (2640, 3676, "Skjoldvik ice pier"), (2324, 3790, "Frostwyrm Isle beach"), 0),
     ("Barge: the holy river - Fossil Isle", (3398, 3448, "Holy river barge"), (3724, 3802, "Fossil Isle quay"), 0),
     ("Ship: Ghostharbour - Corsair Isle", (3702, 3488, "Ghostharbour docks"), (3684, 2952, "Corsair Isle harbour"), 50),
     ("Ferry: elven swamp - the Serpent's Shrine", (2214, 3058, "Swamp jetty"), (2196, 2992, "Shrine landing"), 0),
