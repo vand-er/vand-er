@@ -12,6 +12,7 @@ use crate::world::{ObjectKind as O, Terrain as T, TransportKind as K};
 use crate::worldgen::{Builder, LabelKind as L, is_soft};
 
 pub fn build(b: &mut Builder) {
+    castle_river(b);
     millbrook(b);
     marsh(b);
     fenwick(b);
@@ -90,7 +91,19 @@ fn shop_house(
     stock: &[(I, u32)],
 ) {
     house(b, x0, y0, x1, y1, door);
-    b.shop(name, t((x0 + x1) / 2, (y0 + y1) / 2), stock);
+    let (kx, ky) = ((x0 + x1) / 2, (y0 + y1) / 2);
+    b.shop(name, t(kx, ky), stock);
+    // A short wooden counter between the shopkeeper and the door.
+    let (dx, dy) = ((door.0 - kx).signum(), (door.1 - ky).signum());
+    if door.1 == y0 || door.1 == y1 {
+        for x in kx - 1..=kx + 1 {
+            b.block(t(x, ky + dy), T::Fence);
+        }
+    } else {
+        for y in ky - 1..=ky + 1 {
+            b.block(t(kx + dx, y), T::Fence);
+        }
+    }
 }
 
 fn bank(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32) {
@@ -138,8 +151,76 @@ fn fishing(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, n: u32) {
     }
 }
 
+/// A fenced field whose gateway is kept clear of trees on both sides.
+fn field(b: &mut Builder, a: TilePos, c: TilePos, gate: TilePos, inside: Option<T>) {
+    b.fenced(a, c, gate, inside);
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            b.protect(t(gate.x + dx, gate.y + dy));
+        }
+    }
+}
+
 fn spawn(b: &mut Builder, x: i32, y: i32, item: I, amount: u32, respawn: u32) {
     b.item_spawn(t(x, y), item, amount, respawn);
+}
+
+/// Paint a 4-wide band of water along a polyline, even through reserved tiles (but
+/// never over walls or objects).
+fn channel(b: &mut Builder, pts: &[(i32, i32)]) {
+    for seg in pts.windows(2) {
+        let ((ax, ay), (bx, by)) = (seg[0], seg[1]);
+        let steps = (bx - ax).abs().max((by - ay).abs()).max(1);
+        for s in 0..=steps {
+            let (x, y) = (ax + (bx - ax) * s / steps, ay + (by - ay) * s / steps);
+            for dy in -2..=1 {
+                for dx in -2..=1 {
+                    let p = t(x + dx, y + dy);
+                    if b.get(p).is_some_and(|g| is_soft(g) || g == T::DirtPath) && !b.occupied(p) {
+                        b.set_raw(p, T::Water);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Bridge tiles with no water anywhere around them become plain road.
+fn dry_bridges(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32) {
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            if b.get(t(x, y)) != Some(T::Bridge) {
+                continue;
+            }
+            let wet = (-1..=1).any(|dy| (-1..=1).any(|dx| b.get(t(x + dx, y + dy)) == Some(T::Water)));
+            if !wet {
+                b.set_raw(t(x, y), T::DirtPath);
+            }
+        }
+    }
+}
+
+/// The castle river after the old towns were stamped in: it bends around the west
+/// side of the cow field instead of vanishing under it, and the old town's stray
+/// moat beside the castle (and its bridge over dry land) are filled in.
+fn castle_river(b: &mut Builder) {
+    // The cow field gets a wooden fence instead of castle walls.
+    for y in 561..=579 {
+        for x in 866..=888 {
+            if (x == 866 || x == 888 || y == 561 || y == 579) && b.get(t(x, y)) == Some(T::CastleWall) {
+                b.set_raw(t(x, y), T::Fence);
+            }
+        }
+    }
+    // (The farm road laid in `millbrook` bridges the new bend.)
+    channel(b, &[(868, 553), (862, 561), (862, 577), (867, 586)]);
+    // The old moat east of the castle courtyard ran nowhere.
+    for y in 605..=632 {
+        if b.get(t(857, y)) == Some(T::Water) {
+            b.set_raw(t(857, y), T::Grass);
+        }
+    }
+    dry_bridges(b, 850, 600, 885, 620);
 }
 
 // ---------------------------------------------------------------------- Millbrook
@@ -193,15 +274,15 @@ fn millbrook(b: &mut Builder) {
     house(b, 819, 619, 825, 626, (822, 619));
     house(b, 797, 626, 803, 633, (800, 626));
     // The lane south to the well and the marsh.
-    path(b, &[(806, 609), (806, 636), (806, 650)], 2);
+    path(b, &[(806, 609), (806, 636), (806, 654)], 2);
     // The well.
     b.plaza(t(808, 627), t(812, 631));
     b.set(t(810, 629), T::Water);
     // Gardens.
-    b.fenced(t(785, 611), t(794, 622), t(790, 611), Some(T::DarkGrass));
+    field(b, t(785, 611), t(794, 622), t(790, 611), Some(T::DarkGrass));
     b.object(t(788, 615), O::FarmingHerbPatch);
     b.object(t(791, 618), O::OakTree);
-    b.fenced(t(814, 629), t(823, 637), t(818, 629), Some(T::DarkGrass));
+    field(b, t(814, 629), t(823, 637), t(818, 629), Some(T::DarkGrass));
     b.object(t(817, 633), O::FarmingHerbPatch);
     b.object(t(821, 634), O::Tree);
 
@@ -215,14 +296,14 @@ fn millbrook(b: &mut Builder) {
     path(b, &[(850, 588), (852, 588)], 1);
 
     // ---- the chicken coop
-    b.fenced(t(814, 574), t(828, 586), t(821, 586), None);
+    field(b, t(814, 574), t(828, 586), t(821, 586), None);
     house(b, 816, 576, 820, 580, (818, 580));
     spawn(b, 817, 578, I::Egg, 1, 60);
     spawn(b, 823, 579, I::Egg, 1, 60);
     spawn(b, 825, 583, I::Feather, 5, 60);
     spawn(b, 818, 583, I::Feather, 5, 60);
     b.group(N::Chicken, t(823, 581), 6, 4);
-    path(b, &[(821, 587), (821, 604), (826, 613)], 1);
+    path(b, &[(821, 588), (809, 589), (809, 606)], 2);
 
     // ---- roads to the wheat field, the cow field and the farm strip
     path(b, &[(853, 580), (835, 572), (815, 556)], 2);
@@ -230,7 +311,9 @@ fn millbrook(b: &mut Builder) {
     path(b, &[(876, 580), (876, 594)], 2);
 
     // ---- a footbridge over the castle river to the goblin fields
-    path(b, &[(858, 630), (858, 636), (884, 636)], 2);
+    path(b, &[(858, 619), (858, 636), (884, 636)], 2);
+    // ... and the lane from the courtyard road to the farm-strip bridge.
+    path(b, &[(854, 611), (862, 611)], 2);
     house(b, 874, 646, 881, 652, (877, 646));
     spawn(b, 878, 649, I::GoblinMail, 1, 300);
     b.group(N::Goblin, t(877, 634), 8, 8);
@@ -240,13 +323,15 @@ fn millbrook(b: &mut Builder) {
     // ---- spring meadow farm, north of town
     house(b, 832, 527, 840, 535, (836, 535));
     spawn(b, 834, 530, I::BucketOfMilk, 1, 120);
-    b.fenced(t(822, 538), t(848, 556), t(848, 547), None);
+    field(b, t(822, 538), t(848, 556), t(848, 547), None);
     path(b, &[(849, 547), (855, 547)], 1);
     b.group(N::Sheep, t(835, 547), 8, 9);
     spawn(b, 828, 542, I::Wool, 1, 100);
     b.label("Spring meadow", t(838, 545), L::Area);
 
-    // ---- townsfolk
+    // ---- townsfolk (and a name for the west quarter, which is nearer Fenwick's
+    // sewer label than the town's own)
+    b.region("Millbrook", t(812, 600));
     b.group(N::Man, t(810, 607), 3, 8);
     b.group(N::Woman, t(805, 612), 3, 8);
     b.group(N::Man, t(852, 594), 1, 4);
@@ -333,8 +418,7 @@ fn fenwick(b: &mut Builder) {
 
     // ---- houses around the village
     house(b, 781, 606, 788, 613, (784, 606));
-    house(b, 714, 587, 722, 595, (718, 595));
-    house(b, 718, 612, 726, 619, (722, 612));
+    house(b, 721, 585, 728, 592, (724, 592));
     house(b, 744, 574, 751, 581, (747, 581));
 
     // ---- sewers trapdoor in the corner of the square
@@ -347,7 +431,7 @@ fn fenwick(b: &mut Builder) {
 
     // ---- the willow grove by the water
     b.forest(
-        t(726, 626),
+        t(735, 626),
         t(760, 646),
         22,
         Some(T::Swamp),
@@ -356,6 +440,7 @@ fn fenwick(b: &mut Builder) {
     b.label("Willow grove", t(742, 636), L::Area);
     fishing(b, 716, 632, 760, 662, 3);
 
+    b.region("Fenwick market", t(773, 590));
     b.group(N::Man, t(772, 588), 3, 8);
     b.group(N::Woman, t(770, 590), 3, 8);
 }
@@ -364,7 +449,7 @@ fn fenwick(b: &mut Builder) {
 
 fn gloomwood(b: &mut Builder) {
     b.fill_ground(t(742, 494), t(778, 530), T::DarkGrass);
-    b.fenced(t(742, 494), t(778, 530), t(760, 530), None);
+    field(b, t(742, 494), t(778, 530), t(760, 530), None);
     b.building(
         t(748, 500),
         t(772, 518),
@@ -381,6 +466,7 @@ fn gloomwood(b: &mut Builder) {
     // Library (north-west), kitchen (south-west), dining room and parlour (east).
     spawn(b, 751, 503, I::MindRune, 5, 150);
     spawn(b, 754, 506, I::AirRune, 8, 150);
+    b.object(t(750, 516), O::CookingRange);
     spawn(b, 751, 515, I::Knife, 1, 150);
     spawn(b, 754, 512, I::Bones, 1, 100);
     spawn(b, 768, 503, I::Coins, 25, 200);
@@ -433,7 +519,7 @@ fn ashford(b: &mut Builder) {
     wall_v(b, 840, 392, 403, &[398], T::CastleWall);
     wall_v(b, 862, 392, 403, &[398], T::CastleWall);
     b.fill(t(849, 410), t(853, 413), T::Water);
-    b.group(N::Guard, t(851, 414), 6, 8);
+    b.group(N::Guard, t(851, 414), 6, 5);
     b.group(N::Guard, t(851, 397), 3, 5);
     spawn(b, 834, 394, I::Coins, 30, 300);
     spawn(b, 868, 394, I::ClueScroll, 1, 600);
@@ -601,6 +687,7 @@ fn ashford(b: &mut Builder) {
     house(b, 826, 465, 838, 474, (832, 474));
     house(b, 848, 465, 857, 474, (852, 474));
     b.label("Ashford sewers", t(845, 469), L::Dungeon);
+    b.region("Ashford", t(842, 482));
     for (x0, x1, d) in [
         (814, 822, 818),
         (826, 837, 831),
@@ -628,6 +715,7 @@ fn ashford(b: &mut Builder) {
 
     // ---- the south-west mine, outside the walls
     path(b, &[(810, 449), (802, 460), (800, 476)], 2);
+    b.ellipse_ground(t(800, 484), 9, 6, T::DirtPath);
     b.mine(
         t(800, 484),
         &[
@@ -668,7 +756,7 @@ fn champions_and_dig(b: &mut Builder) {
 
     // Stonereach Dig, east of Ashford.
     b.blob(t(960, 467), 16, 11, T::Sand, true);
-    b.fenced(t(942, 454), t(978, 480), t(960, 454), None);
+    field(b, t(942, 454), t(978, 480), t(960, 454), None);
     path(b, &[(960, 453), (955, 425)], 2);
     for (x0, y0, x1, y1) in [
         (946, 458, 953, 464),
@@ -718,18 +806,21 @@ fn edgemere(b: &mut Builder) {
     // The ruined house over the dungeon trapdoor.
     house(b, 757, 414, 765, 421, (761, 414));
     b.label("Edgemere dungeon", t(761, 418), L::Dungeon);
+    b.region("Edgemere", t(768, 404));
 
-    // The monastery to the north-west.
-    hall(b, 700, 379, 724, 396, &[(724, 390)]);
-    path(b, &[(725, 390), (732, 390)], 2);
-    wall_h(b, 386, 701, 723, &[711, 712, 713], T::CastleWall);
-    b.object(t(712, 381), O::Altar);
-    b.group(N::Man, t(712, 391), 4, 5);
-    spawn(b, 704, 382, I::Bones, 1, 100);
-    b.fenced(t(700, 398), t(712, 406), t(706, 398), Some(T::DarkGrass));
-    b.object(t(705, 402), O::FarmingHerbPatch);
-    b.label("Monastery", t(712, 388), L::Area);
+    // The monastery to the north-west, between Blackspire Fort and the village.
+    hall(b, 721, 377, 737, 389, &[(729, 389)]);
+    path(b, &[(729, 390), (733, 390)], 2);
+    wall_h(b, 383, 722, 736, &[728, 729, 730], T::CastleWall);
+    b.object(t(729, 379), O::Altar);
+    b.group(N::Man, t(729, 386), 4, 3);
+    spawn(b, 723, 379, I::Bones, 1, 100);
+    field(b, t(720, 395), t(732, 406), t(726, 395), Some(T::DarkGrass));
+    b.object(t(725, 400), O::FarmingHerbPatch);
+    b.label("Monastery", t(729, 385), L::Area);
 
+    // The Blightlands track crosses the ditch and ends at the bank's north door.
+    path(b, &[(745, 376), (746, 389)], 2);
     b.group(N::Man, t(765, 401), 2, 5);
     b.group(N::Woman, t(765, 401), 2, 5);
 }
@@ -751,7 +842,11 @@ fn countryside(b: &mut Builder) {
     b.creatures(Cr::Imp, t(790, 470), 2, 10);
     b.group(N::Man, t(790, 540), 2, 10);
     b.group(N::Woman, t(820, 520), 2, 10);
-    b.group(N::Cow, t(800, 530), 3, 6);
+    // A small pasture north of the wheat, with a lane down to the farm road.
+    field(b, t(788, 522), t(806, 536), t(797, 536), None);
+    path(b, &[(797, 538), (816, 540), (816, 556)], 2);
+    b.group(N::Cow, t(797, 529), 3, 5);
+    b.region("Millbrook pasture", t(797, 529));
 }
 
 // ---------------------------------------------------------------------- dungeons

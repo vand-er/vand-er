@@ -158,7 +158,6 @@ fn ashwatch_refuge(b: &mut Builder) {
 /// Duskguard Fort: the dark warriors' stronghold west of the refuge.
 fn duskguard_fort(b: &mut Builder) {
     let (a, c) = (t(684, 276), t(710, 300));
-    b.fill_ground(t(685, 277), t(709, 299), Terrain::DirtPath);
     b.town_wall(a, c, &[t(697, 300), t(710, 288), t(697, 276)]);
     for (corner, door) in [
         (t(686, 278), t(688, 280)),
@@ -177,6 +176,9 @@ fn duskguard_fort(b: &mut Builder) {
         Terrain::StoneFloor,
         &[t(694, 287)],
     );
+    // The yard is trodden earth; laid after the towers and keep, whose walls
+    // would not stand on a path.
+    b.fill_ground(t(685, 277), t(709, 299), Terrain::DirtPath);
     b.item_spawn(t(694, 284), ItemId::BronzeFullHelm, 1, 150);
     b.creatures(Cr::DarkWarrior, t(697, 288), 4, 5);
     b.creatures(Cr::DarkWarrior, t(697, 296), 5, 9);
@@ -238,7 +240,6 @@ fn barrow_and_giants(b: &mut Builder) {
 /// Brigand's Hollow: the bandits' palisaded camp and their overpriced store.
 fn brigands_hollow(b: &mut Builder) {
     let (a, c) = (t(684, 226), t(720, 254));
-    b.fill_ground(t(685, 227), t(719, 253), Terrain::DirtPath);
     let gates = [t(702, 254), t(720, 240), t(684, 240), t(702, 226)];
     b.ring(a, c, Terrain::Fence, &|p| {
         gates
@@ -250,6 +251,7 @@ fn brigands_hollow(b: &mut Builder) {
     b.house(t(706, 228), t(718, 236), t(712, 236));
     b.house(t(686, 244), t(696, 252), t(691, 244));
     b.house(t(708, 246), t(718, 252), t(713, 246));
+    b.fill_ground(t(685, 227), t(719, 253), Terrain::DirtPath);
     b.shop(
         "Brigand's Bargains (no haggling)",
         t(712, 232),
@@ -301,9 +303,10 @@ fn bonewatch_and_dwarves(b: &mut Builder) {
         t(782, 176),
         t(802, 192),
         t(792, 192),
-        Some(Terrain::DirtPath),
+        None,
     );
     b.house(t(784, 178), t(792, 184), t(788, 184));
+    b.fill_ground(t(783, 177), t(801, 191), Terrain::DirtPath);
     b.object(t(796, 180), ObjectKind::Furnace);
     b.object(t(798, 184), ObjectKind::Anvil);
     b.item_spawn(t(786, 181), ItemId::Hammer, 1, 120);
@@ -591,6 +594,8 @@ fn riftspawn_arena(b: &mut Builder) {
     let c = t(945, 42);
     b.ellipse(c, 12, 9, Terrain::Lava);
     b.ellipse(c, 9, 6, Terrain::StoneFloor);
+    // A stone causeway through the lava from the southern track.
+    b.fill(t(944, 48), t(946, 52), Terrain::StoneFloor);
     b.creature(Cr::Riftspawn, c);
     b.label("Rift Arena", t(945, 48), LabelKind::Area);
     b.label("Riftspawn", c, LabelKind::Boss);
@@ -634,6 +639,8 @@ fn tracks(b: &mut Builder) {
         &[(830, 286), (836, 251)],
         &[(860, 295), (874, 296), (881, 250)],
         &[(881, 248), (900, 262)],
+        // Ashford's north gate over the ditch, past the Sunken Barrow to the temple track.
+        &[(886, 376), (893, 345), (893, 318), (874, 297)],
         // The northern spine: up past the dwarves to the forge yard.
         &[(786, 262), (786, 230), (792, 194)],
         &[
