@@ -112,9 +112,14 @@ const CONTROLS: &[(&str, &str)] = &[
     ("F1", "This help panel"),
 ];
 
+/// Text at whole pixels: the default font smears thin letters at fractional positions.
+fn sharp_text(t: &str, x: f32, y: f32, size: f32, col: Color) {
+    draw_text(t, x.round(), y.round(), size, col);
+}
+
 fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
-    draw_text(t, x, y, size, col);
+    sharp_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
+    sharp_text(t, x, y, size, col);
 }
 
 fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
@@ -131,7 +136,7 @@ fn button(label: &str, r: Rect, mouse: Vec2, clicked: bool) -> bool {
 }
 
 fn guide_rect() -> Rect {
-    let (w, h) = (500.0, 150.0);
+    let (w, h) = (540.0, 176.0);
     Rect::new(VIEW_X + (VIEW_W - w) / 2.0, VIEW_Y + VIEW_H - h - 12.0, w, h)
 }
 
@@ -185,21 +190,28 @@ impl HelpState {
         let dt = get_frame_time();
 
         if !world_map_open {
+            // The quest tracker sits top-right; the banner goes below it if they'd meet.
+            let tracker_bottom = draw_quest_tracker(quests, inv);
             if let Some((name, t)) = &mut self.banner {
                 let name: &str = name;
                 *t -= dt;
                 let alpha = (*t / 0.6).min(1.0).max(0.0);
                 let size = 30.0;
                 let w = measure_text(name, None, size as u16, 1.0).width;
-                let (cx, y) = (VIEW_X + VIEW_W / 2.0, VIEW_Y + 70.0);
-                draw_text(name, cx - w / 2.0 + 2.0, y + 2.0, size, Color::new(0.0, 0.0, 0.0, 0.8 * alpha));
-                draw_text(name, cx - w / 2.0, y, size, Color::new(1.0, 0.86, 0.45, alpha));
+                let cx = VIEW_X + VIEW_W / 2.0;
+                let y = if cx + w / 2.0 > VIEW_X + VIEW_W - 262.0 {
+                    (VIEW_Y + 70.0).max(tracker_bottom + 36.0)
+                } else {
+                    VIEW_Y + 70.0
+                };
+                draw_rectangle(cx - w / 2.0 - 16.0, y - 30.0, w + 32.0, 44.0, Color::new(0.0, 0.0, 0.0, 0.35 * alpha));
+                sharp_text(name, cx - w / 2.0 + 2.0, y + 2.0, size, Color::new(0.0, 0.0, 0.0, 0.8 * alpha));
+                sharp_text(name, cx - w / 2.0, y, size, Color::new(1.0, 0.86, 0.45, alpha));
                 draw_line(cx - w / 2.0, y + 8.0, cx + w / 2.0, y + 8.0, 1.0, Color::new(BRASS.r, BRASS.g, BRASS.b, alpha));
                 if *t <= 0.0 {
                     self.banner = None;
                 }
             }
-            draw_quest_tracker(quests, inv);
         }
 
         if let Some(page) = self.guide_page {
@@ -209,12 +221,13 @@ impl HelpState {
             draw_rectangle(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 8.0, Color::new(0.87, 0.80, 0.62, 1.0));
             let p = &GUIDE[page.min(GUIDE.len() - 1)];
             let ink = Color::new(0.18, 0.11, 0.05, 1.0);
-            draw_text(p.title, r.x + 14.0, r.y + 26.0, 22.0, Color::new(0.45, 0.12, 0.05, 1.0));
+            sharp_text(p.title, r.x + 14.0, r.y + 26.0, 22.0, Color::new(0.45, 0.12, 0.05, 1.0));
             let step = format!("{} / {}", page + 1, GUIDE.len());
             let sw = measure_text(&step, None, 15, 1.0).width;
-            draw_text(&step, r.x + r.w - sw - 14.0, r.y + 24.0, 15.0, ink);
-            for (i, line) in p.lines.iter().enumerate() {
-                draw_text(line, r.x + 14.0, r.y + 50.0 + i as f32 * 19.0, 17.0, ink);
+            sharp_text(&step, r.x + r.w - sw - 14.0, r.y + 24.0, 15.0, ink);
+            let body = wrap(&p.lines.join(" "), 16.0, r.w - 28.0);
+            for (i, line) in body.iter().enumerate() {
+                sharp_text(line, r.x + 14.0, r.y + 50.0 + i as f32 * 18.0, 16.0, ink);
             }
             let by = r.y + r.h - 32.0;
             let last = page + 1 >= GUIDE.len();
@@ -255,7 +268,8 @@ impl HelpState {
 }
 
 /// The in-progress quests and what to do next, at the top-right of the game view.
-fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) {
+/// Returns the bottom edge of the box (the view's top when there is nothing to show).
+fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
     let active: Vec<(QuestId, String)> = QuestId::ALL
         .iter()
         .filter(|&&q| quests.status(q) == QuestStatus::InProgress)
@@ -263,7 +277,7 @@ fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) {
         .take(3)
         .collect();
     if active.is_empty() {
-        return;
+        return VIEW_Y;
     }
     let w = 250.0;
     let x = VIEW_X + VIEW_W - w - 8.0;
@@ -282,6 +296,7 @@ fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) {
         }
         y += 4.0;
     }
+    VIEW_Y + 8.0 + h
 }
 
 /// Splits text into lines no wider than `max_w` at the given font size.

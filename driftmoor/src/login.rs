@@ -26,9 +26,14 @@ pub struct LoginScreen {
     message: Option<String>,
 }
 
+/// Text at whole pixels: the default font smears thin letters at fractional positions.
+fn sharp_text(t: &str, x: f32, y: f32, size: f32, col: Color) {
+    draw_text(t, x.round(), y.round(), size, col);
+}
+
 fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.75));
-    draw_text(t, x, y, size, col);
+    sharp_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.75));
+    sharp_text(t, x, y, size, col);
 }
 
 fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
@@ -102,8 +107,8 @@ impl LoginScreen {
         let t = "DRIFTMOOR";
         let size = 64.0;
         let w = measure_text(t, None, size as u16, 1.0).width;
-        draw_text(t, (FRAME_W - w) / 2.0 + 3.0, 86.0 + 3.0, size, Color::new(0.0, 0.0, 0.0, 0.8));
-        draw_text(t, (FRAME_W - w) / 2.0, 86.0, size, Color::new(1.0, 0.82, 0.3, 1.0));
+        sharp_text(t, (FRAME_W - w) / 2.0 + 3.0, 86.0 + 3.0, size, Color::new(0.0, 0.0, 0.0, 0.8));
+        sharp_text(t, (FRAME_W - w) / 2.0, 86.0, size, Color::new(1.0, 0.82, 0.3, 1.0));
         centered("A tale of skill and adventure", FRAME_W / 2.0, 114.0, 18.0, INK);
 
         let panel = Rect::new((FRAME_W - 460.0) / 2.0, 140.0, 460.0, 440.0);
@@ -118,6 +123,15 @@ impl LoginScreen {
                 centered("Choose your character", panel.x + panel.w / 2.0, panel.y + 27.0, 22.0, HIGHLIGHT);
                 let list_y = panel.y + 52.0;
                 let row_h = 50.0;
+                if !self.profiles.is_empty() {
+                    centered(
+                        "Click a character to log in",
+                        panel.x + panel.w / 2.0,
+                        panel.y + panel.h - 62.0,
+                        15.0,
+                        INK,
+                    );
+                }
                 if self.profiles.is_empty() {
                     centered("No characters yet.", panel.x + panel.w / 2.0, list_y + 60.0, 18.0, INK);
                     centered("Create one to begin your adventure.", panel.x + panel.w / 2.0, list_y + 84.0, 18.0, INK);
@@ -283,13 +297,13 @@ fn draw_background(world: &World, map_tex: &mut Option<Texture2D>) {
     clear_background(Color::from_rgba(20, 16, 12, 255));
     let tex = map_tex.get_or_insert_with(|| crate::ui::build_world_map(world));
     let home = crate::legacy::legacy(34, 107);
-    let (w, h) = (FRAME_W / 2.2, FRAME_H / 2.2);
+    let (w, h) = (FRAME_W / 1.6, FRAME_H / 1.6);
     let src = Rect::new(home.x as f32 - w / 2.0, home.y as f32 - h / 2.0, w, h);
     draw_texture_ex(
         tex,
         0.0,
         0.0,
-        Color::new(0.55, 0.5, 0.45, 1.0),
+        Color::new(0.42, 0.38, 0.34, 1.0),
         DrawTextureParams { dest_size: Some(vec2(FRAME_W, FRAME_H)), source: Some(src), ..Default::default() },
     );
     draw_rectangle(0.0, 0.0, FRAME_W, FRAME_H, Color::new(0.05, 0.03, 0.02, 0.35));
