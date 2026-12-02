@@ -19,7 +19,7 @@ or `~/.local/share/blockhold` (Linux).
 ## Build from source
 
 ```sh
-cargo run --release
+cargo run --release -p blockhold
 ```
 
 On Linux you need the usual windowing and audio headers first:

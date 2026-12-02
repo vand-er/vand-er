@@ -1,0 +1,186 @@
+use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound};
+use std::f32::consts::PI;
+
+pub struct SoundBank {
+    pub hit_dmg: Sound,
+    pub hit_zero: Sound,
+    pub chop_mine: Sound,
+    pub level_up: Sound,
+    pub coin_jingle: Sound,
+    pub bgm_theme: Sound,
+}
+
+fn build_wav_mono_16bit(sample_rate: u32, samples: &[f32]) -> Vec<u8> {
+    let data_len = (samples.len() * 2) as u32;
+    let file_len = 36 + data_len;
+    let mut buf = Vec::with_capacity((44 + data_len) as usize);
+
+    buf.extend_from_slice(b"RIFF");
+    buf.extend_from_slice(&file_len.to_le_bytes());
+    buf.extend_from_slice(b"WAVE");
+    buf.extend_from_slice(b"fmt ");
+    buf.extend_from_slice(&16u32.to_le_bytes());
+    buf.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    buf.extend_from_slice(&1u16.to_le_bytes()); // Mono
+    buf.extend_from_slice(&sample_rate.to_le_bytes());
+    buf.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+    buf.extend_from_slice(&2u16.to_le_bytes());
+    buf.extend_from_slice(&16u16.to_le_bytes());
+    buf.extend_from_slice(b"data");
+    buf.extend_from_slice(&data_len.to_le_bytes());
+
+    for &s in samples {
+        let clamped = s.clamp(-1.0, 1.0);
+        let pcm = (clamped * 32767.0) as i16;
+        buf.extend_from_slice(&pcm.to_le_bytes());
+    }
+    buf
+}
+
+fn synth_tone_seq(notes: &[(f32, f32)], square_mix: f32) -> Vec<u8> {
+    let sr = 22050u32;
+    let mut out = Vec::new();
+    for &(freq, dur) in notes {
+        let count = (sr as f32 * dur) as usize;
+        for i in 0..count {
+            let t = i as f32 / sr as f32;
+            let env = (1.0 - (i as f32 / count as f32)).powf(0.6);
+            if freq <= 1.0 {
+                out.push(0.0);
+            } else {
+                let sine = (2.0 * PI * freq * t).sin();
+                let sq = if sine >= 0.0 { 0.6 } else { -0.6 };
+                let wave = sine * (1.0 - square_mix) + sq * square_mix;
+                out.push(wave * env * 0.35);
+            }
+        }
+    }
+    build_wav_mono_16bit(sr, &out)
+}
+
+impl SoundBank {
+    pub async fn load() -> Self {
+        let hit_dmg = load_sound_from_bytes(&synth_tone_seq(&[(190.0, 0.06), (110.0, 0.09)], 0.5))
+            .await
+            .unwrap();
+        let hit_zero = load_sound_from_bytes(&synth_tone_seq(&[(320.0, 0.05), (260.0, 0.05)], 0.2))
+            .await
+            .unwrap();
+        let chop_mine =
+            load_sound_from_bytes(&synth_tone_seq(&[(440.0, 0.04), (220.0, 0.06)], 0.4))
+                .await
+                .unwrap();
+        let level_up = load_sound_from_bytes(&synth_tone_seq(
+            &[
+                (523.25, 0.12),
+                (659.25, 0.12),
+                (783.99, 0.12),
+                (1046.50, 0.32),
+            ],
+            0.35,
+        ))
+        .await
+        .unwrap();
+        let coin_jingle =
+            load_sound_from_bytes(&synth_tone_seq(&[(1318.5, 0.06), (1567.98, 0.11)], 0.15))
+                .await
+                .unwrap();
+
+        // Original pastoral theme in G major (8 bars, loops)
+        const G3: f32 = 196.00;
+        const A3: f32 = 220.00;
+        const B3: f32 = 246.94;
+        const C4: f32 = 261.63;
+        const D4: f32 = 293.66;
+        const E4: f32 = 329.63;
+        const FS4: f32 = 369.99;
+        const G4: f32 = 392.00;
+        const A4: f32 = 440.00;
+        const B4: f32 = 493.88;
+        let q = 0.30;
+        let theme_notes = [
+            (G4, q),
+            (B4, q),
+            (A4, q),
+            (G4, q),
+            (E4, q * 2.0),
+            (D4, q * 2.0),
+            (C4, q),
+            (E4, q),
+            (D4, q),
+            (B3, q),
+            (A3, q * 2.0),
+            (G3, q * 2.0),
+            (B3, q),
+            (D4, q),
+            (G4, q),
+            (FS4, q),
+            (E4, q),
+            (FS4, q),
+            (G4, q * 2.0),
+            (A4, q),
+            (G4, q),
+            (E4, q),
+            (C4, q),
+            (D4, q * 3.0),
+            (0.0, q),
+            (G4, q),
+            (B4, q),
+            (A4, q),
+            (G4, q),
+            (E4, q * 2.0),
+            (C4, q * 2.0),
+            (D4, q),
+            (FS4, q),
+            (A4, q),
+            (FS4, q),
+            (E4, q * 2.0),
+            (D4, q * 2.0),
+            (B3, q),
+            (C4, q),
+            (D4, q),
+            (E4, q),
+            (FS4, q),
+            (A4, q),
+            (G4, q * 2.0),
+            (D4, q),
+            (B3, q),
+            (A3, q),
+            (FS4 / 2.0, q),
+            (G3, q * 3.0),
+            (0.0, q * 2.0),
+        ];
+        let bgm_theme = load_sound_from_bytes(&synth_tone_seq(&theme_notes, 0.22))
+            .await
+            .unwrap();
+
+        Self {
+            hit_dmg,
+            hit_zero,
+            chop_mine,
+            level_up,
+            coin_jingle,
+            bgm_theme,
+        }
+    }
+
+    pub fn start_music(&self) {
+        play_sound(
+            &self.bgm_theme,
+            PlaySoundParams {
+                looped: true,
+                volume: 0.22,
+            },
+        );
+    }
+
+    pub fn play_sfx(&self, sound: &Sound) {
+        play_sound(
+            sound,
+            PlaySoundParams {
+                looped: false,
+                volume: 0.45,
+            },
+        );
+    }
+}

@@ -1,0 +1,394 @@
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+pub const TICK_DURATION: f32 = 0.600; // Authentic 600ms Driftmoor game tick
+pub const MAP_WIDTH: i32 = 128;
+pub const MAP_HEIGHT: i32 = 160;
+pub const INVENTORY_SIZE: usize = 28;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct TilePos {
+    pub x: i32,
+    pub y: i32,
+}
+
+impl TilePos {
+    pub const fn new(x: i32, y: i32) -> Self {
+        Self { x, y }
+    }
+
+    pub fn chebyshev_distance(self, other: Self) -> i32 {
+        (self.x - other.x).abs().max((self.y - other.y).abs())
+    }
+
+    pub fn manhattan_distance(self, other: Self) -> i32 {
+        (self.x - other.x).abs() + (self.y - other.y).abs()
+    }
+
+    pub fn is_adjacent(self, other: Self) -> bool {
+        self.chebyshev_distance(other) == 1
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Skill {
+    Attack,
+    Hitpoints,
+    Mining,
+    Strength,
+    Agility,
+    Smithing,
+    Defence,
+    Herblore,
+    Fishing,
+    Ranged,
+    Thieving,
+    Cooking,
+    Prayer,
+    Crafting,
+    Firemaking,
+    Magic,
+    Fletching,
+    Woodcutting,
+    Runebinding,
+    Slayer,
+    Farming,
+    Construction,
+    Hunter,
+}
+
+impl Skill {
+    pub const ALL: [Skill; 23] = [
+        Skill::Attack,
+        Skill::Hitpoints,
+        Skill::Mining,
+        Skill::Strength,
+        Skill::Agility,
+        Skill::Smithing,
+        Skill::Defence,
+        Skill::Herblore,
+        Skill::Fishing,
+        Skill::Ranged,
+        Skill::Thieving,
+        Skill::Cooking,
+        Skill::Prayer,
+        Skill::Crafting,
+        Skill::Firemaking,
+        Skill::Magic,
+        Skill::Fletching,
+        Skill::Woodcutting,
+        Skill::Runebinding,
+        Skill::Slayer,
+        Skill::Farming,
+        Skill::Construction,
+        Skill::Hunter,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Skill::Attack => "Attack",
+            Skill::Hitpoints => "Hitpoints",
+            Skill::Mining => "Mining",
+            Skill::Strength => "Strength",
+            Skill::Agility => "Agility",
+            Skill::Smithing => "Smithing",
+            Skill::Defence => "Defence",
+            Skill::Herblore => "Herblore",
+            Skill::Fishing => "Fishing",
+            Skill::Ranged => "Ranged",
+            Skill::Thieving => "Thieving",
+            Skill::Cooking => "Cooking",
+            Skill::Prayer => "Prayer",
+            Skill::Crafting => "Crafting",
+            Skill::Firemaking => "Firemaking",
+            Skill::Magic => "Magic",
+            Skill::Fletching => "Fletching",
+            Skill::Woodcutting => "Woodcutting",
+            Skill::Runebinding => "Runebinding",
+            Skill::Slayer => "Slayer",
+            Skill::Farming => "Farming",
+            Skill::Construction => "Construction",
+            Skill::Hunter => "Hunter",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum EquipSlot {
+    Head,
+    Cape,
+    Neck,
+    Weapon,
+    Body,
+    Shield,
+    Legs,
+    Hands,
+    Feet,
+    Ring,
+    Ammo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CombatStyle {
+    Accurate,
+    Aggressive,
+    Defensive,
+    Controlled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Prayer {
+    HardyHide,
+    SurgeOfMight,
+    KeenMind,
+    StoneHide,
+    TitansMight,
+    QuickenedMind,
+    WardMagic,
+    WardMissiles,
+    WardMelee,
+}
+
+impl Prayer {
+    pub fn name(self) -> &'static str {
+        match self {
+            Prayer::HardyHide => "Hardy Hide",
+            Prayer::SurgeOfMight => "Surge of Might",
+            Prayer::KeenMind => "Keen Mind",
+            Prayer::StoneHide => "Stone Hide",
+            Prayer::TitansMight => "Titan's Might",
+            Prayer::QuickenedMind => "Quickened Mind",
+            Prayer::WardMagic => "Ward against Magic",
+            Prayer::WardMissiles => "Ward against Missiles",
+            Prayer::WardMelee => "Ward against Melee",
+        }
+    }
+
+    pub fn required_level(self) -> u32 {
+        match self {
+            Prayer::HardyHide => 1,
+            Prayer::SurgeOfMight => 4,
+            Prayer::KeenMind => 7,
+            Prayer::StoneHide => 10,
+            Prayer::TitansMight => 13,
+            Prayer::QuickenedMind => 16,
+            Prayer::WardMagic => 37,
+            Prayer::WardMissiles => 40,
+            Prayer::WardMelee => 43,
+        }
+    }
+
+    pub fn drain_per_tick(self) -> f32 {
+        match self {
+            Prayer::HardyHide | Prayer::SurgeOfMight | Prayer::KeenMind => 0.05,
+            Prayer::StoneHide | Prayer::TitansMight | Prayer::QuickenedMind => 0.10,
+            Prayer::WardMagic | Prayer::WardMissiles | Prayer::WardMelee => 0.20,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ItemId {
+    GenieLamp,
+    Baguette,
+    Kebab,
+    Beer,
+    VenomfangDagger,
+    VoidlashWhip,
+    DeathRune,
+    BloodRune,
+    Knife,
+    Needle,
+    LeatherBody,
+    GrimySagewort,
+    CleanSagewort,
+    VialOfWater,
+    AttackPotion,
+    RawEssence,
+    BoxTrap,
+    Sparkhopper,
+    Hammer,
+    Plank,
+    SagewortSeed,
+    ClashTicket,
+    DecorativePlatebody,
+    WarlordChestplate,
+    WarlordTassets,
+    WarlordGreatsword,
+    EmberCape,
+    MorvanesGreataxe,
+    MorvanesPlatebody,
+    UlrichsFlail,
+    KessasWarspear,
+    Coins,
+    BronzeSword,
+    IronScimitar,
+    SteelScimitar,
+    CobaltScimitar,
+    OrichalcumScimitar,
+    StarmetalScimitar,
+    WoodenShield,
+    IronKiteshield,
+    StarmetalKiteshield,
+    AntiDragonShield,
+    BronzePlatebody,
+    IronPlatebody,
+    StarmetalPlatebody,
+    StarmetalPlatebodyG,
+    BronzePlatelegs,
+    IronPlatelegs,
+    StarmetalPlatelegs,
+    StarmetalPlatelegsG,
+    BronzeFullHelm,
+    IronFullHelm,
+    StarmetalFullHelm,
+    StarmetalFullHelmG,
+    BronzeAxe,
+    StarmetalAxe,
+    BronzePickaxe,
+    StarmetalPickaxe,
+    SmallFishingNet,
+    Tinderbox,
+    Spade,
+    ClueScroll,
+    RewardCasket,
+    Logs,
+    OakLogs,
+    WillowLogs,
+    CopperOre,
+    TinOre,
+    IronOre,
+    Coal,
+    RawShrimps,
+    Shrimps,
+    BurntShrimps,
+    RawBeef,
+    CookedMeat,
+    Bones,
+    BigBones,
+    DragonBones,
+    Cowhide,
+    Feather,
+    GoblinMail,
+    AirRune,
+    MindRune,
+    WaterRune,
+    EarthRune,
+    FireRune,
+    Shortbow,
+    BronzeArrow,
+    PotOfFlour,
+    BucketOfMilk,
+    Egg,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemStack {
+    pub id: ItemId,
+    pub amount: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HitSplat {
+    pub damage: u32,
+    pub ticks_remaining: u8,
+    pub is_heal: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SidebarTab {
+    Combat,
+    Skills,
+    Quests,
+    Inventory,
+    Equipment,
+    Prayer,
+    Magic,
+}
+
+#[derive(Debug, Clone)]
+pub struct ChatMessage {
+    pub sender: Option<String>,
+    pub text: String,
+    pub is_trade: bool,
+    pub is_game: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SkillSet {
+    pub xp: HashMap<Skill, u32>,
+}
+
+impl Default for SkillSet {
+    fn default() -> Self {
+        let mut xp = HashMap::new();
+        for skill in Skill::ALL {
+            xp.insert(skill, if skill == Skill::Hitpoints { 1154 } else { 0 });
+        }
+        Self { xp }
+    }
+}
+
+impl SkillSet {
+    pub fn xp_for_level(level: u32) -> u32 {
+        if level <= 1 {
+            return 0;
+        }
+        let mut points = 0.0f64;
+        for lvl in 1..level {
+            let l = lvl as f64;
+            points += (l + 300.0 * 2.0f64.powf(l / 7.0)).floor();
+        }
+        (points / 4.0).floor() as u32
+    }
+
+    pub fn level_for_xp(xp: u32) -> u32 {
+        for lvl in (1..=99).rev() {
+            if xp >= Self::xp_for_level(lvl) {
+                return lvl;
+            }
+        }
+        1
+    }
+
+    pub fn get_level(&self, skill: Skill) -> u32 {
+        let xp = *self.xp.get(&skill).unwrap_or(&0);
+        Self::level_for_xp(xp)
+    }
+
+    pub fn get_xp(&self, skill: Skill) -> u32 {
+        *self.xp.get(&skill).unwrap_or(&0)
+    }
+
+    pub fn add_xp(&mut self, skill: Skill, amount: u32) -> Option<u32> {
+        let old_lvl = self.get_level(skill);
+        let entry = self.xp.entry(skill).or_insert(0);
+        *entry = (*entry + amount).min(200_000_000);
+        let new_lvl = Self::level_for_xp(*entry);
+        if new_lvl > old_lvl {
+            Some(new_lvl)
+        } else {
+            None
+        }
+    }
+
+    pub fn combat_level(&self) -> u32 {
+        let att = self.get_level(Skill::Attack) as f32;
+        let str_lvl = self.get_level(Skill::Strength) as f32;
+        let def = self.get_level(Skill::Defence) as f32;
+        let hp = self.get_level(Skill::Hitpoints) as f32;
+        let pray = self.get_level(Skill::Prayer) as f32;
+        let rng = self.get_level(Skill::Ranged) as f32;
+        let mag = self.get_level(Skill::Magic) as f32;
+
+        let base = 0.25 * (def + hp + (pray / 2.0).floor());
+        let melee = 0.325 * (att + str_lvl);
+        let range = 0.325 * ((rng * 1.5).floor());
+        let mage = 0.325 * ((mag * 1.5).floor());
+        (base + melee.max(range).max(mage)).floor() as u32
+    }
+
+    pub fn total_level(&self) -> u32 {
+        Skill::ALL.iter().map(|&s| self.get_level(s)).sum()
+    }
+}

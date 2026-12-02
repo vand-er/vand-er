@@ -1,0 +1,2421 @@
+// No console window behind the game on Windows release builds.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod audio;
+mod banner_clash;
+mod bots;
+mod clues;
+mod combat;
+mod economy;
+mod items;
+mod keep;
+mod projectiles;
+mod pvm;
+mod quests;
+mod random_events;
+mod save;
+mod skilling_expanded;
+mod special_combat;
+#[cfg(test)]
+mod tests;
+mod trade;
+mod types;
+mod ui;
+mod world;
+
+use audio::SoundBank;
+use banner_clash::{BannerClashMatch, CwTeam};
+use bots::SimBot;
+use clues::ClueState;
+use combat::{Npc, NpcKind, calculate_melee_hit, calculate_npc_melee_hit};
+use economy::{GeneralStore, TradingPost};
+use items::{Equipment, Inventory};
+use keep::KeepState;
+use macroquad::prelude::*;
+use projectiles::{Projectile, ProjectileKind};
+use pvm::PvmState;
+use quests::{QuestLog, QuestStatus};
+use save::{SaveData, load_game, save_game};
+use std::collections::{HashSet, VecDeque};
+use trade::TradeSession;
+use types::{
+    ChatMessage, CombatStyle, EquipSlot, HitSplat, ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH,
+    Prayer, Skill, SkillSet, TICK_DURATION, TilePos,
+};
+use ui::{
+    CHATBOX_H, ContextAction, MenuOption, RightClickMenu, SIDEBAR_W, UiState,
+    draw_hud_and_handle_ui,
+};
+use world::{ObjectKind, Terrain, World};
+
+#[derive(Debug, Clone)]
+enum PendingInteraction {
+    Object(usize),
+    AttackNpc(usize),
+    AttackBot(usize),
+    TalkNpc(usize),
+    TakeGroundItem(usize),
+}
+
+struct GameState {
+    world: World,
+    npcs: Vec<Npc>,
+    bots: Vec<SimBot>,
+    projectiles: Vec<Projectile>,
+    clues: ClueState,
+    pvm: PvmState,
+    cw: BannerClashMatch,
+    keep: KeepState,
+    active_trade: Option<TradeSession>,
+    player_pos: TilePos,
+    player_prev_pos: TilePos,
+    player_path: VecDeque<TilePos>,
+    player_hp: u32,
+    prayer_points: f32,
+    run_energy: f32,
+    running: bool,
+    skills: SkillSet,
+    inventory: Inventory,
+    equipment: Equipment,
+    bank: Vec<ItemStack>,
+    shop: GeneralStore,
+    market: TradingPost,
+    active_prayers: HashSet<Prayer>,
+    combat_style: CombatStyle,
+    quests: QuestLog,
+    attack_cooldown: u8,
+    pending_interaction: Option<PendingInteraction>,
+    player_hitsplats: Vec<HitSplat>,
+    player_overhead: Option<(String, u8)>,
+    player_firework_ticks: u8,
+    chat_log: Vec<ChatMessage>,
+    ui: UiState,
+    cam_yaw: f32,
+    cam_pitch: f32,
+    cam_dist: f32,
+    sfx: SoundBank,
+    music_muted: bool,
+    spec: special_combat::SpecialState,
+    random_events: random_events::RandomEventManager,
+}
+
+impl GameState {
+    async fn new() -> Self {
+        let sfx = SoundBank::load().await;
+        sfx.start_music();
+
+        let world = World::new();
+        let mut npcs = Vec::new();
+        let mut next_npc_id = 1;
+
+        let spawns = [
+            // Millbrook & Fenwick
+            (NpcKind::Cook, TilePos::new(21, 112)),
+            (NpcKind::Guildmaster, TilePos::new(33, 104)),
+            (NpcKind::Pell, TilePos::new(31, 105)),
+            (NpcKind::Shopkeeper, TilePos::new(36, 104)),
+            (NpcKind::Banker, TilePos::new(12, 122)),
+            (NpcKind::Banker, TilePos::new(16, 122)),
+            (NpcKind::Man, TilePos::new(34, 105)),
+            (NpcKind::Woman, TilePos::new(36, 109)),
+            (NpcKind::Man, TilePos::new(38, 103)),
+            (NpcKind::Goblin, TilePos::new(53, 105)),
+            (NpcKind::Goblin, TilePos::new(55, 109)),
+            (NpcKind::Goblin, TilePos::new(58, 106)),
+            (NpcKind::Goblin, TilePos::new(54, 112)),
+            (NpcKind::Cow, TilePos::new(62, 86)),
+            (NpcKind::Cow, TilePos::new(66, 88)),
+            (NpcKind::Cow, TilePos::new(71, 87)),
+            (NpcKind::Cow, TilePos::new(68, 93)),
+            (NpcKind::Cow, TilePos::new(61, 94)),
+            (NpcKind::Chicken, TilePos::new(51, 95)),
+            (NpcKind::Chicken, TilePos::new(53, 97)),
+            (NpcKind::GiantFrog, TilePos::new(31, 140)),
+            (NpcKind::GiantFrog, TilePos::new(35, 141)),
+            // Raiders' Camp, Edgemere, Ashford Square & Trading Post
+            (NpcKind::Orrin, TilePos::new(35, 33)),
+            (NpcKind::Raider, TilePos::new(26, 58)),
+            (NpcKind::Raider, TilePos::new(30, 62)),
+            (NpcKind::Raider, TilePos::new(28, 63)),
+            (NpcKind::Guard, TilePos::new(82, 60)),
+            (NpcKind::Guard, TilePos::new(92, 62)),
+            (NpcKind::Guard, TilePos::new(96, 58)),
+            (NpcKind::Banker, TilePos::new(78, 55)),
+            (NpcKind::Banker, TilePos::new(82, 55)),
+            (NpcKind::Banker, TilePos::new(33, 30)),
+            (NpcKind::MarketClerk, TilePos::new(64, 39)),
+            (NpcKind::MarketClerk, TilePos::new(70, 39)),
+            (NpcKind::DarkWizard, TilePos::new(85, 74)),
+            // Blightlands, Cinder Isle Lair, & Warlord's Keep
+            (NpcKind::LesserDemon, TilePos::new(62, 10)),
+            (NpcKind::LesserDemon, TilePos::new(72, 12)),
+            (NpcKind::Vyrnax, TilePos::new(95, 10)),
+            (NpcKind::WarlordGrukk, TilePos::new(118, 16)),
+            // Crypt Lords Crypts & Ember Pits
+            (NpcKind::Morvane, TilePos::new(104, 122)),
+            (NpcKind::Ulrich, TilePos::new(108, 122)),
+            (NpcKind::Kessa, TilePos::new(112, 122)),
+            (NpcKind::Brannoc, TilePos::new(104, 127)),
+            (NpcKind::Sylas, TilePos::new(108, 127)),
+            (NpcKind::Ezrin, TilePos::new(112, 127)),
+            (NpcKind::Magmaw, TilePos::new(108, 145)),
+        ];
+        for (kind, pos) in spawns {
+            npcs.push(Npc::new(next_npc_id, kind, pos));
+            next_npc_id += 1;
+        }
+
+        let mut inventory = Inventory::default();
+        inventory.add(ItemId::BronzeAxe, 1);
+        inventory.add(ItemId::BronzePickaxe, 1);
+        inventory.add(ItemId::SmallFishingNet, 1);
+        inventory.add(ItemId::Tinderbox, 1);
+        inventory.add(ItemId::Spade, 1);
+        inventory.add(ItemId::ClueScroll, 1);
+        inventory.add(ItemId::Shrimps, 4);
+        inventory.add(ItemId::AirRune, 40);
+        inventory.add(ItemId::MindRune, 25);
+        inventory.add(ItemId::FireRune, 45);
+        inventory.add(ItemId::Coins, 250);
+
+        let mut equipment = Equipment::default();
+        equipment.worn.insert(
+            EquipSlot::Weapon,
+            ItemStack {
+                id: ItemId::BronzeSword,
+                amount: 1,
+            },
+        );
+        equipment.worn.insert(
+            EquipSlot::Shield,
+            ItemStack {
+                id: ItemId::WoodenShield,
+                amount: 1,
+            },
+        );
+
+        let bank = vec![
+            ItemStack {
+                id: ItemId::Coins,
+                amount: 5000,
+            },
+            ItemStack {
+                id: ItemId::IronScimitar,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::StarmetalScimitar,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::Shortbow,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::BronzeArrow,
+                amount: 150,
+            },
+            ItemStack {
+                id: ItemId::StarmetalPlatebody,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::StarmetalPlatelegs,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::StarmetalFullHelm,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::Shrimps,
+                amount: 25,
+            },
+            ItemStack {
+                id: ItemId::Egg,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::BucketOfMilk,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::PotOfFlour,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::VenomfangDagger,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::VoidlashWhip,
+                amount: 1,
+            },
+            ItemStack {
+                id: ItemId::DeathRune,
+                amount: 100,
+            },
+            ItemStack {
+                id: ItemId::BloodRune,
+                amount: 100,
+            },
+            ItemStack {
+                id: ItemId::WaterRune,
+                amount: 200,
+            },
+        ];
+
+        let chat_log = vec![
+            ChatMessage {
+                sender: None,
+                text: "Welcome to Driftmoor.".to_string(),
+                is_trade: false,
+                is_game: true,
+            },
+            ChatMessage {
+                sender: None,
+                text: "Press H for Leaderboard | Right-click any bot to Trade | F5 Save / F9 Load"
+                    .to_string(),
+                is_trade: false,
+                is_game: true,
+            },
+        ];
+
+        Self {
+            world,
+            npcs,
+            bots: SimBot::spawn_mmo_population(),
+            projectiles: Vec::new(),
+            clues: ClueState::default(),
+            pvm: PvmState::default(),
+            cw: BannerClashMatch::default(),
+            keep: KeepState::default(),
+            active_trade: None,
+            player_pos: TilePos::new(34, 107),
+            player_prev_pos: TilePos::new(34, 107),
+            player_path: VecDeque::new(),
+            player_hp: 10,
+            prayer_points: 1.0,
+            run_energy: 100.0,
+            running: true,
+            skills: SkillSet::default(),
+            inventory,
+            equipment,
+            bank,
+            shop: GeneralStore::default(),
+            market: TradingPost::default(),
+            active_prayers: HashSet::new(),
+            combat_style: CombatStyle::Aggressive,
+            quests: QuestLog::default(),
+            attack_cooldown: 0,
+            pending_interaction: None,
+            player_hitsplats: Vec::new(),
+            player_overhead: None,
+            player_firework_ticks: 0,
+            chat_log,
+            ui: UiState::default(),
+            cam_yaw: 0.78,
+            cam_pitch: 0.72,
+            cam_dist: 20.0,
+            sfx,
+            music_muted: false,
+            spec: special_combat::SpecialState::default(),
+            random_events: random_events::RandomEventManager::default(),
+        }
+    }
+
+    fn log_game(&mut self, msg: impl Into<String>) {
+        self.chat_log.push(ChatMessage {
+            sender: None,
+            text: msg.into(),
+            is_trade: false,
+            is_game: true,
+        });
+    }
+
+    fn grant_xp(&mut self, skill: Skill, xp: u32) {
+        if let Some(new_lvl) = self.skills.add_xp(skill, xp) {
+            self.player_firework_ticks = 6;
+            self.sfx.play_sfx(&self.sfx.level_up);
+            if skill == Skill::Hitpoints {
+                self.player_hp = (self.player_hp + 1).min(new_lvl);
+            }
+            if skill == Skill::Prayer {
+                self.prayer_points = new_lvl as f32;
+            }
+            self.log_game(format!(
+                "Congratulations, you just advanced a {} level. Your {} level is now {}.",
+                skill.name(),
+                skill.name(),
+                new_lvl
+            ));
+        }
+    }
+
+    fn is_using_ranged(&self) -> bool {
+        matches!(
+            self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+            Some(ItemId::Shortbow)
+        )
+    }
+
+    fn handle_npc_death(&mut self, kind: NpcKind, drop_pos: TilePos) {
+        let drops = kind.roll_drops();
+        for d in drops {
+            self.world.spawn_ground_item(d, drop_pos);
+        }
+        if matches!(kind, NpcKind::Goblin | NpcKind::Raider) {
+            let kc_msg = self.keep.add_keep_kc();
+            self.log_game(kc_msg);
+        }
+        if let Some(slayer_msg) = self.pvm.on_npc_killed(kind, &mut self.skills) {
+            self.log_game(slayer_msg);
+        }
+        if kind == NpcKind::Vyrnax && self.quests.wyrmbane != QuestStatus::Completed {
+            self.quests.wyrmbane = QuestStatus::Completed;
+            self.grant_xp(Skill::Strength, 18650);
+            self.grant_xp(Skill::Defence, 18650);
+            self.log_game("Quest Complete: Wyrmbane! You earned 2 Quest Points and unlocked Starmetal Platebodies!");
+        }
+    }
+    fn game_tick(&mut self) {
+        self.player_prev_pos = self.player_pos;
+        self.market.tick_market();
+        if let Some(cw_msg) = self
+            .cw
+            .tick(self.player_pos, &mut self.bots, &mut self.inventory)
+        {
+            self.log_game(cw_msg);
+        }
+        if let Some((_, t)) = &mut self.player_overhead {
+            if *t > 1 {
+                *t -= 1;
+            } else {
+                self.player_overhead = None;
+            }
+        }
+        if self.player_firework_ticks > 0 {
+            self.player_firework_ticks -= 1;
+        }
+        self.player_hitsplats.retain_mut(|h| {
+            if h.ticks_remaining > 1 {
+                h.ticks_remaining -= 1;
+                true
+            } else {
+                false
+            }
+        });
+        if self.attack_cooldown > 0 {
+            self.attack_cooldown -= 1;
+        }
+        if !self.active_prayers.is_empty() {
+            let drain: f32 = self.active_prayers.iter().map(|p| p.drain_per_tick()).sum();
+            self.prayer_points = (self.prayer_points - drain).max(0.0);
+            if self.prayer_points <= 0.0 {
+                self.active_prayers.clear();
+                self.log_game("You have run out of prayer points, you can recharge at an altar.");
+            }
+        }
+        let steps = if self.running && self.run_energy >= 1.0 && !self.player_path.is_empty() {
+            2
+        } else {
+            1
+        };
+        let mut moved = false;
+        for _ in 0..steps {
+            if let Some(next_tile) = self.player_path.pop_front() {
+                if self.world.is_tile_walkable(next_tile) {
+                    self.player_pos = next_tile;
+                    moved = true;
+                } else {
+                    self.player_path.clear();
+                    break;
+                }
+            }
+        }
+        if moved && steps == 2 {
+            self.run_energy = (self.run_energy - 0.65).max(0.0);
+            if self.run_energy <= 0.0 {
+                self.running = false;
+            }
+        } else {
+            self.run_energy = (self.run_energy + 0.35).min(100.0);
+        }
+        if let Some(pending) = self.pending_interaction.clone() {
+            match pending {
+                PendingInteraction::Object(obj_id) => {
+                    if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
+                        if self.player_pos.chebyshev_distance(obj.pos) <= 1 {
+                            self.handle_object_interaction(obj_id);
+                        }
+                    }
+                }
+                PendingInteraction::AttackNpc(npc_id) => {
+                    if let Some(idx) = self
+                        .npcs
+                        .iter()
+                        .position(|n| n.id == npc_id && n.is_alive())
+                    {
+                        let npc_pos = self.npcs[idx].pos;
+                        let ranged = self.is_using_ranged();
+                        let attack_range = if ranged { 7 } else { 1 };
+                        if self.player_pos.chebyshev_distance(npc_pos) <= attack_range {
+                            self.player_path.clear();
+                            if self.attack_cooldown == 0 {
+                                self.attack_cooldown = self.equipment.attack_speed();
+                                let stats = self.npcs[idx].kind.stats();
+                                let bonus = self.equipment.total_bonuses();
+                                let dmg = if ranged {
+                                    let has_arrows = self
+                                        .equipment
+                                        .worn
+                                        .get_mut(&EquipSlot::Ammo)
+                                        .map(|a| {
+                                            if a.amount > 1 {
+                                                a.amount -= 1;
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        })
+                                        .unwrap_or(false);
+                                    if !has_arrows {
+                                        self.equipment.worn.remove(&EquipSlot::Ammo);
+                                        self.log_game("There is no ammo left in your quiver.");
+                                        self.pending_interaction = None;
+                                        return;
+                                    }
+                                    self.projectiles.push(Projectile::new(
+                                        ProjectileKind::Arrow,
+                                        self.player_pos,
+                                        npc_pos,
+                                    ));
+                                    let rng_lvl = self.skills.get_level(Skill::Ranged);
+                                    let max_hit = (rng_lvl / 6 + 2).max(2);
+                                    macroquad::rand::gen_range(0, max_hit + 1)
+                                } else if let Some((spec_dmg, spec_msg)) =
+                                    self.spec.try_fire_melee_spec(
+                                        &self.skills,
+                                        &self.equipment,
+                                        self.combat_style,
+                                        &self.active_prayers,
+                                        stats.defence,
+                                        stats.defence_bonus,
+                                        &mut Vec::new(),
+                                    )
+                                {
+                                    self.log_game(spec_msg);
+                                    spec_dmg
+                                } else {
+                                    calculate_melee_hit(
+                                        &self.skills,
+                                        &bonus,
+                                        self.combat_style,
+                                        &self.active_prayers,
+                                        stats.defence,
+                                        stats.defence_bonus,
+                                        false,
+                                    )
+                                };
+                                self.sfx.play_sfx(if dmg > 0 {
+                                    &self.sfx.hit_dmg
+                                } else {
+                                    &self.sfx.hit_zero
+                                });
+                                self.npcs[idx].current_hp =
+                                    self.npcs[idx].current_hp.saturating_sub(dmg);
+                                self.npcs[idx].hitsplats.push(HitSplat {
+                                    damage: dmg,
+                                    ticks_remaining: 3,
+                                    is_heal: false,
+                                });
+                                self.npcs[idx].target_player = true;
+                                if dmg > 0 {
+                                    if ranged {
+                                        self.grant_xp(Skill::Ranged, dmg * 4);
+                                    } else {
+                                        match self.combat_style {
+                                            CombatStyle::Accurate => {
+                                                self.grant_xp(Skill::Attack, dmg * 4)
+                                            }
+                                            CombatStyle::Aggressive => {
+                                                self.grant_xp(Skill::Strength, dmg * 4)
+                                            }
+                                            CombatStyle::Defensive => {
+                                                self.grant_xp(Skill::Defence, dmg * 4)
+                                            }
+                                            CombatStyle::Controlled => {
+                                                self.grant_xp(Skill::Attack, dmg + 1);
+                                                self.grant_xp(Skill::Strength, dmg + 1);
+                                                self.grant_xp(Skill::Defence, dmg + 1);
+                                            }
+                                        }
+                                    }
+                                    self.grant_xp(
+                                        Skill::Hitpoints,
+                                        ((dmg as f32) * 1.33).ceil() as u32,
+                                    );
+                                }
+                                if self.npcs[idx].current_hp == 0 {
+                                    let kind = self.npcs[idx].kind;
+                                    let drop_pos = self.npcs[idx].pos;
+                                    self.npcs[idx].respawn_timer = stats.respawn_ticks;
+                                    self.npcs[idx].target_player = false;
+                                    self.handle_npc_death(kind, drop_pos);
+                                    self.pending_interaction = None;
+                                }
+                            }
+                        } else if self.player_path.is_empty() {
+                            self.player_path = self.world.find_path(self.player_pos, npc_pos, true);
+                        }
+                    } else {
+                        self.pending_interaction = None;
+                    }
+                }
+                PendingInteraction::AttackBot(bot_id) => {
+                    if !self.world.is_blightlands(self.player_pos) && !self.cw.active {
+                        self.log_game(
+                            "You can only attack other players in the Blightlands or Banner Clash!",
+                        );
+                        self.pending_interaction = None;
+                    } else if let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) {
+                        let bpos = self.bots[bidx].pos;
+                        if self.player_pos.chebyshev_distance(bpos) <= 1 {
+                            self.player_path.clear();
+                            if self.attack_cooldown == 0 {
+                                self.attack_cooldown = self.equipment.attack_speed();
+                                let bonus = self.equipment.total_bonuses();
+                                let def_lvl = self.bots[bidx].skills.get_level(Skill::Defence);
+                                let dmg = calculate_melee_hit(
+                                    &self.skills,
+                                    &bonus,
+                                    self.combat_style,
+                                    &self.active_prayers,
+                                    def_lvl,
+                                    25,
+                                    false,
+                                );
+                                self.sfx.play_sfx(if dmg > 0 {
+                                    &self.sfx.hit_dmg
+                                } else {
+                                    &self.sfx.hit_zero
+                                });
+                                self.bots[bidx].current_hp =
+                                    self.bots[bidx].current_hp.saturating_sub(dmg);
+                                self.bots[bidx].hitsplats.push(HitSplat {
+                                    damage: dmg,
+                                    ticks_remaining: 3,
+                                    is_heal: false,
+                                });
+                                if dmg > 0 {
+                                    self.grant_xp(Skill::Strength, dmg * 4);
+                                    self.grant_xp(Skill::Hitpoints, dmg + 1);
+                                }
+                                if self.bots[bidx].current_hp == 0 {
+                                    let drop_pos = self.bots[bidx].pos;
+                                    let name = self.bots[bidx].name;
+                                    self.bots[bidx].current_hp = self.bots[bidx].max_hp;
+                                    self.bots[bidx].pos = TilePos::new(25, 107);
+                                    self.bots[bidx].prev_pos = self.bots[bidx].pos;
+                                    self.world.spawn_ground_item(
+                                        ItemStack {
+                                            id: ItemId::Bones,
+                                            amount: 1,
+                                        },
+                                        drop_pos,
+                                    );
+                                    self.world.spawn_ground_item(
+                                        ItemStack {
+                                            id: ItemId::StarmetalScimitar,
+                                            amount: 1,
+                                        },
+                                        drop_pos,
+                                    );
+                                    self.log_game(format!("You have defeated {}!", name));
+                                    self.pending_interaction = None;
+                                }
+                            }
+                        } else if self.player_path.is_empty() {
+                            self.player_path = self.world.find_path(self.player_pos, bpos, true);
+                        }
+                    }
+                }
+                PendingInteraction::TalkNpc(npc_id) => {
+                    if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
+                        if self.player_pos.chebyshev_distance(npc.pos) <= 2 {
+                            self.pending_interaction = None;
+                            match npc.kind {
+                                NpcKind::Cook => {
+                                    let reply = self
+                                        .quests
+                                        .interact_cook(&mut self.inventory, &mut self.skills);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Guildmaster => {
+                                    let reply =
+                                        self.quests.interact_guildmaster(&mut self.inventory);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Orrin => {
+                                    let reply = self.pvm.assign_slayer_task(&self.skills);
+                                    self.log_game(reply);
+                                }
+                                NpcKind::Pell => {
+                                    if self.inventory.count(ItemId::ClashTicket) >= 5 {
+                                        if let Ok(msg) =
+                                            KeepState::exchange_cw_tickets(&mut self.inventory)
+                                        {
+                                            self.log_game(msg);
+                                        }
+                                    } else {
+                                        let (spawn, msg) = self.cw.start_match(CwTeam::Azure);
+                                        self.player_pos = spawn;
+                                        self.player_prev_pos = spawn;
+                                        self.player_path.clear();
+                                        self.log_game(msg);
+                                    }
+                                }
+                                NpcKind::Banker => {
+                                    self.ui.bank_open = true;
+                                }
+                                NpcKind::Shopkeeper => {
+                                    self.ui.shop_open = true;
+                                }
+                                NpcKind::MarketClerk => {
+                                    self.ui.market_open = true;
+                                }
+                                _ => {
+                                    self.log_game(format!(
+                                        "{}: Good day, adventurer!",
+                                        npc.kind.stats().name
+                                    ));
+                                }
+                            }
+                        } else if self.player_path.is_empty() {
+                            // The NPC wandered off; follow it.
+                            self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+                        }
+                    } else {
+                        self.pending_interaction = None;
+                    }
+                }
+                PendingInteraction::TakeGroundItem(gid) => {
+                    if let Some(pos_idx) = self.world.ground_items.iter().position(|g| g.id == gid)
+                    {
+                        if self.world.ground_items[pos_idx].pos == self.player_pos {
+                            let item = self.world.ground_items[pos_idx].stack;
+                            if self.inventory.add(item.id, item.amount) {
+                                self.world.ground_items.remove(pos_idx);
+                            } else {
+                                self.log_game(
+                                    "You don't have enough inventory space to hold that item.",
+                                );
+                            }
+                            self.pending_interaction = None;
+                        }
+                    } else {
+                        self.pending_interaction = None;
+                    }
+                }
+            }
+        }
+        let player_pos = self.player_pos;
+        let player_bonus = self.equipment.total_bonuses();
+        let has_antidragon = matches!(
+            self.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id),
+            Some(ItemId::AntiDragonShield)
+        );
+        let mut total_dmg_to_player = 0;
+        for npc in &mut self.npcs {
+            npc.prev_pos = npc.pos;
+            npc.hitsplats.retain_mut(|h| {
+                if h.ticks_remaining > 1 {
+                    h.ticks_remaining -= 1;
+                    true
+                } else {
+                    false
+                }
+            });
+            if npc.respawn_timer > 0 {
+                npc.respawn_timer -= 1;
+                if npc.respawn_timer == 0 {
+                    npc.pos = npc.spawn_pos;
+                    npc.prev_pos = npc.spawn_pos;
+                    npc.current_hp = npc.kind.stats().max_hp;
+                }
+                continue;
+            }
+            if npc.attack_cooldown > 0 {
+                npc.attack_cooldown -= 1;
+            }
+            let stats = npc.kind.stats();
+            if stats.aggressive && npc.pos.chebyshev_distance(player_pos) <= 5 {
+                npc.target_player = true;
+            }
+            if npc.target_player {
+                if npc.pos.chebyshev_distance(player_pos) <= 1 {
+                    if npc.attack_cooldown == 0 {
+                        npc.attack_cooldown = stats.attack_speed;
+                        let dmg = if npc.kind == NpcKind::Vyrnax
+                            && macroquad::rand::gen_range(0, 3) == 0
+                        {
+                            self.projectiles.push(Projectile::new(
+                                ProjectileKind::Dragonfire,
+                                npc.pos,
+                                player_pos,
+                            ));
+                            if has_antidragon {
+                                macroquad::rand::gen_range(0, 4)
+                            } else {
+                                macroquad::rand::gen_range(12, 28)
+                            }
+                        } else {
+                            calculate_npc_melee_hit(
+                                stats,
+                                &self.skills,
+                                &player_bonus,
+                                self.combat_style,
+                                &self.active_prayers,
+                            )
+                        };
+                        total_dmg_to_player += dmg;
+                        self.player_hitsplats.push(HitSplat {
+                            damage: dmg,
+                            ticks_remaining: 3,
+                            is_heal: false,
+                        });
+                    }
+                } else if npc.pos.chebyshev_distance(npc.spawn_pos) < 12 {
+                    npc.path = self.world.find_path(npc.pos, player_pos, true);
+                    if let Some(step) = npc.path.pop_front() {
+                        if self.world.is_tile_walkable(step) {
+                            npc.pos = step;
+                        }
+                    }
+                } else {
+                    npc.target_player = false;
+                }
+            } else if macroquad::rand::gen_range(0, 12) == 0 {
+                let dx = macroquad::rand::gen_range(-1, 2);
+                let dy = macroquad::rand::gen_range(-1, 2);
+                let cand = TilePos::new(npc.pos.x + dx, npc.pos.y + dy);
+                if cand.chebyshev_distance(npc.spawn_pos) <= 4 && self.world.is_tile_walkable(cand)
+                {
+                    npc.pos = cand;
+                }
+            }
+        }
+        for bot in &mut self.bots {
+            let bot_dmg = bot.tick(
+                &mut self.world,
+                &mut self.npcs,
+                self.player_pos,
+                &mut self.chat_log,
+            );
+            if bot_dmg > 0 {
+                total_dmg_to_player += bot_dmg;
+                self.player_hitsplats.push(HitSplat {
+                    damage: bot_dmg,
+                    ticks_remaining: 3,
+                    is_heal: false,
+                });
+            }
+        }
+        if total_dmg_to_player > 0 {
+            self.sfx.play_sfx(&self.sfx.hit_dmg);
+            self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
+            if self.player_hp == 0 {
+                self.log_game("Oh dear, you are dead! You respawn in Millbrook Castle.");
+                self.player_pos = TilePos::new(25, 107);
+                self.player_prev_pos = self.player_pos;
+                self.player_path.clear();
+                self.pending_interaction = None;
+                self.player_hp = self.skills.get_level(Skill::Hitpoints);
+                self.active_prayers.clear();
+            }
+        }
+        if let Some(poison) = self.spec.tick() {
+            if poison > 0 && self.player_hp > 0 {
+                self.player_hp = self.player_hp.saturating_sub(poison).max(1);
+                self.player_hitsplats.push(HitSplat {
+                    damage: poison,
+                    ticks_remaining: 3,
+                    is_heal: false,
+                });
+            }
+        }
+        let in_safe = !self.world.is_blightlands(self.player_pos) && !self.cw.active;
+        if let Some(re_msg) = self.random_events.tick(
+            self.player_pos,
+            in_safe,
+            &mut self.inventory,
+            &mut self.npcs,
+        ) {
+            self.log_game(re_msg);
+        }
+        self.world.tick();
+    }
+    fn handle_object_interaction(&mut self, obj_id: usize) {
+        let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() else {
+            self.pending_interaction = None;
+            return;
+        };
+        if obj.depleted_ticks > 0 {
+            self.pending_interaction = None;
+            return;
+        }
+        match obj.kind {
+            ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => {
+                let has_axe = self.inventory.contains(ItemId::BronzeAxe)
+                    || self.inventory.contains(ItemId::StarmetalAxe)
+                    || matches!(
+                        self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+                        Some(ItemId::BronzeAxe | ItemId::StarmetalAxe)
+                    );
+                if !has_axe {
+                    self.log_game("You need an axe to chop down this tree.");
+                    self.pending_interaction = None;
+                    return;
+                }
+                if self.inventory.is_full() {
+                    self.log_game("Your inventory is too full to hold any more logs.");
+                    self.pending_interaction = None;
+                    return;
+                }
+                let (req_lvl, log_item, xp, deplete_chance) = match obj.kind {
+                    ObjectKind::Tree => (1, ItemId::Logs, 25, 35),
+                    ObjectKind::OakTree => (15, ItemId::OakLogs, 38, 22),
+                    ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, 18),
+                    _ => unreachable!(),
+                };
+                if self.skills.get_level(Skill::Woodcutting) < req_lvl {
+                    self.log_game(format!(
+                        "You need a Woodcutting level of {} to chop this tree.",
+                        req_lvl
+                    ));
+                    self.pending_interaction = None;
+                    return;
+                }
+                self.sfx.play_sfx(&self.sfx.chop_mine);
+                if macroquad::rand::gen_range(0, 100) < 45 {
+                    self.inventory.add(log_item, 1);
+                    self.log_game(format!(
+                        "You get some {}.",
+                        log_item.def().name.to_lowercase()
+                    ));
+                    self.grant_xp(Skill::Woodcutting, xp);
+                    if macroquad::rand::gen_range(0, 100) < deplete_chance {
+                        if let Some(wobj) = self.world.object_at_mut(obj_id) {
+                            wobj.depleted_ticks = 14;
+                        }
+                        self.pending_interaction = None;
+                    }
+                }
+            }
+            ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock => {
+                let has_pick = self.inventory.contains(ItemId::BronzePickaxe)
+                    || self.inventory.contains(ItemId::StarmetalPickaxe)
+                    || matches!(
+                        self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+                        Some(ItemId::BronzePickaxe | ItemId::StarmetalPickaxe)
+                    );
+                if !has_pick {
+                    self.log_game("You need a pickaxe to mine this rock.");
+                    self.pending_interaction = None;
+                    return;
+                }
+                if self.inventory.is_full() {
+                    self.log_game("Your inventory is too full to hold any more ore.");
+                    self.pending_interaction = None;
+                    return;
+                }
+                let (req_lvl, ore_item, xp) = match obj.kind {
+                    ObjectKind::CopperRock => (1, ItemId::CopperOre, 18),
+                    ObjectKind::TinRock => (1, ItemId::TinOre, 18),
+                    ObjectKind::IronRock => (15, ItemId::IronOre, 35),
+                    _ => unreachable!(),
+                };
+                if self.skills.get_level(Skill::Mining) < req_lvl {
+                    self.log_game(format!(
+                        "You need a Mining level of {} to mine this rock.",
+                        req_lvl
+                    ));
+                    self.pending_interaction = None;
+                    return;
+                }
+                self.sfx.play_sfx(&self.sfx.chop_mine);
+                if macroquad::rand::gen_range(0, 100) < 42 {
+                    self.inventory.add(ore_item, 1);
+                    self.log_game(format!(
+                        "You manage to mine some {}.",
+                        ore_item.def().name.to_lowercase()
+                    ));
+                    self.grant_xp(Skill::Mining, xp);
+                    if let Some(wobj) = self.world.object_at_mut(obj_id) {
+                        wobj.depleted_ticks = 10;
+                    }
+                    self.pending_interaction = None;
+                }
+            }
+            ObjectKind::FishingSpotNet => {
+                if !self.inventory.contains(ItemId::SmallFishingNet) {
+                    self.log_game("You need a small fishing net to catch these fish.");
+                    self.pending_interaction = None;
+                    return;
+                }
+                if self.inventory.is_full() {
+                    self.log_game("Your inventory is too full to hold any more fish.");
+                    self.pending_interaction = None;
+                    return;
+                }
+                if macroquad::rand::gen_range(0, 100) < 45 {
+                    self.inventory.add(ItemId::RawShrimps, 1);
+                    self.log_game("You catch some raw shrimps.");
+                    self.grant_xp(Skill::Fishing, 10);
+                }
+            }
+            ObjectKind::CookingRange | ObjectKind::Fire => {
+                self.pending_interaction = None;
+                if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
+                    if macroquad::rand::gen_range(0, 100) < 75 {
+                        self.inventory.add(ItemId::Shrimps, 1);
+                        self.log_game("You successfully cook some shrimps.");
+                        self.grant_xp(Skill::Cooking, 30);
+                    } else {
+                        self.inventory.add(ItemId::BurntShrimps, 1);
+                        self.log_game("You accidentally burn the shrimps.");
+                    }
+                } else if self.inventory.remove_amount(ItemId::RawBeef, 1) {
+                    self.inventory.add(ItemId::CookedMeat, 1);
+                    self.log_game("You successfully cook the meat.");
+                    self.grant_xp(Skill::Cooking, 30);
+                } else {
+                    self.log_game("You don't have any raw food to cook.");
+                }
+            }
+            ObjectKind::BankBooth => {
+                self.pending_interaction = None;
+                self.ui.bank_open = true;
+            }
+            ObjectKind::MarketBooth => {
+                self.pending_interaction = None;
+                self.ui.market_open = true;
+            }
+            ObjectKind::CryptChest => {
+                self.pending_interaction = None;
+                let msg = self.pvm.loot_crypt_chest(&mut self.inventory);
+                self.sfx.play_sfx(&self.sfx.level_up);
+                self.log_game(msg);
+            }
+            ObjectKind::KeepDoor => {
+                self.pending_interaction = None;
+                match self.keep.try_enter_grukk_room() {
+                    Ok((dest, msg)) => {
+                        self.player_pos = dest;
+                        self.player_prev_pos = dest;
+                        self.player_path.clear();
+                        self.log_game(msg);
+                    }
+                    Err(err) => self.log_game(err),
+                }
+            }
+            ObjectKind::Altar => {
+                self.pending_interaction = None;
+                let max_p = self.skills.get_level(Skill::Prayer) as f32;
+                self.prayer_points = max_p;
+                self.log_game("You recharge your Prayer points.");
+            }
+            ObjectKind::GateClosed => {
+                self.pending_interaction = None;
+                if let Some(wobj) = self.world.object_at_mut(obj_id) {
+                    wobj.kind = ObjectKind::GateOpen;
+                }
+            }
+            ObjectKind::GateOpen => {
+                self.pending_interaction = None;
+                if let Some(wobj) = self.world.object_at_mut(obj_id) {
+                    wobj.kind = ObjectKind::GateClosed;
+                }
+            }
+            ObjectKind::Furnace => {
+                self.pending_interaction = None;
+                if self.inventory.contains(ItemId::CopperOre)
+                    && self.inventory.contains(ItemId::TinOre)
+                {
+                    self.inventory.remove_amount(ItemId::CopperOre, 1);
+                    self.inventory.remove_amount(ItemId::TinOre, 1);
+                    self.inventory.add(ItemId::BronzeSword, 1);
+                    self.log_game("You smelt the copper and tin into a Bronze sword.");
+                    self.grant_xp(Skill::Smithing, 25);
+                } else {
+                    self.log_game("You need Copper ore and Tin ore to smelt bronze.");
+                }
+            }
+            ObjectKind::AirRunebindingAltar => {
+                self.pending_interaction = None;
+                let ess = self.inventory.count(ItemId::RawEssence);
+                if ess > 0 {
+                    self.inventory.remove_amount(ItemId::RawEssence, ess);
+                    let mult = (self.skills.get_level(Skill::Runebinding) / 11) + 1;
+                    self.inventory.add(ItemId::AirRune, ess * mult);
+                    self.log_game(format!(
+                        "You bind the temple's power into {} Air runes!",
+                        ess * mult
+                    ));
+                    self.grant_xp(Skill::Runebinding, ess * 5);
+                } else {
+                    self.log_game("You need Raw essence in your inventory to craft Air runes.");
+                }
+            }
+            ObjectKind::SilkStall => {
+                self.pending_interaction = None;
+                self.inventory.add(ItemId::Coins, 60);
+                self.log_game("You steal fine silk from the Ashford merchant's stall (+60 coins)!");
+                self.grant_xp(Skill::Thieving, 24);
+                if let Some(wobj) = self.world.object_at_mut(obj_id) {
+                    wobj.depleted_ticks = 6;
+                }
+            }
+            ObjectKind::AgilityLogBalance => {
+                self.pending_interaction = None;
+                self.run_energy = (self.run_energy + 15.0).min(100.0);
+                self.log_game("You deftly walk across the slippery log balance.");
+                self.grant_xp(Skill::Agility, 32);
+            }
+            ObjectKind::FarmingHerbPatch => {
+                self.pending_interaction = None;
+                if self.inventory.remove_amount(ItemId::SagewortSeed, 1) {
+                    self.inventory.add(ItemId::GrimySagewort, 3);
+                    self.log_game(
+                        "You plant a Sagewort seed and harvest 3 fresh Grimy sagewort leaves!",
+                    );
+                    self.grant_xp(Skill::Farming, 45);
+                } else {
+                    self.log_game("You need a Sagewort seed to plant in this herb patch.");
+                }
+            }
+            ObjectKind::Anvil => {
+                self.pending_interaction = None;
+                self.log_game("You inspect the anvil. Smelt ores at the furnace!");
+            }
+        }
+    }
+    fn execute_action(&mut self, action: ContextAction) {
+        match action {
+            ContextAction::WalkHere(tile) => {
+                self.pending_interaction = None;
+                self.player_path = self.world.find_path(self.player_pos, tile, false);
+            }
+            ContextAction::InteractObject(obj_id) => {
+                if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
+                    self.pending_interaction = Some(PendingInteraction::Object(obj_id));
+                    if self.player_pos.chebyshev_distance(obj.pos) > 1 {
+                        self.player_path = self.world.find_path(self.player_pos, obj.pos, true);
+                    }
+                }
+            }
+            ContextAction::AttackNpc(npc_id) => {
+                if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
+                    self.pending_interaction = Some(PendingInteraction::AttackNpc(npc_id));
+                    let range = if self.is_using_ranged() { 7 } else { 1 };
+                    if self.player_pos.chebyshev_distance(npc.pos) > range {
+                        self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+                    }
+                }
+            }
+            ContextAction::AttackBot(bot_id) => {
+                if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id).cloned() {
+                    self.pending_interaction = Some(PendingInteraction::AttackBot(bot_id));
+                    if self.player_pos.chebyshev_distance(bot.pos) > 1 {
+                        self.player_path = self.world.find_path(self.player_pos, bot.pos, true);
+                    }
+                }
+            }
+            ContextAction::TalkNpc(npc_id) => {
+                if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
+                    self.pending_interaction = Some(PendingInteraction::TalkNpc(npc_id));
+                    if self.player_pos.chebyshev_distance(npc.pos) > 2 {
+                        self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+                    }
+                }
+            }
+            ContextAction::TradeWithBot(bot_id) => {
+                if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id) {
+                    if self.player_pos.chebyshev_distance(bot.pos) <= 4 {
+                        self.active_trade = Some(TradeSession::start_with_bot(bot));
+                        self.log_game(format!("Sending trade offer to {}...", bot.name));
+                    } else {
+                        self.player_path = self.world.find_path(self.player_pos, bot.pos, true);
+                    }
+                }
+            }
+            ContextAction::TradeOfferInvSlot(idx) => {
+                if let Some(trade) = &mut self.active_trade {
+                    trade.add_player_item(idx, &mut self.inventory);
+                }
+            }
+            ContextAction::TradeAccept => {
+                if let Some(mut trade) = self.active_trade.take() {
+                    trade.player_accepted = true;
+                    trade.update_bot_acceptance();
+                    if trade.bot_accepted {
+                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        let msg = trade.complete(&mut self.inventory);
+                        self.log_game(msg);
+                    } else {
+                        self.log_game(format!(
+                            "{} wants a slightly better offer first!",
+                            trade.bot_name
+                        ));
+                        self.active_trade = Some(trade);
+                    }
+                }
+            }
+            ContextAction::TradeDecline => {
+                if let Some(trade) = self.active_trade.take() {
+                    trade.cancel(&mut self.inventory);
+                    self.log_game("Declined trade.");
+                }
+            }
+            ContextAction::ToggleLeaderboard => {
+                self.ui.leaderboard_open = !self.ui.leaderboard_open;
+            }
+            ContextAction::TakeGroundItem(gid) => {
+                if let Some(g) = self
+                    .world
+                    .ground_items
+                    .iter()
+                    .find(|g| g.id == gid)
+                    .cloned()
+                {
+                    self.pending_interaction = Some(PendingInteraction::TakeGroundItem(gid));
+                    if self.player_pos != g.pos {
+                        self.player_path = self.world.find_path(self.player_pos, g.pos, false);
+                    }
+                }
+            }
+            ContextAction::UseInventorySlot(idx) => {
+                let Some(stack) = self.inventory.slots.get(idx).and_then(|s| *s) else {
+                    return;
+                };
+                let def = stack.id.def();
+                if stack.id == ItemId::GenieLamp {
+                    self.inventory.remove_one_at(idx);
+                    let (skill, xp, msg) =
+                        random_events::RandomEventManager::rub_genie_lamp(&mut self.skills);
+                    self.log_game(msg);
+                    self.grant_xp(skill, xp);
+                    return;
+                }
+                if let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(
+                    stack.id,
+                    idx,
+                    &mut self.inventory,
+                    &mut self.skills,
+                ) {
+                    self.log_game(msg);
+                    if xp > 0 {
+                        self.grant_xp(skill, xp);
+                    }
+                    return;
+                }
+                if stack.id == ItemId::ClueScroll {
+                    let hint = self.clues.current_hint().to_string();
+                    self.log_game(format!("Clue Scroll: {}", hint));
+                    return;
+                }
+                if stack.id == ItemId::Spade {
+                    let msg = self.clues.try_dig(self.player_pos, &mut self.inventory);
+                    self.log_game(msg);
+                    return;
+                }
+                if stack.id == ItemId::RewardCasket {
+                    self.inventory.remove_one_at(idx);
+                    self.sfx.play_sfx(&self.sfx.level_up);
+                    let msg = ClueState::open_casket(&mut self.inventory);
+                    self.log_game(msg);
+                    return;
+                }
+                if def.heal_amount > 0 {
+                    self.inventory.remove_one_at(idx);
+                    let max_hp = self.skills.get_level(Skill::Hitpoints);
+                    self.player_hp = (self.player_hp + def.heal_amount).min(max_hp);
+                    self.log_game(format!(
+                        "You eat the {}. It heals some health.",
+                        def.name.to_lowercase()
+                    ));
+                    return;
+                }
+                if def.prayer_xp > 0 {
+                    self.inventory.remove_one_at(idx);
+                    self.log_game("You bury the bones.");
+                    self.grant_xp(Skill::Prayer, def.prayer_xp);
+                    return;
+                }
+                if matches!(
+                    stack.id,
+                    ItemId::Logs | ItemId::OakLogs | ItemId::WillowLogs
+                ) {
+                    if self.inventory.contains(ItemId::Tinderbox) {
+                        let xp = match stack.id {
+                            ItemId::Logs => 40,
+                            ItemId::OakLogs => 60,
+                            ItemId::WillowLogs => 90,
+                            _ => 40,
+                        };
+                        if !self.world.light_fire(self.player_pos) {
+                            self.log_game("You can't light a fire here.");
+                            return;
+                        }
+                        self.inventory.remove_one_at(idx);
+                        self.log_game("The fire catches and the logs begin to burn.");
+                        self.grant_xp(Skill::Firemaking, xp);
+                    } else {
+                        self.log_game("You need a tinderbox to light a fire.");
+                    }
+                    return;
+                }
+                if matches!(
+                    stack.id,
+                    ItemId::StarmetalPlatebody | ItemId::StarmetalPlatebodyG
+                ) && self.quests.wyrmbane != QuestStatus::Completed
+                {
+                    self.log_game("You must complete the Wyrmbane quest before equipping a Starmetal Platebody.");
+                    return;
+                }
+                if let Some(slot) = def.equip_slot {
+                    if let Some((req_skill, req_lvl)) = def.req_skill {
+                        if self.skills.get_level(req_skill) < req_lvl {
+                            self.log_game(format!(
+                                "You need a {} level of {} to equip this item.",
+                                req_skill.name(),
+                                req_lvl
+                            ));
+                            return;
+                        }
+                    }
+                    self.inventory.slots[idx] = self.equipment.worn.insert(slot, stack);
+                }
+            }
+            ContextAction::DropInventorySlot(idx) => {
+                if let Some(stack) = self.inventory.slots[idx].take() {
+                    self.world.spawn_ground_item(stack, self.player_pos);
+                }
+            }
+            ContextAction::UnequipSlot(slot) => {
+                if !self.inventory.is_full() {
+                    if let Some(item) = self.equipment.worn.remove(&slot) {
+                        self.inventory.add(item.id, item.amount);
+                    }
+                }
+            }
+            ContextAction::DepositInventorySlot(idx) => {
+                if let Some(stack) = self.inventory.slots[idx].take() {
+                    if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
+                        existing.amount += stack.amount;
+                    } else {
+                        self.bank.push(stack);
+                    }
+                }
+            }
+            ContextAction::WithdrawBankIndex(bidx) => {
+                if bidx < self.bank.len() && !self.inventory.is_full() {
+                    let id = self.bank[bidx].id;
+                    if self.inventory.add(id, 1) {
+                        if self.bank[bidx].amount > 1 {
+                            self.bank[bidx].amount -= 1;
+                        } else {
+                            self.bank.remove(bidx);
+                        }
+                    }
+                }
+            }
+            ContextAction::DepositAll => {
+                for idx in 0..types::INVENTORY_SIZE {
+                    if let Some(stack) = self.inventory.slots[idx].take() {
+                        if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
+                            existing.amount += stack.amount;
+                        } else {
+                            self.bank.push(stack);
+                        }
+                    }
+                }
+            }
+            ContextAction::CloseBank => self.ui.bank_open = false,
+            ContextAction::ShopBuyIndex(sidx) => {
+                match self.shop.buy_from_shop(sidx, &mut self.inventory) {
+                    Ok(msg) => {
+                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.log_game(msg);
+                    }
+                    Err(err) => self.log_game(err),
+                }
+            }
+            ContextAction::ShopSellSlot(idx) => {
+                match self.shop.sell_to_shop(idx, &mut self.inventory) {
+                    Ok(msg) => {
+                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.log_game(msg);
+                    }
+                    Err(err) => self.log_game(err),
+                }
+            }
+            ContextAction::CloseShop => self.ui.shop_open = false,
+            ContextAction::MarketPlaceBuy(item, qty) => {
+                match self.market.create_buy_offer(item, qty, &mut self.inventory) {
+                    Ok(msg) => {
+                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.log_game(msg);
+                    }
+                    Err(err) => self.log_game(err),
+                }
+            }
+            ContextAction::MarketPlaceSell(item) => {
+                match self.market.create_sell_offer(item, &mut self.inventory) {
+                    Ok(msg) => {
+                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.log_game(msg);
+                    }
+                    Err(err) => self.log_game(err),
+                }
+            }
+            ContextAction::MarketCollectSlot(idx) => {
+                if let Some(msg) = self.market.collect_offer(idx, &mut self.inventory) {
+                    self.sfx.play_sfx(&self.sfx.coin_jingle);
+                    self.log_game(msg);
+                }
+            }
+            ContextAction::CloseGe => self.ui.market_open = false,
+            ContextAction::TogglePrayer(p) => {
+                if self.active_prayers.contains(&p) {
+                    self.active_prayers.remove(&p);
+                } else if self.prayer_points > 0.0 {
+                    self.active_prayers.insert(p);
+                } else {
+                    self.log_game("You need to recharge your Prayer at an altar.");
+                }
+            }
+            ContextAction::SetCombatStyle(style) => self.combat_style = style,
+            ContextAction::CastHomeTeleport => {
+                self.player_path.clear();
+                self.pending_interaction = None;
+                self.player_pos = TilePos::new(32, 107);
+                self.player_prev_pos = self.player_pos;
+                self.log_game("You cast Home Teleport.");
+            }
+            ContextAction::CastGustBolt => {
+                if self.inventory.contains(ItemId::AirRune)
+                    && self.inventory.contains(ItemId::MindRune)
+                {
+                    if let Some(idx) = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && n.kind.stats().attackable
+                                && n.pos.chebyshev_distance(self.player_pos) <= 8
+                        })
+                        .min_by_key(|(_, n)| n.pos.manhattan_distance(self.player_pos))
+                        .map(|(i, _)| i)
+                    {
+                        self.inventory.remove_amount(ItemId::AirRune, 1);
+                        self.inventory.remove_amount(ItemId::MindRune, 1);
+                        let npc_pos = self.npcs[idx].pos;
+                        self.projectiles.push(Projectile::new(
+                            ProjectileKind::GustBolt,
+                            self.player_pos,
+                            npc_pos,
+                        ));
+                        let dmg = macroquad::rand::gen_range(0, 3);
+                        self.sfx.play_sfx(if dmg > 0 {
+                            &self.sfx.hit_dmg
+                        } else {
+                            &self.sfx.hit_zero
+                        });
+                        self.npcs[idx].current_hp = self.npcs[idx].current_hp.saturating_sub(dmg);
+                        self.npcs[idx].hitsplats.push(HitSplat {
+                            damage: dmg,
+                            ticks_remaining: 3,
+                            is_heal: false,
+                        });
+                        self.npcs[idx].target_player = true;
+                        if self.npcs[idx].current_hp == 0 {
+                            let kind = self.npcs[idx].kind;
+                            self.npcs[idx].respawn_timer = kind.stats().respawn_ticks;
+                            self.npcs[idx].target_player = false;
+                            self.handle_npc_death(kind, npc_pos);
+                        }
+                        self.grant_xp(Skill::Magic, 6 + dmg * 2);
+                    } else {
+                        self.log_game("There are no attackable targets within spell range.");
+                    }
+                } else {
+                    self.log_game("You do not have enough Air and Mind runes to cast Gust Bolt.");
+                }
+            }
+            ContextAction::CastFlameBolt => {
+                if self.inventory.count(ItemId::FireRune) >= 3
+                    && self.inventory.count(ItemId::AirRune) >= 2
+                    && self.inventory.contains(ItemId::MindRune)
+                {
+                    if let Some(idx) = self
+                        .npcs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, n)| {
+                            n.is_alive()
+                                && n.kind.stats().attackable
+                                && n.pos.chebyshev_distance(self.player_pos) <= 8
+                        })
+                        .min_by_key(|(_, n)| n.pos.manhattan_distance(self.player_pos))
+                        .map(|(i, _)| i)
+                    {
+                        self.inventory.remove_amount(ItemId::FireRune, 3);
+                        self.inventory.remove_amount(ItemId::AirRune, 2);
+                        self.inventory.remove_amount(ItemId::MindRune, 1);
+                        let npc_pos = self.npcs[idx].pos;
+                        self.projectiles.push(Projectile::new(
+                            ProjectileKind::FlameBolt,
+                            self.player_pos,
+                            npc_pos,
+                        ));
+                        let dmg = macroquad::rand::gen_range(0, 9);
+                        self.sfx.play_sfx(if dmg > 0 {
+                            &self.sfx.hit_dmg
+                        } else {
+                            &self.sfx.hit_zero
+                        });
+                        self.npcs[idx].current_hp = self.npcs[idx].current_hp.saturating_sub(dmg);
+                        self.npcs[idx].hitsplats.push(HitSplat {
+                            damage: dmg,
+                            ticks_remaining: 3,
+                            is_heal: false,
+                        });
+                        self.npcs[idx].target_player = true;
+                        if self.npcs[idx].current_hp == 0 {
+                            let kind = self.npcs[idx].kind;
+                            self.npcs[idx].respawn_timer = kind.stats().respawn_ticks;
+                            self.npcs[idx].target_player = false;
+                            self.handle_npc_death(kind, npc_pos);
+                        }
+                        self.grant_xp(Skill::Magic, 12 + dmg * 2);
+                    } else {
+                        self.log_game("There are no attackable targets within spell range.");
+                    }
+                } else {
+                    self.log_game(
+                        "You need 3 Fire runes, 2 Air runes, and 1 Mind rune for Flame Bolt.",
+                    );
+                }
+            }
+            ContextAction::ToggleSpecialAttack => {
+                let weapon = self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
+                match special_combat::SpecialState::weapon_spec_cost(weapon) {
+                    None => self.log_game("Your weapon has no special attack."),
+                    Some((cost, _)) if self.spec.spec_energy < cost => {
+                        self.log_game("You do not have enough special attack energy.")
+                    }
+                    Some(_) => self.spec.spec_armed = !self.spec.spec_armed,
+                }
+            }
+            ContextAction::CastFrostStorm | ContextAction::CastCrimsonDrain => {
+                let ice = matches!(action, ContextAction::CastFrostStorm);
+                match special_combat::cast_ancient_spell(
+                    ice,
+                    self.player_pos,
+                    &mut self.inventory,
+                    &mut self.npcs,
+                    &mut self.projectiles,
+                ) {
+                    Ok((dmg, heal, msg)) => {
+                        self.sfx.play_sfx(if dmg > 0 {
+                            &self.sfx.hit_dmg
+                        } else {
+                            &self.sfx.hit_zero
+                        });
+                        let max_hp = self.skills.get_level(Skill::Hitpoints);
+                        self.player_hp = (self.player_hp + heal).min(max_hp);
+                        self.log_game(msg);
+                        self.grant_xp(Skill::Magic, 30 + dmg * 2);
+                        let dead: Vec<(NpcKind, TilePos)> = self
+                            .npcs
+                            .iter_mut()
+                            .filter(|n| n.current_hp == 0 && n.respawn_timer == 0)
+                            .map(|n| {
+                                n.respawn_timer = n.kind.stats().respawn_ticks;
+                                n.target_player = false;
+                                (n.kind, n.pos)
+                            })
+                            .collect();
+                        for (kind, pos) in dead {
+                            self.handle_npc_death(kind, pos);
+                        }
+                    }
+                    Err(e) => self.log_game(e),
+                }
+            }
+            ContextAction::ToggleMuteMusic => {
+                self.music_muted = !self.music_muted;
+                if self.music_muted {
+                    macroquad::audio::stop_sound(&self.sfx.bgm_theme);
+                } else {
+                    self.sfx.start_music();
+                }
+            }
+            ContextAction::SaveGame => {
+                let data = SaveData {
+                    player_name: "Player".to_string(),
+                    pos: self.player_pos,
+                    current_hp: self.player_hp,
+                    prayer_points: self.prayer_points,
+                    run_energy: self.run_energy,
+                    skills: self.skills.clone(),
+                    inventory: self.inventory.clone(),
+                    equipment: self.equipment.clone(),
+                    bank: self.bank.clone(),
+                    market: self.market.clone(),
+                    combat_style: self.combat_style,
+                    quests: self.quests.clone(),
+                    clues: self.clues.clone(),
+                    pvm: self.pvm.clone(),
+                    keep: self.keep.clone(),
+                };
+                match save_game(&data) {
+                    Ok(()) => self.log_game("Game saved."),
+                    Err(e) => self.log_game(format!("Save failed: {}", e)),
+                }
+            }
+            ContextAction::LoadGame => match load_game() {
+                Ok(data) => {
+                    self.player_pos = data.pos;
+                    self.player_prev_pos = data.pos;
+                    self.player_path.clear();
+                    self.player_hp = data.current_hp;
+                    self.prayer_points = data.prayer_points;
+                    self.run_energy = data.run_energy;
+                    self.skills = data.skills;
+                    self.inventory = data.inventory;
+                    self.equipment = data.equipment;
+                    self.bank = data.bank;
+                    self.market = data.market;
+                    self.combat_style = data.combat_style;
+                    self.quests = data.quests;
+                    self.clues = data.clues;
+                    self.pvm = data.pvm;
+                    self.keep = data.keep;
+                    self.log_game("Game loaded.");
+                }
+                Err(e) => self.log_game(format!("Load failed: {}", e)),
+            },
+        }
+    }
+}
+/// Projects a world position to screen pixels; None when behind the camera.
+fn world_to_screen(cam: &Camera3D, p: Vec3) -> Option<Vec2> {
+    let clip = cam.matrix() * vec4(p.x, p.y, p.z, 1.0);
+    if clip.w <= 0.01 {
+        return None;
+    }
+    let ndc = clip.truncate() / clip.w;
+    Some(vec2(
+        (ndc.x + 1.0) * 0.5 * screen_width(),
+        (1.0 - ndc.y) * 0.5 * screen_height(),
+    ))
+}
+/// True when the mouse is over an upright shape of `height` standing at `base`.
+fn screen_pick(cam: &Camera3D, base: Vec3, height: f32, mouse: Vec2) -> bool {
+    let (Some(foot), Some(head)) = (
+        world_to_screen(cam, base),
+        world_to_screen(cam, base + vec3(0.0, height, 0.0)),
+    ) else {
+        return false;
+    };
+    let h = (foot.y - head.y).max(8.0);
+    let half_w = (h * 0.28).max(6.0);
+    mouse.x >= foot.x - half_w && mouse.x <= foot.x + half_w && mouse.y >= head.y - 4.0 && mouse.y <= foot.y + 4.0
+}
+fn tile_to_world_vec3(pos: TilePos) -> Vec3 {
+    vec3(pos.x as f32 + 0.5, 0.0, pos.y as f32 + 0.5)
+}
+fn interp_tile_vec3(prev: TilePos, curr: TilePos, alpha: f32) -> Vec3 {
+    let a = tile_to_world_vec3(prev);
+    let b = tile_to_world_vec3(curr);
+    a.lerp(b, alpha)
+}
+fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
+    let sw = screen_width();
+    let sh = screen_height();
+    let ndc_x = (2.0 * mx) / sw - 1.0;
+    let ndc_y = 1.0 - (2.0 * my) / sh;
+    let forward = (cam.target - cam.position).normalize();
+    let right = forward.cross(cam.up).normalize();
+    let up = right.cross(forward).normalize();
+    let aspect = sw / sh;
+    let tan_half_fov = (cam.fovy * 0.5).tan();
+    let ray_dir = (forward + right * (ndc_x * aspect * tan_half_fov) + up * (ndc_y * tan_half_fov))
+        .normalize();
+    if ray_dir.y.abs() < 1e-5 {
+        return None;
+    }
+    let t = -cam.position.y / ray_dir.y;
+    if t <= 0.0 {
+        return None;
+    }
+    let hit = cam.position + ray_dir * t;
+    let tx = hit.x.floor() as i32;
+    let ty = hit.z.floor() as i32;
+    if tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT {
+        Some(TilePos::new(tx, ty))
+    } else {
+        None
+    }
+}
+#[allow(clippy::too_many_arguments)]
+fn draw_character_3d(
+    pos: Vec3,
+    shirt: Color,
+    legs: Color,
+    head: Color,
+    weapon: Option<Color>,
+    shield: Option<Color>,
+    firework: bool,
+    scale: f32,
+) {
+    draw_cylinder(
+        pos + vec3(0.0, 0.02, 0.0),
+        0.32 * scale,
+        0.32 * scale,
+        0.02,
+        None,
+        Color::from_rgba(0, 0, 0, 90),
+    );
+    draw_cube(
+        pos + vec3(0.0, 0.35 * scale, 0.0),
+        vec3(0.34, 0.70, 0.22) * scale,
+        None,
+        legs,
+    );
+    draw_cube(
+        pos + vec3(0.0, 0.98 * scale, 0.0),
+        vec3(0.42, 0.58, 0.26) * scale,
+        None,
+        shirt,
+    );
+    draw_sphere(pos + vec3(0.0, 1.48 * scale, 0.0), 0.20 * scale, None, head);
+    if let Some(wcol) = weapon {
+        draw_cube(
+            pos + vec3(0.32 * scale, 0.95 * scale, 0.15 * scale),
+            vec3(0.08, 0.72, 0.10) * scale,
+            None,
+            wcol,
+        );
+    }
+    if let Some(scol) = shield {
+        draw_cube(
+            pos + vec3(-0.30 * scale, 0.95 * scale, 0.10 * scale),
+            vec3(0.08, 0.48, 0.36) * scale,
+            None,
+            scol,
+        );
+    }
+    if firework {
+        for i in 0..8 {
+            let ang = i as f32 * 0.785;
+            let p = pos
+                + vec3(
+                    ang.cos() * 0.55,
+                    1.85 + (ang * 2.0).sin() * 0.25,
+                    ang.sin() * 0.55,
+                );
+            draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
+        }
+    }
+}
+/// Non-humanoid models (animals, frogs, the dragon). Returns false for humanoids.
+fn draw_creature_3d(kind: NpcKind, pos: Vec3, dir: Vec3, body: Color, head: Color, scale: f32) -> bool {
+    let yaw = if dir.length_squared() > 0.0 { dir.z.atan2(dir.x) } else { 0.6 };
+    let gl = unsafe { get_internal_gl() }.quad_gl;
+    gl.push_model_matrix(Mat4::from_translation(pos) * Mat4::from_rotation_y(-yaw));
+    let leg = |x: f32, z: f32, h: f32, w: f32, c: Color| {
+        draw_cube(vec3(x, h * 0.5, z), vec3(w, h, w), None, c);
+    };
+    let handled = match kind {
+        NpcKind::Cow => {
+            let patch = Color::from_rgba(40, 35, 30, 255);
+            draw_cube(vec3(0.0, 0.72, 0.0), vec3(1.15, 0.55, 0.6), None, body);
+            draw_cube(vec3(0.15, 0.73, 0.0), vec3(0.35, 0.56, 0.61), None, patch);
+            draw_cube(vec3(0.72, 0.85, 0.0), vec3(0.36, 0.36, 0.36), None, body);
+            draw_cube(vec3(0.92, 0.78, 0.0), vec3(0.08, 0.18, 0.26), None, Color::from_rgba(230, 170, 170, 255));
+            draw_cube(vec3(0.7, 1.08, 0.14), vec3(0.06, 0.12, 0.06), None, LIGHTGRAY);
+            draw_cube(vec3(0.7, 1.08, -0.14), vec3(0.06, 0.12, 0.06), None, LIGHTGRAY);
+            for (x, z) in [(0.42, 0.2), (0.42, -0.2), (-0.42, 0.2), (-0.42, -0.2)] {
+                leg(x, z, 0.46, 0.14, body);
+            }
+            true
+        }
+        NpcKind::Chicken | NpcKind::RabidRooster => {
+            let s = if kind == NpcKind::RabidRooster { 1.8 } else { 1.0 };
+            draw_cube(vec3(0.0, 0.32, 0.0) * s, vec3(0.38, 0.28, 0.26) * s, None, body);
+            draw_cube(vec3(0.2, 0.52, 0.0) * s, vec3(0.16, 0.18, 0.16) * s, None, body);
+            draw_cube(vec3(0.21, 0.64, 0.0) * s, vec3(0.1, 0.07, 0.05) * s, None, head);
+            draw_cube(vec3(0.3, 0.5, 0.0) * s, vec3(0.07, 0.04, 0.05) * s, None, ORANGE);
+            draw_cube(vec3(-0.22, 0.42, 0.0) * s, vec3(0.1, 0.18, 0.18) * s, None, body);
+            leg(0.04 * s, 0.07 * s, 0.18 * s, 0.03 * s, ORANGE);
+            leg(0.04 * s, -0.07 * s, 0.18 * s, 0.03 * s, ORANGE);
+            true
+        }
+        NpcKind::GiantFrog => {
+            draw_cube(vec3(0.0, 0.3, 0.0), vec3(0.8, 0.45, 0.7), None, body);
+            draw_cube(vec3(0.38, 0.5, 0.0), vec3(0.3, 0.3, 0.55), None, body);
+            draw_sphere(vec3(0.45, 0.68, 0.18), 0.09, None, YELLOW);
+            draw_sphere(vec3(0.45, 0.68, -0.18), 0.09, None, YELLOW);
+            for z in [0.38, -0.38] {
+                draw_cube(vec3(-0.25, 0.15, z), vec3(0.45, 0.22, 0.18), None, body);
+                draw_cube(vec3(0.25, 0.1, z * 0.8), vec3(0.14, 0.2, 0.12), None, body);
+            }
+            true
+        }
+        NpcKind::Vyrnax => {
+            let s = scale;
+            draw_cube(vec3(0.0, 1.0, 0.0) * s, vec3(1.9, 0.9, 1.0) * s, None, body);
+            draw_cube(vec3(1.15, 1.45, 0.0) * s, vec3(0.6, 0.35, 0.35) * s, None, body);
+            draw_cube(vec3(1.55, 1.6, 0.0) * s, vec3(0.6, 0.45, 0.5) * s, None, head);
+            draw_cube(vec3(-1.4, 0.8, 0.0) * s, vec3(1.2, 0.3, 0.3) * s, None, body);
+            for z in [1.0, -1.0] {
+                draw_cube(vec3(0.0, 1.6, 0.9 * z) * s, vec3(1.4, 0.08, 1.2) * s, None, head);
+            }
+            for (x, z) in [(0.6, 0.35), (0.6, -0.35), (-0.6, 0.35), (-0.6, -0.35)] {
+                leg(x * s, z * s, 0.6 * s, 0.25 * s, body);
+            }
+            true
+        }
+        _ => false,
+    };
+    gl.pop_model_matrix();
+    handled
+}
+fn draw_hitsplats_and_name(
+    cam: &Camera3D,
+    world_pos: Vec3,
+    label: Option<(&str, Color)>,
+    overhead: Option<&str>,
+    hitsplats: &[HitSplat],
+    hp_ratio: Option<f32>,
+) {
+    let Some(screen_head) = world_to_screen(cam, world_pos + vec3(0.0, 1.85, 0.0)) else {
+        return;
+    };
+    let sx = screen_head.x;
+    let sy = screen_head.y;
+    if sx < 0.0 || sx > screen_width() - SIDEBAR_W || sy < 0.0 || sy > screen_height() - CHATBOX_H {
+        return;
+    }
+    if let Some(ratio) = hp_ratio {
+        let bw = 38.0;
+        draw_rectangle(sx - bw * 0.5, sy - 10.0, bw, 5.0, RED);
+        draw_rectangle(
+            sx - bw * 0.5,
+            sy - 10.0,
+            bw * ratio.clamp(0.0, 1.0),
+            5.0,
+            GREEN,
+        );
+    }
+    if let Some((name, col)) = label {
+        let tw = measure_text(name, None, 14, 1.0).width;
+        draw_text(name, sx - tw * 0.5, sy - 14.0, 14.0, col);
+    }
+    if let Some(chat) = overhead {
+        let tw = measure_text(chat, None, 16, 1.0).width;
+        draw_text(chat, sx - tw * 0.5, sy - 30.0, 16.0, YELLOW);
+    }
+    for (i, splat) in hitsplats.iter().enumerate() {
+        let hy = sy + 18.0 + i as f32 * 22.0;
+        let col = if splat.damage == 0 {
+            Color::from_rgba(30, 80, 195, 255)
+        } else {
+            Color::from_rgba(195, 25, 25, 255)
+        };
+        draw_circle(sx, hy, 11.0, col);
+        draw_text(
+            &format!("{}", splat.damage),
+            sx - 4.0,
+            hy + 4.0,
+            15.0,
+            WHITE,
+        );
+    }
+}
+fn window_conf() -> Conf {
+    Conf {
+        window_title: "Driftmoor".to_string(),
+        window_width: 1280,
+        window_height: 800,
+        window_resizable: true,
+        ..Default::default()
+    }
+}
+#[macroquad::main(window_conf)]
+async fn main() {
+    let mut state = GameState::new().await;
+    let mut tick_accumulator = 0.0f32;
+    loop {
+        let dt = get_frame_time().min(0.1);
+        tick_accumulator += dt;
+        while tick_accumulator >= TICK_DURATION {
+            tick_accumulator -= TICK_DURATION;
+            state.game_tick();
+        }
+        let tick_alpha = (tick_accumulator / TICK_DURATION).clamp(0.0, 1.0);
+        state.projectiles.retain_mut(|p| p.update(dt));
+        if is_key_pressed(KeyCode::F5) {
+            state.execute_action(ContextAction::SaveGame);
+        }
+        if is_key_pressed(KeyCode::F9) {
+            state.execute_action(ContextAction::LoadGame);
+        }
+        if !state.ui.typing_chat && is_key_pressed(KeyCode::M) {
+            state.execute_action(ContextAction::ToggleMuteMusic);
+        }
+        if !state.ui.typing_chat && is_key_pressed(KeyCode::H) {
+            state.execute_action(ContextAction::ToggleLeaderboard);
+        }
+        if is_key_pressed(KeyCode::Enter) {
+            if state.ui.typing_chat {
+                let text = state.ui.chat_input.trim().to_string();
+                if !text.is_empty() {
+                    state.player_overhead = Some((text.clone(), 7));
+                    state.chat_log.push(ChatMessage {
+                        sender: Some("Player".to_string()),
+                        text: text.clone(),
+                        is_trade: text.to_lowercase().contains("selling")
+                            || text.to_lowercase().contains("buying"),
+                        is_game: false,
+                    });
+                    let lower = text.to_lowercase();
+                    if lower.contains("wc lvl")
+                        || lower.contains("fish lvl")
+                        || lower.contains("mining lvl")
+                    {
+                        for bot in &mut state.bots {
+                            if bot.pos.chebyshev_distance(state.player_pos) <= 14 {
+                                let lvl = if lower.contains("wc") {
+                                    bot.skills.get_level(Skill::Woodcutting)
+                                } else if lower.contains("fish") {
+                                    bot.skills.get_level(Skill::Fishing)
+                                } else {
+                                    bot.skills.get_level(Skill::Mining)
+                                };
+                                bot.say(&format!("{}", lvl), &mut state.chat_log, false);
+                                break;
+                            }
+                        }
+                    }
+                }
+                state.ui.chat_input.clear();
+                state.ui.typing_chat = false;
+            } else {
+                state.ui.typing_chat = true;
+            }
+        } else if state.ui.typing_chat {
+            while let Some(c) = get_char_pressed() {
+                if !c.is_control() && state.ui.chat_input.len() < 75 {
+                    state.ui.chat_input.push(c);
+                }
+            }
+            if is_key_pressed(KeyCode::Backspace) {
+                state.ui.chat_input.pop();
+            }
+        } else {
+            if is_key_down(KeyCode::Left) {
+                state.cam_yaw -= 1.8 * dt;
+            }
+            if is_key_down(KeyCode::Right) {
+                state.cam_yaw += 1.8 * dt;
+            }
+            if is_key_down(KeyCode::Up) {
+                state.cam_pitch = (state.cam_pitch + 1.2 * dt).min(1.30);
+            }
+            if is_key_down(KeyCode::Down) {
+                state.cam_pitch = (state.cam_pitch - 1.2 * dt).max(0.35);
+            }
+            let wheel = mouse_wheel().1;
+            if wheel.abs() > 0.01 {
+                state.cam_dist = (state.cam_dist - wheel * 1.5).clamp(10.0, 34.0);
+            }
+        }
+        let player_world = interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
+        let cam_offset = vec3(
+            state.cam_yaw.cos() * state.cam_pitch.cos() * state.cam_dist,
+            state.cam_pitch.sin() * state.cam_dist,
+            state.cam_yaw.sin() * state.cam_pitch.cos() * state.cam_dist,
+        );
+        let cam = Camera3D {
+            position: player_world + cam_offset,
+            target: player_world + vec3(0.0, 0.8, 0.0),
+            up: Vec3::Y,
+            fovy: 0.78,
+            ..Default::default()
+        };
+        clear_background(Color::from_rgba(20, 24, 30, 255));
+        set_camera(&cam);
+        let view_r = 26;
+        let min_x = (state.player_pos.x - view_r).max(0);
+        let max_x = (state.player_pos.x + view_r).min(MAP_WIDTH - 1);
+        let min_y = (state.player_pos.y - view_r).max(0);
+        let max_y = (state.player_pos.y + view_r).min(MAP_HEIGHT - 1);
+        for ty in min_y..=max_y {
+            for tx in min_x..=max_x {
+                let pos = TilePos::new(tx, ty);
+                let terrain = state.world.get_terrain(pos);
+                let checker = if (tx + ty) % 2 == 0 { 0.0 } else { 0.03 };
+                let col = match terrain {
+                    Terrain::Grass => Color::new(0.24 + checker, 0.44 + checker, 0.17, 1.0),
+                    Terrain::DirtPath => Color::new(0.48 + checker, 0.39 + checker, 0.27, 1.0),
+                    Terrain::StoneFloor => Color::new(0.45 + checker, 0.45 + checker, 0.47, 1.0),
+                    Terrain::Water => Color::new(0.14, 0.34 + checker, 0.62, 1.0),
+                    Terrain::Sand => Color::new(0.76, 0.70, 0.46, 1.0),
+                    Terrain::Bridge => Color::new(0.42, 0.27, 0.15, 1.0),
+                    Terrain::CastleWall => Color::new(0.36, 0.35, 0.34, 1.0),
+                    Terrain::BlightAsh => Color::new(0.22 + checker, 0.20 + checker, 0.19, 1.0),
+                    Terrain::BlightDitch => Color::new(0.68, 0.24, 0.10, 1.0),
+                };
+                let center = vec3(tx as f32 + 0.5, 0.0, ty as f32 + 0.5);
+                if terrain == Terrain::CastleWall {
+                    draw_cube(center + vec3(0.0, 1.1, 0.0), vec3(1.0, 2.2, 1.0), None, col);
+                    draw_cube_wires(center + vec3(0.0, 1.1, 0.0), vec3(1.0, 2.2, 1.0), DARKGRAY);
+                } else {
+                    draw_plane(center, vec2(0.5, 0.5), None, col);
+                }
+            }
+        }
+        if let Some(&dest) = state.player_path.back() {
+            let dpos = tile_to_world_vec3(dest);
+            draw_cube_wires(dpos + vec3(0.0, 0.05, 0.0), vec3(0.9, 0.1, 0.9), YELLOW);
+        }
+        for obj in &state.world.objects {
+            if (obj.pos.x - state.player_pos.x).abs() > view_r
+                || (obj.pos.y - state.player_pos.y).abs() > view_r
+            {
+                continue;
+            }
+            let p = tile_to_world_vec3(obj.pos);
+            if obj.depleted_ticks > 0 {
+                draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, BROWN);
+                continue;
+            }
+            match obj.kind {
+                ObjectKind::Tree => {
+                    draw_cylinder(p + vec3(0.0, 0.6, 0.0), 0.18, 0.22, 1.2, None, BROWN);
+                    draw_sphere(p + vec3(0.0, 1.65, 0.0), 0.78, None, DARKGREEN);
+                }
+                ObjectKind::OakTree => {
+                    draw_cylinder(p + vec3(0.0, 0.7, 0.0), 0.26, 0.32, 1.4, None, BROWN);
+                    draw_sphere(
+                        p + vec3(0.0, 1.95, 0.0),
+                        1.05,
+                        None,
+                        Color::from_rgba(32, 110, 32, 255),
+                    );
+                }
+                ObjectKind::WillowTree => {
+                    draw_cylinder(p + vec3(0.0, 0.65, 0.0), 0.24, 0.30, 1.3, None, BROWN);
+                    draw_sphere(
+                        p + vec3(0.0, 1.75, 0.0),
+                        0.95,
+                        None,
+                        Color::from_rgba(65, 130, 48, 255),
+                    );
+                }
+                ObjectKind::CopperRock => {
+                    draw_sphere(
+                        p + vec3(0.0, 0.35, 0.0),
+                        0.45,
+                        None,
+                        Color::from_rgba(185, 105, 55, 255),
+                    );
+                }
+                ObjectKind::TinRock => {
+                    draw_sphere(
+                        p + vec3(0.0, 0.35, 0.0),
+                        0.45,
+                        None,
+                        Color::from_rgba(175, 180, 185, 255),
+                    );
+                }
+                ObjectKind::IronRock => {
+                    draw_sphere(
+                        p + vec3(0.0, 0.35, 0.0),
+                        0.45,
+                        None,
+                        Color::from_rgba(90, 58, 50, 255),
+                    );
+                }
+                ObjectKind::FishingSpotNet => {
+                    draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, SKYBLUE);
+                }
+                ObjectKind::CookingRange | ObjectKind::Furnace => {
+                    draw_cube(
+                        p + vec3(0.0, 0.55, 0.0),
+                        vec3(0.85, 1.1, 0.85),
+                        None,
+                        DARKGRAY,
+                    );
+                    draw_cube(
+                        p + vec3(0.0, 0.45, 0.44),
+                        vec3(0.45, 0.45, 0.05),
+                        None,
+                        ORANGE,
+                    );
+                }
+                ObjectKind::BankBooth => {
+                    draw_cube(
+                        p + vec3(0.0, 0.65, 0.0),
+                        vec3(0.95, 1.3, 0.65),
+                        None,
+                        Color::from_rgba(130, 90, 45, 255),
+                    );
+                }
+                ObjectKind::MarketBooth => {
+                    draw_cube(
+                        p + vec3(0.0, 0.70, 0.0),
+                        vec3(0.95, 1.4, 0.75),
+                        None,
+                        Color::from_rgba(45, 85, 145, 255),
+                    );
+                    draw_cube(p + vec3(0.0, 1.45, 0.0), vec3(0.75, 0.12, 0.55), None, GOLD);
+                }
+                ObjectKind::CryptChest => {
+                    draw_cube(
+                        p + vec3(0.0, 0.45, 0.0),
+                        vec3(0.90, 0.90, 0.65),
+                        None,
+                        Color::from_rgba(115, 85, 145, 255),
+                    );
+                    draw_cube(p + vec3(0.0, 0.92, 0.0), vec3(0.75, 0.08, 0.50), None, GOLD);
+                }
+                ObjectKind::KeepDoor => {
+                    draw_cube(
+                        p + vec3(0.0, 0.95, 0.0),
+                        vec3(0.95, 1.9, 0.25),
+                        None,
+                        Color::from_rgba(95, 75, 55, 255),
+                    );
+                }
+                ObjectKind::Altar => {
+                    draw_cube(
+                        p + vec3(0.0, 0.55, 0.0),
+                        vec3(0.95, 1.1, 0.65),
+                        None,
+                        LIGHTGRAY,
+                    );
+                    draw_cube(p + vec3(0.0, 1.12, 0.0), vec3(0.75, 0.05, 0.45), None, GOLD);
+                }
+                ObjectKind::GateClosed => {
+                    draw_cube(p + vec3(0.0, 0.65, 0.0), vec3(0.95, 1.3, 0.16), None, BROWN);
+                }
+                ObjectKind::GateOpen => {
+                    draw_cube(
+                        p + vec3(-0.42, 0.65, 0.42),
+                        vec3(0.16, 1.3, 0.90),
+                        None,
+                        BROWN,
+                    );
+                }
+                ObjectKind::Fire => {
+                    draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.0, 0.30, 0.65, None, ORANGE);
+                    draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.0, 0.18, 0.9, None, YELLOW);
+                }
+                ObjectKind::AirRunebindingAltar => {
+                    draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, LIGHTGRAY);
+                    draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, SKYBLUE);
+                }
+                ObjectKind::SilkStall => {
+                    draw_cube(
+                        p + vec3(0.0, 0.55, 0.0),
+                        vec3(0.95, 1.1, 0.75),
+                        None,
+                        Color::from_rgba(145, 55, 145, 255),
+                    );
+                }
+                ObjectKind::AgilityLogBalance => {
+                    draw_cube(
+                        p + vec3(0.0, 0.14, 0.0),
+                        vec3(0.35, 0.24, 0.98),
+                        None,
+                        BROWN,
+                    );
+                }
+                ObjectKind::FarmingHerbPatch => {
+                    draw_cube(
+                        p + vec3(0.0, 0.06, 0.0),
+                        vec3(0.92, 0.12, 0.92),
+                        None,
+                        Color::from_rgba(75, 52, 32, 255),
+                    );
+                }
+                ObjectKind::Anvil => {
+                    draw_cube(
+                        p + vec3(0.0, 0.40, 0.0),
+                        vec3(0.70, 0.80, 0.40),
+                        None,
+                        Color::from_rgba(55, 55, 62, 255),
+                    );
+                }
+            }
+        }
+        for g in &state.world.ground_items {
+            let gp = tile_to_world_vec3(g.pos);
+            draw_cube(
+                gp + vec3(0.0, 0.08, 0.0),
+                vec3(0.32, 0.12, 0.32),
+                None,
+                g.stack.id.def().color,
+            );
+        }
+        for npc in &state.npcs {
+            if !npc.is_alive() {
+                continue;
+            }
+            let stats = npc.kind.stats();
+            let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+            let scale = match npc.kind {
+                NpcKind::Magmaw => 2.10,
+                NpcKind::WarlordGrukk => 1.85,
+                NpcKind::Vyrnax => 1.65,
+                NpcKind::LesserDemon => 1.35,
+                _ => 1.0,
+            };
+            let dir = tile_to_world_vec3(npc.pos) - tile_to_world_vec3(npc.prev_pos);
+            if !draw_creature_3d(npc.kind, np, dir, stats.body_color, stats.head_color, scale) {
+                draw_character_3d(
+                    np,
+                    stats.body_color,
+                    DARKGRAY,
+                    stats.head_color,
+                    None,
+                    None,
+                    false,
+                    scale,
+                );
+            }
+        }
+        for bot in &state.bots {
+            let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
+            draw_character_3d(
+                bp,
+                bot.shirt_color,
+                bot.legs_color,
+                Color::from_rgba(225, 185, 150, 255),
+                Some(bot.weapon_color),
+                if bot.has_shield {
+                    Some(bot.weapon_color)
+                } else {
+                    None
+                },
+                bot.level_up_firework_ticks > 0,
+                1.0,
+            );
+        }
+        let weapon_col = state
+            .equipment
+            .worn
+            .get(&EquipSlot::Weapon)
+            .map(|w| w.id.def().color);
+        let shield_col = state
+            .equipment
+            .worn
+            .get(&EquipSlot::Shield)
+            .map(|s| s.id.def().color);
+        draw_character_3d(
+            player_world,
+            Color::from_rgba(45, 95, 50, 255),
+            Color::from_rgba(75, 55, 40, 255),
+            Color::from_rgba(230, 190, 155, 255),
+            weapon_col,
+            shield_col,
+            state.player_firework_ticks > 0,
+            1.0,
+        );
+        for proj in &state.projectiles {
+            proj.draw_3d();
+        }
+        let (mx, my) = mouse_position();
+        let in_viewport = mx < screen_width() - SIDEBAR_W && my < screen_height() - CHATBOX_H;
+        if in_viewport {
+            if let Some(hovered_tile) = screen_ray_to_ground(&cam, mx, my) {
+                let mut options: Vec<MenuOption> = Vec::new();
+                for g in state
+                    .world
+                    .ground_items
+                    .iter()
+                    .filter(|g| g.pos == hovered_tile)
+                {
+                    options.push(MenuOption {
+                        label: "Take ".to_string(),
+                        target_name: g.stack.id.def().name.to_string(),
+                        target_color: Color::from_rgba(255, 144, 64, 255),
+                        action: ContextAction::TakeGroundItem(g.id),
+                    });
+                }
+                let mouse = vec2(mx, my);
+                let npc_hit = |n: &Npc| {
+                    n.pos == hovered_tile
+                        || screen_pick(&cam, interp_tile_vec3(n.prev_pos, n.pos, tick_alpha), 1.7, mouse)
+                };
+                for npc in state.npcs.iter().filter(|n| n.is_alive() && npc_hit(n))
+                {
+                    let stats = npc.kind.stats();
+                    if stats.attackable {
+                        options.push(MenuOption {
+                            label: "Attack ".to_string(),
+                            target_name: format!("{} (level-{})", stats.name, stats.combat_level),
+                            target_color: YELLOW,
+                            action: ContextAction::AttackNpc(npc.id),
+                        });
+                    } else {
+                        options.push(MenuOption {
+                            label: "Talk-to ".to_string(),
+                            target_name: stats.name.to_string(),
+                            target_color: YELLOW,
+                            action: ContextAction::TalkNpc(npc.id),
+                        });
+                    }
+                }
+                for bot in state.bots.iter().filter(|b| {
+                    b.pos == hovered_tile
+                        || screen_pick(&cam, interp_tile_vec3(b.prev_pos, b.pos, tick_alpha), 1.7, mouse)
+                }) {
+                    if state.world.is_blightlands(state.player_pos) || state.cw.active {
+                        options.push(MenuOption {
+                            label: "Attack ".to_string(),
+                            target_name: format!(
+                                "{} (level-{})",
+                                bot.name,
+                                bot.skills.combat_level()
+                            ),
+                            target_color: RED,
+                            action: ContextAction::AttackBot(bot.id),
+                        });
+                    }
+                    options.push(MenuOption {
+                        label: "Trade with ".to_string(),
+                        target_name: format!("{} (level-{})", bot.name, bot.skills.combat_level()),
+                        target_color: WHITE,
+                        action: ContextAction::TradeWithBot(bot.id),
+                    });
+                }
+                let picked_obj = state.world.object_at(hovered_tile).or_else(|| {
+                    state.world.objects.iter().find(|o| {
+                        o.pos.chebyshev_distance(hovered_tile) <= 3
+                            && o.kind.blocks_movement()
+                            && screen_pick(&cam, tile_to_world_vec3(o.pos), 1.2, mouse)
+                    })
+                });
+                if let Some(obj) = picked_obj {
+                    if obj.depleted_ticks == 0 {
+                        options.push(MenuOption {
+                            label: format!("{} ", obj.kind.default_action()),
+                            target_name: obj.kind.name().to_string(),
+                            target_color: SKYBLUE,
+                            action: ContextAction::InteractObject(obj.id),
+                        });
+                    }
+                }
+                options.push(MenuOption {
+                    label: "Walk here".to_string(),
+                    target_name: String::new(),
+                    target_color: WHITE,
+                    action: ContextAction::WalkHere(hovered_tile),
+                });
+                state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_name);
+                if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
+                    let primary = options[0].action.clone();
+                    state.execute_action(primary);
+                } else if is_mouse_button_pressed(MouseButton::Right) {
+                    state.ui.context_menu = Some(RightClickMenu {
+                        x: mx.min(screen_width() - SIDEBAR_W - 235.0),
+                        y: my.min(screen_height() - CHATBOX_H - 120.0),
+                        options,
+                    });
+                }
+            }
+        }
+        set_default_camera();
+        for npc in &state.npcs {
+            if !npc.is_alive() {
+                continue;
+            }
+            let stats = npc.kind.stats();
+            let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+            let hp_r = if npc.current_hp < stats.max_hp || npc.target_player {
+                Some(npc.current_hp as f32 / stats.max_hp as f32)
+            } else {
+                None
+            };
+            draw_hitsplats_and_name(&cam, np, None, None, &npc.hitsplats, hp_r);
+        }
+        for bot in &state.bots {
+            let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
+            let tag = format!("{} (lvl-{})", bot.name, bot.skills.combat_level());
+            let hp_r = if bot.current_hp < bot.max_hp {
+                Some(bot.current_hp as f32 / bot.max_hp as f32)
+            } else {
+                None
+            };
+            draw_hitsplats_and_name(
+                &cam,
+                bp,
+                Some((&tag, Color::from_rgba(235, 235, 235, 220))),
+                bot.overhead_text.as_ref().map(|(s, _)| s.as_str()),
+                &bot.hitsplats,
+                hp_r,
+            );
+        }
+        let max_hp = state.skills.get_level(Skill::Hitpoints);
+        let player_hp_bar = if state.player_hp < max_hp {
+            Some(state.player_hp as f32 / max_hp as f32)
+        } else {
+            None
+        };
+        draw_hitsplats_and_name(
+            &cam,
+            player_world,
+            None,
+            state.player_overhead.as_ref().map(|(s, _)| s.as_str()),
+            &state.player_hitsplats,
+            player_hp_bar,
+        );
+        let region = state.world.current_region(state.player_pos);
+        if let Some(ui_action) = draw_hud_and_handle_ui(
+            &mut state.ui,
+            &state.world,
+            state.player_pos,
+            &state.npcs,
+            &state.bots,
+            &state.skills,
+            state.player_hp,
+            state.prayer_points,
+            state.run_energy,
+            &mut state.running,
+            &state.inventory,
+            &state.equipment,
+            &state.bank,
+            &state.shop,
+            &state.market,
+            state.active_trade.as_ref(),
+            &state.active_prayers,
+            state.combat_style,
+            &state.quests,
+            &state.chat_log,
+            region,
+            state.music_muted,
+            state.spec.spec_energy,
+            state.spec.spec_armed,
+        ) {
+            state.execute_action(ui_action);
+        }
+        next_frame().await;
+    }
+}

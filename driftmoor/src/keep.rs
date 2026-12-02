@@ -1,0 +1,38 @@
+use crate::items::Inventory;
+use crate::types::{ItemId, TilePos};
+use serde::{Deserialize, Serialize};
+
+pub const KEEP_THRONE_ROOM: TilePos = TilePos::new(116, 16);
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct KeepState {
+    pub keep_kc: u32,
+}
+
+impl KeepState {
+    pub fn add_keep_kc(&mut self) -> String {
+        self.keep_kc += 1;
+        format!("Keep killcount: {}/10", self.keep_kc.min(10))
+    }
+
+    pub fn try_enter_grukk_room(&mut self) -> Result<(TilePos, String), &'static str> {
+        if self.keep_kc < 10 {
+            return Err(
+                "You need 10 Keep killcount (slay Goblins or Raiderarians) to open the Warlord's Keep door!",
+            );
+        }
+        self.keep_kc -= 10;
+        Ok((
+            KEEP_THRONE_ROOM,
+            "You spend 10 Keep killcount and enter Warlord Grukk's Stronghold!".to_string(),
+        ))
+    }
+
+    pub fn exchange_cw_tickets(inv: &mut Inventory) -> Result<String, &'static str> {
+        if !inv.remove_amount(ItemId::ClashTicket, 5) {
+            return Err("Pell: You need 5 Banner Clash tickets for Decorative Armour!");
+        }
+        inv.add(ItemId::DecorativePlatebody, 1);
+        Ok("Pell: Here is your Red & Gold Decorative Platebody!".to_string())
+    }
+}
