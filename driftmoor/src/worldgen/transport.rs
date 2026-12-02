@@ -51,10 +51,10 @@ pub fn stop(b: &mut Builder, kind: K, ax: i32, ay: i32, name: &'static str, netw
 type Stop = (i32, i32, &'static str);
 
 const SHIP_PAIRS: &[(&str, Stop, Stop, u32)] = &[
-    ("Ship: Saltmouth - Palmreach", (3030, 3214, "Saltmouth docks"), (2952, 3148, "Palmreach jetty"), 30),
+    ("Ship: Saltmouth - Palmreach", (3030, 3214, "Saltmouth docks"), (2974, 3150, "Palmreach jetty"), 30), // world-4: at the pier end
     // world-2: the Holy Isle landing sits at the end of its new jetty.
     ("Ship: Saltmouth - the Holy Isle", (3048, 3232, "Saltmouth pier"), (2838, 3330, "Holy Isle landing"), 0),
-    ("Ship: Ardenmoor - Brimharbour", (2682, 3272, "Ardenmoor harbour"), (2774, 3226, "Brimharbour docks"), 30),
+    ("Ship: Ardenmoor - Brimharbour", (2682, 3272, "Ardenmoor harbour"), (2774, 3239, "Brimharbour docks"), 30), // world-4: at the pier end
     ("Ship: Skjoldvik - Dagannoth Isle", (2621, 3684, "Skjoldvik west pier"), (2546, 3758, "Dagannoth Isle shore"), 0),
     ("Ship: Skjoldvik - the Kingdom Isles", (2630, 3694, "Skjoldvik north pier"), (2582, 3846, "Kingdom Isles harbour"), 0),
     // world-2: the Frostwyrm Isle stop moved onto the isle's jetty.
@@ -67,11 +67,11 @@ const SHIP_PAIRS: &[(&str, Stop, Stop, u32)] = &[
 const CHARTER: &[Stop] = &[
     (3036, 3194, "Saltmouth"),
     (2794, 3414, "Hearthcoast"),
-    (2758, 3236, "Brimharbour"),
+    (2757, 3242, "Brimharbour"), // world-4: at the pier end
     (2672, 3146, "Khazmouth"),
     (3704, 3504, "Ghostharbour"),
     (3672, 2930, "Corsair Isle"),
-    (2952, 3150, "Palmreach"),
+    (2973, 3151, "Palmreach"), // world-4: at the pier end
 ];
 
 const SPIRIT_TREES: &[Stop] = &[

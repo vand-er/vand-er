@@ -33,11 +33,59 @@ fn hut(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, door: TilePos) {
     b.protect(outside(x0, y0, x1, y1, door));
 }
 
+/// A home's hearth: a cooking range in the inside corner farthest from the door.
+pub(crate) fn furnish(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, door: TilePos) {
+    let corners = [
+        t(x0 + 1, y0 + 1),
+        t(x1 - 1, y0 + 1),
+        t(x0 + 1, y1 - 1),
+        t(x1 - 1, y1 - 1),
+    ];
+    if let Some(&c) = corners
+        .iter()
+        .max_by_key(|c| (c.x - door.x).abs() + (c.y - door.y).abs())
+    {
+        b.object(c, ObjectKind::CookingRange);
+    }
+}
+
+/// A lived-in hut: walls, a door and a hearth.
+fn home(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, door: TilePos) {
+    hut(b, x0, y0, x1, y1, door);
+    furnish(b, x0, y0, x1, y1, door);
+}
+
 /// A sandstone hall with doorways; the spots in front of the doors stay open.
 fn stone(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, doors: &[TilePos]) {
     b.hall(t(x0, y0), t(x1, y1), doors);
     for &d in doors {
         b.protect(outside(x0, y0, x1, y1, d));
+    }
+}
+
+/// Rocky quarry ground (loose scree) over natural ground, for mines.
+fn quarry(b: &mut Builder, c: TilePos, rx: i32, ry: i32) {
+    b.ellipse_ground(c, rx, ry, Terrain::CaveFloor);
+}
+
+/// Fill the 1-tile pockets that noisy cave chambers leave in their walls.
+pub(crate) fn smooth_caves(b: &mut Builder, a: TilePos, c: TilePos) {
+    for _ in 0..3 {
+        for y in a.y + 1..c.y {
+            for x in a.x + 1..c.x {
+                let p = t(x, y);
+                if b.get(p) != Some(Terrain::CaveFloor) || b.occupied(p) {
+                    continue;
+                }
+                let walls = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .filter(|(dx, dy)| b.get(t(x + dx, y + dy)) == Some(Terrain::CaveWall))
+                    .count();
+                if walls >= 3 {
+                    b.set(p, Terrain::CaveWall);
+                }
+            }
+        }
     }
 }
 
@@ -85,8 +133,15 @@ fn sandport(b: &mut Builder) {
     b.label("Toll gate", t(889, 611), LabelKind::Area);
 
     // The mine north of the city, in a fold of rock.
+    quarry(b, t(904, 581), 12, 11);
     b.road(&[t(894, 618), t(898, 600), t(903, 590)], 2);
-    for (cx, cy, rx, ry) in [(918, 578, 4, 9), (895, 566, 6, 3), (912, 563, 5, 3)] {
+    for (cx, cy, rx, ry) in [
+        (918, 578, 4, 9),
+        (895, 566, 6, 3),
+        (912, 563, 5, 3),
+        (889, 578, 3, 6),
+        (915, 593, 3, 2),
+    ] {
         b.blob(t(cx, cy), rx, ry, Terrain::Rock, false);
     }
     b.mine(
@@ -122,7 +177,8 @@ fn sandport(b: &mut Builder) {
     );
 
     // The palace: a great hall with a throne room behind a partition.
-    stone(b, 912, 633, 942, 645, &[t(927, 645)]);
+    stone(b, 912, 633, 942, 645, &[t(912, 639)]);
+    b.street(&[t(905, 639), t(911, 639)], 1);
     for y in 634..=644 {
         if !(638..=640).contains(&y) {
             b.block(t(932, y), Terrain::CastleWall);
@@ -141,7 +197,7 @@ fn sandport(b: &mut Builder) {
         b.npc(NpcKind::Guard, p);
     }
     b.npc(NpcKind::Man, t(939, 639));
-    b.npc(NpcKind::Cook, t(915, 636));
+    b.npc(NpcKind::Woman, t(915, 636)); // the palace cook
 
     // Bank, smithy and healer along the north side of the cross street.
     b.bank(t(913, 646), t(923, 655));
@@ -164,7 +220,7 @@ fn sandport(b: &mut Builder) {
         ],
     );
     b.npc(NpcKind::Woman, t(940, 649));
-    hut(b, 895, 645, 901, 652, t(901, 648));
+    home(b, 895, 645, 901, 652, t(901, 648));
     b.npc(NpcKind::Woman, t(898, 648));
 
     // Shops west of the main street.
@@ -213,8 +269,8 @@ fn sandport(b: &mut Builder) {
 
     // Houses in the south of the city.
     for (i, x0) in [918, 927, 936].into_iter().enumerate() {
-        hut(b, x0, 676, x0 + 6, 681, t(x0 + 3, 681));
-        hut(b, x0, 684, x0 + 6, 690, t(x0 + 3, 684));
+        home(b, x0, 676, x0 + 6, 681, t(x0 + 3, 681));
+        home(b, x0, 684, x0 + 6, 690, t(x0 + 3, 684));
         b.npc(
             if i % 2 == 0 {
                 NpcKind::Man
@@ -309,23 +365,14 @@ fn pass_outpost(b: &mut Builder) {
 fn hive_entrance(b: &mut Builder) {
     // A rocky spit running out into the sea, with the cave mouth at its tip.
     b.blob(t(859, 706), 9, 6, Terrain::Sand, false);
-    for (x, y) in [
-        (850, 703),
-        (851, 703),
-        (852, 703),
-        (853, 703),
-        (850, 704),
-        (851, 704),
-        (850, 707),
-        (851, 707),
-        (850, 706),
-        (851, 706),
-        (852, 707),
-        (853, 707),
-        (849, 705),
-        (850, 705),
-    ] {
-        b.block(t(x, y), Terrain::Rock);
+    // A rocky headland at the spit's tip; the cave mouth opens east out of it.
+    for y in 700..=710 {
+        for x in 845..=854 {
+            let (dx, dy) = ((x - 850) as f32 / 3.6, (y - 705) as f32 / 3.4);
+            if dx * dx + dy * dy <= 1.0 && !(y == 705 && x >= 852) {
+                b.set(t(x, y), Terrain::Rock);
+            }
+        }
     }
     b.creatures(Cr::KalphiteWorker, t(860, 706), 2, 3);
     b.label("the Hive caverns", t(855, 705), LabelKind::Dungeon);
@@ -342,7 +389,7 @@ fn smoke_well(b: &mut Builder) {
 fn dunerest(b: &mut Builder) {
     // The original town sits at x 948..967, y 812..821. A market spreads south of it.
     b.plaza(t(950, 824), t(967, 834));
-    b.fill(t(958, 829), t(959, 830), Terrain::Water); // the town well
+    b.fill(t(957, 829), t(960, 831), Terrain::Water); // the spring-fed town pool
     for p in [t(952, 826), t(965, 826), t(952, 832), t(965, 832)] {
         b.object(p, ObjectKind::MarketBooth);
     }
@@ -391,7 +438,7 @@ fn dunerest(b: &mut Builder) {
         (971, 800, 978, 807, t(971, 803)),
         (981, 812, 988, 819, t(981, 815)),
     ] {
-        hut(b, x0, y0, x1, y1, door);
+        home(b, x0, y0, x1, y1, door);
         b.npc(
             if x0 % 2 == 0 {
                 NpcKind::Man
@@ -415,10 +462,10 @@ fn dunerest(b: &mut Builder) {
 fn bandit_camp(b: &mut Builder) {
     b.road(&[t(947, 811), t(930, 806), t(890, 798), t(860, 791)], 2);
     b.fenced(t(830, 778), t(858, 804), t(858, 791), None);
-    hut(b, 833, 781, 840, 787, t(836, 787));
+    home(b, 833, 781, 840, 787, t(836, 787));
     hut(b, 846, 781, 853, 787, t(849, 787));
     hut(b, 833, 795, 840, 801, t(836, 795));
-    hut(b, 846, 795, 853, 801, t(849, 795));
+    home(b, 846, 795, 853, 801, t(849, 795));
     b.shop(
         "Brigand Camp Bar",
         t(849, 784),
@@ -447,7 +494,7 @@ fn wellspring(b: &mut Builder) {
     // A bridge carries the main street across the holy river.
     b.street(&[t(986, 876), t(1044, 876)], 3);
     b.plaza(t(988, 869), t(1006, 888));
-    b.fill(t(996, 881), t(998, 883), Terrain::Water); // the fountain
+    b.fill(t(995, 881), t(998, 883), Terrain::Water); // the fountain
     b.bank(t(976, 858), t(985, 866));
     b.protect(t(980, 867));
     hut(b, 976, 869, 984, 874, t(984, 872));
@@ -478,10 +525,10 @@ fn wellspring(b: &mut Builder) {
     b.object(t(996, 899), ObjectKind::Altar);
     b.npc(NpcKind::Man, t(996, 896));
     b.item_spawn(t(990, 900), ItemId::VialOfWater, 1, 150);
-    hut(b, 976, 890, 984, 897, t(984, 893));
-    hut(b, 976, 900, 984, 907, t(984, 903));
+    home(b, 976, 890, 984, 897, t(984, 893));
+    home(b, 976, 900, 984, 907, t(984, 903));
     // East bank.
-    hut(b, 1024, 867, 1031, 873, t(1027, 873));
+    home(b, 1024, 867, 1031, 873, t(1027, 873));
     hut(b, 1034, 867, 1041, 873, t(1037, 873));
     b.shop(
         "Wellspring Herbalist",
@@ -493,8 +540,8 @@ fn wellspring(b: &mut Builder) {
             (ItemId::VialOfWater, 20),
         ],
     );
-    hut(b, 1024, 880, 1031, 886, t(1027, 880));
-    hut(b, 1034, 880, 1041, 886, t(1037, 880));
+    home(b, 1024, 880, 1031, 886, t(1027, 880));
+    home(b, 1034, 880, 1041, 886, t(1037, 880));
     for p in [
         t(980, 893),
         t(980, 903),
@@ -562,6 +609,8 @@ fn sunhollow(b: &mut Builder) {
     b.street(&[t(910, 940), t(910, 984)], 3);
     b.street(&[t(885, 965), t(932, 965)], 3);
     b.town_wall(t(884, 945), t(928, 986), &[t(910, 945), t(928, 965)]);
+    // The east gate's road joins the pyramid road.
+    b.road(&[t(932, 965), t(940, 957), t(945, 945)], 2);
     // The sun temple.
     stone(b, 887, 948, 905, 962, &[t(905, 955)]);
     b.object(t(895, 952), ObjectKind::Altar);
@@ -587,7 +636,7 @@ fn sunhollow(b: &mut Builder) {
     }
     b.npc(NpcKind::Guard, t(915, 975));
     // Houses.
-    hut(b, 887, 968, 895, 975, t(895, 971));
+    home(b, 887, 968, 895, 975, t(895, 971));
     hut(b, 898, 968, 906, 975, t(906, 971));
     b.shop(
         "Sunhollow General Store",
@@ -600,8 +649,8 @@ fn sunhollow(b: &mut Builder) {
             (ItemId::Kebab, 10),
         ],
     );
-    hut(b, 887, 977, 895, 984, t(891, 977));
-    hut(b, 898, 977, 906, 984, t(902, 977));
+    home(b, 887, 977, 895, 984, t(891, 977));
+    home(b, 898, 977, 906, 984, t(902, 977));
     b.npc(NpcKind::Woman, t(891, 971));
     b.npc(NpcKind::Man, t(891, 980));
     b.npc(NpcKind::Woman, t(902, 980));
@@ -651,6 +700,23 @@ fn wilds(b: &mut Builder) {
     oasis(b, t(862, 865), 4, 4);
     oasis(b, t(880, 735), 3, 3);
     b.label("Oasis", t(985, 739), LabelKind::Area);
+    // The holy river's mouth: a bay opening into the eastern sea.
+    b.polygon(
+        &[
+            t(1026, 1040),
+            t(1036, 1027),
+            t(1052, 1019),
+            t(1072, 1014),
+            t(1100, 1008),
+            t(1100, 1040),
+        ],
+        Terrain::Water,
+    );
+    b.label("Mouth of the holy river", t(1058, 1024), LabelKind::Area);
+    // Names for the far south, so it doesn't borrow a dungeon's name.
+    for p in [t(870, 1015), t(960, 1015), t(1010, 1000)] {
+        b.region("Southern desert", p);
+    }
     b.creatures(Cr::Scorpion, t(940, 722), 5, 10);
     b.creatures(Cr::Scorpion, t(960, 680), 4, 8);
     b.creatures(Cr::Snake, t(970, 775), 5, 10);
@@ -729,6 +795,7 @@ fn smoke_dungeon(b: &mut Builder) {
     b.cave_tunnel(&[t(45, 1335), t(82, 1340)], 3);
     b.cave_tunnel(&[t(60, 1368), t(82, 1340)], 3);
     b.fill(t(16, 1322), t(22, 1327), Terrain::CaveFloor);
+    smooth_caves(b, t(5, 1312), t(98, 1396));
     b.item_spawn(t(22, 1327), ItemId::Tinderbox, 1, 200);
     b.creatures(Cr::Ghost, t(45, 1335), 5, 6);
     b.creatures(Cr::Ghost, t(25, 1362), 5, 6);
@@ -778,6 +845,7 @@ fn hive_dungeon(b: &mut Builder) {
         b.cave_tunnel(&[t(ax, ay), t(cx, cy)], 3);
     }
     b.fill(t(107, 1248), t(112, 1252), Terrain::CaveFloor);
+    smooth_caves(b, t(100, 1235), t(276, 1396));
     b.creatures(Cr::KalphiteWorker, t(118, 1250), 3, 5);
     b.creatures(Cr::KalphiteWorker, t(155, 1262), 6, 8);
     b.creatures(Cr::KalphiteWorker, t(200, 1250), 5, 6);
