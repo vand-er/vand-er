@@ -66,8 +66,8 @@ impl RandomEventManager {
                 }
             }
             RandomEventKind::TipsyMiner => {
-                inv.add(ItemId::Kebab, 1);
-                inv.add(ItemId::Beer, 1);
+                inv.add_or_overflow(ItemId::Kebab, 1);
+                inv.add_or_overflow(ItemId::Beer, 1);
                 Some("Random Event - Tipsy Miner: 'Oy matey! Have a Kebab and a Beer!'".to_string())
             }
             RandomEventKind::RabidRooster => {

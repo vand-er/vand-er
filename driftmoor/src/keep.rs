@@ -18,7 +18,7 @@ impl KeepState {
     pub fn try_enter_grukk_room(&mut self) -> Result<(TilePos, String), &'static str> {
         if self.keep_kc < 10 {
             return Err(
-                "You need 10 Keep killcount (slay Goblins or Raiderarians) to open the Warlord's Keep door!",
+                "You need 10 Keep killcount (slay Goblins or Raiders) to open the Warlord's Keep door!",
             );
         }
         self.keep_kc -= 10;
@@ -28,11 +28,11 @@ impl KeepState {
         ))
     }
 
-    pub fn exchange_cw_tickets(inv: &mut Inventory) -> Result<String, &'static str> {
+    pub fn exchange_clash_tickets(inv: &mut Inventory) -> Result<String, &'static str> {
         if !inv.remove_amount(ItemId::ClashTicket, 5) {
             return Err("Pell: You need 5 Banner Clash tickets for Decorative Armour!");
         }
-        inv.add(ItemId::DecorativePlatebody, 1);
+        inv.add_or_overflow(ItemId::DecorativePlatebody, 1);
         Ok("Pell: Here is your Red & Gold Decorative Platebody!".to_string())
     }
 }

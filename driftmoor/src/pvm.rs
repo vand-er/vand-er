@@ -1,6 +1,6 @@
 use crate::combat::NpcKind;
 use crate::items::Inventory;
-use crate::types::{ItemId, Skill, SkillSet, TilePos};
+use crate::types::{ItemId, Skill, SkillSet};
 use macroquad::rand::gen_range;
 use serde::{Deserialize, Serialize};
 
@@ -118,10 +118,9 @@ impl PvmState {
         }
         self.crypt_kills = [false; 6];
         let coins = gen_range(800, 3200) * (kc as u32);
-        inv.add(ItemId::Coins, coins);
-        inv.add(ItemId::MindRune, 120);
-        inv.add(ItemId::AirRune, 150);
-
+        inv.add_or_overflow(ItemId::Coins, coins);
+        inv.add_or_overflow(ItemId::MindRune, 120);
+        inv.add_or_overflow(ItemId::AirRune, 150);
         // ~1/5 chance per brother slain for a Crypt unique
         if gen_range(0, 30) < (kc * 5) {
             let uniques = [
@@ -131,7 +130,7 @@ impl PvmState {
                 ItemId::KessasWarspear,
             ];
             let drop = uniques[gen_range(0, uniques.len())];
-            inv.add(drop, 1);
+            inv.add_or_overflow(drop, 1);
             format!(
                 "Crypt Chest ({} brothers slain): RARE DROP! You received {} and {} coins!",
                 kc,
@@ -146,6 +145,3 @@ impl PvmState {
         }
     }
 }
-
-pub const CRYPT_ARENA_POS: TilePos = TilePos::new(108, 125);
-pub const EMBER_PIT_ARENA_POS: TilePos = TilePos::new(108, 145);

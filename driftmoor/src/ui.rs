@@ -85,6 +85,7 @@ pub struct UiState {
     pub context_menu: Option<RightClickMenu>,
     pub hover_text: String,
     pub leaderboard_open: bool,
+    pub bank_scroll: usize,
 }
 
 impl Default for UiState {
@@ -99,6 +100,7 @@ impl Default for UiState {
             context_menu: None,
             hover_text: "Walk here".to_string(),
             leaderboard_open: false,
+            bank_scroll: 0,
         }
     }
 }
@@ -774,9 +776,36 @@ pub fn draw_hud_and_handle_ui(
         if left_clicked && dep_rect.contains(vec2(mx, my)) {
             triggered_action = Some(ContextAction::DepositAll);
         }
-        for (i, stack) in bank.iter().enumerate() {
-            let c = (i % 8) as f32;
-            let r = (i / 8) as f32;
+        // Rows that fit between the title and the Deposit button; scroll for the rest.
+        let visible_rows = (((bh - 42.0 - 44.0) / 48.0).floor() as usize).max(1);
+        let total_rows = bank.len().div_ceil(8);
+        let max_scroll = total_rows.saturating_sub(visible_rows);
+        if Rect::new(bx, by, bw, bh).contains(vec2(mx, my)) {
+            let wheel = mouse_wheel().1;
+            if wheel < 0.0 {
+                ui.bank_scroll = (ui.bank_scroll + 1).min(max_scroll);
+            } else if wheel > 0.0 {
+                ui.bank_scroll = ui.bank_scroll.saturating_sub(1);
+            }
+        }
+        ui.bank_scroll = ui.bank_scroll.min(max_scroll);
+        if max_scroll > 0 {
+            draw_text(
+                &format!(
+                    "Scroll for more ({}/{})",
+                    ui.bank_scroll + 1,
+                    max_scroll + 1
+                ),
+                bx + 170.0,
+                by + bh - 18.0,
+                14.0,
+                LIGHTGRAY,
+            );
+        }
+        let first = ui.bank_scroll * 8;
+        for (i, stack) in bank.iter().enumerate().skip(first).take(visible_rows * 8) {
+            let c = ((i - first) % 8) as f32;
+            let r = ((i - first) / 8) as f32;
             let ix = bx + 16.0 + c * 54.0;
             let iy = by + 42.0 + r * 48.0;
             draw_beveled_box(ix, iy, 50.0, 44.0, COL_STONE_DARK);
@@ -799,7 +828,7 @@ pub fn draw_hud_and_handle_ui(
     // 7. General Store Modal Window
     if ui.shop_open {
         let bw = 470.0;
-        let bh = 320.0;
+        let bh = 52.0 + shop.stock.len().div_ceil(8) as f32 * 62.0;
         let bx = (chat_w - bw) * 0.5;
         let by = (chat_y - bh) * 0.5;
         draw_beveled_box(bx, by, bw, bh, COL_STONE_MID);
@@ -840,8 +869,11 @@ pub fn draw_hud_and_handle_ui(
                 11.0,
                 GREEN,
             );
-            if left_clicked && Rect::new(ix, iy, 51.0, 56.0).contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::ShopBuyIndex(i));
+            if Rect::new(ix, iy, 51.0, 56.0).contains(vec2(mx, my)) {
+                ui.hover_text = format!("Buy {} ({} gp)", def.name, def.value.max(1));
+                if left_clicked {
+                    triggered_action = Some(ContextAction::ShopBuyIndex(i));
+                }
             }
         }
     }
@@ -879,7 +911,7 @@ pub fn draw_hud_and_handle_ui(
                 1,
                 "Buy Starmetal Platebody (64k)",
             ),
-            (ItemId::AirRune, 50, "Buy 50 Air Runes (200gp)"),
+            (ItemId::AirRune, 50, "Buy 50 Air Runes (250gp)"),
         ];
         for (i, (item, qty, label)) in quick_buys.iter().enumerate() {
             let rx = bx + 14.0 + (i % 2) as f32 * 248.0;

@@ -14,28 +14,34 @@ pub enum CwTeam {
 pub struct BannerClashMatch {
     pub active: bool,
     pub player_team: CwTeam,
-    pub sara_score: u32,
-    pub zammy_score: u32,
+    pub azure_score: u32,
+    pub crimson_score: u32,
     pub ticks_remaining: u32,
     pub player_has_enemy_flag: bool,
-    pub sara_flag_pos: TilePos,
-    pub zammy_flag_pos: TilePos,
+    pub azure_flag_pos: TilePos,
+    pub crimson_flag_pos: TilePos,
 }
 
-pub const SARA_BASE_POS: TilePos = TilePos::new(10, 10);
-pub const ZAMMY_BASE_POS: TilePos = TilePos::new(26, 22);
+pub const AZURE_BASE_POS: TilePos = TilePos::new(10, 10);
+pub const CRIMSON_BASE_POS: TilePos = TilePos::new(26, 22);
+/// Where players go when a match ends.
+pub const LOBBY_POS: TilePos = TilePos::new(31, 106);
+
+pub fn in_arena(pos: TilePos) -> bool {
+    (8..=28).contains(&pos.x) && (8..=24).contains(&pos.y)
+}
 
 impl Default for BannerClashMatch {
     fn default() -> Self {
         Self {
             active: false,
             player_team: CwTeam::Azure,
-            sara_score: 0,
-            zammy_score: 0,
+            azure_score: 0,
+            crimson_score: 0,
             ticks_remaining: 0,
             player_has_enemy_flag: false,
-            sara_flag_pos: SARA_BASE_POS,
-            zammy_flag_pos: ZAMMY_BASE_POS,
+            azure_flag_pos: AZURE_BASE_POS,
+            crimson_flag_pos: CRIMSON_BASE_POS,
         }
     }
 }
@@ -44,16 +50,16 @@ impl BannerClashMatch {
     pub fn start_match(&mut self, team: CwTeam) -> (TilePos, String) {
         self.active = true;
         self.player_team = team;
-        self.sara_score = 0;
-        self.zammy_score = 0;
+        self.azure_score = 0;
+        self.crimson_score = 0;
         self.ticks_remaining = 300; // 3-minute fast-paced Banner Clash round
         self.player_has_enemy_flag = false;
-        self.sara_flag_pos = SARA_BASE_POS;
-        self.zammy_flag_pos = ZAMMY_BASE_POS;
+        self.azure_flag_pos = AZURE_BASE_POS;
+        self.crimson_flag_pos = CRIMSON_BASE_POS;
 
         let spawn = match team {
-            CwTeam::Azure => SARA_BASE_POS,
-            CwTeam::Crimson => ZAMMY_BASE_POS,
+            CwTeam::Azure => AZURE_BASE_POS,
+            CwTeam::Crimson => CRIMSON_BASE_POS,
         };
         (
             spawn,
@@ -78,14 +84,21 @@ impl BannerClashMatch {
             self.active = false;
             self.player_has_enemy_flag = false;
             let won = match self.player_team {
-                CwTeam::Azure => self.sara_score >= self.zammy_score,
-                CwTeam::Crimson => self.zammy_score >= self.sara_score,
+                CwTeam::Azure => self.azure_score > self.crimson_score,
+                CwTeam::Crimson => self.crimson_score > self.azure_score,
             };
-            let tickets = if won { 3 } else { 1 };
-            inv.add(ItemId::ClashTicket, tickets);
+            let tied = self.azure_score == self.crimson_score;
+            let tickets = if won {
+                3
+            } else if tied {
+                2
+            } else {
+                1
+            };
+            inv.add_or_overflow(ItemId::ClashTicket, tickets);
             return Some(format!(
                 "Banner Clash Over! Final Score - Azure: {} | Crimson: {}. You earned {} Banner Clash tickets!",
-                self.sara_score, self.zammy_score, tickets
+                self.azure_score, self.crimson_score, tickets
             ));
         }
         self.ticks_remaining -= 1;
@@ -94,7 +107,7 @@ impl BannerClashMatch {
         match self.player_team {
             CwTeam::Azure => {
                 if !self.player_has_enemy_flag
-                    && player_pos.chebyshev_distance(self.zammy_flag_pos) <= 1
+                    && player_pos.chebyshev_distance(self.crimson_flag_pos) <= 1
                 {
                     self.player_has_enemy_flag = true;
                     return Some(
@@ -102,19 +115,19 @@ impl BannerClashMatch {
                             .to_string(),
                     );
                 }
-                if self.player_has_enemy_flag && player_pos.chebyshev_distance(SARA_BASE_POS) <= 1 {
+                if self.player_has_enemy_flag && player_pos.chebyshev_distance(AZURE_BASE_POS) <= 1 {
                     self.player_has_enemy_flag = false;
-                    self.sara_score += 1;
-                    self.zammy_flag_pos = ZAMMY_BASE_POS;
+                    self.azure_score += 1;
+                    self.crimson_flag_pos = CRIMSON_BASE_POS;
                     return Some(format!(
                         "Azure scores! Score is now Azure {} - {} Crimson.",
-                        self.sara_score, self.zammy_score
+                        self.azure_score, self.crimson_score
                     ));
                 }
             }
             CwTeam::Crimson => {
                 if !self.player_has_enemy_flag
-                    && player_pos.chebyshev_distance(self.sara_flag_pos) <= 1
+                    && player_pos.chebyshev_distance(self.azure_flag_pos) <= 1
                 {
                     self.player_has_enemy_flag = true;
                     return Some(
@@ -122,14 +135,14 @@ impl BannerClashMatch {
                             .to_string(),
                     );
                 }
-                if self.player_has_enemy_flag && player_pos.chebyshev_distance(ZAMMY_BASE_POS) <= 1
+                if self.player_has_enemy_flag && player_pos.chebyshev_distance(CRIMSON_BASE_POS) <= 1
                 {
                     self.player_has_enemy_flag = false;
-                    self.zammy_score += 1;
-                    self.sara_flag_pos = SARA_BASE_POS;
+                    self.crimson_score += 1;
+                    self.azure_flag_pos = AZURE_BASE_POS;
                     return Some(format!(
                         "Crimson scores! Score is now Azure {} - {} Crimson.",
-                        self.sara_score, self.zammy_score
+                        self.azure_score, self.crimson_score
                     ));
                 }
             }
@@ -139,13 +152,13 @@ impl BannerClashMatch {
         if gen_range(0, 75) == 0 && !bots.is_empty() {
             let bidx = gen_range(0, bots.len());
             if bidx % 2 == 0 {
-                self.sara_score += 1;
+                self.azure_score += 1;
                 return Some(format!(
                     "{} captured the Crimson Standard for Azure!",
                     bots[bidx].name
                 ));
             } else {
-                self.zammy_score += 1;
+                self.crimson_score += 1;
                 return Some(format!(
                     "{} captured the Azure Standard for Crimson!",
                     bots[bidx].name

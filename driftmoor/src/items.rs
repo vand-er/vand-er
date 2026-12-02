@@ -1340,11 +1340,15 @@ impl ItemId {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Inventory {
     pub slots: Vec<Option<ItemStack>>,
+    /// Items that didn't fit; the game drops these at the player's feet each tick.
+    #[serde(skip)]
+    pub overflow: Vec<ItemStack>,
 }
 impl Default for Inventory {
     fn default() -> Self {
         Self {
             slots: vec![None; INVENTORY_SIZE],
+            overflow: Vec::new(),
         }
     }
 }
@@ -1369,6 +1373,22 @@ impl Inventory {
             .map(|s| s.amount)
             .sum()
     }
+    /// Adds items; whatever doesn't fit goes to `overflow` instead of being lost.
+    pub fn add_or_overflow(&mut self, id: ItemId, amount: u32) {
+        if self.add(id, amount) {
+            return;
+        }
+        if id.def().stackable {
+            self.overflow.push(ItemStack { id, amount });
+        } else {
+            for _ in 0..amount {
+                if !self.add(id, 1) {
+                    self.overflow.push(ItemStack { id, amount: 1 });
+                }
+            }
+        }
+    }
+
     pub fn add(&mut self, id: ItemId, mut amount: u32) -> bool {
         if amount == 0 {
             return true;

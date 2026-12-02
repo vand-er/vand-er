@@ -106,12 +106,12 @@ impl QuestLog {
         match self.wyrmbane {
             QuestStatus::NotStarted => {
                 self.wyrmbane = QuestStatus::InProgress;
-                inv.add(ItemId::AntiDragonShield, 1);
+                inv.add_or_overflow(ItemId::AntiDragonShield, 1);
                 "Guildmaster: Slay Vyrnax in the north-east Volcanic Lair! Take this Anti-dragon shield to survive her dragonfire.".to_string()
             }
             QuestStatus::InProgress => {
                 if !inv.contains(ItemId::AntiDragonShield) {
-                    inv.add(ItemId::AntiDragonShield, 1);
+                    inv.add_or_overflow(ItemId::AntiDragonShield, 1);
                     "Guildmaster: Here is another Anti-dragon shield. Defeat Vyrnax in the north-east Volcanic Lair!".to_string()
                 } else {
                     "Guildmaster: Slay Vyrnax in the north-east Volcanic Lair to earn the right to wear Starmetal Platebodies!".to_string()

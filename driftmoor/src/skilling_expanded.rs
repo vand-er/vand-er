@@ -13,21 +13,21 @@ pub fn try_inventory_skill_use(
         // 1. FLETCHING: Click Knife to fletch any logs in inventory into Arrow Shafts or Shortbow
         ItemId::Knife => {
             if inv.remove_amount(ItemId::WillowLogs, 1) {
-                inv.add(ItemId::BronzeArrow, 30);
+                inv.add_or_overflow(ItemId::BronzeArrow, 30);
                 return Some((
                     Skill::Fletching,
                     50,
                     "You carefully fletch the willow logs into 30 arrows.".to_string(),
                 ));
             } else if inv.remove_amount(ItemId::OakLogs, 1) {
-                inv.add(ItemId::Shortbow, 1);
+                inv.add_or_overflow(ItemId::Shortbow, 1);
                 return Some((
                     Skill::Fletching,
                     35,
                     "You carefully cut the oak logs into a Shortbow.".to_string(),
                 ));
             } else if inv.remove_amount(ItemId::Logs, 1) {
-                inv.add(ItemId::BronzeArrow, 15);
+                inv.add_or_overflow(ItemId::BronzeArrow, 15);
                 return Some((
                     Skill::Fletching,
                     20,
@@ -44,7 +44,7 @@ pub fn try_inventory_skill_use(
         // 2. CRAFTING: Click Needle to craft Cowhide into Leather Body
         ItemId::Needle => {
             if inv.remove_amount(ItemId::Cowhide, 1) {
-                inv.add(ItemId::LeatherBody, 1);
+                inv.add_or_overflow(ItemId::LeatherBody, 1);
                 return Some((
                     Skill::Crafting,
                     38,
@@ -61,7 +61,7 @@ pub fn try_inventory_skill_use(
         // 3. HERBLORE: Click Grimy sagewort to clean it -> Clean sagewort; click Clean sagewort with Vial of Water -> Attack Potion
         ItemId::GrimySagewort => {
             inv.remove_one_at(slot_idx);
-            inv.add(ItemId::CleanSagewort, 1);
+            inv.add_or_overflow(ItemId::CleanSagewort, 1);
             Some((
                 Skill::Herblore,
                 15,
@@ -71,7 +71,7 @@ pub fn try_inventory_skill_use(
         ItemId::CleanSagewort => {
             if inv.remove_amount(ItemId::VialOfWater, 1) {
                 inv.remove_one_at(slot_idx);
-                inv.add(ItemId::AttackPotion, 1);
+                inv.add_or_overflow(ItemId::AttackPotion, 1);
                 Some((
                     Skill::Herblore,
                     45,
@@ -97,7 +97,7 @@ pub fn try_inventory_skill_use(
         // 4. HUNTER: Click Box Trap to lay a snare and catch a Crimson Swift / Sparkhopper
         ItemId::BoxTrap => {
             if gen_range(0, 100) < 70 {
-                inv.add(ItemId::Sparkhopper, 1);
+                inv.add_or_overflow(ItemId::Sparkhopper, 1);
                 Some((
                     Skill::Hunter,
                     95,

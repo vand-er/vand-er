@@ -14,7 +14,7 @@ pub enum BotRole {
     SwampMiner,
     BankStanderMerchant,
     GrandExchangeTrader,
-    RaiderarianBrawler,
+    RaiderBrawler,
     BlightPker,
 }
 
@@ -255,7 +255,7 @@ impl SimBot {
             // Raiders' Camp Brawlers
             (
                 "RaiderSlayer",
-                BotRole::RaiderarianBrawler,
+                BotRole::RaiderBrawler,
                 TilePos::new(28, 60),
                 25,
                 28,
@@ -267,7 +267,7 @@ impl SimBot {
             ),
             (
                 "Str_Pure_99",
-                BotRole::RaiderarianBrawler,
+                BotRole::RaiderBrawler,
                 TilePos::new(31, 58),
                 20,
                 42,
@@ -471,7 +471,7 @@ impl SimBot {
                     ];
                     self.say(lines[gen_range(0, lines.len())], chat_log, false);
                 }
-                BotRole::GoblinFighter | BotRole::RaiderarianBrawler => {
+                BotRole::GoblinFighter | BotRole::RaiderBrawler => {
                     let lines = ["att lvls?", "anyone got food?", "almost next lvl!"];
                     self.say(lines[gen_range(0, lines.len())], chat_log, false);
                 }
@@ -547,7 +547,7 @@ impl SimBot {
             BotRole::GoblinFighter => {
                 self.behave_combat(world, npcs, NpcKind::Goblin, chat_log);
             }
-            BotRole::RaiderarianBrawler => {
+            BotRole::RaiderBrawler => {
                 self.behave_combat(world, npcs, NpcKind::Raider, chat_log);
             }
             BotRole::BankStanderMerchant | BotRole::GrandExchangeTrader => {

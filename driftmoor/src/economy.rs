@@ -111,6 +111,62 @@ impl Default for GeneralStore {
                     id: ItemId::PotOfFlour,
                     amount: 5,
                 },
+                ItemStack {
+                    id: ItemId::Knife,
+                    amount: 5,
+                },
+                ItemStack {
+                    id: ItemId::Needle,
+                    amount: 5,
+                },
+                ItemStack {
+                    id: ItemId::GrimySagewort,
+                    amount: 15,
+                },
+                ItemStack {
+                    id: ItemId::VialOfWater,
+                    amount: 15,
+                },
+                ItemStack {
+                    id: ItemId::RawEssence,
+                    amount: 50,
+                },
+                ItemStack {
+                    id: ItemId::BoxTrap,
+                    amount: 5,
+                },
+                ItemStack {
+                    id: ItemId::Hammer,
+                    amount: 5,
+                },
+                ItemStack {
+                    id: ItemId::Plank,
+                    amount: 25,
+                },
+                ItemStack {
+                    id: ItemId::SagewortSeed,
+                    amount: 15,
+                },
+                ItemStack {
+                    id: ItemId::Spade,
+                    amount: 10,
+                },
+                ItemStack {
+                    id: ItemId::ClueScroll,
+                    amount: 3,
+                },
+                ItemStack {
+                    id: ItemId::Feather,
+                    amount: 500,
+                },
+                ItemStack {
+                    id: ItemId::Shortbow,
+                    amount: 3,
+                },
+                ItemStack {
+                    id: ItemId::BronzeArrow,
+                    amount: 500,
+                },
             ],
         }
     }
@@ -160,7 +216,7 @@ impl GeneralStore {
         }
         let sell_price = (stack.id.def().value / 2).max(1);
         inv.remove_one_at(inv_idx);
-        inv.add(ItemId::Coins, sell_price);
+        inv.add_or_overflow(ItemId::Coins, sell_price);
         if let Some(existing) = self.stock.iter_mut().find(|s| s.id == stack.id) {
             existing.amount += 1;
         } else {
@@ -315,7 +371,7 @@ impl TradingPost {
                 item.def().name
             ))
         } else {
-            inv.add(ItemId::Coins, ready);
+            inv.add_or_overflow(ItemId::Coins, ready);
             self.offers[idx].coins_or_items_ready = 0;
             if self.offers[idx].quantity_filled >= self.offers[idx].quantity_total {
                 self.offers.remove(idx);

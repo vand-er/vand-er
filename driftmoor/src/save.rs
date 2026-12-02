@@ -23,7 +23,8 @@ pub fn save_path() -> std::path::PathBuf {
             .map(|d| PathBuf::from(d).join("driftmoor"))
             .or_else(|| var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/driftmoor")))
     };
-    dir.unwrap_or_else(|| PathBuf::from(".")).join("driftmoor_save.json")
+    dir.unwrap_or_else(|| PathBuf::from("."))
+        .join("driftmoor_save.json")
 }
 
 #[derive(Serialize, Deserialize)]

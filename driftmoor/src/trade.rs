@@ -5,6 +5,7 @@ use macroquad::rand::gen_range;
 
 #[derive(Debug, Clone)]
 pub struct TradeSession {
+    #[allow(dead_code)]
     pub bot_id: usize,
     pub bot_name: String,
     pub player_offer: Vec<ItemStack>,
@@ -68,7 +69,7 @@ impl TradeSession {
                     amount: 50,
                 },
             ],
-            BotRole::GoblinFighter | BotRole::RaiderarianBrawler | BotRole::BlightPker => vec![
+            BotRole::GoblinFighter | BotRole::RaiderBrawler | BotRole::BlightPker => vec![
                 ItemStack {
                     id: ItemId::Coins,
                     amount: gen_range(150, 850),
@@ -116,26 +117,26 @@ impl TradeSession {
         let player_val: u32 = self
             .player_offer
             .iter()
-            .map(|s| s.id.def().value.max(5) * s.amount)
+            .map(|s| trade_value(s.id) * s.amount)
             .sum();
         let bot_val: u32 = self
             .bot_offer
             .iter()
-            .map(|s| s.id.def().value.max(5) * s.amount)
+            .map(|s| trade_value(s.id) * s.amount)
             .sum();
-        // Bot accepts if player offers at least 40% of item value (friendly street trade!)
-        self.bot_accepted = player_val >= (bot_val * 2) / 5;
+        // Bots want a fair deal: at least the full value of what they give.
+        self.bot_accepted = player_val >= bot_val;
     }
 
     pub fn cancel(self, inv: &mut Inventory) {
         for item in self.player_offer {
-            inv.add(item.id, item.amount);
+            inv.add_or_overflow(item.id, item.amount);
         }
     }
 
     pub fn complete(self, inv: &mut Inventory) -> String {
         for item in self.bot_offer {
-            inv.add(item.id, item.amount);
+            inv.add_or_overflow(item.id, item.amount);
         }
         format!("Accepted trade with {}.", self.bot_name)
     }
@@ -179,4 +180,13 @@ pub fn build_leaderboard(player_skills: &SkillSet, bots: &[SimBot]) -> Vec<Leade
             },
         )
         .collect()
+}
+
+/// What a bot thinks an item is worth in coins.
+fn trade_value(id: ItemId) -> u32 {
+    if id == ItemId::Coins {
+        1
+    } else {
+        id.def().value.max(1)
+    }
 }

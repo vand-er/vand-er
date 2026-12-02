@@ -1,7 +1,7 @@
 use crate::combat::{Npc, calculate_melee_hit};
 use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::types::{CombatStyle, EquipSlot, HitSplat, ItemId, Prayer, Skill, SkillSet, TilePos};
+use crate::types::{CombatStyle, EquipSlot, HitSplat, ItemId, Prayer, SkillSet, TilePos};
 use macroquad::rand::gen_range;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;

@@ -7,6 +7,7 @@ pub enum Terrain {
     DirtPath,
     StoneFloor,
     Water,
+    #[allow(dead_code)]
     Sand,
     Bridge,
     CastleWall,
@@ -161,7 +162,7 @@ impl World {
         }
 
         // ============================================================
-        // 2. RIVER LUM (North-South from y = 27..160 around x = 44..48)
+        // 2. RIVER MILL (North-South from y = 27..160 around x = 44..48)
         // ============================================================
         for y in 27..MAP_HEIGHT {
             let meander = ((y as f32 * 0.10).sin() * 2.0) as i32;
@@ -253,6 +254,15 @@ impl World {
             for x in 16..=32 {
                 set_tile(&mut tiles, x, y, Terrain::StoneFloor);
             }
+        }
+        // Warlord's Keep throne room: walled in, entered only through the Keep Door.
+        for x in 113..=123 {
+            set_tile(&mut tiles, x, 11, Terrain::CastleWall);
+            set_tile(&mut tiles, x, 21, Terrain::CastleWall);
+        }
+        for y in 11..=21 {
+            set_tile(&mut tiles, 113, y, Terrain::CastleWall);
+            set_tile(&mut tiles, 123, y, Terrain::CastleWall);
         }
         for x in 16..=32 {
             set_tile(&mut tiles, x, 98, Terrain::CastleWall);
@@ -401,7 +411,7 @@ impl World {
         }
         objects.push(WorldObject {
             id: next_obj_id,
-            kind: ObjectKind::GateClosed,
+            kind: ObjectKind::GateOpen,
             pos: TilePos::new(64, 98),
             depleted_ticks: 0,
         });
@@ -508,7 +518,8 @@ impl World {
         world
     }
     pub fn is_blightlands(&self, pos: TilePos) -> bool {
-        pos.y < 26
+        // The Banner Clash arena is fenced off from the Blightlands free-for-all.
+        pos.y < 26 && !crate::banner_clash::in_arena(pos)
     }
     pub fn blight_level(&self, pos: TilePos) -> u32 {
         if pos.y >= 26 {
@@ -528,7 +539,10 @@ impl World {
             return false;
         }
         if self.blocked.is_empty() {
-            return !self.objects.iter().any(|o| o.pos == pos && o.kind.blocks_movement());
+            return !self
+                .objects
+                .iter()
+                .any(|o| o.pos == pos && o.kind.blocks_movement());
         }
         !self.blocked[(pos.y * MAP_WIDTH + pos.x) as usize]
     }
@@ -577,7 +591,12 @@ impl World {
         }
         let id = self.next_fire_id;
         self.next_fire_id += 1;
-        self.objects.push(WorldObject { id, kind: ObjectKind::Fire, pos, depleted_ticks: 0 });
+        self.objects.push(WorldObject {
+            id,
+            kind: ObjectKind::Fire,
+            pos,
+            depleted_ticks: 0,
+        });
         self.fire_ttl.insert(id, 100);
         true
     }

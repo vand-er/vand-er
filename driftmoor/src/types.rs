@@ -311,6 +311,7 @@ pub struct ChatMessage {
     pub sender: Option<String>,
     pub text: String,
     pub is_trade: bool,
+    #[allow(dead_code)]
     pub is_game: bool,
 }
 
@@ -330,25 +331,32 @@ impl Default for SkillSet {
 }
 
 impl SkillSet {
+    /// XP needed for each level 1..=99, computed once (this is called thousands of
+    /// times per frame for name tags and the leaderboard).
+    fn xp_table() -> &'static [u32; 100] {
+        static TABLE: std::sync::OnceLock<[u32; 100]> = std::sync::OnceLock::new();
+        TABLE.get_or_init(|| {
+            let mut t = [0u32; 100];
+            let mut points = 0.0f64;
+            for level in 2..=99usize {
+                let l = (level - 1) as f64;
+                points += (l + 300.0 * 2.0f64.powf(l / 7.0)).floor();
+                t[level] = (points / 4.0).floor() as u32;
+            }
+            t
+        })
+    }
+
     pub fn xp_for_level(level: u32) -> u32 {
-        if level <= 1 {
-            return 0;
-        }
-        let mut points = 0.0f64;
-        for lvl in 1..level {
-            let l = lvl as f64;
-            points += (l + 300.0 * 2.0f64.powf(l / 7.0)).floor();
-        }
-        (points / 4.0).floor() as u32
+        Self::xp_table()[level.clamp(1, 99) as usize]
     }
 
     pub fn level_for_xp(xp: u32) -> u32 {
-        for lvl in (1..=99).rev() {
-            if xp >= Self::xp_for_level(lvl) {
-                return lvl;
-            }
-        }
-        1
+        let t = Self::xp_table();
+        (1..=99u32)
+            .rev()
+            .find(|&l| xp >= t[l as usize])
+            .unwrap_or(1)
     }
 
     pub fn get_level(&self, skill: Skill) -> u32 {

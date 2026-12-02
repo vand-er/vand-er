@@ -67,7 +67,7 @@ impl ClueState {
                 )
             } else {
                 inv.remove_amount(ItemId::ClueScroll, 1);
-                inv.add(ItemId::RewardCasket, 1);
+                inv.add_or_overflow(ItemId::RewardCasket, 1);
                 self.steps_remaining = 2;
                 self.current_step_idx = (self.current_step_idx + 1) % CLUE_STEPS.len();
                 "Congratulations! You dug up a Treasure Trail Reward Casket!".to_string()
@@ -89,8 +89,8 @@ impl ClueState {
             ItemId::StarmetalScimitar
         };
         let coins = gen_range(1500, 6500);
-        inv.add(reward, 1);
-        inv.add(ItemId::Coins, coins);
+        inv.add_or_overflow(reward, 1);
+        inv.add_or_overflow(ItemId::Coins, coins);
         format!(
             "Treasure Trail Reward: 1x {} and {} coins!",
             reward.def().name,
