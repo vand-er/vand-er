@@ -76,6 +76,7 @@ pub fn setup(g: &mut GameState, step: &str) {
     let home = crate::legacy::legacy(62, 101);
     g.ui.world_map = None;
     g.cam_dist = 7.0;
+    g.cam_dist_target = 7.0;
     g.cam_pitch = 0.8;
     g.teleport_player(home);
     g.player_hp = g.skills.get_level(Skill::Hitpoints).max(10) * 10;
