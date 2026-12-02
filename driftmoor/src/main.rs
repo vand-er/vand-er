@@ -69,7 +69,11 @@ use legacy::legacy;
 use world::{TransportKind, ObjectKind, Terrain, World};
 
 /// Seconds between autosaves.
+#[cfg(not(target_arch = "wasm32"))]
 const AUTOSAVE_SECS: f64 = 60.0;
+/// In a browser, closing the tab gives the game no chance to save, so save more often.
+#[cfg(target_arch = "wasm32")]
+const AUTOSAVE_SECS: f64 = 15.0;
 
 /// Ticks between spell casts.
 const SPELL_ATTACK_SPEED: u8 = 5;
@@ -2914,6 +2918,16 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     macroquad::rand::srand((macroquad::miniquad::date::now() * 1000.0) as u64);
+    // Building the world takes a moment: show a message first (in a browser nothing
+    // appears at all until a frame has been presented).
+    for _ in 0..2 {
+        clear_background(Color::from_rgba(20, 16, 12, 255));
+        let msg = "Driftmoor - building the world...";
+        let size = measure_text(msg, None, 28, 1.0);
+        let ink = Color::from_rgba(230, 220, 190, 255);
+        draw_text(msg, (screen_width() - size.width) / 2.0, screen_height() / 2.0, 28.0, ink);
+        next_frame().await;
+    }
     let mut state = GameState::new().await;
     let mut models = item_models::ItemModels::new();
     let mut icons_built = false;

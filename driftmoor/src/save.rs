@@ -6,7 +6,7 @@ use crate::pvm::PvmState;
 use crate::quests::QuestLog;
 use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
-use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
 /// Saves live in a per-user folder, never next to the executable (which may be read-only,
@@ -15,11 +15,13 @@ use std::path::PathBuf;
 /// Linux: $XDG_DATA_HOME/driftmoor or ~/.local/share/driftmoor
 /// Each character is one file, `<dir>/profiles/<name>.json`. `DRIFTMOOR_DATA_DIR`
 /// overrides the folder (the tests use it so they never touch the real one).
+/// In the web build characters live in the browser's localStorage instead.
 pub const SAVE_VERSION: u32 = 2;
 
 /// Longest allowed character name.
 pub const MAX_NAME_LEN: usize = 12;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn data_dir() -> PathBuf {
     use std::env::var_os;
     if let Some(d) = var_os("DRIFTMOOR_DATA_DIR").filter(|d| !d.is_empty()) {
@@ -41,17 +43,230 @@ pub fn data_dir() -> PathBuf {
     dir.unwrap_or_else(|| PathBuf::from("."))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn profiles_dir() -> PathBuf {
     data_dir().join("profiles")
 }
 
 /// The single save file used before profiles existed.
+#[cfg(not(target_arch = "wasm32"))]
 fn legacy_save_path() -> PathBuf {
     data_dir().join("driftmoor_save.json")
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn profile_path(name: &str) -> PathBuf {
     profiles_dir().join(format!("{}.json", name))
+}
+
+/// Where characters are kept, for the login screen.
+pub fn storage_location() -> String {
+    store::location()
+}
+
+/// True when a character with this name is already stored.
+pub fn profile_exists(name: &str) -> bool {
+    store::exists(name)
+}
+
+/// Profiles as files in `profiles_dir()` (desktop).
+#[cfg(not(target_arch = "wasm32"))]
+mod store {
+    use super::*;
+    use std::fs;
+
+    pub fn location() -> String {
+        profiles_dir().display().to_string()
+    }
+
+    pub fn exists(name: &str) -> bool {
+        profile_path(name).exists()
+    }
+
+    /// Every stored character: (name, file contents, seconds since last written).
+    pub fn entries() -> Vec<(String, String, Option<u64>)> {
+        let Ok(entries) = fs::read_dir(profiles_dir()) else {
+            return Vec::new();
+        };
+        entries
+            .flatten()
+            .filter_map(|e| {
+                let path = e.path();
+                if path.extension().and_then(|x| x.to_str()) != Some("json") {
+                    return None;
+                }
+                let name = path.file_stem()?.to_str()?.to_string();
+                let raw = fs::read_to_string(&path).ok()?;
+                let age_secs = e
+                    .metadata()
+                    .ok()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.elapsed().ok())
+                    .map(|d| d.as_secs());
+                Some((name, raw, age_secs))
+            })
+            .collect()
+    }
+
+    pub fn names() -> Vec<String> {
+        fs::read_dir(profiles_dir())
+            .map(|it| {
+                it.flatten()
+                    .filter_map(|e| e.path().file_stem()?.to_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn read_legacy() -> Option<String> {
+        fs::read_to_string(legacy_save_path()).ok()
+    }
+
+    pub fn retire_legacy() {
+        let old = legacy_save_path();
+        let _ = fs::rename(&old, old.with_extension("json.migrated"));
+    }
+
+    /// Writes through a temporary file, so a crash mid-write never leaves a
+    /// half-written save.
+    pub fn write(name: &str, json: &str) -> Result<(), String> {
+        let path = profile_path(name);
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        fs::write(&tmp, json).map_err(|e| e.to_string())?;
+        fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    }
+
+    pub fn read(name: &str) -> Result<String, String> {
+        fs::read_to_string(profile_path(name)).map_err(|e| e.to_string())
+    }
+
+    pub fn remove(name: &str) -> Result<(), String> {
+        fs::remove_file(profile_path(name)).map_err(|e| e.to_string())
+    }
+}
+
+/// Profiles in the browser's localStorage (web build), through the small JavaScript
+/// plugin in `web/driftmoor_storage.js`. Each character is the key
+/// `driftmoor/profiles/<name>`; `driftmoor/saved/<name>` holds when it was last written.
+#[cfg(target_arch = "wasm32")]
+mod store {
+    const PROFILE_PREFIX: &str = "driftmoor/profiles/";
+    const SAVED_PREFIX: &str = "driftmoor/saved/";
+
+    #[link(wasm_import_module = "env")]
+    unsafe extern "C" {
+        fn dm_storage_get_len(key: *const u8, key_len: usize) -> i32;
+        fn dm_storage_get(key: *const u8, key_len: usize, out: *mut u8);
+        fn dm_storage_set(key: *const u8, key_len: usize, val: *const u8, val_len: usize) -> i32;
+        fn dm_storage_remove(key: *const u8, key_len: usize);
+        fn dm_storage_keys_len(prefix: *const u8, prefix_len: usize) -> i32;
+        fn dm_storage_keys(prefix: *const u8, prefix_len: usize, out: *mut u8);
+    }
+
+    /// The plugin protocol version; the JS loader checks it against the plugin's.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn driftmoor_storage_crate_version() -> u32 {
+        1
+    }
+
+    fn get(key: &str) -> Option<String> {
+        let len = unsafe { dm_storage_get_len(key.as_ptr(), key.len()) };
+        if len < 0 {
+            return None;
+        }
+        let mut buf = vec![0u8; len as usize];
+        unsafe { dm_storage_get(key.as_ptr(), key.len(), buf.as_mut_ptr()) };
+        String::from_utf8(buf).ok()
+    }
+
+    fn set(key: &str, val: &str) -> Result<(), String> {
+        match unsafe { dm_storage_set(key.as_ptr(), key.len(), val.as_ptr(), val.len()) } {
+            1 => Ok(()),
+            _ => Err("the browser refused to store it (storage full or blocked)".to_string()),
+        }
+    }
+
+    fn remove_key(key: &str) {
+        unsafe { dm_storage_remove(key.as_ptr(), key.len()) };
+    }
+
+    /// Every stored key that starts with `prefix`, with the prefix removed.
+    fn keys(prefix: &str) -> Vec<String> {
+        let len = unsafe { dm_storage_keys_len(prefix.as_ptr(), prefix.len()) };
+        if len <= 0 {
+            return Vec::new();
+        }
+        let mut buf = vec![0u8; len as usize];
+        unsafe { dm_storage_keys(prefix.as_ptr(), prefix.len(), buf.as_mut_ptr()) };
+        String::from_utf8(buf)
+            .unwrap_or_default()
+            .split('\n')
+            .filter_map(|k| k.strip_prefix(prefix))
+            .filter(|k| !k.is_empty())
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// Seconds since 1970, from the browser's clock.
+    fn now_secs() -> f64 {
+        macroquad::miniquad::date::now()
+    }
+
+    pub fn location() -> String {
+        "this browser's local storage".to_string()
+    }
+
+    pub fn exists(name: &str) -> bool {
+        // Matches the desktop, where file names ignore case on Windows and macOS.
+        names().iter().any(|n| n.eq_ignore_ascii_case(name))
+    }
+
+    pub fn entries() -> Vec<(String, String, Option<u64>)> {
+        let now = now_secs();
+        names()
+            .into_iter()
+            .filter_map(|name| {
+                let raw = get(&format!("{}{}", PROFILE_PREFIX, name))?;
+                let age = get(&format!("{}{}", SAVED_PREFIX, name))
+                    .and_then(|t| t.parse::<f64>().ok())
+                    .map(|t| (now - t).max(0.0) as u64);
+                Some((name, raw, age))
+            })
+            .collect()
+    }
+
+    pub fn names() -> Vec<String> {
+        keys(PROFILE_PREFIX)
+    }
+
+    /// There was never a single-file save in the browser.
+    pub fn read_legacy() -> Option<String> {
+        None
+    }
+
+    pub fn retire_legacy() {}
+
+    pub fn write(name: &str, json: &str) -> Result<(), String> {
+        set(&format!("{}{}", PROFILE_PREFIX, name), json)?;
+        let _ = set(&format!("{}{}", SAVED_PREFIX, name), &format!("{}", now_secs()));
+        Ok(())
+    }
+
+    pub fn read(name: &str) -> Result<String, String> {
+        get(&format!("{}{}", PROFILE_PREFIX, name)).ok_or_else(|| format!("no saved character called {}", name))
+    }
+
+    pub fn remove(name: &str) -> Result<(), String> {
+        if get(&format!("{}{}", PROFILE_PREFIX, name)).is_none() {
+            return Err(format!("no saved character called {}", name));
+        }
+        remove_key(&format!("{}{}", PROFILE_PREFIX, name));
+        remove_key(&format!("{}{}", SAVED_PREFIX, name));
+        Ok(())
+    }
 }
 
 /// Checks a new character name: 1-12 letters, digits or spaces, not already taken
@@ -91,24 +306,10 @@ pub struct ProfileSummary {
 /// into a profile the first time it is called.
 pub fn list_profiles() -> Vec<ProfileSummary> {
     migrate_legacy_save();
-    let Ok(entries) = fs::read_dir(profiles_dir()) else {
-        return Vec::new();
-    };
-    let mut out: Vec<ProfileSummary> = entries
-        .flatten()
-        .filter_map(|e| {
-            let path = e.path();
-            if path.extension().and_then(|x| x.to_str()) != Some("json") {
-                return None;
-            }
-            let name = path.file_stem()?.to_str()?.to_string();
-            let data: SaveData = serde_json::from_str(&fs::read_to_string(&path).ok()?).ok()?;
-            let age_secs = e
-                .metadata()
-                .ok()
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.elapsed().ok())
-                .map(|d| d.as_secs());
+    let mut out: Vec<ProfileSummary> = store::entries()
+        .into_iter()
+        .filter_map(|(name, raw, age_secs)| {
+            let data: SaveData = serde_json::from_str(&raw).ok()?;
             Some(ProfileSummary {
                 name,
                 total_level: data.skills.total_level(),
@@ -124,16 +325,9 @@ pub fn list_profiles() -> Vec<ProfileSummary> {
 /// Moves `driftmoor_save.json` (from before profiles) into `profiles/<name>.json` once,
 /// keeping the old file as `driftmoor_save.json.migrated`.
 pub fn migrate_legacy_save() -> Option<String> {
-    let old = legacy_save_path();
-    let raw = fs::read_to_string(&old).ok()?;
+    let raw = store::read_legacy()?;
     let mut data = serde_json::from_str::<SaveData>(&raw).ok()?;
-    let existing: Vec<String> = fs::read_dir(profiles_dir())
-        .map(|it| {
-            it.flatten()
-                .filter_map(|e| e.path().file_stem()?.to_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
+    let existing = store::names();
     // The old game always saved the name "Player".
     let base = validate_new_name(&data.player_name, &[]).unwrap_or_else(|_| "Player".to_string());
     let stem: String = base.chars().take(MAX_NAME_LEN - 2).collect();
@@ -143,30 +337,23 @@ pub fn migrate_legacy_save() -> Option<String> {
     data.player_name = name.clone();
     data.guide_seen = true;
     save_profile(&name, &data).ok()?;
-    let _ = fs::rename(&old, old.with_extension("json.migrated"));
+    store::retire_legacy();
     Some(name)
 }
 
-/// Writes the character's file (through a temporary file, so a crash mid-write never
-/// leaves a half-written save).
+/// Writes the character's save.
 pub fn save_profile(name: &str, data: &SaveData) -> Result<(), String> {
     let json = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
-    let path = profile_path(name);
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    store::write(name, &json)
 }
 
 pub fn load_profile(name: &str) -> Result<SaveData, String> {
-    let raw = fs::read_to_string(profile_path(name)).map_err(|e| e.to_string())?;
+    let raw = store::read(name)?;
     serde_json::from_str(&raw).map_err(|e| e.to_string())
 }
 
 pub fn delete_profile(name: &str) -> Result<(), String> {
-    fs::remove_file(profile_path(name)).map_err(|e| e.to_string())
+    store::remove(name)
 }
 
 fn default_true() -> bool {

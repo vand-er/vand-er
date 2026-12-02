@@ -33,6 +33,27 @@ screenshot tour of the login screen, the UI, every major town and the animations
 teleporting and coordinate labels, plus a headless map inspector and screenshots at given
 tiles. See [CREATIVE.md](CREATIVE.md).
 
+## Web / itch.io
+
+Driftmoor also runs in the browser (WebAssembly). Build the upload zip with
+
+```sh
+rustup target add wasm32-unknown-unknown   # once
+driftmoor/web/build_web.sh
+```
+
+which writes `dist/web/` (serve it with `python3 -m http.server -d dist/web` to try it locally)
+and `dist/driftmoor-web.zip` with `index.html` at its root. If `wasm-opt` (binaryen) is
+installed it shrinks the `.wasm` too. Every release also carries a ready-made `driftmoor-web.zip`.
+
+On itch.io: *Kind of project* **HTML**, upload the zip and tick **This file will be played in
+the browser**. Embed options: viewport **1020 × 671** (the game's fixed frame; a bigger
+viewport or fullscreen shows it centred), enable the **Fullscreen button**, and leave
+*SharedArrayBuffer support* off (not needed).
+
+In the browser, characters are saved in the browser's local storage for that site (clearing site
+data deletes them) and autosave every 15 seconds, since closing the tab can't save.
+
 ## Controls
 
 | Input | Action |
