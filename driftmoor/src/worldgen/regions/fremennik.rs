@@ -11,6 +11,7 @@ use crate::creatures::Cr;
 use crate::types::{ItemId, TilePos};
 use crate::world::{ObjectKind, Terrain, TransportKind};
 use crate::worldgen::{Builder, LabelKind, at, dungeon_area, hash, is_soft};
+use super::asgarnia::{cottage, counter, quarry, smooth_caves};
 
 const fn t(x: i32, y: i32) -> TilePos {
     TilePos::new(x, y)
@@ -74,9 +75,9 @@ fn ruined_ring(b: &mut Builder, a: TilePos, c: TilePos, gates: &[TilePos]) {
     });
 }
 
-/// A small timber hut around `c` (7 x 5) with a door on the given side.
+/// A small timber hut around `c` (7 x 5) with a door on the given side and a stove.
 fn hut(b: &mut Builder, c: TilePos, door: TilePos) {
-    b.house(t(c.x - 3, c.y - 2), t(c.x + 3, c.y + 2), door);
+    cottage(b, t(c.x - 3, c.y - 2), t(c.x + 3, c.y + 2), door);
 }
 
 /// A net fishing spot on the nearest open shore tile (land beside water) to `p`.
@@ -193,6 +194,8 @@ fn skjoldvik(b: &mut Builder) {
             (ItemId::Shrimps, 20),
         ],
     );
+    counter(b, t(380, 262), t(380, 258));
+    b.object(t(384, 264), ObjectKind::CookingRange);
     b.item_spawn(t(376, 263), ItemId::RawShrimps, 1, 120);
     // General store east of the square.
     b.house(t(416, 250), t(426, 255), t(421, 255));
@@ -212,6 +215,7 @@ fn skjoldvik(b: &mut Builder) {
             (ItemId::Beer, 10),
         ],
     );
+    counter(b, t(421, 252), t(421, 255));
     // The helm-smith, with his anvil.
     b.house(t(416, 259), t(426, 266), t(421, 259));
     b.shop(
@@ -228,6 +232,7 @@ fn skjoldvik(b: &mut Builder) {
             (ItemId::IronPlatelegs, 2),
         ],
     );
+    counter(b, t(421, 263), t(421, 259));
     b.object(t(424, 264), ObjectKind::Anvil);
     b.object(t(418, 264), ObjectKind::Furnace);
 
@@ -243,7 +248,7 @@ fn skjoldvik(b: &mut Builder) {
         (t(417, 243), t(427, 248), t(417, 246)),
         (t(378, 266), t(384, 272), t(384, 269)),
     ] {
-        b.house(a, c, d);
+        cottage(b, a, c, d);
     }
     b.npc(NpcKind::Woman, t(390, 268));
     b.npc(NpcKind::Man, t(408, 281));
@@ -281,6 +286,9 @@ fn skjoldvik(b: &mut Builder) {
         ],
     );
 
+    // ...and down the west side to the shore below the harbour.
+    wall_line(b, &[t(376, 299), t(376, 280), t(358, 268)], Terrain::Fence, &[]);
+
     b.label("Skjoldvik", t(400, 258), LabelKind::Town);
     b.region("Skjoldvik harbour", t(378, 250));
 }
@@ -298,13 +306,14 @@ fn beaches_and_roads(b: &mut Builder) {
         &[
             t(400, 230),
             t(402, 214),
-            t(414, 196),
-            t(424, 186),
-            t(440, 168),
-            t(456, 150),
+            t(418, 204),
+            t(426, 197),
+            t(426, 188),
         ],
         3,
     );
+    // On past the longhall and up to the peaks.
+    b.road(&[t(430, 181), t(438, 180), t(440, 168), t(456, 150)], 2);
     b.road(&[t(380, 228), t(380, 220)], 2);
     // East past the slayer caves into the troll highlands.
     b.road(
@@ -390,7 +399,7 @@ fn snowy_north(b: &mut Builder) {
     // Hunters' huts dotted about the snow.
     for (hc, d) in [
         (t(470, 200), t(470, 202)),
-        (t(455, 222), t(455, 224)),
+        (t(455, 213), t(455, 215)),
         (t(442, 204), t(442, 206)),
     ] {
         hut(b, hc, d);
@@ -408,12 +417,15 @@ fn snowy_north(b: &mut Builder) {
     ] {
         b.blob(t(f.x + dx, f.y + dy), rx, ry, Terrain::Rock, false);
     }
-    b.road(&[t(456, 150), t(460, 136), t(470, 124)], 3);
+    b.road(&[t(456, 150), t(458, 138), t(456, 133)], 3);
     b.creatures(Cr::IceTroll, t(f.x + 2, f.y - 2), 5, 7);
     b.creatures(Cr::IceWarrior, t(f.x - 8, f.y + 4), 5, 6);
     b.creatures(Cr::IceGiant, t(f.x + 10, f.y - 4), 2, 4);
-    b.mine(
-        t(f.x - 6, f.y - 2),
+    quarry(
+        b,
+        t(f.x - 6, f.y - 3),
+        6,
+        4,
         &[(ObjectKind::IronRock, 4), (ObjectKind::CoalRock, 5)],
     );
     b.item_spawn(t(f.x, f.y + 6), ItemId::BigBones, 1, 200);
@@ -423,6 +435,15 @@ fn snowy_north(b: &mut Builder) {
 // ---------------------------------------------------------------------- the troll highlands
 
 fn troll_highlands(b: &mut Builder) {
+    // The snow on the highlands thins out westwards instead of stopping on a line.
+    for y in 248..=330 {
+        for x in 528..=552 {
+            let p = t(x, y);
+            if b.get(p) == Some(Terrain::Snow) && !b.is_reserved(p) && (hash(x * 7, y * 5) % 25) as i32 >= x - 528 {
+                b.set(p, Terrain::Grass);
+            }
+        }
+    }
     // The road from Thornhold climbs on north to Grimtop and the keep.
     b.road(&[t(568, 282), t(576, 266), t(584, 258)], 3);
     b.road(&[t(568, 282), t(548, 262), t(548, 248)], 3);
@@ -484,15 +505,17 @@ fn godspire(b: &mut Builder) {
             clear(b, t(x, y), Terrain::Snow);
         }
     }
+    // The approach climbs past the troll fortress and Grimtop and comes in at the
+    // south gate, across the courtyard to the paved square before the keep.
     b.road(
         &[
             t(572, 274),
             t(569, 262),
-            t(569, 228),
-            t(566, 222),
-            t(556, 208),
-            t(556, 200),
-            t(583, 200),
+            t(569, 230),
+            t(575, 223),
+            t(587, 220),
+            t(587, 210),
+            t(583, 204),
         ],
         3,
     );
@@ -527,7 +550,14 @@ fn godspire(b: &mut Builder) {
         Terrain::CastleWall,
         &[t(604, 192), t(604, 206)],
     );
-    b.road(&[t(587, 218), t(587, 222)], 3);
+    // Flagstones inside Warlord Grukk's keep (the walls are the original keep's).
+    for y in 196..=204 {
+        for x in 590..=598 {
+            if b.get(t(x, y)).is_some_and(is_soft) {
+                b.set_raw(t(x, y), Terrain::StoneFloor);
+            }
+        }
+    }
     b.creatures(Cr::IceWarrior, t(576, 210), 3, 4);
     b.creatures(Cr::Troll, t(606, 200), 2, 3);
     b.item_spawn(t(570, 192), ItemId::Bones, 1, 100);
@@ -566,6 +596,14 @@ fn dagannoth_isle(b: &mut Builder) {
 
 fn kingdom_isles(b: &mut Builder) {
     // The castle in the north of the main isle.
+    // The frozen north's snow stops at the sea: the isles stay green.
+    for y in 60..=130 {
+        for x in 340..=372 {
+            if b.get(t(x, y)) == Some(Terrain::Snow) {
+                b.set(t(x, y), Terrain::Grass);
+            }
+        }
+    }
     let (a, c) = (t(304, 72), t(332, 90));
     b.fill_ground(t(a.x + 1, a.y + 1), t(c.x - 1, c.y - 1), Terrain::Grass);
     b.town_wall(a, c, &[t(318, 90)]);
@@ -599,7 +637,7 @@ fn kingdom_isles(b: &mut Builder) {
         (t(300, 104), t(308, 110), t(304, 104)),
         (t(322, 104), t(330, 110), t(326, 104)),
     ] {
-        b.house(a, c, d);
+        cottage(b, a, c, d);
     }
     b.shop(
         "Isles Village Store",
@@ -612,6 +650,7 @@ fn kingdom_isles(b: &mut Builder) {
             (ItemId::Shrimps, 10),
         ],
     );
+    counter(b, t(304, 97), t(304, 100));
     b.npc(NpcKind::Man, t(312, 102));
     b.npc(NpcKind::Woman, t(326, 107));
     b.fenced(t(290, 86), t(300, 96), t(300, 91), Some(Terrain::Wheat));
@@ -622,8 +661,11 @@ fn kingdom_isles(b: &mut Builder) {
         None,
         &[ObjectKind::Tree, ObjectKind::OakTree, ObjectKind::Tree],
     );
-    b.mine(
-        t(346, 96),
+    quarry(
+        b,
+        t(343, 99),
+        4,
+        3,
         &[(ObjectKind::CoalRock, 3), (ObjectKind::IronRock, 2)],
     );
     b.label("Kingdom Isles", t(318, 98), LabelKind::Town);
@@ -653,7 +695,15 @@ fn frostwyrm_isle(b: &mut Builder) {
     b.creatures(Cr::IceWarrior, t(116, 166), 4, 5);
     b.creatures(Cr::IceWarrior, t(112, 146), 3, 4);
     b.item_spawn(t(118, 158), ItemId::Bones, 1, 120);
-    pier(b, t(124, 160), t(136, 161));
+    // Fill the little cove at the shore, then run the jetty out from it.
+    for y in 159..=162 {
+        for x in 120..=129 {
+            if b.get(t(x, y)) == Some(Terrain::Water) {
+                b.set(t(x, y), Terrain::Snow);
+            }
+        }
+    }
+    pier(b, t(124, 160), t(137, 161));
 }
 
 // ---------------------------------------------------------------------- dungeons
@@ -796,4 +846,5 @@ fn dungeons(b: &mut Builder) {
     b.region("Dagannoth caves", d2);
     b.label("Dagannoth caves", t(290, 186), LabelKind::Dungeon);
     b.label("Fjord slayer caves", mouth, LabelKind::Dungeon);
+    smooth_caves(b, x0, y0, x1, y1);
 }
