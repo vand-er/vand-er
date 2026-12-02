@@ -30,6 +30,8 @@ const CLEARINGS: &[(i32, i32, i32, i32)] = &[
     (497, 860, 513, 876),  // the Kharazi shrine
     (458, 978, 504, 1020), // the monkey town
     (434, 944, 452, 962),  // the glider landing
+    (566, 650, 588, 668),  // the slag rocks below Emberpeak
+    (501, 822, 522, 838),  // the Kraal mine
 ];
 
 pub fn build(b: &mut Builder) {
@@ -89,6 +91,17 @@ fn shore_spots(b: &mut Builder, a: TilePos, c: TilePos, every: u32, max: u32) {
     }
 }
 
+/// Rocky quarry ground (loose scree) over natural ground, for mines.
+fn quarry(b: &mut Builder, c: TilePos, rx: i32, ry: i32) {
+    b.ellipse_ground(c, rx, ry, Terrain::CaveFloor);
+}
+
+/// A lived-in house: walls, a door and a hearth.
+fn home(b: &mut Builder, a: TilePos, c: TilePos, door: TilePos) {
+    b.house(a, c, door);
+    super::desert::furnish(b, a.x, a.y, c.x, c.y, door);
+}
+
 /// Dense jungle trees in a rectangle, leaving the clearings open.
 fn jungle_trees(b: &mut Builder, a: TilePos, c: TilePos, density: u32, kinds: &[O]) {
     for y in a.y..=c.y {
@@ -111,7 +124,7 @@ fn jungle_trees(b: &mut Builder, a: TilePos, c: TilePos, density: u32, kinds: &[
 
 fn brimharbour(b: &mut Builder) {
     // The harbour basin, the quay and three piers.
-    b.fill(t(481, 603), t(503, 608), Terrain::Water);
+    b.fill(t(479, 596), t(505, 608), Terrain::Water);
     planks(b, t(474, 609), t(506, 611));
     planks(b, t(476, 598), t(478, 608)); // charter pier
     planks(b, t(490, 600), t(492, 608)); // ship pier
@@ -126,10 +139,10 @@ fn brimharbour(b: &mut Builder) {
     b.street(&[t(491, 611), t(491, 650)], 3);
 
     // Houses between the quay and the high street.
-    b.house(t(471, 612), t(476, 616), t(473, 616));
-    b.house(t(480, 612), t(487, 616), t(483, 616));
-    b.house(t(495, 612), t(502, 616), t(498, 616));
-    b.house(t(506, 612), t(512, 616), t(509, 616));
+    home(b, t(471, 612), t(476, 616), t(473, 616));
+    home(b, t(480, 612), t(487, 616), t(483, 616));
+    home(b, t(495, 612), t(502, 616), t(498, 616));
+    home(b, t(506, 612), t(512, 616), t(509, 616));
 
     // The harbour warehouse.
     b.building(
@@ -193,12 +206,12 @@ fn brimharbour(b: &mut Builder) {
     b.object(t(521, 624), O::SilkStall);
 
     // Houses south of the back lane.
-    b.house(t(471, 634), t(477, 640), t(474, 634));
-    b.house(t(480, 634), t(487, 640), t(483, 634));
-    b.house(t(495, 634), t(502, 640), t(498, 634));
-    b.house(t(505, 634), t(512, 641), t(508, 634));
-    b.house(t(471, 643), t(477, 648), t(474, 643));
-    b.house(t(495, 643), t(502, 648), t(495, 646));
+    home(b, t(471, 634), t(477, 640), t(474, 634));
+    home(b, t(480, 634), t(487, 640), t(483, 634));
+    home(b, t(495, 634), t(502, 640), t(498, 634));
+    home(b, t(505, 634), t(512, 641), t(508, 634));
+    home(b, t(471, 643), t(477, 648), t(474, 643));
+    home(b, t(495, 643), t(502, 648), t(495, 646));
     b.item_spawn(t(498, 637), ItemId::Tinderbox, 1, 200);
 
     b.npc(NpcKind::Man, t(485, 618));
@@ -246,6 +259,10 @@ fn emberpeak(b: &mut Builder) {
     b.label("Ember Pits", t(558, 672), LabelKind::Dungeon);
 
     // Slag rocks at the eastern foot.
+    quarry(b, t(577, 659), 10, 8);
+    for (cx, cy, rx, ry) in [(586, 653, 2, 2), (568, 666, 2, 1), (587, 665, 1, 2)] {
+        b.blob(t(cx, cy), rx, ry, Terrain::Rock, false);
+    }
     b.mine(
         t(576, 659),
         &[(O::IronRock, 4), (O::CoalRock, 3), (O::CopperRock, 2)],
@@ -259,7 +276,7 @@ fn palmreach(b: &mut Builder) {
     planks(b, t(628, 671), t(641, 674));
     planks(b, t(642, 671), t(652, 673));
     b.street(&[t(596, 665), t(626, 665), t(630, 670)], 3);
-    b.house(t(630, 677), t(636, 682), t(633, 677));
+    home(b, t(630, 677), t(636, 682), t(633, 677));
     b.item_spawn(t(634, 680), ItemId::SmallFishingNet, 1, 200);
 
     // Palmreach Supplies.
@@ -295,9 +312,9 @@ fn palmreach(b: &mut Builder) {
     b.item_spawn(t(620, 657), ItemId::Beer, 1, 100);
 
     // Cottages south of the street.
-    b.house(t(598, 668), t(604, 674), t(601, 668));
-    b.house(t(615, 668), t(621, 674), t(618, 668));
-    b.house(t(622, 676), t(627, 681), t(624, 676));
+    home(b, t(598, 668), t(604, 674), t(601, 668));
+    home(b, t(615, 668), t(621, 674), t(618, 668));
+    home(b, t(622, 676), t(627, 681), t(624, 676));
 
     // The banana plantation: rows of trees inside a fence.
     b.street(&[t(596, 667), t(596, 677)], 2);
@@ -319,6 +336,7 @@ fn palmreach(b: &mut Builder) {
     b.npc(NpcKind::Woman, t(625, 666));
     b.creatures(Cr::Seagull, t(645, 672), 2, 3);
     b.label("Palmreach", t(612, 665), LabelKind::Town);
+    b.region("Palmreach jetty", t(646, 672));
 }
 
 // ---------------------------------------------------------------------- Vinewood
@@ -342,11 +360,11 @@ fn vinewood(b: &mut Builder) {
             (ItemId::Baguette, 5),
         ],
     );
-    b.house(t(507, 730), t(512, 735), t(509, 735));
-    b.house(t(514, 735), t(519, 741), t(514, 738));
-    b.house(t(507, 745), t(512, 750), t(509, 745));
-    b.house(t(495, 745), t(501, 750), t(498, 745));
-    b.house(t(488, 735), t(493, 741), t(493, 738));
+    home(b, t(507, 730), t(512, 735), t(509, 735));
+    home(b, t(514, 735), t(519, 741), t(514, 738));
+    home(b, t(507, 745), t(512, 750), t(509, 745));
+    home(b, t(495, 745), t(501, 750), t(498, 745));
+    home(b, t(488, 735), t(493, 741), t(493, 738));
     b.object(t(510, 748), O::CookingRange);
     // The woodpile on the green.
     b.item_spawn(t(500, 741), ItemId::Logs, 1, 60);
@@ -354,6 +372,7 @@ fn vinewood(b: &mut Builder) {
     b.item_spawn(t(508, 741), ItemId::BronzeAxe, 1, 200);
     // The willow pond west of the village.
     b.blob(t(482, 750), 4, 3, Terrain::Water, false);
+    b.road(&[t(489, 743), t(486, 746)], 2);
     for p in [
         t(476, 746),
         t(488, 747),
@@ -415,7 +434,7 @@ fn hidden_kraal(b: &mut Builder) {
             (ItemId::Spade, 3),
         ],
     );
-    b.house(t(576, 811), t(580, 817), t(578, 817));
+    home(b, t(576, 811), t(580, 817), t(578, 817));
     b.item_spawn(t(578, 813), ItemId::Egg, 1, 100);
 
     // South of the street: herbalist, tackle hut, smithy and huts.
@@ -449,9 +468,9 @@ fn hidden_kraal(b: &mut Builder) {
     b.object(t(569, 839), O::Anvil);
     b.object(t(573, 839), O::Furnace);
     b.item_spawn(t(571, 840), ItemId::Hammer, 1, 150);
-    b.house(t(576, 836), t(580, 842), t(578, 836));
-    b.house(t(567, 845), t(573, 850), t(570, 845));
-    b.house(t(536, 822), t(538, 826), t(537, 826));
+    home(b, t(576, 836), t(580, 842), t(578, 836));
+    home(b, t(567, 845), t(573, 850), t(570, 845));
+    home(b, t(534, 822), t(538, 826), t(536, 826));
 
     // Fly fishing on the river banks.
     shore_spots(b, t(552, 832), t(568, 850), 4, 5);
@@ -464,7 +483,12 @@ fn hidden_kraal(b: &mut Builder) {
     b.npc(NpcKind::Man, t(577, 833));
     b.label("Hidden Kraal", t(557, 829), LabelKind::Town);
 
-    // Rocks north-west of the kraal.
+    // Rocks north-west of the kraal, with a track to the west-gate road.
+    quarry(b, t(512, 830), 10, 7);
+    for (cx, cy, rx, ry) in [(503, 825, 2, 2), (520, 836, 2, 1), (508, 837, 2, 1)] {
+        b.blob(t(cx, cy), rx, ry, Terrain::Rock, false);
+    }
+    b.road(&[t(519, 830), t(530, 827)], 2);
     b.mine(
         t(512, 830),
         &[
@@ -573,10 +597,10 @@ fn monkey_atoll(b: &mut Builder) {
     b.object(t(481, 990), O::Altar);
     b.item_spawn(t(477, 988), ItemId::AirRune, 5, 100);
     b.item_spawn(t(485, 988), ItemId::MindRune, 3, 100);
-    b.house(t(464, 984), t(470, 990), t(467, 990));
-    b.house(t(464, 993), t(470, 1000), t(467, 1000));
-    b.house(t(492, 984), t(498, 990), t(495, 990));
-    b.house(t(492, 993), t(498, 1000), t(495, 1000));
+    home(b, t(464, 984), t(470, 990), t(467, 990));
+    home(b, t(464, 993), t(470, 1000), t(467, 1000));
+    home(b, t(492, 984), t(498, 990), t(495, 990));
+    home(b, t(492, 993), t(498, 1000), t(495, 1000));
     b.house(t(464, 1007), t(472, 1014), t(468, 1007));
     b.shop(
         "Atoll Provisions",
@@ -604,7 +628,7 @@ fn monkey_atoll(b: &mut Builder) {
             (ItemId::BloodRune, 30),
         ],
     );
-    b.house(t(474, 1008), t(478, 1013), t(476, 1008));
+    home(b, t(474, 1008), t(478, 1013), t(476, 1008));
     b.house(t(484, 1008), t(488, 1013), t(486, 1008));
     b.object(t(486, 1011), O::CookingRange);
 
@@ -614,6 +638,8 @@ fn monkey_atoll(b: &mut Builder) {
     b.npc(NpcKind::Guard, t(490, 1002));
     b.creatures(Cr::Monkey, t(481, 1004), 6, 10);
     b.label("Monkey Atoll", t(481, 999), LabelKind::Town);
+    // Keep the atoll's south shore from taking a dungeon's name.
+    b.region("Monkey Atoll", t(481, 1026));
 }
 
 // ---------------------------------------------------------------------- jungle and wildlife
@@ -715,6 +741,7 @@ fn brimharbour_dungeon(b: &mut Builder) {
     ] {
         b.cave_tunnel(&path, 3);
     }
+    super::desert::smooth_caves(b, t(561, 1232), t(765, 1398));
     b.link(
         "Karamja: Brimharbour dungeon",
         K::CaveEntrance,
@@ -771,6 +798,7 @@ fn emberpeak_caves(b: &mut Builder) {
     ] {
         b.cave_tunnel(&path, 3);
     }
+    super::desert::smooth_caves(b, t(766, 1232), t(838, 1398));
     // Lava seeping through the deepest chamber.
     for (x, y) in [
         (824, 1312),
