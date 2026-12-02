@@ -5,7 +5,7 @@ name: Build downloads
 on:
   push:
     branches: [main, claude/awesome-cray-a31gad]
-    paths: ["blockhold/**", "driftmoor/**", "Cargo.toml", "Cargo.lock", ".github/workflows/release.yml"]
+    paths: ["blockhold/**", "driftmoor/**", "Cargo.toml", "Cargo.lock", ".cargo/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
 permissions:
@@ -94,8 +94,24 @@ jobs:
             Blockhold-*
             Driftmoor-*
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Build Driftmoor for the browser
+        run: driftmoor/web/build_web.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist/driftmoor-web.zip
+
   release:
-    needs: build
+    needs: [build, web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -114,4 +130,5 @@ jobs:
             - **Windows**: `<Game>-windows.zip` → `<Game>.exe`. If SmartScreen warns, click *More info* → *Run anyway*.
             - **Mac** (Intel or Apple Silicon): `<Game>-macos.zip` → `<Game>.app`. The first time, right-click it → *Open* (or System Settings → Privacy & Security → *Open Anyway*).
             - **Linux**: `<Game>-linux.tar.gz` → run the binary inside.
+            - **Web** (Driftmoor only): `driftmoor-web.zip` is the HTML5 build for itch.io (upload as an HTML project).
           files: out/*

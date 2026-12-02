@@ -1,0 +1,4 @@
+# The web build: quad-snd declares its JavaScript audio functions without an import
+# module, which newer linkers reject. mq_js_bundle.js provides them at runtime.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=--allow-undefined"]

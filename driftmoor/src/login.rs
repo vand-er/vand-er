@@ -234,7 +234,7 @@ impl LoginScreen {
                     let existing: Vec<String> = self.profiles.iter().map(|p| p.name.clone()).collect();
                     // A file left behind by another tool also counts as taken.
                     match save::validate_new_name(input, &existing) {
-                        Ok(name) if save::profile_path(&name).exists() => {
+                        Ok(name) if save::profile_exists(&name) => {
                             *error = Some(format!("A character called {} already exists.", name))
                         }
                         Ok(name) => choice = Some(LoginChoice::Play { name, data: None }),
@@ -282,7 +282,7 @@ impl LoginScreen {
             centered(msg, FRAME_W / 2.0, panel.y + panel.h + 30.0, 18.0, HIGHLIGHT);
         }
         centered(
-            &format!("Characters are saved in {}", save::profiles_dir().display()),
+            &format!("Characters are saved in {}", save::storage_location()),
             FRAME_W / 2.0,
             FRAME_H - 12.0,
             14.0,

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Driftmoor</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #14100c;
+        }
+        /* Fills the window, up to the game's fixed 1020x671 interface (FRAME_W/FRAME_H
+           in src/frame.rs); a bigger window (e.g. fullscreen) shows it centred. */
+        canvas#glcanvas {
+            position: absolute;
+            inset: 0;
+            margin: auto;
+            width: 100%;
+            height: 100%;
+            max-width: 1020px;
+            max-height: 671px;
+            outline: none;
+            display: block;
+            background: #14100c;
+        }
+        #loading {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #e6dcbe;
+            font: 22px Georgia, "Times New Roman", serif;
+            letter-spacing: 0.04em;
+            pointer-events: none;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="glcanvas" tabindex="1"></canvas>
+    <div id="loading">Loading Driftmoor&hellip;</div>
+    <!-- Load order matters: the miniquad/macroquad loader first, then plugins, then load(). -->
+    <script src="mq_js_bundle.js"></script>
+    <script src="driftmoor_storage.js"></script>
+    <script>
+        (function () {
+            var canvas = document.getElementById("glcanvas");
+            // Keyboard focus on click, no context menu, no middle-click autoscroll,
+            // no page scrolling from the wheel.
+            canvas.addEventListener("mousedown", function (e) {
+                canvas.focus();
+                if (e.button === 1) e.preventDefault();
+            });
+            canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+            window.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
+            // (The loader itself stops arrow keys and space from scrolling the page.)
+            canvas.focus();
+            // The game draws its own "building the world" frame; hide this once it runs.
+            var loading = document.getElementById("loading");
+            function hideWhenRunning() {
+                if (typeof wasm_exports !== "undefined" && wasm_exports) {
+                    loading.style.display = "none";
+                } else {
+                    requestAnimationFrame(hideWhenRunning);
+                }
+            }
+            requestAnimationFrame(hideWhenRunning);
+        })();
+        load("driftmoor.wasm");
+    </script>
+</body>
+</html>
