@@ -808,9 +808,13 @@ fn edgemere(b: &mut Builder) {
     b.label("Edgemere dungeon", t(761, 418), L::Dungeon);
     b.region("Edgemere", t(768, 404));
 
-    // The monastery to the north-west, between Blackspire Fort and the village.
+    // The monastery to the north-west of the village, east of Frostpeak (Blackspire
+    // Fort stands further west, past the mountain, north of Whitehold).
     hall(b, 721, 377, 737, 389, &[(729, 389)]);
     path(b, &[(729, 390), (733, 390)], 2);
+    // West to the Grubtown road at the foot of Frostpeak, and down to the herb garden gate.
+    path(b, &[(728, 391), (712, 393), (698, 396)], 2);
+    path(b, &[(726, 391), (726, 394)], 1);
     wall_h(b, 383, 722, 736, &[728, 729, 730], T::CastleWall);
     b.object(t(729, 379), O::Altar);
     b.group(N::Man, t(729, 386), 4, 3);

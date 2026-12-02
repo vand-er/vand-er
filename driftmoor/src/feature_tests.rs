@@ -350,10 +350,12 @@ fn cooking() -> Outcome {
     let (id, pos) = s.obj(ObjectKind::CookingRange)?;
     s.tp_next_to(pos)?;
     let before = s.xp(Skill::Cooking);
+    // New characters already carry a few cooked shrimps.
+    let shrimps_before = s.count(ItemId::Shrimps);
     s.act(ContextAction::InteractObject(id));
     s.tick(2);
     check!(s.count(ItemId::RawShrimps) == 0, "raw shrimps not used");
-    let cooked = s.count(ItemId::Shrimps) > 4 || s.count(ItemId::BurntShrimps) > 0;
+    let cooked = s.count(ItemId::Shrimps) > shrimps_before || s.count(ItemId::BurntShrimps) > 0;
     check!(cooked, "no cooked or burnt shrimps");
     check!(
         s.count(ItemId::BurntShrimps) > 0 || s.xp(Skill::Cooking) > before,
