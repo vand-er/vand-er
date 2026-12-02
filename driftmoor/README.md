@@ -40,7 +40,9 @@ tiles. See [CREATIVE.md](CREATIVE.md).
 | Left click | Default action (walk, attack, talk, chop, mine, bank…) |
 | Right click | Menu with every option for what's under the mouse |
 | Minimap click | Walk there |
-| Arrow keys / mouse wheel | Rotate / zoom the camera |
+| Arrow keys | Rotate / tilt the camera |
+| Middle mouse drag | Rotate (drag sideways) / tilt (drag up and down) the camera |
+| Mouse wheel / + - / PgUp PgDn | Smooth zoom, from close-up to a whole town (the wheel only zooms over the 3D view) |
 | Run orb / R | Toggle running |
 | W / globe by the minimap | World map |
 | Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?") |
@@ -51,7 +53,8 @@ tiles. See [CREATIVE.md](CREATIVE.md).
 | Esc | Close menus and windows |
 
 Sidebar tabs: combat styles and special attack, skills, quests, inventory, equipment,
-prayers and the spellbook. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
+prayers and the spellbook. Click a quest to open its journal page: every step in order,
+done steps ticked and struck through, the current one highlighted with a hint. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
 
 ## What's in it
 

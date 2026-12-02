@@ -40,6 +40,7 @@ const STEPS: &[&str] = &[
     "guide-skilling",
     "controls",
     "quest-tracker",
+    "quest-journal",
     "inventory",
     "combat",
     "skills",
@@ -258,7 +259,15 @@ impl Tour {
                 g.inventory.add_or_overflow(ItemId::Egg, 1);
                 g.inventory.add_or_overflow(ItemId::Wool, 4);
             }
-            "inventory" => g.teleport_player(home),
+            "quest-journal" => {
+                // Harvest Feast is in progress with the egg in hand: step 2 of 3.
+                g.ui.active_tab = SidebarTab::Quests;
+                g.ui.quest_journal = Some(crate::quests::QuestId::HarvestFeast);
+            }
+            "inventory" => {
+                g.ui.quest_journal = None;
+                g.teleport_player(home);
+            }
             "combat" => g.ui.active_tab = SidebarTab::Combat,
             "skills" => g.ui.active_tab = SidebarTab::Skills,
             "quests" => g.ui.active_tab = SidebarTab::Quests,
@@ -376,6 +385,7 @@ impl Tour {
                 g.teleport_player(TilePos::new(num(0) as i32, num(1) as i32));
                 if num(2) > 0.0 {
                     g.cam_dist = num(2).clamp(6.0, 50.0);
+                    g.cam_dist_target = g.cam_dist;
                 }
                 if num(3).is_finite() {
                     g.cam_yaw = num(3);

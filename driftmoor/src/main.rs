@@ -6,6 +6,7 @@ mod anim_tour;
 mod audio;
 mod banner_clash;
 mod bots;
+mod camera;
 mod clues;
 mod combat;
 mod creative;
@@ -127,6 +128,10 @@ struct GameState {
     cam_yaw: f32,
     cam_pitch: f32,
     cam_dist: f32,
+    /// The distance the camera is easing toward (the wheel and +/- change this).
+    cam_dist_target: f32,
+    /// Where the mouse was last frame while the middle button drags the camera.
+    cam_drag_from: Option<Vec2>,
     sfx: SoundBank,
     music_muted: bool,
     spec: special_combat::SpecialState,
@@ -334,6 +339,8 @@ impl GameState {
             cam_yaw: 0.78,
             cam_pitch: 0.72,
             cam_dist: 20.0,
+            cam_dist_target: 20.0,
+            cam_drag_from: None,
             sfx,
             music_muted: false,
             spec: special_combat::SpecialState::default(),
@@ -613,6 +620,7 @@ impl GameState {
         self.ui.bank_open = false;
         self.ui.shop_open = false;
         self.ui.market_open = false;
+        self.ui.quest_journal = None;
         self.window_anchor = None;
     }
 
@@ -3085,15 +3093,50 @@ async fn main() {
                 state.cam_yaw += 1.8 * dt;
             }
             if is_key_down(KeyCode::Up) {
-                state.cam_pitch = (state.cam_pitch + 1.2 * dt).min(1.30);
+                state.cam_pitch = camera::clamp_pitch(state.cam_pitch + 1.2 * dt);
             }
             if is_key_down(KeyCode::Down) {
-                state.cam_pitch = (state.cam_pitch - 1.2 * dt).max(0.35);
+                state.cam_pitch = camera::clamp_pitch(state.cam_pitch - 1.2 * dt);
             }
+            // Keyboard zoom: +/- or Page Up/Down, held for a steady glide.
+            let zoom_in = is_key_down(KeyCode::Equal) || is_key_down(KeyCode::KpAdd) || is_key_down(KeyCode::PageUp);
+            let zoom_out = is_key_down(KeyCode::Minus) || is_key_down(KeyCode::KpSubtract) || is_key_down(KeyCode::PageDown);
+            if zoom_in != zoom_out {
+                let notches = if zoom_in { 8.0 * dt } else { -8.0 * dt };
+                state.cam_dist_target = camera::zoom_target(state.cam_dist_target, notches);
+            }
+        }
+        {
+            // Mouse camera: the wheel zooms and a middle-button drag turns and tilts,
+            // but only over the open 3D view (scrolling a panel or window never zooms).
+            let mouse = Vec2::from(mouse_position());
+            let view_free = in_game_view(mouse.x, mouse.y)
+                && !state.ui.bank_open
+                && !state.ui.shop_open
+                && !state.ui.market_open
+                && !state.ui.leaderboard_open
+                && state.ui.world_map.is_none()
+                && state.ui.quest_journal.is_none()
+                && state.active_trade.is_none()
+                && state.ui.context_menu.is_none()
+                && !state.help.blocks_mouse(mouse);
             let wheel = mouse_wheel().1;
-            if wheel.abs() > 0.01 {
-                state.cam_dist = (state.cam_dist - wheel * 1.5).clamp(10.0, 34.0);
+            if view_free && wheel.abs() > 0.01 {
+                // Some platforms report whole notches, others pixels: keep one step per event.
+                state.cam_dist_target = camera::zoom_target(state.cam_dist_target, wheel.signum());
             }
+            if is_mouse_button_pressed(MouseButton::Middle) && view_free {
+                state.cam_drag_from = Some(mouse);
+            }
+            if !is_mouse_button_down(MouseButton::Middle) {
+                state.cam_drag_from = None;
+            }
+            if let Some(from) = state.cam_drag_from {
+                let d = mouse - from;
+                (state.cam_yaw, state.cam_pitch) = camera::drag_rotate(state.cam_yaw, state.cam_pitch, d.x, d.y);
+                state.cam_drag_from = Some(mouse);
+            }
+            state.cam_dist = camera::ease_dist(state.cam_dist, state.cam_dist_target, dt);
         }
         let mut player_world = interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
         let player_act = state.action.act;
@@ -3635,6 +3678,7 @@ async fn main() {
             || state.ui.market_open
             || state.ui.leaderboard_open
             || state.ui.world_map.is_some()
+            || state.ui.quest_journal.is_some()
             || state.active_trade.is_some();
         let in_viewport =
             in_game_view(mx, my) && !window_open && !state.help.blocks_mouse(vec2(mx, my));
@@ -3859,7 +3903,9 @@ async fn main() {
             }
         }
         state.help.update_region(region);
-        state.help.draw(&state.quests, &state.inventory, state.ui.world_map.is_some());
+        // The tracker and area banner stay out of the way of the map and the quest journal.
+        let view_covered = state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
+        state.help.draw(&state.quests, &state.inventory, view_covered);
         if std::mem::take(&mut state.ui.reset_camera) {
             state.cam_yaw = 0.78;
         }

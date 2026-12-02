@@ -108,6 +108,8 @@ pub struct UiState {
     pub world_map: Option<WorldMapView>,
     /// The world map picture, built the first time the map is opened.
     pub world_map_tex: Option<Texture2D>,
+    /// The quest whose journal page is open (click a quest in the Quests tab).
+    pub quest_journal: Option<QuestId>,
 }
 
 /// Pan and zoom of the open world map.
@@ -137,6 +139,7 @@ impl Default for UiState {
             reset_camera: false,
             world_map: None,
             world_map_tex: None,
+            quest_journal: None,
         }
     }
 }
@@ -610,12 +613,16 @@ pub fn draw_hud_and_handle_ui(
                     QuestStatus::InProgress => (Color::new(1.0, 0.9, 0.3, 1.0), "in progress"),
                     QuestStatus::Completed => (Color::new(0.4, 1.0, 0.45, 1.0), "complete"),
                 };
+                let row = Rect::new(px, y - 16.0, pw, 26.0);
+                if ui.quest_journal == Some(*q) {
+                    draw_rectangle(row.x, row.y, row.w, row.h, Color::new(1.0, 1.0, 1.0, 0.08));
+                }
                 text(q.name(), px + 4.0, y, 17.0, col);
-                if Rect::new(px, y - 16.0, pw, 26.0).contains(mouse) {
-                    ui.hover_text = match crate::help::next_step(quests, *q, inventory) {
-                        Some(step) => format!("{}: {}", q.name(), step),
-                        None => format!("{} ({}) - start: {}", q.name(), state, q.start_hint()),
-                    };
+                if row.contains(mouse) {
+                    ui.hover_text = format!("Read journal: {} ({})", q.name(), state);
+                    if left_clicked {
+                        ui.quest_journal = if ui.quest_journal == Some(*q) { None } else { Some(*q) };
+                    }
                 }
             }
         }
@@ -1160,6 +1167,11 @@ pub fn draw_hud_and_handle_ui(
     }
 
     // ---------------------------------------------------------------- modals
+    if let Some(q) = ui.quest_journal {
+        if draw_quest_journal(q, quests, inventory, mouse, left_clicked) {
+            ui.quest_journal = None;
+        }
+    }
     if ui.bank_open {
         let (bw, bh) = (500.0, 380.0);
         let (bx, by, close) = modal("The Bank of Driftmoor", bw, bh, mouse, left_clicked);
@@ -1544,6 +1556,92 @@ pub fn draw_hud_and_handle_ui(
 }
 
 /// The frame is drawn around the game view (never over it).
+/// The journal page of one quest, on parchment in the game view: every step in order,
+/// done ones ticked and struck through, the current one highlighted with a hint, and
+/// the ones still to come dimmed. Returns true when it should close.
+fn draw_quest_journal(q: QuestId, quests: &QuestLog, inv: &Inventory, mouse: Vec2, clicked: bool) -> bool {
+    let steps = q.steps();
+    let current = quests.current_step(q, inv);
+    let status = quests.status(q);
+    let w = 470.0;
+    let body_w = w - 64.0;
+    let size = 16.0;
+    let line_h = 19.0;
+    let wrapped: Vec<Vec<String>> = steps.iter().map(|s| crate::help::wrap(s, size, body_w)).collect();
+    let hint: Vec<String> = match status {
+        QuestStatus::NotStarted => crate::help::wrap(&format!("Start: {}.", q.start_hint()), 14.0, body_w),
+        QuestStatus::InProgress => crate::help::next_step(quests, q, inv)
+            .map(|h| crate::help::wrap(&h, 14.0, body_w))
+            .unwrap_or_default(),
+        QuestStatus::Completed => Vec::new(),
+    };
+    let steps_h: f32 = wrapped.iter().map(|l| l.len() as f32 * line_h + 8.0).sum();
+    let hint_h = hint.len() as f32 * 16.0;
+    let footer_h = if status == QuestStatus::Completed { 46.0 } else { 12.0 };
+    let h = (78.0 + steps_h + hint_h + footer_h).max(200.0);
+    let x = VIEW_X + (VIEW_W - w) / 2.0;
+    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
+    brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
+    draw_rectangle(x + 2.0, y + 2.0, w - 4.0, h - 4.0, Color::new(0.87, 0.80, 0.62, 1.0));
+    let ink = Color::new(0.18, 0.11, 0.05, 1.0);
+    let red = Color::new(0.50, 0.10, 0.04, 1.0);
+    let done_col = Color::new(0.35, 0.30, 0.22, 0.75);
+    let future_col = Color::new(0.18, 0.11, 0.05, 0.38);
+    let sharp = |t: &str, tx: f32, ty: f32, sz: f32, c: Color| draw_text(t, tx.round(), ty.round(), sz, c);
+    let title_w = measure_text(q.name(), None, 24, 1.0).width;
+    sharp(q.name(), x + (w - title_w) / 2.0, y + 28.0, 24.0, red);
+    let sub = format!("Quest Points: {}   -   {}", q.quest_points(), q.start_hint());
+    let sub_w = measure_text(&sub, None, 14, 1.0).width;
+    sharp(&sub, x + (w - sub_w) / 2.0, y + 46.0, 14.0, ink);
+    draw_line(x + 20.0, y + 54.0, x + w - 20.0, y + 54.0, 1.0, Color::new(0.45, 0.32, 0.16, 0.8));
+
+    let close = Rect::new(x + w - 28.0, y + 6.0, 22.0, 20.0);
+    frame::button(close.x, close.y, close.w, close.h, false, close.contains(mouse));
+    centered("x", close.x + close.w / 2.0, close.y + 15.0, 18.0, INK);
+
+    let tx = x + 40.0;
+    let mut ty = y + 76.0;
+    for (i, lines) in wrapped.iter().enumerate() {
+        let done = i < current;
+        let is_current = i == current;
+        let col = if done { done_col } else if is_current { red } else { future_col };
+        if done {
+            // A tick in the margin.
+            let (cx, cy) = (x + 22.0, ty - 5.0);
+            draw_line(cx - 5.0, cy, cx - 1.0, cy + 4.0, 2.0, Color::new(0.15, 0.45, 0.12, 1.0));
+            draw_line(cx - 1.0, cy + 4.0, cx + 7.0, cy - 6.0, 2.0, Color::new(0.15, 0.45, 0.12, 1.0));
+        } else if is_current {
+            draw_triangle(vec2(x + 17.0, ty - 11.0), vec2(x + 17.0, ty - 1.0), vec2(x + 26.0, ty - 6.0), red);
+        }
+        for line in lines {
+            sharp(line, tx, ty, size, col);
+            if is_current {
+                // Faux bold for the step you are on.
+                sharp(line, tx + 0.6, ty, size, col);
+            }
+            if done {
+                let lw = measure_text(line, None, size as u16, 1.0).width;
+                draw_line(tx, ty - 5.0, tx + lw, ty - 5.0, 1.2, done_col);
+            }
+            ty += line_h;
+        }
+        if is_current {
+            for l in &hint {
+                sharp(l, tx + 8.0, ty - 2.0, 14.0, Color::new(0.12, 0.22, 0.42, 1.0));
+                ty += 16.0;
+            }
+        }
+        ty += 8.0;
+    }
+    if status == QuestStatus::Completed {
+        let msg = "QUEST COMPLETE!";
+        let mw = measure_text(msg, None, 22, 1.0).width;
+        sharp(msg, x + (w - mw) / 2.0, ty + 14.0, 22.0, red);
+    }
+    clicked && close.contains(mouse)
+}
+
 fn draw_frame_around_view() {
     wood(0.0, 0.0, FRAME_W, VIEW_Y - 3.0);
     wood(0.0, 0.0, VIEW_X - 3.0, FRAME_H);

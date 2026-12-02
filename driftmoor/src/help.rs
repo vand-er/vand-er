@@ -45,8 +45,8 @@ const GUIDE: &[GuidePage] = &[
         lines: &[
             "Left-click the ground to walk there. The run orb by the minimap",
             "(or R) switches between running and walking.",
-            "Arrow keys turn the camera, the mouse wheel zooms, and clicking",
-            "the compass faces north again.",
+            "Arrow keys or a middle-mouse drag turn the camera, the mouse wheel",
+            "(or +/-) zooms, and clicking the compass faces north again.",
         ],
     },
     GuidePage {
@@ -81,8 +81,8 @@ const GUIDE: &[GuidePage] = &[
         lines: &[
             "Talk to a banker or use a bank booth to store items safely.",
             "Shopkeepers buy and sell; the Trading Post trades with other players.",
-            "The Quests tab lists who starts each quest. Active quests show",
-            "their next step at the top-right of the screen.",
+            "Click a quest in the Quests tab to open its journal: every step,",
+            "with your next one highlighted. Active quests also show it top-right.",
         ],
     },
     GuidePage {
@@ -101,7 +101,10 @@ const CONTROLS: &[(&str, &str)] = &[
     ("Left-click", "Walk / do the action shown top-left"),
     ("Right-click", "All options (Examine, Drop, Trade...)"),
     ("Arrow keys", "Turn and tilt the camera"),
-    ("Mouse wheel", "Zoom the camera"),
+    ("Middle-drag", "Turn and tilt the camera"),
+    ("Mouse wheel", "Zoom in and out (over the 3D view)"),
+    ("+/-, PgUp/PgDn", "Zoom with the keyboard"),
+    ("Quests tab", "Click a quest to open its journal"),
     ("R", "Toggle run"),
     ("W", "World map"),
     ("H", "Leaderboard"),
@@ -141,7 +144,7 @@ fn guide_rect() -> Rect {
 }
 
 fn controls_rect() -> Rect {
-    let (w, h) = (420.0, 372.0);
+    let (w, h) = (440.0, 424.0);
     Rect::new(VIEW_X + (VIEW_W - w) / 2.0, VIEW_Y + (VIEW_H - h) / 2.0, w, h)
 }
 
@@ -184,12 +187,12 @@ impl HelpState {
 
     /// Draws the area banner, quest tracker, guide and controls panel. Call after the
     /// HUD so they sit on top.
-    pub fn draw(&mut self, quests: &QuestLog, inv: &Inventory, world_map_open: bool) {
+    pub fn draw(&mut self, quests: &QuestLog, inv: &Inventory, view_covered: bool) {
         let mouse = Vec2::from(mouse_position());
         let clicked = is_mouse_button_pressed(MouseButton::Left);
         let dt = get_frame_time();
 
-        if !world_map_open {
+        if !view_covered {
             // The quest tracker sits top-right; the banner goes below it if they'd meet.
             let tracker_bottom = draw_quest_tracker(quests, inv);
             if let Some((name, t)) = &mut self.banner {
@@ -254,7 +257,7 @@ impl HelpState {
             for (i, (key, what)) in CONTROLS.iter().enumerate() {
                 let y = r.y + 52.0 + i as f32 * 22.0;
                 text(key, r.x + 14.0, y, 17.0, HIGHLIGHT);
-                text(what, r.x + 130.0, y, 17.0, INK);
+                text(what, r.x + 150.0, y, 17.0, INK);
             }
             let by = r.y + r.h - 34.0;
             if button("Getting started guide", Rect::new(r.x + 14.0, by, 190.0, 26.0), mouse, clicked) {

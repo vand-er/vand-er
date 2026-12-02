@@ -48,8 +48,48 @@ impl QuestId {
         }
     }
 
+    /// The quest's steps in order, as the journal lists them. The first step is always
+    /// talking to whoever starts the quest; the quest completes after the last one.
+    pub fn steps(self) -> &'static [&'static str] {
+        match self {
+            QuestId::HarvestFeast => &[
+                "Talk to Baker Hilda in Millbrook Castle's kitchen.",
+                "Gather an Egg, a Bucket of milk and a Pot of flour.",
+                "Bring the ingredients to Baker Hilda.",
+            ],
+            QuestId::Wyrmbane => &[
+                "Talk to the Guildmaster in Millbrook courtyard.",
+                "Slay Vyrnax in the north-east Volcanic Lair, carrying the Anti-dragon shield.",
+            ],
+            QuestId::NightWatch => &[
+                "Talk to Watchman Corwin in Fenwick.",
+                "Carry Corwin's stake and a hammer.",
+                "Defeat the Night Stalker in the woods south of Fenwick.",
+            ],
+            QuestId::WoolForTheWeaver => &[
+                "Talk to Weaver Ada by the sheep field.",
+                "Collect 10 balls of wool from the sheep in the field.",
+                "Bring the 10 balls of wool to Weaver Ada.",
+            ],
+            QuestId::StarCrossedLetters => &[
+                "Talk to Tomas in Ashford square.",
+                "Deliver Tomas's letter to Elsie in Millbrook.",
+                "Take Elsie's reply back to Tomas in Ashford square.",
+            ],
+            QuestId::TheSealedLetter => &[
+                "Talk to Lord Aldwin in Millbrook courtyard.",
+                "Take the strange talisman to Sage Mirela in Ashford.",
+                "Bring Mirela's research notes back to Lord Aldwin.",
+            ],
+            QuestId::GoblinTruce => &[
+                "Talk to Chief Grubfoot at the goblin camp.",
+                "Collect 3 goblin mail from goblins.",
+                "Bring the 3 goblin mail to Chief Grubfoot.",
+            ],
+        }
+    }
+
     /// Who starts the quest and where to find them (shown in the quest tab).
-    #[allow(dead_code)]
     pub fn start_hint(self) -> &'static str {
         match self {
             QuestId::HarvestFeast => "Baker Hilda, Millbrook Castle kitchen",
@@ -111,6 +151,28 @@ impl QuestLog {
             QuestId::TheSealedLetter => self.the_sealed_letter,
             QuestId::GoblinTruce => self.goblin_truce,
         }
+    }
+
+    /// The index into `q.steps()` of the step the player is on: 0 before the quest is
+    /// started, and `steps().len()` once it is complete.
+    pub fn current_step(&self, q: QuestId, inv: &Inventory) -> usize {
+        let in_progress = match self.status(q) {
+            QuestStatus::NotStarted => return 0,
+            QuestStatus::Completed => return q.steps().len(),
+            QuestStatus::InProgress => 1,
+        };
+        let ready = match q {
+            QuestId::HarvestFeast => {
+                inv.contains(ItemId::Egg) && inv.contains(ItemId::BucketOfMilk) && inv.contains(ItemId::PotOfFlour)
+            }
+            QuestId::Wyrmbane => false,
+            QuestId::NightWatch => inv.contains(ItemId::Stake) && inv.contains(ItemId::Hammer),
+            QuestId::WoolForTheWeaver => inv.count(ItemId::Wool) >= 10,
+            QuestId::StarCrossedLetters => inv.contains(ItemId::ReplyLetter),
+            QuestId::TheSealedLetter => inv.contains(ItemId::ResearchNotes),
+            QuestId::GoblinTruce => inv.count(ItemId::GoblinMail) >= 3,
+        };
+        (in_progress + ready as usize).min(q.steps().len() - 1)
     }
 
     pub fn total_qp(&self) -> u32 {
@@ -349,5 +411,86 @@ impl QuestLog {
             }
             QuestStatus::Completed => "Grubfoot: Peace! Mostly.".to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set_all(log: &mut QuestLog, s: QuestStatus) {
+        log.harvest_feast = s;
+        log.wyrmbane = s;
+        log.night_watch = s;
+        log.wool_for_the_weaver = s;
+        log.star_crossed_letters = s;
+        log.the_sealed_letter = s;
+        log.goblin_truce = s;
+    }
+
+    #[test]
+    fn every_quest_has_concrete_steps() {
+        for q in QuestId::ALL {
+            let steps = q.steps();
+            assert!(steps.len() >= 2, "{} needs a start step and at least one more", q.name());
+            assert!(steps[0].starts_with("Talk to"), "{}: first step should say who to talk to", q.name());
+            assert!(steps.iter().all(|s| !s.trim().is_empty()));
+        }
+    }
+
+    #[test]
+    fn current_step_stays_in_bounds() {
+        let mut full = Inventory::default();
+        for id in [
+            ItemId::Egg,
+            ItemId::BucketOfMilk,
+            ItemId::PotOfFlour,
+            ItemId::Stake,
+            ItemId::Hammer,
+            ItemId::ReplyLetter,
+            ItemId::ResearchNotes,
+        ] {
+            full.add_or_overflow(id, 1);
+        }
+        full.add_or_overflow(ItemId::Wool, 10);
+        full.add_or_overflow(ItemId::GoblinMail, 3);
+        let empty = Inventory::default();
+        let mut log = QuestLog::default();
+        for inv in [&empty, &full] {
+            set_all(&mut log, QuestStatus::NotStarted);
+            for q in QuestId::ALL {
+                assert_eq!(log.current_step(q, inv), 0);
+            }
+            set_all(&mut log, QuestStatus::InProgress);
+            for q in QuestId::ALL {
+                let i = log.current_step(q, inv);
+                assert!(i >= 1 && i < q.steps().len(), "{} step {}", q.name(), i);
+            }
+            set_all(&mut log, QuestStatus::Completed);
+            for q in QuestId::ALL {
+                assert_eq!(log.current_step(q, inv), q.steps().len());
+            }
+        }
+        // With everything in hand, an in-progress quest is on its last step.
+        set_all(&mut log, QuestStatus::InProgress);
+        for q in QuestId::ALL {
+            if q != QuestId::Wyrmbane {
+                assert_eq!(log.current_step(q, &full), q.steps().len() - 1, "{}", q.name());
+            }
+        }
+    }
+
+    #[test]
+    fn steps_follow_the_quest() {
+        let mut log = QuestLog::default();
+        let mut inv = Inventory::default();
+        let q = QuestId::StarCrossedLetters;
+        assert_eq!(log.current_step(q, &inv), 0);
+        log.interact_tomas(&mut inv);
+        assert_eq!(log.current_step(q, &inv), 1);
+        log.interact_elsie(&mut inv);
+        assert_eq!(log.current_step(q, &inv), 2);
+        log.interact_tomas(&mut inv);
+        assert_eq!(log.current_step(q, &inv), q.steps().len());
     }
 }
