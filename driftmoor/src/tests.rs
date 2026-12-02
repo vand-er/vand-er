@@ -78,7 +78,7 @@ mod tests {
         for _ in 0..40 {
             market.tick_market();
         }
-        assert!(market.collect_offer(0, &mut inv).is_some());
+        assert!(market.collect_offer(0, &mut inv).is_ok());
         assert_eq!(inv.count(ItemId::Shrimps), 5);
     }
 

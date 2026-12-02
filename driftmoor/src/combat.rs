@@ -938,6 +938,8 @@ pub struct Npc {
     /// Poison damage dealt every 20 ticks, dropping by 1 each time.
     pub poison: u32,
     pub poison_timer: u8,
+    /// Ticks left frozen in place (Frost Storm); a frozen NPC can't move.
+    pub frozen_ticks: u8,
 }
 impl Npc {
     pub fn new(id: usize, kind: NpcKind, spawn_pos: TilePos) -> Self {
@@ -958,7 +960,20 @@ impl Npc {
             overhead_text: None,
             poison: 0,
             poison_timer: 0,
+            frozen_ticks: 0,
         }
+    }
+    /// Marks the NPC dead and starts its respawn timer. A dead NPC keeps no
+    /// poison, freeze or targets, so nothing carries over to its respawn.
+    pub fn die(&mut self) {
+        self.current_hp = 0;
+        self.respawn_timer = self.kind.stats().respawn_ticks;
+        self.target_player = false;
+        self.target_bot_id = None;
+        self.poison = 0;
+        self.poison_timer = 0;
+        self.frozen_ticks = 0;
+        self.path.clear();
     }
     pub fn is_alive(&self) -> bool {
         self.respawn_timer == 0 && self.current_hp > 0

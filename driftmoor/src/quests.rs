@@ -49,6 +49,7 @@ impl QuestId {
     }
 
     /// Who starts the quest and where to find them (shown in the quest tab).
+    #[allow(dead_code)]
     pub fn start_hint(self) -> &'static str {
         match self {
             QuestId::HarvestFeast => "Baker Hilda, Millbrook Castle kitchen",
@@ -197,6 +198,13 @@ impl QuestLog {
         inv: &mut Inventory,
         skills: &mut SkillSet,
     ) -> (bool, String) {
+        if self.night_watch == QuestStatus::Completed {
+            // Once the quest is done the stalker stays down like any other monster.
+            return (
+                true,
+                "The Night Stalker crumbles to dust.".to_string(),
+            );
+        }
         if !(inv.contains(ItemId::Stake) && inv.contains(ItemId::Hammer)) {
             return (
                 false,

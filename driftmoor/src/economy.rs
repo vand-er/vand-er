@@ -14,7 +14,7 @@ pub struct MarketOffer {
     pub coins_or_items_ready: u32,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GeneralStore {
     pub stock: Vec<ItemStack>,
 }
@@ -69,11 +69,11 @@ impl Default for GeneralStore {
                 },
                 ItemStack {
                     id: ItemId::Shortbow,
-                    amount: 3,
+                    amount: 6,
                 },
                 ItemStack {
                     id: ItemId::BronzeArrow,
-                    amount: 250,
+                    amount: 750,
                 },
                 ItemStack {
                     id: ItemId::AirRune,
@@ -162,14 +162,6 @@ impl Default for GeneralStore {
                 ItemStack {
                     id: ItemId::Antipoison,
                     amount: 10,
-                },
-                ItemStack {
-                    id: ItemId::Shortbow,
-                    amount: 3,
-                },
-                ItemStack {
-                    id: ItemId::BronzeArrow,
-                    amount: 500,
                 },
             ],
         }
@@ -342,16 +334,33 @@ impl TradingPost {
         }
     }
 
-    pub fn collect_offer(&mut self, idx: usize, inv: &mut Inventory) -> Option<String> {
+    /// Collects what an offer has made so far. An offer with nothing ready that
+    /// hasn't completed is aborted instead: its unfilled part is refunded.
+    pub fn collect_offer(&mut self, idx: usize, inv: &mut Inventory) -> Result<String, &'static str> {
         if idx >= self.offers.len() {
-            return None;
+            return Err("There is no offer in that slot.");
         }
         let ready = self.offers[idx].coins_or_items_ready;
         if ready == 0 {
-            if self.offers[idx].quantity_filled >= self.offers[idx].quantity_total {
-                self.offers.remove(idx);
+            let offer = self.offers.remove(idx);
+            let unfilled = offer.quantity_total - offer.quantity_filled;
+            if unfilled == 0 {
+                return Err("There is nothing to collect.");
             }
-            return None;
+            return Ok(if offer.is_buy {
+                inv.add_or_overflow(ItemId::Coins, unfilled * offer.price_each);
+                format!(
+                    "Aborted Trading Post offer: refunded {} coins.",
+                    unfilled * offer.price_each
+                )
+            } else {
+                inv.add_or_overflow(offer.item, unfilled);
+                format!(
+                    "Aborted Trading Post offer: {}x {} returned.",
+                    unfilled,
+                    offer.item.def().name
+                )
+            });
         }
         if self.offers[idx].is_buy {
             let item = self.offers[idx].item;
@@ -363,13 +372,16 @@ impl TradingPost {
                     break;
                 }
             }
+            if collected == 0 {
+                return Err("You don't have enough inventory space.");
+            }
             self.offers[idx].coins_or_items_ready -= collected;
             if self.offers[idx].quantity_filled >= self.offers[idx].quantity_total
                 && self.offers[idx].coins_or_items_ready == 0
             {
                 self.offers.remove(idx);
             }
-            Some(format!(
+            Ok(format!(
                 "Collected {}x {} from Trading Post.",
                 collected,
                 item.def().name
@@ -380,7 +392,7 @@ impl TradingPost {
             if self.offers[idx].quantity_filled >= self.offers[idx].quantity_total {
                 self.offers.remove(idx);
             }
-            Some(format!("Collected {} coins from Trading Post.", ready))
+            Ok(format!("Collected {} coins from Trading Post.", ready))
         }
     }
 }

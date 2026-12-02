@@ -30,6 +30,8 @@ pub struct SimBot {
     pub path: VecDeque<TilePos>,
     pub current_hp: u32,
     pub max_hp: u32,
+    /// Counts ticks towards the next point of Hitpoints regeneration.
+    pub hp_regen_ticks: u8,
     pub inventory_count: u8,
     pub target_npc_id: Option<usize>,
     pub target_obj_id: Option<usize>,
@@ -386,6 +388,7 @@ impl SimBot {
                         path: VecDeque::new(),
                         current_hp: hp_lvl,
                         max_hp: hp_lvl,
+                        hp_regen_ticks: 0,
                         inventory_count: gen_range(2, 14),
                         target_npc_id: None,
                         target_obj_id: None,
@@ -444,6 +447,19 @@ impl SimBot {
         });
         if self.action_cooldown > 0 {
             self.action_cooldown -= 1;
+        }
+        // Bots heal 1 HP per minute and their max HP follows their Hitpoints level,
+        // just like the player's.
+        self.max_hp = self.skills.get_level(Skill::Hitpoints);
+        if self.current_hp < self.max_hp {
+            self.hp_regen_ticks += 1;
+            if self.hp_regen_ticks >= 100 {
+                self.hp_regen_ticks = 0;
+                self.current_hp += 1;
+            }
+        } else {
+            self.hp_regen_ticks = 0;
+            self.current_hp = self.max_hp;
         }
 
         // Ambient MMO chat when near player
@@ -649,7 +665,8 @@ impl SimBot {
     ) {
         if let Some(npc_id) = self.target_npc_id {
             if let Some(npc) = npcs.iter_mut().find(|n| n.id == npc_id && n.is_alive()) {
-                if self.pos.is_adjacent(npc.pos) {
+                // Same tile counts as in reach, like the player's melee check.
+                if self.pos.chebyshev_distance(npc.pos) <= 1 {
                     if self.action_cooldown == 0 {
                         self.action_cooldown = 4;
                         let max_hit = (self.skills.get_level(Skill::Strength) / 8 + 2).min(11);
@@ -669,10 +686,7 @@ impl SimBot {
                             self.skills.add_xp(Skill::Hitpoints, dmg + 1);
                         }
                         if npc.current_hp == 0 {
-                            let stats = npc.kind.stats();
-                            npc.respawn_timer = stats.respawn_ticks;
-                            npc.target_bot_id = None;
-                            npc.target_player = false;
+                            npc.die();
                             let drops = npc.kind.roll_drops();
                             for d in drops {
                                 if matches!(d.id, ItemId::Cowhide | ItemId::Feather | ItemId::Coins)
@@ -694,7 +708,7 @@ impl SimBot {
             }
         }
         if let Some(npc) = npcs
-            .iter()
+            .iter_mut()
             .filter(|n| {
                 n.kind == target_kind
                     && n.is_alive()
@@ -703,6 +717,8 @@ impl SimBot {
             })
             .min_by_key(|n| self.pos.manhattan_distance(n.pos))
         {
+            // Claim the NPC right away so other bots don't pile onto it.
+            npc.target_bot_id = Some(self.id);
             self.target_npc_id = Some(npc.id);
             self.path = world.find_path(self.pos, npc.pos, true);
         }

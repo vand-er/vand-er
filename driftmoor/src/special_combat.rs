@@ -2,6 +2,7 @@ use crate::combat::{Npc, calculate_melee_hit};
 use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::types::{CombatStyle, EquipSlot, HitSplat, ItemId, Prayer, SkillSet, TilePos};
+use crate::world::World;
 use macroquad::rand::gen_range;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -117,12 +118,13 @@ impl SpecialState {
                     ticks_remaining: 3,
                     is_heal: false,
                 });
-                let poison_bonus = if hit1 + hit2 > 0 { 6 } else { 0 };
+                // The poison itself is applied by the caller, and only when the spec lands.
+                let poison = if hit1 + hit2 > 0 { 6 } else { 0 };
                 Some((
-                    hit1 + hit2 + poison_bonus,
+                    hit1 + hit2,
                     format!(
-                        "Special Attack ({}): {} + {} (+6 poison)!",
-                        spec_name, hit1, hit2
+                        "Special Attack ({}): {} + {} (poison {})!",
+                        spec_name, hit1, hit2, poison
                     ),
                 ))
             }
@@ -200,6 +202,7 @@ impl SpecialState {
 pub fn cast_ancient_spell(
     is_ice_barrage: bool,
     player_pos: TilePos,
+    world: &World,
     inv: &mut Inventory,
     npcs: &mut [Npc],
     projectiles: &mut Vec<Projectile>,
@@ -219,7 +222,10 @@ pub fn cast_ancient_spell(
         .iter()
         .enumerate()
         .filter(|(_, n)| {
-            n.is_alive() && n.kind.stats().attackable && n.pos.chebyshev_distance(player_pos) <= 9
+            n.is_alive()
+                && n.kind.stats().attackable
+                && n.pos.chebyshev_distance(player_pos) <= 9
+                && world.has_line_of_sight(player_pos, n.pos)
         })
         .min_by_key(|(_, n)| n.pos.manhattan_distance(player_pos))
         .map(|(i, _)| i)
@@ -265,6 +271,7 @@ pub fn cast_ancient_spell(
             if is_ice_barrage && dmg > 0 {
                 // Freeze target in place for 8 ticks (4.8s)
                 npc.attack_cooldown = npc.attack_cooldown.max(8);
+                npc.frozen_ticks = npc.frozen_ticks.max(8);
             }
             total_dmg += dmg;
         }

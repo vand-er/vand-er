@@ -187,6 +187,7 @@ fn trade_value(id: ItemId) -> u32 {
     if id == ItemId::Coins {
         1
     } else {
-        id.def().value.max(1)
+        // The same price the Trading Post pays, so bot trades can't be flipped for profit.
+        crate::economy::TradingPost::market_guide_price(id)
     }
 }

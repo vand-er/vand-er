@@ -562,7 +562,46 @@ impl World {
     pub fn object_at_mut(&mut self, id: usize) -> Option<&mut WorldObject> {
         self.objects.iter_mut().find(|o| o.id == id)
     }
+    /// True when nothing that blocks sight (castle walls) lies strictly between `a` and `b`.
+    pub fn has_line_of_sight(&self, a: TilePos, b: TilePos) -> bool {
+        let (dx, dy) = ((b.x - a.x).abs(), -(b.y - a.y).abs());
+        let (sx, sy) = (
+            if a.x < b.x { 1 } else { -1 },
+            if a.y < b.y { 1 } else { -1 },
+        );
+        let (mut x, mut y, mut err) = (a.x, a.y, dx + dy);
+        loop {
+            if (x, y) == (b.x, b.y) {
+                return true;
+            }
+            if (x, y) != (a.x, a.y) && self.get_terrain(TilePos::new(x, y)) == Terrain::CastleWall {
+                return false;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
+        }
+    }
     pub fn spawn_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
+        // Only stackable items share a pile; each non-stackable item lies on its own.
+        if !stack.id.def().stackable {
+            for _ in 0..stack.amount {
+                self.push_ground_item(
+                    ItemStack {
+                        id: stack.id,
+                        amount: 1,
+                    },
+                    pos,
+                );
+            }
+            return;
+        }
         if let Some(existing) = self
             .ground_items
             .iter_mut()
@@ -572,6 +611,9 @@ impl World {
             existing.despawn_ticks = 200;
             return;
         }
+        self.push_ground_item(stack, pos);
+    }
+    fn push_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
         self.ground_items.push(GroundItem {
             id: self.next_ground_id,
             stack,

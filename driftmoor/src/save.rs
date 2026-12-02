@@ -1,5 +1,5 @@
 use crate::clues::ClueState;
-use crate::economy::TradingPost;
+use crate::economy::{GeneralStore, TradingPost};
 use crate::items::{Equipment, Inventory};
 use crate::keep::KeepState;
 use crate::pvm::PvmState;
@@ -44,6 +44,8 @@ pub struct SaveData {
     pub clues: ClueState,
     pub pvm: PvmState,
     pub keep: KeepState,
+    #[serde(default)]
+    pub shop: GeneralStore,
 }
 
 pub fn save_game(data: &SaveData) -> Result<(), String> {

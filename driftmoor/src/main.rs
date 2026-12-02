@@ -50,11 +50,15 @@ use ui::{
 };
 use world::{ObjectKind, Terrain, World};
 
+/// Ticks between spell casts.
+const SPELL_ATTACK_SPEED: u8 = 5;
+
 #[derive(Debug, Clone)]
 enum PendingInteraction {
     Object(usize),
     AttackNpc(usize),
     AttackBot(usize),
+    TradeBot(usize),
     TalkNpc(usize),
     TakeGroundItem(usize),
 }
@@ -102,6 +106,12 @@ struct GameState {
     known_levels: std::collections::HashMap<Skill, u32>,
     /// NPC ids are never reused, so stale references can't retarget a new NPC.
     next_npc_id: usize,
+    /// Where the bank/shop/Trading Post window was opened; walking away closes it.
+    window_anchor: Option<TilePos>,
+    /// Ticks until a laid box trap springs (None when no trap is set).
+    laid_trap: Option<u8>,
+    /// Ticks until the player has finished crossing an agility obstacle.
+    agility_ticks: u8,
 }
 
 impl GameState {
@@ -347,6 +357,9 @@ impl GameState {
             spec: special_combat::SpecialState::default(),
             random_events: random_events::RandomEventManager::default(),
             next_npc_id: 1_000_000,
+            window_anchor: None,
+            laid_trap: None,
+            agility_ticks: 0,
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))
@@ -401,6 +414,80 @@ impl GameState {
         )
     }
 
+    /// True when the player can hit a target at `target` from where they stand:
+    /// in weapon range, and for ranged attacks with no wall in the way.
+    fn in_attack_reach(&self, target: TilePos) -> bool {
+        let range = if self.is_using_ranged() { 7 } else { 1 };
+        let dist = self.player_pos.chebyshev_distance(target);
+        dist <= range && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+    }
+
+    /// Looses one arrow at `target`. Returns the damage, or None when the quiver is empty.
+    fn fire_arrow(&mut self, target: TilePos) -> Option<u32> {
+        let has_arrows = self
+            .equipment
+            .worn
+            .get_mut(&EquipSlot::Ammo)
+            .map(|a| {
+                if a.amount >= 1 {
+                    a.amount -= 1;
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap_or(false);
+        if self
+            .equipment
+            .worn
+            .get(&EquipSlot::Ammo)
+            .is_some_and(|a| a.amount == 0)
+        {
+            self.equipment.worn.remove(&EquipSlot::Ammo);
+        }
+        if !has_arrows {
+            self.log_game("There is no ammo left in your quiver.");
+            return None;
+        }
+        self.projectiles.push(Projectile::new(
+            ProjectileKind::Arrow,
+            self.player_pos,
+            target,
+        ));
+        let rng_lvl = self.skills.get_level(Skill::Ranged);
+        let max_hit = (rng_lvl / 6 + 2).max(2);
+        Some(macroquad::rand::gen_range(0, max_hit + 1))
+    }
+
+    /// Combat XP for a player hit: Ranged, or the melee skill the combat style trains.
+    fn grant_combat_xp(&mut self, dmg: u32, ranged: bool) {
+        if dmg == 0 {
+            return;
+        }
+        if ranged {
+            self.grant_xp(Skill::Ranged, dmg * 4);
+        } else {
+            match self.combat_style {
+                CombatStyle::Accurate => self.grant_xp(Skill::Attack, dmg * 4),
+                CombatStyle::Aggressive => self.grant_xp(Skill::Strength, dmg * 4),
+                CombatStyle::Defensive => self.grant_xp(Skill::Defence, dmg * 4),
+                CombatStyle::Controlled => {
+                    self.grant_xp(Skill::Attack, dmg + 1);
+                    self.grant_xp(Skill::Strength, dmg + 1);
+                    self.grant_xp(Skill::Defence, dmg + 1);
+                }
+            }
+        }
+        self.grant_xp(Skill::Hitpoints, ((dmg as f32) * 1.33).ceil() as u32);
+    }
+
+    fn close_windows(&mut self) {
+        self.ui.bank_open = false;
+        self.ui.shop_open = false;
+        self.ui.market_open = false;
+        self.window_anchor = None;
+    }
+
     fn handle_npc_death(&mut self, kind: NpcKind, drop_pos: TilePos) {
         if kind == NpcKind::NightStalker {
             let (slain, msg) = self
@@ -430,7 +517,7 @@ impl GameState {
         if let Some(slayer_msg) = self.pvm.on_npc_killed(kind, &mut self.skills) {
             self.log_game(slayer_msg);
         }
-        if kind == NpcKind::Vyrnax && self.quests.wyrmbane != QuestStatus::Completed {
+        if kind == NpcKind::Vyrnax && self.quests.wyrmbane == QuestStatus::InProgress {
             self.quests.wyrmbane = QuestStatus::Completed;
             self.grant_xp(Skill::Strength, 18650);
             self.grant_xp(Skill::Defence, 18650);
@@ -469,6 +556,12 @@ impl GameState {
         if self.pvm.ember_pit_wave == 0 {
             return;
         }
+        // An active wave with no tracked monsters (e.g. just loaded from a save) is
+        // rebuilt rather than counted as cleared.
+        if self.pvm.ember_wave_npcs.is_empty() {
+            self.spawn_ember_wave();
+            return;
+        }
         // Wave monsters never respawn: remove each one as soon as it dies.
         let ids = self.pvm.ember_wave_npcs.clone();
         self.npcs
@@ -498,6 +591,7 @@ impl GameState {
         self.player_prev_pos = pos;
         self.player_path.clear();
         self.pending_interaction = None;
+        self.close_windows();
     }
 
     fn drop_overflow(&mut self) {
@@ -515,6 +609,11 @@ impl GameState {
         self.drop_overflow();
         self.player_prev_pos = self.player_pos;
         self.market.tick_market();
+        if self.cw.active && !banner_clash::in_arena(self.player_pos) {
+            // Leaving the arena (e.g. by teleporting) forfeits the match: no tickets.
+            self.cw = BannerClashMatch::default();
+            self.log_game("You left the arena and forfeit the Banner Clash match.");
+        }
         let was_in_match = self.cw.active;
         if let Some(cw_msg) = self
             .cw
@@ -559,19 +658,20 @@ impl GameState {
         } else {
             1
         };
-        let mut moved = false;
+        let mut tiles_moved = 0;
         for _ in 0..steps {
             if let Some(next_tile) = self.player_path.pop_front() {
                 if self.world.is_tile_walkable(next_tile) {
                     self.player_pos = next_tile;
-                    moved = true;
+                    tiles_moved += 1;
                 } else {
                     self.player_path.clear();
                     break;
                 }
             }
         }
-        if moved && steps == 2 {
+        // Only a real 2-tile running step costs energy.
+        if tiles_moved == 2 {
             self.run_energy = (self.run_energy - 0.65).max(0.0);
             if self.run_energy <= 0.0 {
                 self.running = false;
@@ -583,9 +683,19 @@ impl GameState {
             match pending {
                 PendingInteraction::Object(obj_id) => {
                     if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
-                        if self.player_pos.chebyshev_distance(obj.pos) <= 1 {
+                        // The Keep Door can be opened from anywhere inside the throne room.
+                        let leaving_keep = obj.kind == ObjectKind::KeepDoor
+                            && keep::in_throne_room(self.player_pos);
+                        if self.player_pos.chebyshev_distance(obj.pos) <= 1 || leaving_keep {
                             self.handle_object_interaction(obj_id);
+                        } else if self.player_path.is_empty() {
+                            self.player_path = self.world.find_path(self.player_pos, obj.pos, true);
+                            if self.player_path.is_empty() {
+                                self.pending_interaction = None;
+                            }
                         }
+                    } else {
+                        self.pending_interaction = None;
                     }
                 }
                 PendingInteraction::AttackNpc(npc_id) => {
@@ -596,48 +706,19 @@ impl GameState {
                     {
                         let npc_pos = self.npcs[idx].pos;
                         let ranged = self.is_using_ranged();
-                        let attack_range = if ranged { 7 } else { 1 };
-                        if self.player_pos.chebyshev_distance(npc_pos) <= attack_range {
+                        if self.in_attack_reach(npc_pos) {
                             self.player_path.clear();
                             if self.attack_cooldown == 0 {
                                 self.attack_cooldown = self.equipment.attack_speed();
                                 let stats = self.npcs[idx].kind.stats();
                                 let bonus = self.equipment.total_bonuses();
                                 let dmg = if ranged {
-                                    let has_arrows = self
-                                        .equipment
-                                        .worn
-                                        .get_mut(&EquipSlot::Ammo)
-                                        .map(|a| {
-                                            if a.amount >= 1 {
-                                                a.amount -= 1;
-                                                true
-                                            } else {
-                                                false
-                                            }
-                                        })
-                                        .unwrap_or(false);
-                                    if self
-                                        .equipment
-                                        .worn
-                                        .get(&EquipSlot::Ammo)
-                                        .is_some_and(|a| a.amount == 0)
-                                    {
-                                        self.equipment.worn.remove(&EquipSlot::Ammo);
-                                    }
-                                    if !has_arrows {
-                                        self.log_game("There is no ammo left in your quiver.");
-                                        self.pending_interaction = None;
-                                        0
-                                    } else {
-                                        self.projectiles.push(Projectile::new(
-                                            ProjectileKind::Arrow,
-                                            self.player_pos,
-                                            npc_pos,
-                                        ));
-                                        let rng_lvl = self.skills.get_level(Skill::Ranged);
-                                        let max_hit = (rng_lvl / 6 + 2).max(2);
-                                        macroquad::rand::gen_range(0, max_hit + 1)
+                                    match self.fire_arrow(npc_pos) {
+                                        Some(d) => d,
+                                        None => {
+                                            self.pending_interaction = None;
+                                            0
+                                        }
                                     }
                                 } else if let Some((spec_dmg, spec_msg)) =
                                     self.spec.try_fire_melee_spec(
@@ -651,10 +732,16 @@ impl GameState {
                                     )
                                 {
                                     self.log_game(spec_msg);
-                                    if matches!(
-                                        self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
-                                        Some(ItemId::VenomfangDagger)
-                                    ) {
+                                    // Venomfang only poisons when the special actually lands.
+                                    if spec_dmg > 0
+                                        && matches!(
+                                            self.equipment
+                                                .worn
+                                                .get(&EquipSlot::Weapon)
+                                                .map(|w| w.id),
+                                            Some(ItemId::VenomfangDagger)
+                                        )
+                                    {
                                         self.npcs[idx].poison = self.npcs[idx].poison.max(6);
                                     }
                                     spec_dmg
@@ -682,37 +769,11 @@ impl GameState {
                                     is_heal: false,
                                 });
                                 self.npcs[idx].target_player = true;
-                                if dmg > 0 {
-                                    if ranged {
-                                        self.grant_xp(Skill::Ranged, dmg * 4);
-                                    } else {
-                                        match self.combat_style {
-                                            CombatStyle::Accurate => {
-                                                self.grant_xp(Skill::Attack, dmg * 4)
-                                            }
-                                            CombatStyle::Aggressive => {
-                                                self.grant_xp(Skill::Strength, dmg * 4)
-                                            }
-                                            CombatStyle::Defensive => {
-                                                self.grant_xp(Skill::Defence, dmg * 4)
-                                            }
-                                            CombatStyle::Controlled => {
-                                                self.grant_xp(Skill::Attack, dmg + 1);
-                                                self.grant_xp(Skill::Strength, dmg + 1);
-                                                self.grant_xp(Skill::Defence, dmg + 1);
-                                            }
-                                        }
-                                    }
-                                    self.grant_xp(
-                                        Skill::Hitpoints,
-                                        ((dmg as f32) * 1.33).ceil() as u32,
-                                    );
-                                }
+                                self.grant_combat_xp(dmg, ranged);
                                 if self.npcs[idx].current_hp == 0 {
                                     let kind = self.npcs[idx].kind;
                                     let drop_pos = self.npcs[idx].pos;
-                                    self.npcs[idx].respawn_timer = stats.respawn_ticks;
-                                    self.npcs[idx].target_player = false;
+                                    self.npcs[idx].die();
                                     self.handle_npc_death(kind, drop_pos);
                                     self.pending_interaction = None;
                                 }
@@ -740,21 +801,32 @@ impl GameState {
                         self.pending_interaction = None;
                     } else if let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) {
                         let bpos = self.bots[bidx].pos;
-                        if self.player_pos.chebyshev_distance(bpos) <= 1 {
+                        let ranged = self.is_using_ranged();
+                        if self.in_attack_reach(bpos) {
                             self.player_path.clear();
                             if self.attack_cooldown == 0 {
                                 self.attack_cooldown = self.equipment.attack_speed();
                                 let bonus = self.equipment.total_bonuses();
                                 let def_lvl = self.bots[bidx].skills.get_level(Skill::Defence);
-                                let dmg = calculate_melee_hit(
-                                    &self.skills,
-                                    &bonus,
-                                    self.combat_style,
-                                    &self.active_prayers,
-                                    def_lvl,
-                                    25,
-                                    false,
-                                );
+                                let dmg = if ranged {
+                                    match self.fire_arrow(bpos) {
+                                        Some(d) => d,
+                                        None => {
+                                            self.pending_interaction = None;
+                                            0
+                                        }
+                                    }
+                                } else {
+                                    calculate_melee_hit(
+                                        &self.skills,
+                                        &bonus,
+                                        self.combat_style,
+                                        &self.active_prayers,
+                                        def_lvl,
+                                        25,
+                                        false,
+                                    )
+                                };
                                 self.sfx.play_sfx(if dmg > 0 {
                                     &self.sfx.hit_dmg
                                 } else {
@@ -767,10 +839,7 @@ impl GameState {
                                     ticks_remaining: 3,
                                     is_heal: false,
                                 });
-                                if dmg > 0 {
-                                    self.grant_xp(Skill::Strength, dmg * 4);
-                                    self.grant_xp(Skill::Hitpoints, dmg + 1);
-                                }
+                                self.grant_combat_xp(dmg, ranged);
                                 if self.bots[bidx].current_hp == 0 {
                                     let drop_pos = self.bots[bidx].pos;
                                     let name = self.bots[bidx].name;
@@ -779,8 +848,16 @@ impl GameState {
                                     bot.pos = bot.spawn_pos;
                                     bot.prev_pos = bot.spawn_pos;
                                     bot.path.clear();
-                                    bot.target_npc_id = None;
+                                    let old_target = bot.target_npc_id.take();
                                     bot.target_obj_id = None;
+                                    // Release the NPC the bot was fighting.
+                                    if let Some(n) = self
+                                        .npcs
+                                        .iter_mut()
+                                        .find(|n| Some(n.id) == old_target)
+                                    {
+                                        n.target_bot_id = None;
+                                    }
                                     self.world.spawn_ground_item(
                                         ItemStack {
                                             id: ItemId::Bones,
@@ -795,6 +872,26 @@ impl GameState {
                         } else if self.player_path.is_empty() {
                             self.player_path = self.world.find_path(self.player_pos, bpos, true);
                         }
+                    }
+                }
+                PendingInteraction::TradeBot(bot_id) => {
+                    if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id) {
+                        if self.player_pos.chebyshev_distance(bot.pos) <= 4 {
+                            self.player_path.clear();
+                            self.pending_interaction = None;
+                            self.active_trade = Some(TradeSession::start_with_bot(bot));
+                            let name = bot.name;
+                            self.log_game(format!("Sending trade offer to {}...", name));
+                        } else if self.player_path.is_empty() {
+                            // The bot moved on; follow it.
+                            let bpos = bot.pos;
+                            self.player_path = self.world.find_path(self.player_pos, bpos, true);
+                            if self.player_path.is_empty() {
+                                self.pending_interaction = None;
+                            }
+                        }
+                    } else {
+                        self.pending_interaction = None;
                     }
                 }
                 PendingInteraction::TalkNpc(npc_id) => {
@@ -879,12 +976,15 @@ impl GameState {
                                 }
                                 NpcKind::Banker => {
                                     self.ui.bank_open = true;
+                                    self.window_anchor = Some(self.player_pos);
                                 }
                                 NpcKind::Shopkeeper => {
                                     self.ui.shop_open = true;
+                                    self.window_anchor = Some(self.player_pos);
                                 }
                                 NpcKind::MarketClerk => {
                                     self.ui.market_open = true;
+                                    self.window_anchor = Some(self.player_pos);
                                 }
                                 _ => {
                                     self.log_game(format!(
@@ -904,7 +1004,8 @@ impl GameState {
                 PendingInteraction::TakeGroundItem(gid) => {
                     if let Some(pos_idx) = self.world.ground_items.iter().position(|g| g.id == gid)
                     {
-                        if self.world.ground_items[pos_idx].pos == self.player_pos {
+                        let gpos = self.world.ground_items[pos_idx].pos;
+                        if gpos == self.player_pos {
                             let item = self.world.ground_items[pos_idx].stack;
                             if self.inventory.add(item.id, item.amount) {
                                 self.world.ground_items.remove(pos_idx);
@@ -914,6 +1015,11 @@ impl GameState {
                                 );
                             }
                             self.pending_interaction = None;
+                        } else if self.player_path.is_empty() {
+                            self.player_path = self.world.find_path(self.player_pos, gpos, false);
+                            if self.player_path.is_empty() {
+                                self.pending_interaction = None;
+                            }
                         }
                     } else {
                         self.pending_interaction = None;
@@ -948,6 +1054,9 @@ impl GameState {
                     npc.current_hp = npc.kind.stats().max_hp;
                     npc.target_bot_id = None;
                     npc.target_player = false;
+                    npc.poison = 0;
+                    npc.poison_timer = 0;
+                    npc.frozen_ticks = 0;
                     npc.path.clear();
                 }
                 continue;
@@ -965,9 +1074,7 @@ impl GameState {
                     });
                     npc.poison -= 1;
                     if npc.current_hp == 0 {
-                        npc.respawn_timer = npc.kind.stats().respawn_ticks;
-                        npc.target_player = false;
-                        npc.poison = 0;
+                        npc.die();
                         poison_deaths.push((npc.kind, npc.pos));
                         continue;
                     }
@@ -975,6 +1082,10 @@ impl GameState {
             }
             if npc.attack_cooldown > 0 {
                 npc.attack_cooldown -= 1;
+            }
+            let frozen = npc.frozen_ticks > 0;
+            if frozen {
+                npc.frozen_ticks -= 1;
             }
             let stats = npc.kind.stats();
             if stats.aggressive && npc.pos.chebyshev_distance(player_pos) <= 5 {
@@ -1021,6 +1132,8 @@ impl GameState {
                             is_heal: false,
                         });
                     }
+                } else if frozen {
+                    // Frozen in place: can still fight back, but can't chase.
                 } else if npc.pos.chebyshev_distance(npc.spawn_pos) < 12 {
                     npc.path = self.world.find_path(npc.pos, player_pos, true);
                     if let Some(step) = npc.path.pop_front() {
@@ -1034,7 +1147,7 @@ impl GameState {
                 } else {
                     npc.target_player = false;
                 }
-            } else if macroquad::rand::gen_range(0, 12) == 0 {
+            } else if !frozen && macroquad::rand::gen_range(0, 12) == 0 {
                 let dx = macroquad::rand::gen_range(-1, 2);
                 let dy = macroquad::rand::gen_range(-1, 2);
                 let cand = TilePos::new(npc.pos.x + dx, npc.pos.y + dy);
@@ -1077,6 +1190,8 @@ impl GameState {
                 self.pending_interaction = None;
                 self.player_hp = self.skills.get_level(Skill::Hitpoints);
                 self.active_prayers.clear();
+                self.spec.player_poison_dmg = 0;
+                self.spec.poison_tick_counter = 0;
                 if self.pvm.ember_pit_wave > 0 {
                     self.end_ember_pits();
                     self.log_game("You were driven out of the Ember Pits.");
@@ -1123,7 +1238,43 @@ impl GameState {
         self.npcs
             .retain(|n| !(n.kind == NpcKind::RabidRooster && !n.is_alive()));
         self.tick_ember_pits();
+        self.tick_box_trap();
+        if self.agility_ticks > 0 {
+            self.agility_ticks -= 1;
+        }
+        // Bank, shop and Trading Post windows close once the player walks away.
+        if self
+            .window_anchor
+            .is_some_and(|a| a.chebyshev_distance(self.player_pos) > 2)
+        {
+            self.close_windows();
+        }
         self.world.tick();
+    }
+
+    /// Lays the box trap from inventory slot `idx`; it springs a few ticks later.
+    fn lay_box_trap(&mut self, idx: usize) {
+        if self.laid_trap.is_some() {
+            self.log_game("You already have a box trap set.");
+            return;
+        }
+        self.inventory.remove_one_at(idx);
+        self.laid_trap = Some(10);
+        self.log_game("You set up your box trap.");
+    }
+
+    fn tick_box_trap(&mut self) {
+        let Some(t) = self.laid_trap else {
+            return;
+        };
+        if t > 1 {
+            self.laid_trap = Some(t - 1);
+            return;
+        }
+        self.laid_trap = None;
+        let (skill, xp, msg) = skilling_expanded::spring_box_trap(&mut self.inventory);
+        self.log_game(msg);
+        self.grant_xp(skill, xp);
     }
     fn handle_object_interaction(&mut self, obj_id: usize) {
         let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() else {
@@ -1266,10 +1417,12 @@ impl GameState {
             ObjectKind::BankBooth => {
                 self.pending_interaction = None;
                 self.ui.bank_open = true;
+                self.window_anchor = Some(self.player_pos);
             }
             ObjectKind::MarketBooth => {
                 self.pending_interaction = None;
                 self.ui.market_open = true;
+                self.window_anchor = Some(self.player_pos);
             }
             ObjectKind::CryptChest => {
                 self.pending_interaction = None;
@@ -1290,6 +1443,19 @@ impl GameState {
             }
             ObjectKind::KeepDoor => {
                 self.pending_interaction = None;
+                if keep::in_throne_room(self.player_pos) {
+                    self.teleport_player(keep::KEEP_EXIT);
+                    self.log_game("You leave Warlord Grukk's Stronghold.");
+                    return;
+                }
+                let grukk_alive = self
+                    .npcs
+                    .iter()
+                    .any(|n| n.kind == NpcKind::WarlordGrukk && n.is_alive());
+                if !grukk_alive {
+                    self.log_game("The throne room is empty; Warlord Grukk will return soon.");
+                    return;
+                }
                 match self.keep.try_enter_grukk_room() {
                     Ok((dest, msg)) => {
                         self.player_pos = dest;
@@ -1367,6 +1533,20 @@ impl GameState {
             }
             ObjectKind::AgilityLogBalance => {
                 self.pending_interaction = None;
+                if self.agility_ticks > 0 {
+                    return;
+                }
+                // Cross to the tile on the far side of the log.
+                let dest = TilePos::new(
+                    2 * obj.pos.x - self.player_pos.x,
+                    2 * obj.pos.y - self.player_pos.y,
+                );
+                if !self.world.is_tile_walkable(dest) {
+                    self.log_game("You can't cross the log from here.");
+                    return;
+                }
+                self.teleport_player(dest);
+                self.agility_ticks = 4;
                 self.run_energy = (self.run_energy + 15.0).min(100.0);
                 self.log_game("You deftly walk across the slippery log balance.");
                 self.grant_xp(Skill::Agility, 32);
@@ -1398,25 +1578,31 @@ impl GameState {
             ContextAction::InteractObject(obj_id) => {
                 if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::Object(obj_id));
-                    if self.player_pos.chebyshev_distance(obj.pos) > 1 {
-                        self.player_path = self.world.find_path(self.player_pos, obj.pos, true);
-                    }
+                    // A new click always replaces any earlier walk.
+                    self.player_path = if self.player_pos.chebyshev_distance(obj.pos) > 1 {
+                        self.world.find_path(self.player_pos, obj.pos, true)
+                    } else {
+                        VecDeque::new()
+                    };
                 }
             }
             ContextAction::AttackNpc(npc_id) => {
                 if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::AttackNpc(npc_id));
-                    let range = if self.is_using_ranged() { 7 } else { 1 };
-                    if self.player_pos.chebyshev_distance(npc.pos) > range {
+                    if !self.in_attack_reach(npc.pos) {
                         self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+                    } else {
+                        self.player_path.clear();
                     }
                 }
             }
             ContextAction::AttackBot(bot_id) => {
                 if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::AttackBot(bot_id));
-                    if self.player_pos.chebyshev_distance(bot.pos) > 1 {
+                    if !self.in_attack_reach(bot.pos) {
                         self.player_path = self.world.find_path(self.player_pos, bot.pos, true);
+                    } else {
+                        self.player_path.clear();
                     }
                 }
             }
@@ -1425,6 +1611,8 @@ impl GameState {
                     self.pending_interaction = Some(PendingInteraction::TalkNpc(npc_id));
                     if self.player_pos.chebyshev_distance(npc.pos) > 2 {
                         self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+                    } else {
+                        self.player_path.clear();
                     }
                 }
             }
@@ -1434,9 +1622,13 @@ impl GameState {
                 }
                 if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id) {
                     if self.player_pos.chebyshev_distance(bot.pos) <= 4 {
+                        self.pending_interaction = None;
+                        self.player_path.clear();
                         self.active_trade = Some(TradeSession::start_with_bot(bot));
                         self.log_game(format!("Sending trade offer to {}...", bot.name));
                     } else {
+                        // Walk over; the trade opens once in range.
+                        self.pending_interaction = Some(PendingInteraction::TradeBot(bot_id));
                         self.player_path = self.world.find_path(self.player_pos, bot.pos, true);
                     }
                 }
@@ -1481,9 +1673,11 @@ impl GameState {
                     .cloned()
                 {
                     self.pending_interaction = Some(PendingInteraction::TakeGroundItem(gid));
-                    if self.player_pos != g.pos {
-                        self.player_path = self.world.find_path(self.player_pos, g.pos, false);
-                    }
+                    self.player_path = if self.player_pos != g.pos {
+                        self.world.find_path(self.player_pos, g.pos, false)
+                    } else {
+                        VecDeque::new()
+                    };
                 }
             }
             ContextAction::UseInventorySlot(idx) => {
@@ -1497,6 +1691,10 @@ impl GameState {
                         random_events::RandomEventManager::rub_genie_lamp(&mut self.skills);
                     self.log_game(msg);
                     self.grant_xp(skill, xp);
+                    return;
+                }
+                if stack.id == ItemId::BoxTrap {
+                    self.lay_box_trap(idx);
                     return;
                 }
                 if let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(
@@ -1592,7 +1790,17 @@ impl GameState {
                             return;
                         }
                     }
-                    self.inventory.slots[idx] = self.equipment.worn.insert(slot, stack);
+                    let worn = self.equipment.worn.get_mut(&slot);
+                    match worn {
+                        // Stackable ammo joins the matching worn stack.
+                        Some(w) if def.stackable && w.id == stack.id => {
+                            w.amount += stack.amount;
+                            self.inventory.slots[idx] = None;
+                        }
+                        _ => {
+                            self.inventory.slots[idx] = self.equipment.worn.insert(slot, stack);
+                        }
+                    }
                 }
             }
             ContextAction::DropInventorySlot(idx) => {
@@ -1601,9 +1809,14 @@ impl GameState {
                 }
             }
             ContextAction::UnequipSlot(slot) => {
-                if !self.inventory.is_full() {
-                    if let Some(item) = self.equipment.worn.remove(&slot) {
+                if let Some(item) = self.equipment.worn.get(&slot).copied() {
+                    let fits = !self.inventory.is_full()
+                        || (item.id.def().stackable && self.inventory.contains(item.id));
+                    if fits {
+                        self.equipment.worn.remove(&slot);
                         self.inventory.add_or_overflow(item.id, item.amount);
+                    } else {
+                        self.log_game("You don't have enough inventory space.");
                     }
                 }
             }
@@ -1686,9 +1899,12 @@ impl GameState {
                 }
             }
             ContextAction::MarketCollectSlot(idx) => {
-                if let Some(msg) = self.market.collect_offer(idx, &mut self.inventory) {
-                    self.sfx.play_sfx(&self.sfx.coin_jingle);
-                    self.log_game(msg);
+                match self.market.collect_offer(idx, &mut self.inventory) {
+                    Ok(msg) => {
+                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.log_game(msg);
+                    }
+                    Err(err) => self.log_game(err),
                 }
             }
             ContextAction::CloseGe => self.ui.market_open = false,
@@ -1703,11 +1919,16 @@ impl GameState {
             }
             ContextAction::SetCombatStyle(style) => self.combat_style = style,
             ContextAction::CastHomeTeleport => {
-                self.player_path.clear();
-                self.pending_interaction = None;
-                self.player_pos = TilePos::new(32, 107);
-                self.player_prev_pos = self.player_pos;
+                self.teleport_player(TilePos::new(32, 107));
                 self.log_game("You cast Home Teleport.");
+            }
+            ContextAction::CastGustBolt
+            | ContextAction::CastFlameBolt
+            | ContextAction::CastFrostStorm
+            | ContextAction::CastCrimsonDrain
+                if self.attack_cooldown > 0 =>
+            {
+                self.log_game("You can't cast that yet.");
             }
             ContextAction::CastGustBolt => {
                 if self.inventory.contains(ItemId::AirRune)
@@ -1721,12 +1942,14 @@ impl GameState {
                             n.is_alive()
                                 && n.kind.stats().attackable
                                 && n.pos.chebyshev_distance(self.player_pos) <= 8
+                                && self.world.has_line_of_sight(self.player_pos, n.pos)
                         })
                         .min_by_key(|(_, n)| n.pos.manhattan_distance(self.player_pos))
                         .map(|(i, _)| i)
                     {
                         self.inventory.remove_amount(ItemId::AirRune, 1);
                         self.inventory.remove_amount(ItemId::MindRune, 1);
+                        self.attack_cooldown = SPELL_ATTACK_SPEED;
                         let npc_pos = self.npcs[idx].pos;
                         self.projectiles.push(Projectile::new(
                             ProjectileKind::GustBolt,
@@ -1748,8 +1971,7 @@ impl GameState {
                         self.npcs[idx].target_player = true;
                         if self.npcs[idx].current_hp == 0 {
                             let kind = self.npcs[idx].kind;
-                            self.npcs[idx].respawn_timer = kind.stats().respawn_ticks;
-                            self.npcs[idx].target_player = false;
+                            self.npcs[idx].die();
                             self.handle_npc_death(kind, npc_pos);
                         }
                         self.grant_xp(Skill::Magic, 6 + dmg * 2);
@@ -1773,6 +1995,7 @@ impl GameState {
                             n.is_alive()
                                 && n.kind.stats().attackable
                                 && n.pos.chebyshev_distance(self.player_pos) <= 8
+                                && self.world.has_line_of_sight(self.player_pos, n.pos)
                         })
                         .min_by_key(|(_, n)| n.pos.manhattan_distance(self.player_pos))
                         .map(|(i, _)| i)
@@ -1780,6 +2003,7 @@ impl GameState {
                         self.inventory.remove_amount(ItemId::FireRune, 3);
                         self.inventory.remove_amount(ItemId::AirRune, 2);
                         self.inventory.remove_amount(ItemId::MindRune, 1);
+                        self.attack_cooldown = SPELL_ATTACK_SPEED;
                         let npc_pos = self.npcs[idx].pos;
                         self.projectiles.push(Projectile::new(
                             ProjectileKind::FlameBolt,
@@ -1801,8 +2025,7 @@ impl GameState {
                         self.npcs[idx].target_player = true;
                         if self.npcs[idx].current_hp == 0 {
                             let kind = self.npcs[idx].kind;
-                            self.npcs[idx].respawn_timer = kind.stats().respawn_ticks;
-                            self.npcs[idx].target_player = false;
+                            self.npcs[idx].die();
                             self.handle_npc_death(kind, npc_pos);
                         }
                         self.grant_xp(Skill::Magic, 12 + dmg * 2);
@@ -1830,11 +2053,13 @@ impl GameState {
                 match special_combat::cast_ancient_spell(
                     ice,
                     self.player_pos,
+                    &self.world,
                     &mut self.inventory,
                     &mut self.npcs,
                     &mut self.projectiles,
                 ) {
                     Ok((dmg, heal, msg)) => {
+                        self.attack_cooldown = SPELL_ATTACK_SPEED;
                         self.sfx.play_sfx(if dmg > 0 {
                             &self.sfx.hit_dmg
                         } else {
@@ -1849,8 +2074,7 @@ impl GameState {
                             .iter_mut()
                             .filter(|n| n.current_hp == 0 && n.respawn_timer == 0)
                             .map(|n| {
-                                n.respawn_timer = n.kind.stats().respawn_ticks;
-                                n.target_player = false;
+                                n.die();
                                 (n.kind, n.pos)
                             })
                             .collect();
@@ -1881,7 +2105,14 @@ impl GameState {
                     prayer_points: self.prayer_points,
                     run_energy: self.run_energy,
                     skills: self.skills.clone(),
-                    inventory: self.inventory.clone(),
+                    inventory: {
+                        // A box trap that is still laid out goes back in the pack.
+                        let mut inv = self.inventory.clone();
+                        if self.laid_trap.is_some() {
+                            inv.add_or_overflow(ItemId::BoxTrap, 1);
+                        }
+                        inv
+                    },
                     equipment: self.equipment.clone(),
                     bank: self.bank.clone(),
                     market: self.market.clone(),
@@ -1890,6 +2121,7 @@ impl GameState {
                     clues: self.clues.clone(),
                     pvm: self.pvm.clone(),
                     keep: self.keep.clone(),
+                    shop: self.shop.clone(),
                 };
                 match save_game(&data) {
                     Ok(()) => self.log_game("Game saved."),
@@ -1912,17 +2144,26 @@ impl GameState {
                     self.combat_style = data.combat_style;
                     self.quests = data.quests;
                     self.clues = data.clues;
+                    // Clear out the current Ember Pits run before taking the saved one;
+                    // a saved run is resumed by rebuilding its wave.
+                    self.end_ember_pits();
                     self.pvm = data.pvm;
+                    if self.pvm.ember_pit_wave > 0 {
+                        self.spawn_ember_wave();
+                    }
                     self.keep = data.keep;
+                    self.shop = data.shop;
+                    // Ground items aren't saved; piles made after the save must go.
+                    self.world.ground_items.clear();
+                    self.laid_trap = None;
+                    self.agility_ticks = 0;
                     // The loaded inventory replaces any escrowed trade items.
                     self.active_trade = None;
                     self.known_levels.clear();
                     self.pending_interaction = None;
                     self.active_prayers.clear();
                     self.cw = BannerClashMatch::default();
-                    self.ui.bank_open = false;
-                    self.ui.shop_open = false;
-                    self.ui.market_open = false;
+                    self.close_windows();
                     self.ui.context_menu = None;
                     self.log_game("Game loaded.");
                 }

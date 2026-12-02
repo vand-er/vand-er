@@ -94,24 +94,6 @@ pub fn try_inventory_skill_use(
             ))
         }
 
-        // 4. HUNTER: Click Box Trap to lay a snare and catch a Crimson Swift / Sparkhopper
-        ItemId::BoxTrap => {
-            if gen_range(0, 100) < 70 {
-                inv.add_or_overflow(ItemId::Sparkhopper, 1);
-                Some((
-                    Skill::Hunter,
-                    95,
-                    "Snap! Your box trap caught a grey Sparkhopper!".to_string(),
-                ))
-            } else {
-                Some((
-                    Skill::Hunter,
-                    15,
-                    "Your box trap snapped shut, but the sparkhopper escaped.".to_string(),
-                ))
-            }
-        }
-
         // 5. CONSTRUCTION: Click Hammer with Plank -> Build Wooden Chair in POH
         ItemId::Hammer => {
             if inv.remove_amount(ItemId::Plank, 1) {
@@ -134,5 +116,25 @@ pub fn try_inventory_skill_use(
             let _ = skills;
             None
         }
+    }
+}
+
+/// HUNTER: a laid box trap springs. The trap comes back to the inventory, maybe
+/// with a Sparkhopper in it.
+pub fn spring_box_trap(inv: &mut Inventory) -> (Skill, u32, String) {
+    inv.add_or_overflow(ItemId::BoxTrap, 1);
+    if gen_range(0, 100) < 70 {
+        inv.add_or_overflow(ItemId::Sparkhopper, 1);
+        (
+            Skill::Hunter,
+            95,
+            "Snap! Your box trap caught a grey Sparkhopper!".to_string(),
+        )
+    } else {
+        (
+            Skill::Hunter,
+            15,
+            "Your box trap snapped shut, but the sparkhopper escaped.".to_string(),
+        )
     }
 }
