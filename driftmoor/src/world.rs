@@ -13,11 +13,37 @@ pub enum Terrain {
     CastleWall,
     BlightAsh,
     BlightDitch,
+    /// Forest floor.
+    DarkGrass,
+    Swamp,
+    Wheat,
+    /// Inside houses.
+    WoodFloor,
+    /// Hills, outcrops and headstones.
+    Rock,
+    /// Timber-framed house walls.
+    HouseWall,
+    /// Wooden fences around farms and camps.
+    Fence,
 }
 
 impl Terrain {
     pub fn is_walkable(self) -> bool {
-        !matches!(self, Terrain::Water | Terrain::CastleWall)
+        !matches!(
+            self,
+            Terrain::Water
+                | Terrain::CastleWall
+                | Terrain::Rock
+                | Terrain::HouseWall
+                | Terrain::Fence
+        )
+    }
+    /// Tall terrain that blocks line of sight (fences and water don't).
+    pub fn blocks_sight(self) -> bool {
+        matches!(
+            self,
+            Terrain::CastleWall | Terrain::Rock | Terrain::HouseWall
+        )
     }
 }
 
@@ -513,7 +539,13 @@ impl World {
             depleted_ticks: 0,
         });
         next_obj_id += 1;
-        let _ = next_obj_id;
+        let mut region_names = region_names;
+        crate::landscape::paint(&mut tiles, &mut objects, &mut next_obj_id);
+        region_names.extend(
+            crate::landscape::REGIONS
+                .iter()
+                .map(|&((x, y), n)| (TilePos::new(x, y), n)),
+        );
         let mut world = Self {
             tiles,
             objects,
@@ -574,7 +606,7 @@ impl World {
             if (x, y) == (b.x, b.y) {
                 return true;
             }
-            if (x, y) != (a.x, a.y) && self.get_terrain(TilePos::new(x, y)) == Terrain::CastleWall {
+            if (x, y) != (a.x, a.y) && self.get_terrain(TilePos::new(x, y)).blocks_sight() {
                 return false;
             }
             let e2 = 2 * err;

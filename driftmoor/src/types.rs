@@ -311,6 +311,11 @@ pub enum SidebarTab {
     Equipment,
     Prayer,
     Magic,
+    Leaderboard,
+    Music,
+    Settings,
+    Friends,
+    Logout,
 }
 
 #[derive(Debug, Clone)]

@@ -9,8 +9,12 @@ mod combat;
 mod economy;
 #[cfg(test)]
 mod feature_tests;
+mod frame;
+mod icons;
+mod item_models;
 mod items;
 mod keep;
+mod landscape;
 mod projectiles;
 mod pvm;
 mod quests;
@@ -20,6 +24,7 @@ mod skilling_expanded;
 mod special_combat;
 #[cfg(test)]
 mod tests;
+mod tour;
 mod trade;
 mod types;
 mod ui;
@@ -45,8 +50,7 @@ use types::{
     Prayer, Skill, SkillSet, TICK_DURATION, TilePos,
 };
 use ui::{
-    CHATBOX_H, ContextAction, MenuOption, RightClickMenu, SIDEBAR_W, UiState,
-    draw_hud_and_handle_ui,
+    ContextAction, MenuOption, RightClickMenu, UiState, draw_hud_and_handle_ui, in_game_view,
 };
 use world::{ObjectKind, Terrain, World};
 
@@ -1661,6 +1665,11 @@ impl GameState {
             }
             ContextAction::ToggleLeaderboard => {
                 self.ui.leaderboard_open = !self.ui.leaderboard_open;
+                self.ui.active_tab = if self.ui.leaderboard_open {
+                    types::SidebarTab::Leaderboard
+                } else {
+                    types::SidebarTab::Inventory
+                };
             }
             ContextAction::TakeGroundItem(gid) => {
                 if let Some(g) = self
@@ -2091,6 +2100,7 @@ impl GameState {
                     self.sfx.start_music();
                 }
             }
+            ContextAction::Logout => self.execute_action(ContextAction::SaveGame),
             ContextAction::SaveGame => {
                 if self.active_trade.is_some() {
                     self.log_game("Finish or decline your trade before saving.");
@@ -2178,8 +2188,8 @@ fn world_to_screen(cam: &Camera3D, p: Vec3) -> Option<Vec2> {
     }
     let ndc = clip.truncate() / clip.w;
     Some(vec2(
-        (ndc.x + 1.0) * 0.5 * screen_width(),
-        (1.0 - ndc.y) * 0.5 * screen_height(),
+        frame::VIEW_X + (ndc.x + 1.0) * 0.5 * frame::VIEW_W,
+        frame::VIEW_Y + (1.0 - ndc.y) * 0.5 * frame::VIEW_H,
     ))
 }
 /// True when the mouse is over an upright shape of `height` standing at `base`.
@@ -2206,10 +2216,10 @@ fn interp_tile_vec3(prev: TilePos, curr: TilePos, alpha: f32) -> Vec3 {
     a.lerp(b, alpha)
 }
 fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
-    let sw = screen_width();
-    let sh = screen_height();
-    let ndc_x = (2.0 * mx) / sw - 1.0;
-    let ndc_y = 1.0 - (2.0 * my) / sh;
+    // Mouse position relative to the framed game view.
+    let (sw, sh) = (frame::VIEW_W, frame::VIEW_H);
+    let ndc_x = (2.0 * (mx - frame::VIEW_X)) / sw - 1.0;
+    let ndc_y = 1.0 - (2.0 * (my - frame::VIEW_Y)) / sh;
     let forward = (cam.target - cam.position).normalize();
     let right = forward.cross(cam.up).normalize();
     let up = right.cross(forward).normalize();
@@ -2393,6 +2403,80 @@ fn draw_creature_3d(
             }
             true
         }
+        NpcKind::Sheep => {
+            let wool = Color::from_rgba(238, 236, 228, 255);
+            let face = Color::from_rgba(60, 55, 50, 255);
+            draw_cube(vec3(0.0, 0.62, 0.0), vec3(0.95, 0.55, 0.62), None, wool);
+            draw_cube(vec3(0.0, 0.92, 0.0), vec3(0.8, 0.12, 0.5), None, wool);
+            draw_cube(vec3(0.58, 0.82, 0.0), vec3(0.3, 0.3, 0.28), None, face);
+            draw_cube(vec3(0.5, 0.95, 0.0), vec3(0.18, 0.16, 0.36), None, wool);
+            for (x, z) in [(0.3, 0.18), (0.3, -0.18), (-0.3, 0.18), (-0.3, -0.18)] {
+                leg(x, z, 0.38, 0.11, face);
+            }
+            true
+        }
+        NpcKind::CinderHound => {
+            let ember = Color::from_rgba(255, 120, 30, 255);
+            draw_cube(vec3(0.0, 0.6, 0.0), vec3(0.95, 0.38, 0.38), None, body);
+            draw_cube(vec3(0.55, 0.78, 0.0), vec3(0.34, 0.3, 0.3), None, body);
+            draw_cube(vec3(0.76, 0.72, 0.0), vec3(0.16, 0.14, 0.18), None, head);
+            draw_cube(vec3(-0.58, 0.72, 0.0), vec3(0.3, 0.08, 0.08), None, ember);
+            for z in [0.09, -0.09] {
+                draw_cube(vec3(0.6, 0.98, z), vec3(0.06, 0.14, 0.05), None, body);
+                draw_cube(
+                    vec3(0.71, 0.82, z * 0.9),
+                    vec3(0.03, 0.04, 0.03),
+                    None,
+                    ember,
+                );
+            }
+            for (x, z) in [(0.32, 0.13), (0.32, -0.13), (-0.32, 0.13), (-0.32, -0.13)] {
+                leg(x, z, 0.42, 0.11, body);
+            }
+            true
+        }
+        NpcKind::MagmaGolem | NpcKind::Magmaw => {
+            let s = if kind == NpcKind::Magmaw { 1.6 } else { 1.0 };
+            let lava = Color::from_rgba(255, 130, 30, 255);
+            draw_cube(vec3(0.0, 1.1, 0.0) * s, vec3(0.8, 0.9, 1.0) * s, None, body);
+            draw_cube(
+                vec3(0.05, 1.2, 0.0) * s,
+                vec3(0.82, 0.12, 0.6) * s,
+                None,
+                lava,
+            );
+            draw_cube(
+                vec3(0.15, 1.75, 0.0) * s,
+                vec3(0.45, 0.4, 0.45) * s,
+                None,
+                body,
+            );
+            draw_cube(
+                vec3(0.38, 1.78, 0.1) * s,
+                vec3(0.04, 0.06, 0.06) * s,
+                None,
+                lava,
+            );
+            draw_cube(
+                vec3(0.38, 1.78, -0.1) * s,
+                vec3(0.04, 0.06, 0.06) * s,
+                None,
+                lava,
+            );
+            for z in [0.62, -0.62] {
+                draw_cube(vec3(0.1, 1.0, z) * s, vec3(0.32, 0.9, 0.3) * s, None, body);
+                draw_cube(vec3(0.1, 0.5, z) * s, vec3(0.36, 0.2, 0.34) * s, None, lava);
+            }
+            for z in [0.25, -0.25] {
+                draw_cube(
+                    vec3(0.0, 0.33, z) * s,
+                    vec3(0.34, 0.66, 0.32) * s,
+                    None,
+                    body,
+                );
+            }
+            true
+        }
         NpcKind::Vyrnax => {
             let s = scale;
             draw_cube(vec3(0.0, 1.0, 0.0) * s, vec3(1.9, 0.9, 1.0) * s, None, body);
@@ -2445,7 +2529,7 @@ fn draw_hitsplats_and_name(
     };
     let sx = screen_head.x;
     let sy = screen_head.y;
-    if sx < 0.0 || sx > screen_width() - SIDEBAR_W || sy < 0.0 || sy > screen_height() - CHATBOX_H {
+    if !in_game_view(sx, sy) {
         return;
     }
     if let Some(ratio) = hp_ratio {
@@ -2487,9 +2571,10 @@ fn draw_hitsplats_and_name(
 fn window_conf() -> Conf {
     Conf {
         window_title: "Driftmoor".to_string(),
-        window_width: 1280,
-        window_height: 800,
-        window_resizable: true,
+        // Fixed frame: the interface is laid out for exactly this size.
+        window_width: frame::FRAME_W as i32,
+        window_height: frame::FRAME_H as i32,
+        window_resizable: false,
         ..Default::default()
     }
 }
@@ -2497,8 +2582,30 @@ fn window_conf() -> Conf {
 async fn main() {
     macroquad::rand::srand((macroquad::miniquad::date::now() * 1000.0) as u64);
     let mut state = GameState::new().await;
+    let mut models = item_models::ItemModels::new();
+    let mut icons_built = false;
+    let mut tour = tour::Tour::from_env();
     let mut tick_accumulator = 0.0f32;
     loop {
+        if !icons_built {
+            models.build_icons(&item_models::all_items());
+            icons_built = true;
+        }
+        if let Some(t) = &mut tour {
+            t.before_frame(&mut state);
+            if t.showing_gallery() {
+                tour::Tour::draw_gallery(&models);
+                t.after_frame();
+                next_frame().await;
+                continue;
+            }
+            if t.showing_world_map() {
+                tour::Tour::draw_world_map(&state.world);
+                t.after_frame();
+                next_frame().await;
+                continue;
+            }
+        }
         let dt = get_frame_time().min(0.1);
         tick_accumulator += dt;
         while tick_accumulator >= TICK_DURATION {
@@ -2594,9 +2701,17 @@ async fn main() {
             target: player_world + vec3(0.0, 0.8, 0.0),
             up: Vec3::Y,
             fovy: 0.78,
+            aspect: Some(frame::VIEW_W / frame::VIEW_H),
+            // GL viewports are measured from the bottom-left corner.
+            viewport: Some((
+                frame::VIEW_X as i32,
+                (frame::FRAME_H - frame::VIEW_Y - frame::VIEW_H) as i32,
+                frame::VIEW_W as i32,
+                frame::VIEW_H as i32,
+            )),
             ..Default::default()
         };
-        clear_background(Color::from_rgba(20, 24, 30, 255));
+        clear_background(Color::from_rgba(112, 150, 196, 255));
         set_camera(&cam);
         let view_r = 26;
         let min_x = (state.player_pos.x - view_r).max(0);
@@ -2618,11 +2733,97 @@ async fn main() {
                     Terrain::CastleWall => Color::new(0.36, 0.35, 0.34, 1.0),
                     Terrain::BlightAsh => Color::new(0.22 + checker, 0.20 + checker, 0.19, 1.0),
                     Terrain::BlightDitch => Color::new(0.68, 0.24, 0.10, 1.0),
+                    Terrain::DarkGrass => Color::new(0.16 + checker, 0.33 + checker, 0.13, 1.0),
+                    Terrain::Swamp => Color::new(0.26 + checker, 0.31 + checker, 0.19, 1.0),
+                    Terrain::Wheat => Color::new(0.78 + checker, 0.66 + checker, 0.30, 1.0),
+                    Terrain::WoodFloor => Color::new(0.46 + checker, 0.31 + checker, 0.18, 1.0),
+                    Terrain::Rock => Color::new(0.42, 0.39, 0.35, 1.0),
+                    Terrain::HouseWall => Color::new(0.86, 0.80, 0.66, 1.0),
+                    Terrain::Fence => Color::new(0.45, 0.30, 0.16, 1.0),
                 };
                 let center = vec3(tx as f32 + 0.5, 0.0, ty as f32 + 0.5);
                 if terrain == Terrain::CastleWall {
                     draw_cube(center + vec3(0.0, 1.1, 0.0), vec3(1.0, 2.2, 1.0), None, col);
                     draw_cube_wires(center + vec3(0.0, 1.1, 0.0), vec3(1.0, 2.2, 1.0), DARKGRAY);
+                } else if terrain == Terrain::HouseWall {
+                    // Plaster panel with a timber frame.
+                    draw_cube(
+                        center + vec3(0.0, 0.95, 0.0),
+                        vec3(1.0, 1.9, 1.0),
+                        None,
+                        col,
+                    );
+                    draw_cube_wires(
+                        center + vec3(0.0, 0.95, 0.0),
+                        vec3(1.0, 1.9, 1.0),
+                        Color::new(0.33, 0.2, 0.1, 1.0),
+                    );
+                    draw_cube(
+                        center + vec3(0.0, 1.95, 0.0),
+                        vec3(1.08, 0.14, 1.08),
+                        None,
+                        Color::new(0.5, 0.18, 0.12, 1.0),
+                    );
+                } else if terrain == Terrain::Rock {
+                    let h = 0.9 + ((tx * 7 + ty * 13) % 5) as f32 * 0.22;
+                    draw_plane(
+                        center,
+                        vec2(0.5, 0.5),
+                        None,
+                        Color::new(0.33, 0.31, 0.28, 1.0),
+                    );
+                    draw_cube(
+                        center + vec3(0.0, h / 2.0, 0.0),
+                        vec3(0.96, h, 0.96),
+                        None,
+                        col,
+                    );
+                    draw_cube_wires(
+                        center + vec3(0.0, h / 2.0, 0.0),
+                        vec3(0.96, h, 0.96),
+                        Color::new(0.28, 0.26, 0.24, 1.0),
+                    );
+                } else if terrain == Terrain::Fence {
+                    draw_plane(
+                        center,
+                        vec2(0.5, 0.5),
+                        None,
+                        Color::new(0.24, 0.44, 0.17, 1.0),
+                    );
+                    draw_cube(
+                        center + vec3(0.0, 0.5, 0.0),
+                        vec3(0.14, 1.0, 0.14),
+                        None,
+                        col,
+                    );
+                    let fence = |dx: i32, dy: i32| {
+                        state.world.get_terrain(TilePos::new(tx + dx, ty + dy)) == Terrain::Fence
+                    };
+                    for (dx, dy) in [(1, 0), (0, 1)] {
+                        if fence(dx, dy) {
+                            let off = vec3(dx as f32 * 0.5, 0.0, dy as f32 * 0.5);
+                            let size = if dx != 0 {
+                                vec3(1.0, 0.09, 0.08)
+                            } else {
+                                vec3(0.08, 0.09, 1.0)
+                            };
+                            draw_cube(center + off + vec3(0.0, 0.75, 0.0), size, None, col);
+                            draw_cube(center + off + vec3(0.0, 0.4, 0.0), size, None, col);
+                        }
+                    }
+                } else if terrain == Terrain::Wheat {
+                    draw_plane(
+                        center,
+                        vec2(0.5, 0.5),
+                        None,
+                        Color::new(0.5, 0.42, 0.22, 1.0),
+                    );
+                    draw_cube(
+                        center + vec3(0.0, 0.3, 0.0),
+                        vec3(0.85, 0.6, 0.85),
+                        None,
+                        col,
+                    );
                 } else {
                     draw_plane(center, vec2(0.5, 0.5), None, col);
                 }
@@ -2821,12 +3022,7 @@ async fn main() {
         }
         for g in &state.world.ground_items {
             let gp = tile_to_world_vec3(g.pos);
-            draw_cube(
-                gp + vec3(0.0, 0.08, 0.0),
-                vec3(0.32, 0.12, 0.32),
-                None,
-                g.stack.id.def().color,
-            );
+            models.draw_ground(g.stack.id, gp, g.id);
         }
         for npc in &state.npcs {
             if !npc.is_alive() {
@@ -2896,16 +3092,12 @@ async fn main() {
             proj.draw_3d();
         }
         let (mx, my) = mouse_position();
-        let over_minimap = mx > screen_width() - SIDEBAR_W - 215.0 && my < 170.0;
         let window_open = state.ui.bank_open
             || state.ui.shop_open
             || state.ui.market_open
             || state.ui.leaderboard_open
             || state.active_trade.is_some();
-        let in_viewport = mx < screen_width() - SIDEBAR_W
-            && my < screen_height() - CHATBOX_H
-            && !over_minimap
-            && !window_open;
+        let in_viewport = in_game_view(mx, my) && !window_open;
         if in_viewport {
             if let Some(hovered_tile) = screen_ray_to_ground(&cam, mx, my) {
                 let mut options: Vec<MenuOption> = Vec::new();
@@ -3007,8 +3199,10 @@ async fn main() {
                     state.execute_action(primary);
                 } else if is_mouse_button_pressed(MouseButton::Right) {
                     state.ui.context_menu = Some(RightClickMenu {
-                        x: mx.min(screen_width() - SIDEBAR_W - 235.0),
-                        y: my.min(screen_height() - CHATBOX_H - 120.0),
+                        x: mx.min(frame::VIEW_X + frame::VIEW_W - 252.0),
+                        y: my
+                            .min(frame::VIEW_Y + frame::VIEW_H - 24.0 - 22.0 * 8.0)
+                            .max(frame::VIEW_Y),
                         options,
                     });
                 }
@@ -3069,6 +3263,7 @@ async fn main() {
         let region = state.world.current_region(state.player_pos);
         if let Some(ui_action) = draw_hud_and_handle_ui(
             &mut state.ui,
+            &models,
             &state.world,
             state.player_pos,
             &state.npcs,
@@ -3092,8 +3287,19 @@ async fn main() {
             state.music_muted,
             state.spec.spec_energy,
             state.spec.spec_armed,
+            state.cam_yaw,
         ) {
+            let logout = matches!(ui_action, ContextAction::Logout);
             state.execute_action(ui_action);
+            if logout {
+                break;
+            }
+        }
+        if std::mem::take(&mut state.ui.reset_camera) {
+            state.cam_yaw = 0.78;
+        }
+        if let Some(t) = &mut tour {
+            t.after_frame();
         }
         next_frame().await;
     }

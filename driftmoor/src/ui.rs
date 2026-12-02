@@ -1,6 +1,12 @@
+//! The fixed-frame interface: game view, minimap and orbs, the tabbed side panel, the
+//! filterable chat box, and modal windows (bank, shop, Trading Post, trade).
+//! Everything is laid out in the fixed coordinates from `frame.rs`.
+
 use crate::bots::SimBot;
 use crate::combat::Npc;
 use crate::economy::{GeneralStore, TradingPost};
+use crate::frame::{self, TabIcon, *};
+use crate::item_models::ItemModels;
 use crate::items::{Equipment, Inventory};
 use crate::quests::{QuestId, QuestLog, QuestStatus};
 use crate::types::{
@@ -10,16 +16,6 @@ use crate::types::{
 use crate::world::{Terrain, World};
 use macroquad::prelude::*;
 use std::collections::HashSet;
-
-pub const SIDEBAR_W: f32 = 250.0;
-pub const CHATBOX_H: f32 = 165.0;
-
-pub const COL_STONE_DARK: Color = Color::from_rgba(48, 42, 34, 255);
-pub const COL_STONE_MID: Color = Color::from_rgba(68, 60, 48, 255);
-pub const COL_STONE_LIGHT: Color = Color::from_rgba(92, 82, 66, 255);
-pub const COL_GOLD_TEXT: Color = Color::from_rgba(255, 152, 31, 255);
-pub const COL_YELLOW_TEXT: Color = Color::from_rgba(255, 255, 0, 255);
-pub const COL_PARCHMENT: Color = Color::from_rgba(214, 198, 165, 245);
 
 #[derive(Debug, Clone)]
 pub enum ContextAction {
@@ -59,6 +55,8 @@ pub enum ContextAction {
     ToggleMuteMusic,
     SaveGame,
     LoadGame,
+    /// Save and close the game.
+    Logout,
 }
 
 #[derive(Debug, Clone)]
@@ -75,6 +73,14 @@ pub struct RightClickMenu {
     pub options: Vec<MenuOption>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatFilter {
+    All,
+    Game,
+    Public,
+    Trade,
+}
+
 pub struct UiState {
     pub active_tab: SidebarTab,
     pub bank_open: bool,
@@ -84,8 +90,14 @@ pub struct UiState {
     pub typing_chat: bool,
     pub context_menu: Option<RightClickMenu>,
     pub hover_text: String,
+    /// True while the leaderboard tab is showing (H toggles it).
     pub leaderboard_open: bool,
     pub bank_scroll: usize,
+    pub chat_filter: ChatFilter,
+    /// Inventory slot under the mouse, for the item tooltip.
+    pub hovered_item: Option<String>,
+    /// Set when the compass is clicked; the camera turns back to its default heading.
+    pub reset_camera: bool,
 }
 
 impl Default for UiState {
@@ -101,34 +113,101 @@ impl Default for UiState {
             hover_text: "Walk here".to_string(),
             leaderboard_open: false,
             bank_scroll: 0,
+            chat_filter: ChatFilter::All,
+            hovered_item: None,
+            reset_camera: false,
         }
     }
 }
 
-pub fn draw_beveled_box(x: f32, y: f32, w: f32, h: f32, fill: Color) {
-    draw_rectangle(x, y, w, h, fill);
-    draw_rectangle_lines(x, y, w, h, 2.0, COL_STONE_LIGHT);
-    draw_line(
-        x,
-        y + h,
-        x + w,
-        y + h,
-        2.0,
-        Color::from_rgba(25, 22, 18, 255),
-    );
-    draw_line(
-        x + w,
-        y,
-        x + w,
-        y + h,
-        2.0,
-        Color::from_rgba(25, 22, 18, 255),
-    );
+/// Is a point inside the 3D game view?
+pub fn in_game_view(x: f32, y: f32) -> bool {
+    Rect::new(VIEW_X, VIEW_Y, VIEW_W, VIEW_H).contains(vec2(x, y))
 }
+
+/// Short stack labels: 25000 -> "25K", 3200000 -> "3M".
+fn amount_label(n: u32) -> (String, Color) {
+    if n >= 10_000_000 {
+        (
+            format!("{}M", n / 1_000_000),
+            Color::new(0.4, 1.0, 0.55, 1.0),
+        )
+    } else if n >= 100_000 {
+        (format!("{}K", n / 1000), WHITE)
+    } else {
+        (n.to_string(), Color::new(1.0, 0.95, 0.25, 1.0))
+    }
+}
+
+/// An item slot: icon plus stack count.
+fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
+    models.draw_icon(stack.id, x, y, size);
+    if stack.amount > 1 || stack.id.def().stackable {
+        let (txt, col) = amount_label(stack.amount);
+        draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
+        draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);
+    }
+}
+
+fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
+    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
+    draw_text(t, x, y, size, col);
+}
+
+fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
+    let w = measure_text(t, None, size as u16, 1.0).width;
+    text(t, cx - w / 2.0, y, size, col);
+}
+
+/// A modal window centred in the game view, with a close button. Returns (x, y, close_clicked).
+fn modal(title: &str, w: f32, h: f32, mouse: Vec2, clicked: bool) -> (f32, f32, bool) {
+    let x = VIEW_X + (VIEW_W - w) / 2.0;
+    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
+    brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
+    slate(x, y + 28.0, w, h - 28.0);
+    text(title, x + 8.0, y + 20.0, 20.0, HIGHLIGHT);
+    let close = Rect::new(x + w - 26.0, y + 2.0, 24.0, 22.0);
+    frame::button(
+        close.x,
+        close.y,
+        close.w,
+        close.h,
+        false,
+        close.contains(mouse),
+    );
+    centered("x", close.x + close.w / 2.0, close.y + 16.0, 20.0, INK);
+    (x, y + 28.0, clicked && close.contains(mouse))
+}
+
+const TOP_TABS: [(SidebarTab, TabIcon, &str); 7] = [
+    (SidebarTab::Combat, TabIcon::Combat, "Combat Options"),
+    (SidebarTab::Skills, TabIcon::Skills, "Skills"),
+    (SidebarTab::Quests, TabIcon::Quests, "Quest List"),
+    (SidebarTab::Inventory, TabIcon::Inventory, "Inventory"),
+    (SidebarTab::Equipment, TabIcon::Equipment, "Worn Equipment"),
+    (SidebarTab::Prayer, TabIcon::Prayer, "Prayer"),
+    (SidebarTab::Magic, TabIcon::Magic, "Magic"),
+];
+/// Seven slots under the side panel; the two empty ones are left as plain wood.
+const BOTTOM_TABS: [Option<(SidebarTab, TabIcon, &str)>; 7] = [
+    Some((
+        SidebarTab::Leaderboard,
+        TabIcon::Leaderboard,
+        "Leaderboard (H)",
+    )),
+    Some((SidebarTab::Friends, TabIcon::Friends, "Friends")),
+    None,
+    Some((SidebarTab::Logout, TabIcon::Logout, "Logout")),
+    Some((SidebarTab::Settings, TabIcon::Settings, "Settings")),
+    None,
+    Some((SidebarTab::Music, TabIcon::Music, "Music")),
+];
 
 #[allow(clippy::too_many_arguments)]
 pub fn draw_hud_and_handle_ui(
     ui: &mut UiState,
+    models: &ItemModels,
     world: &World,
     player_pos: TilePos,
     npcs: &[Npc],
@@ -152,433 +231,497 @@ pub fn draw_hud_and_handle_ui(
     music_muted: bool,
     spec_energy: u8,
     spec_armed: bool,
+    cam_yaw: f32,
 ) -> Option<ContextAction> {
-    let sw = screen_width();
-    let sh = screen_height();
-    let mut triggered_action: Option<ContextAction> = None;
-
+    let mut action: Option<ContextAction> = None;
     let (mx, my) = mouse_position();
-    let left_clicked = is_mouse_button_pressed(MouseButton::Left);
+    let mouse = vec2(mx, my);
+    let clicked = is_mouse_button_pressed(MouseButton::Left);
+    let right_clicked = is_mouse_button_pressed(MouseButton::Right);
+    let menu_open = ui.context_menu.is_some();
+    // Clicks belong to the context menu while it is open.
+    let left_clicked = clicked && !menu_open;
+    ui.hovered_item = None;
 
-    // 1. Top-Left Hover Action Text, Region Badge & Quick Hotkeys
-    draw_text(&ui.hover_text, 10.0, 22.0, 20.0, WHITE);
-    draw_text(
-        &format!(
-            "{}  |  F5: Save  F9: Load  M: Music ({})",
-            region_name,
-            if music_muted { "OFF" } else { "ON" }
-        ),
-        10.0,
-        42.0,
-        16.0,
-        COL_GOLD_TEXT,
-    );
+    if ui.leaderboard_open && ui.active_tab != SidebarTab::Leaderboard {
+        ui.active_tab = SidebarTab::Leaderboard;
+    }
 
+    draw_frame_around_view();
+
+    // ---------------------------------------------------------------- overlays in the game view
+    text(&ui.hover_text, VIEW_X + 6.0, VIEW_Y + 20.0, 20.0, INK);
+    text(region_name, VIEW_X + 6.0, VIEW_Y + 40.0, 16.0, HIGHLIGHT);
     if world.is_blightlands(player_pos) {
-        let wildy_lvl = world.blight_level(player_pos);
-        draw_text(
-            &format!("BLIGHTLANDS LEVEL {} - PvP ENABLED!", wildy_lvl),
-            10.0,
-            64.0,
-            20.0,
-            RED,
+        let lvl = world.blight_level(player_pos);
+        let label = format!("Blightlands level {}", lvl);
+        let x = VIEW_X + VIEW_W - 170.0;
+        draw_rectangle(
+            x,
+            VIEW_Y + VIEW_H - 46.0,
+            160.0,
+            36.0,
+            Color::new(0.1, 0.02, 0.02, 0.75),
+        );
+        // A skull drawn from shapes.
+        draw_circle(x + 18.0, VIEW_Y + VIEW_H - 30.0, 9.0, INK);
+        draw_rectangle(x + 12.0, VIEW_Y + VIEW_H - 25.0, 12.0, 7.0, INK);
+        draw_circle(x + 14.5, VIEW_Y + VIEW_H - 31.0, 2.3, BLACK);
+        draw_circle(x + 21.5, VIEW_Y + VIEW_H - 31.0, 2.3, BLACK);
+        text(
+            &label,
+            x + 34.0,
+            VIEW_Y + VIEW_H - 23.0,
+            16.0,
+            Color::new(1.0, 0.4, 0.3, 1.0),
         );
     }
 
-    // 2. Live Circular Minimap (Top Right next to Sidebar)
-    let map_radius = 68.0;
-    let map_cx = sw - SIDEBAR_W - map_radius - 14.0;
-    let map_cy = map_radius + 14.0;
-
-    draw_circle(map_cx, map_cy, map_radius + 4.0, COL_STONE_DARK);
-    draw_circle_lines(map_cx, map_cy, map_radius + 4.0, 3.0, COL_STONE_LIGHT);
-
+    // ---------------------------------------------------------------- minimap
+    let map_r = MAP_R;
+    let map_cx = MAP_CX;
+    let map_cy = MAP_CY;
+    draw_circle(map_cx, map_cy, map_r + 6.0, BRASS_DARK);
+    draw_circle(map_cx, map_cy, map_r + 3.0, BRASS);
+    draw_circle(map_cx, map_cy, map_r, SLATE_DARK);
     let tile_px = 3.2f32;
-    let scan_r = (map_radius / tile_px) as i32;
-    for dy in -scan_r..=scan_r {
-        for dx in -scan_r..=scan_r {
-            let px = dx as f32 * tile_px;
-            let py = dy as f32 * tile_px;
-            if px * px + py * py > (map_radius - 2.0) * (map_radius - 2.0) {
+    let scan = (map_r / tile_px) as i32;
+    for dy in -scan..=scan {
+        for dx in -scan..=scan {
+            let (px, py) = (dx as f32 * tile_px, dy as f32 * tile_px);
+            if px * px + py * py > (map_r - 2.0) * (map_r - 2.0) {
                 continue;
             }
-            let tpos = TilePos::new(player_pos.x + dx, player_pos.y + dy);
-            let tcol = match world.get_terrain(tpos) {
-                Terrain::Grass => Color::from_rgba(55, 110, 42, 255),
+            let col = match world.get_terrain(TilePos::new(player_pos.x + dx, player_pos.y + dy)) {
+                Terrain::Grass => Color::from_rgba(62, 112, 46, 255),
                 Terrain::DirtPath => Color::from_rgba(128, 105, 72, 255),
                 Terrain::StoneFloor => Color::from_rgba(125, 125, 130, 255),
-                Terrain::Water => Color::from_rgba(38, 88, 165, 255),
+                Terrain::Water => Color::from_rgba(42, 92, 168, 255),
                 Terrain::Sand => Color::from_rgba(195, 180, 118, 255),
                 Terrain::Bridge => Color::from_rgba(110, 72, 38, 255),
-                Terrain::CastleWall => Color::from_rgba(225, 225, 225, 255),
+                Terrain::CastleWall => Color::from_rgba(220, 220, 220, 255),
                 Terrain::BlightAsh => Color::from_rgba(72, 68, 66, 255),
                 Terrain::BlightDitch => Color::from_rgba(210, 95, 30, 255),
+                Terrain::DarkGrass => Color::from_rgba(38, 86, 32, 255),
+                Terrain::Swamp => Color::from_rgba(66, 80, 48, 255),
+                Terrain::Wheat => Color::from_rgba(205, 172, 80, 255),
+                Terrain::WoodFloor => Color::from_rgba(118, 80, 46, 255),
+                Terrain::Rock => Color::from_rgba(96, 90, 82, 255),
+                Terrain::HouseWall => Color::from_rgba(235, 228, 210, 255),
+                Terrain::Fence => Color::from_rgba(120, 80, 42, 255),
             };
-            draw_rectangle(map_cx + px, map_cy + py, tile_px, tile_px, tcol);
+            draw_rectangle(
+                map_cx + px - tile_px / 2.0,
+                map_cy + py - tile_px / 2.0,
+                tile_px,
+                tile_px,
+                col,
+            );
         }
     }
-
-    // Minimap Ground Item Dots (Red)
+    let dot = |x: i32, y: i32, r: f32, c: Color| {
+        let (dx, dy) = (
+            (x - player_pos.x) as f32 * tile_px,
+            (y - player_pos.y) as f32 * tile_px,
+        );
+        if dx * dx + dy * dy <= (map_r - 4.0).powi(2) {
+            draw_circle(map_cx + dx, map_cy + dy, r, c);
+        }
+    };
     for g in &world.ground_items {
-        let dx = (g.pos.x - player_pos.x) as f32 * tile_px;
-        let dy = (g.pos.y - player_pos.y) as f32 * tile_px;
-        if dx * dx + dy * dy <= (map_radius - 4.0).powi(2) {
-            draw_circle(map_cx + dx, map_cy + dy, 2.0, RED);
+        dot(g.pos.x, g.pos.y, 1.8, RED);
+    }
+    for n in npcs.iter().filter(|n| n.is_alive()) {
+        dot(n.pos.x, n.pos.y, 2.0, YELLOW);
+    }
+    for b in bots {
+        dot(b.pos.x, b.pos.y, 2.2, WHITE);
+    }
+    draw_rectangle(map_cx - 2.0, map_cy - 2.0, 4.0, 4.0, WHITE);
+    frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
+    if (mouse - vec2(COMPASS.0, COMPASS.1)).length() < 20.0 {
+        ui.hover_text = "Face north".to_string();
+        if left_clicked {
+            ui.reset_camera = true;
         }
     }
-
-    // Minimap NPC Dots (Yellow)
-    for npc in npcs.iter().filter(|n| n.is_alive()) {
-        let dx = (npc.pos.x - player_pos.x) as f32 * tile_px;
-        let dy = (npc.pos.y - player_pos.y) as f32 * tile_px;
-        if dx * dx + dy * dy <= (map_radius - 4.0).powi(2) {
-            draw_circle(map_cx + dx, map_cy + dy, 2.2, YELLOW);
-        }
-    }
-
-    // Minimap Simulated MMO Player Dots (White)
-    for bot in bots {
-        let dx = (bot.pos.x - player_pos.x) as f32 * tile_px;
-        let dy = (bot.pos.y - player_pos.y) as f32 * tile_px;
-        if dx * dx + dy * dy <= (map_radius - 4.0).powi(2) {
-            draw_circle(map_cx + dx, map_cy + dy, 2.4, WHITE);
-        }
-    }
-
-    // Player Center Marker
-    draw_circle(map_cx, map_cy, 2.8, GREEN);
-
-    // Clickable Minimap Walking
-    let dist_to_map = ((mx - map_cx).powi(2) + (my - map_cy).powi(2)).sqrt();
-    if left_clicked && dist_to_map <= map_radius && ui.context_menu.is_none() {
+    let on_map = (mouse - vec2(map_cx, map_cy)).length() <= map_r;
+    if left_clicked && on_map {
         let tx = player_pos.x + ((mx - map_cx) / tile_px).round() as i32;
         let ty = player_pos.y + ((my - map_cy) / tile_px).round() as i32;
-        triggered_action = Some(ContextAction::WalkHere(TilePos::new(tx, ty)));
+        action = Some(ContextAction::WalkHere(TilePos::new(tx, ty)));
     }
 
-    // 3. Status Orbs (Left of Minimap)
-    let orb_x = map_cx - map_radius - 28.0;
-    // HP Orb
-    draw_circle(orb_x, 36.0, 21.0, COL_STONE_DARK);
-    draw_circle_lines(orb_x, 36.0, 21.0, 2.0, COL_STONE_LIGHT);
-    let max_hp = skills.get_level(Skill::Hitpoints);
-    let hp_col = if current_hp * 2 < max_hp { RED } else { GREEN };
-    draw_text(&format!("{}", current_hp), orb_x - 10.0, 41.0, 17.0, hp_col);
-    draw_text("HP", orb_x - 8.0, 53.0, 11.0, WHITE);
-
-    // Prayer Orb
-    draw_circle(orb_x, 86.0, 21.0, COL_STONE_DARK);
-    draw_circle_lines(orb_x, 86.0, 21.0, 2.0, COL_STONE_LIGHT);
-    draw_text(
-        &format!("{}", prayer_points.ceil() as u32),
-        orb_x - 9.0,
-        91.0,
-        17.0,
-        SKYBLUE,
-    );
-    draw_text("PRAY", orb_x - 13.0, 103.0, 11.0, WHITE);
-
-    // Run Orb
-    let run_rect = Rect::new(orb_x - 21.0, 115.0, 42.0, 42.0);
-    draw_circle(
-        orb_x,
-        136.0,
-        21.0,
-        if *running {
-            Color::from_rgba(145, 110, 35, 255)
-        } else {
-            COL_STONE_DARK
-        },
-    );
-    draw_circle_lines(orb_x, 136.0, 21.0, 2.0, COL_STONE_LIGHT);
-    draw_text(
-        &format!("{}%", run_energy as u32),
-        orb_x - 14.0,
-        141.0,
-        15.0,
-        YELLOW,
-    );
-    draw_text("RUN", orb_x - 11.0, 153.0, 11.0, WHITE);
-    if left_clicked && run_rect.contains(vec2(mx, my)) {
-        *running = !*running;
-    }
-
-    // 4. Right Sidebar Stone Frame
-    let sb_x = sw - SIDEBAR_W;
-    draw_beveled_box(sb_x, 0.0, SIDEBAR_W, sh, COL_STONE_MID);
-
-    let tabs = [
-        (SidebarTab::Combat, "CMB"),
-        (SidebarTab::Skills, "LVL"),
-        (SidebarTab::Quests, "QST"),
-        (SidebarTab::Inventory, "INV"),
-        (SidebarTab::Equipment, "EQP"),
-        (SidebarTab::Prayer, "PRY"),
-        (SidebarTab::Magic, "MAG"),
+    // ---------------------------------------------------------------- orbs
+    let max_hp = skills.get_level(Skill::Hitpoints).max(1);
+    let max_pray = skills.get_level(Skill::Prayer).max(1);
+    let run_col = if *running {
+        Color::new(0.85, 0.7, 0.2, 1.0)
+    } else {
+        Color::new(0.45, 0.4, 0.3, 1.0)
+    };
+    let orbs = [
+        (
+            vec2(744.0, 78.0),
+            current_hp as f32 / max_hp as f32,
+            Color::new(0.75, 0.12, 0.12, 1.0),
+            OrbGlyph::Heart,
+            current_hp,
+            false,
+            "Hitpoints",
+        ),
+        (
+            vec2(744.0, 120.0),
+            prayer_points / max_pray as f32,
+            Color::new(0.2, 0.55, 0.9, 1.0),
+            OrbGlyph::Star,
+            prayer_points.ceil() as u32,
+            !active_prayers.is_empty(),
+            "Prayer",
+        ),
+        (
+            vec2(758.0, 162.0),
+            run_energy / 100.0,
+            run_col,
+            OrbGlyph::Boot,
+            run_energy as u32,
+            *running,
+            "Toggle run",
+        ),
+        (
+            vec2(784.0, 200.0),
+            spec_energy as f32 / 100.0,
+            Color::new(0.2, 0.65, 0.55, 1.0),
+            OrbGlyph::Blade,
+            spec_energy as u32,
+            spec_armed,
+            "Use special attack",
+        ),
     ];
-    let tab_w = SIDEBAR_W / tabs.len() as f32;
-    for (i, (tab, label)) in tabs.iter().enumerate() {
-        let tx = sb_x + i as f32 * tab_w;
-        let active = ui.active_tab == *tab;
-        draw_beveled_box(
-            tx,
-            4.0,
-            tab_w,
-            30.0,
-            if active {
-                Color::from_rgba(125, 50, 38, 255)
-            } else {
-                COL_STONE_DARK
-            },
-        );
-        draw_text(label, tx + 5.0, 24.0, 15.0, COL_GOLD_TEXT);
-        if left_clicked && Rect::new(tx, 4.0, tab_w, 30.0).contains(vec2(mx, my)) {
-            ui.active_tab = *tab;
+    for (i, (c, fill, col, glyph, value, lit, name)) in orbs.into_iter().enumerate() {
+        frame::orb(c.x, c.y, fill, col, glyph, &value.to_string(), lit);
+        if (mouse - c).length() < 18.0 {
+            ui.hover_text = name.to_string();
+            if left_clicked && i == 2 {
+                *running = !*running;
+            } else if left_clicked && i == 3 {
+                action = Some(ContextAction::ToggleSpecialAttack);
+            }
         }
     }
 
-    let content_y = 42.0;
+    // ---------------------------------------------------------------- tabs
+    let draw_tab_row = |ui: &mut UiState,
+                        tabs: &[Option<(SidebarTab, TabIcon, &str)>],
+                        y: f32,
+                        action: &mut Option<ContextAction>| {
+        let w = SIDE_W / tabs.len() as f32;
+        for (i, slot) in tabs.iter().enumerate() {
+            let r = Rect::new(SIDE_X + i as f32 * w, y, w, TAB_H);
+            let Some((tab, icon, name)) = slot else {
+                frame::button(r.x, r.y, r.w - 1.0, r.h, false, false);
+                continue;
+            };
+            let hover = r.contains(mouse);
+            frame::button(r.x, r.y, r.w - 1.0, r.h, ui.active_tab == *tab, hover);
+            draw_tab_icon(*icon, r.x + r.w / 2.0, r.y + r.h / 2.0);
+            if hover {
+                ui.hover_text = name.to_string();
+                if left_clicked {
+                    if *tab == SidebarTab::Leaderboard {
+                        *action = Some(ContextAction::ToggleLeaderboard);
+                    }
+                    ui.active_tab = *tab;
+                }
+            }
+        }
+    };
+    let top: Vec<_> = TOP_TABS.iter().map(|t| Some(*t)).collect();
+    draw_tab_row(ui, &top, TOP_TABS_Y, &mut action);
+    draw_tab_row(ui, &BOTTOM_TABS, BOTTOM_TABS_Y, &mut action);
+
+    // ---------------------------------------------------------------- side panel
+    let px = PANEL_INNER_X;
+    let py = PANEL_Y + 6.0;
+    let pw = PANEL_INNER_W;
     match ui.active_tab {
         SidebarTab::Inventory => {
-            let cols = 4;
-
-            let cell_w = 54.0;
-            let cell_h = 46.0;
-            let start_x = sb_x + 14.0;
+            let (cw, ch) = (pw / 4.0, 48.0);
             for idx in 0..INVENTORY_SIZE {
-                let c = (idx % cols) as f32;
-                let r = (idx / cols) as f32;
-                let cx = start_x + c * (cell_w + 3.0);
-                let cy = content_y + r * (cell_h + 3.0);
-                draw_beveled_box(cx, cy, cell_w, cell_h, COL_STONE_DARK);
+                let x = px + (idx % 4) as f32 * cw;
+                let y = py - 2.0 + (idx / 4) as f32 * ch;
+                let r = Rect::new(x, y, cw, ch);
                 if let Some(stack) = inventory.slots[idx] {
-                    let def = stack.id.def();
-                    draw_rectangle(cx + 12.0, cy + 10.0, 30.0, 24.0, def.color);
-                    draw_rectangle_lines(cx + 12.0, cy + 10.0, 30.0, 24.0, 1.0, BLACK);
-                    let short_name: String = def.name.chars().take(7).collect();
-                    draw_text(&short_name, cx + 4.0, cy + 42.0, 12.0, WHITE);
-                    if stack.amount > 1 {
-                        draw_text(
-                            &format!("{}", stack.amount),
-                            cx + 4.0,
-                            cy + 14.0,
-                            14.0,
-                            YELLOW,
-                        );
+                    if r.contains(mouse) {
+                        draw_rectangle(x, y, cw, ch, Color::new(1.0, 1.0, 1.0, 0.08));
                     }
-                    let cell_rect = Rect::new(cx, cy, cell_w, cell_h);
-                    if cell_rect.contains(vec2(mx, my)) {
-                        ui.hover_text = if ui.shop_open {
-                            format!("Sell 1x {} ({} gp)", def.name, (def.value / 2).max(1))
+                    item_cell(models, stack, x + (cw - 48.0) / 2.0, y, 48.0);
+                    if r.contains(mouse) {
+                        let def = stack.id.def();
+                        ui.hovered_item = Some(def.name.to_string());
+                        ui.hover_text = if active_trade.is_some() {
+                            format!("Offer {}", def.name)
+                        } else if ui.shop_open {
+                            format!("Sell {} ({} gp)", def.name, (def.value / 2).max(1))
                         } else if ui.market_open {
-                            format!("Offer {} on Trading Post", def.name)
+                            format!("Sell {} on the Trading Post", def.name)
                         } else if ui.bank_open {
                             format!("Deposit {}", def.name)
+                        } else if def.equip_slot.is_some() {
+                            format!("Wear {} / Drop (right click)", def.name)
+                        } else if def.heal_amount > 0 {
+                            format!("Eat {} / Drop (right click)", def.name)
                         } else {
-                            format!("Use/Equip {} (Right-click to Drop)", def.name)
+                            format!("Use {} / Drop (right click)", def.name)
                         };
                         if left_clicked {
-                            if active_trade.is_some() {
-                                triggered_action = Some(ContextAction::TradeOfferInvSlot(idx));
+                            action = Some(if active_trade.is_some() {
+                                ContextAction::TradeOfferInvSlot(idx)
                             } else if ui.shop_open {
-                                triggered_action = Some(ContextAction::ShopSellSlot(idx));
+                                ContextAction::ShopSellSlot(idx)
                             } else if ui.market_open {
-                                triggered_action = Some(ContextAction::MarketPlaceSell(stack.id));
+                                ContextAction::MarketPlaceSell(stack.id)
                             } else if ui.bank_open {
-                                triggered_action = Some(ContextAction::DepositInventorySlot(idx));
+                                ContextAction::DepositInventorySlot(idx)
                             } else {
-                                triggered_action = Some(ContextAction::UseInventorySlot(idx));
-                            }
-                        } else if is_mouse_button_pressed(MouseButton::Right) {
-                            triggered_action = Some(ContextAction::DropInventorySlot(idx));
+                                ContextAction::UseInventorySlot(idx)
+                            });
+                        } else if right_clicked && !menu_open {
+                            action = Some(ContextAction::DropInventorySlot(idx));
                         }
                     }
                 }
             }
         }
         SidebarTab::Skills => {
-            draw_text(
-                &format!("Total level: {}", skills.total_level()),
-                sb_x + 16.0,
-                content_y + 16.0,
-                18.0,
-                COL_YELLOW_TEXT,
-            );
-            let cols = 3;
-            let cell_w = 76.0;
-            let cell_h = 34.0;
+            let (cw, ch) = (pw / 3.0, 38.0);
             for (i, &skill) in Skill::ALL.iter().enumerate() {
-                let c = (i % cols) as f32;
-                let r = (i / cols) as f32;
-                let cx = sb_x + 8.0 + c * (cell_w + 3.0);
-                let cy = content_y + 26.0 + r * (cell_h + 3.0);
-                draw_beveled_box(cx, cy, cell_w, cell_h, COL_STONE_DARK);
-                let lvl = skills.get_level(skill);
-                let short: String = skill.name().chars().take(4).collect();
-                draw_text(&short, cx + 5.0, cy + 14.0, 13.0, COL_GOLD_TEXT);
-                draw_text(
-                    &format!("{}/{}", lvl, lvl),
-                    cx + 22.0,
-                    cy + 29.0,
-                    14.0,
-                    COL_YELLOW_TEXT,
-                );
-                if Rect::new(cx, cy, cell_w, cell_h).contains(vec2(mx, my)) {
-                    let xp = skills.get_xp(skill);
-                    let next_xp = if lvl < 99 {
-                        SkillSet::xp_for_level(lvl + 1)
+                let x = px + (i % 3) as f32 * cw;
+                let y = py + (i / 3) as f32 * (ch + 2.0);
+                let r = Rect::new(x, y, cw - 2.0, ch);
+                draw_rectangle(
+                    r.x,
+                    r.y,
+                    r.w,
+                    r.h,
+                    if r.contains(mouse) {
+                        SLATE_LIGHT
                     } else {
-                        xp
+                        SLATE_DARK
+                    },
+                );
+                let lvl = skills.get_level(skill);
+                let cur = if skill == Skill::Hitpoints {
+                    current_hp
+                } else if skill == Skill::Prayer {
+                    prayer_points.ceil() as u32
+                } else {
+                    lvl
+                };
+                let short: String = skill.name().chars().take(9).collect();
+                text(&short, x + 4.0, y + 14.0, 13.0, HIGHLIGHT);
+                text(&format!("{}/{}", cur, lvl), x + 4.0, y + 32.0, 17.0, INK);
+                if r.contains(mouse) {
+                    let xp = skills.get_xp(skill);
+                    ui.hover_text = if lvl < 99 {
+                        format!(
+                            "{}: {} XP, {} to level {}",
+                            skill.name(),
+                            xp,
+                            SkillSet::xp_for_level(lvl + 1) - xp,
+                            lvl + 1
+                        )
+                    } else {
+                        format!("{}: {} XP (max level)", skill.name(), xp)
                     };
-                    ui.hover_text = format!(
-                        "{}: Level {} | XP: {} | Next: {}",
-                        skill.name(),
-                        lvl,
-                        xp,
-                        next_xp
-                    );
+                }
+            }
+            text(
+                &format!("Total level: {}", skills.total_level()),
+                px,
+                PANEL_Y + PANEL_H - 10.0,
+                18.0,
+                HIGHLIGHT,
+            );
+        }
+        SidebarTab::Quests => {
+            text(
+                &format!("Quest Points: {}", quests.total_qp()),
+                px,
+                py + 16.0,
+                19.0,
+                HIGHLIGHT,
+            );
+            for (i, q) in QuestId::ALL.iter().enumerate() {
+                let y = py + 46.0 + i as f32 * 30.0;
+                let (col, state) = match quests.status(*q) {
+                    QuestStatus::NotStarted => (Color::new(1.0, 0.35, 0.3, 1.0), "not started"),
+                    QuestStatus::InProgress => (Color::new(1.0, 0.9, 0.3, 1.0), "in progress"),
+                    QuestStatus::Completed => (Color::new(0.4, 1.0, 0.45, 1.0), "complete"),
+                };
+                text(q.name(), px + 4.0, y, 17.0, col);
+                if Rect::new(px, y - 16.0, pw, 26.0).contains(mouse) {
+                    ui.hover_text = format!("{} ({}) - start: {}", q.name(), state, q.start_hint());
                 }
             }
         }
         SidebarTab::Equipment => {
-            draw_text(
-                "Worn Equipment",
-                sb_x + 16.0,
-                content_y + 18.0,
-                19.0,
-                COL_GOLD_TEXT,
-            );
+            let s = 44.0;
+            let col0 = px + pw / 2.0 - s / 2.0;
             let slots = [
-                (EquipSlot::Head, "Head", 98.0, 35.0),
-                (EquipSlot::Cape, "Cape", 42.0, 82.0),
-                (EquipSlot::Neck, "Neck", 98.0, 82.0),
-                (EquipSlot::Ammo, "Ammo", 154.0, 82.0),
-                (EquipSlot::Weapon, "Weapon", 32.0, 132.0),
-                (EquipSlot::Body, "Body", 98.0, 132.0),
-                (EquipSlot::Shield, "Shield", 164.0, 132.0),
-                (EquipSlot::Legs, "Legs", 98.0, 182.0),
-                (EquipSlot::Hands, "Hands", 32.0, 232.0),
-                (EquipSlot::Feet, "Feet", 98.0, 232.0),
-                (EquipSlot::Ring, "Ring", 164.0, 232.0),
+                (EquipSlot::Head, col0, 0.0),
+                (EquipSlot::Cape, col0 - 56.0, 50.0),
+                (EquipSlot::Neck, col0, 50.0),
+                (EquipSlot::Ammo, col0 + 56.0, 50.0),
+                (EquipSlot::Weapon, col0 - 70.0, 100.0),
+                (EquipSlot::Body, col0, 100.0),
+                (EquipSlot::Shield, col0 + 70.0, 100.0),
+                (EquipSlot::Legs, col0, 150.0),
+                (EquipSlot::Hands, col0 - 70.0, 200.0),
+                (EquipSlot::Feet, col0, 200.0),
+                (EquipSlot::Ring, col0 + 70.0, 200.0),
             ];
-            for (slot, label, ox, oy) in slots {
-                let bx = sb_x + ox;
-                let by = content_y + oy;
-                draw_beveled_box(bx, by, 54.0, 42.0, COL_STONE_DARK);
+            for (slot, x, oy) in slots {
+                let y = py + 6.0 + oy;
+                let r = Rect::new(x, y, s, s);
+                draw_rectangle(x, y, s, s, SLATE_DARK);
+                draw_rectangle_lines(x, y, s, s, 1.5, BRASS_DARK);
                 if let Some(item) = equipment.worn.get(&slot) {
-                    draw_rectangle(bx + 10.0, by + 6.0, 34.0, 20.0, item.id.def().color);
-                    let short: String = item.id.def().name.chars().take(7).collect();
-                    draw_text(&short, bx + 4.0, by + 37.0, 11.0, WHITE);
-                    if left_clicked && Rect::new(bx, by, 54.0, 42.0).contains(vec2(mx, my)) {
-                        triggered_action = Some(ContextAction::UnequipSlot(slot));
+                    item_cell(models, *item, x + 3.0, y + 3.0, s - 6.0);
+                    if r.contains(mouse) {
+                        ui.hover_text = format!("Remove {}", item.id.def().name);
+                        ui.hovered_item = Some(item.id.def().name.to_string());
+                        if left_clicked {
+                            action = Some(ContextAction::UnequipSlot(slot));
+                        }
                     }
                 } else {
-                    draw_text(label, bx + 6.0, by + 24.0, 13.0, GRAY);
+                    centered(
+                        &format!("{:?}", slot),
+                        x + s / 2.0,
+                        y + s / 2.0 + 4.0,
+                        12.0,
+                        Color::new(0.6, 0.62, 0.6, 1.0),
+                    );
                 }
             }
             let b = equipment.total_bonuses();
-            let stats_y = content_y + 295.0;
-            draw_text(
-                "Attack / Strength / Defence:",
-                sb_x + 12.0,
-                stats_y,
-                15.0,
-                COL_GOLD_TEXT,
-            );
-            draw_text(
+            let y = py + 266.0;
+            text("Attack bonus", px, y, 15.0, HIGHLIGHT);
+            text(
                 &format!(
-                    "Slash: +{} Stab: +{} Str: +{}",
-                    b.attack_slash, b.attack_stab, b.melee_strength
+                    "Stab +{}  Slash +{}  Crush +{}",
+                    b.attack_stab, b.attack_slash, b.attack_crush
                 ),
-                sb_x + 12.0,
-                stats_y + 20.0,
+                px,
+                y + 18.0,
                 14.0,
-                WHITE,
+                INK,
             );
-            draw_text(
+            text("Defence bonus", px, y + 36.0, 15.0, HIGHLIGHT);
+            text(
                 &format!(
-                    "Def Slash: +{} Stab: +{} Crush: +{}",
-                    b.defence_slash, b.defence_stab, b.defence_crush
+                    "Stab +{}  Slash +{}  Crush +{}",
+                    b.defence_stab, b.defence_slash, b.defence_crush
                 ),
-                sb_x + 12.0,
-                stats_y + 38.0,
+                px,
+                y + 54.0,
                 14.0,
-                WHITE,
+                INK,
+            );
+            text(
+                &format!("Melee strength +{}", b.melee_strength),
+                px,
+                y + 74.0,
+                14.0,
+                INK,
             );
         }
         SidebarTab::Combat => {
-            draw_text(
-                &format!("Combat Lvl: {}", skills.combat_level()),
-                sb_x + 16.0,
-                content_y + 20.0,
-                20.0,
-                COL_GOLD_TEXT,
+            text(
+                &format!("Combat level {}", skills.combat_level()),
+                px,
+                py + 16.0,
+                19.0,
+                HIGHLIGHT,
             );
+            let weapon = equipment
+                .worn
+                .get(&EquipSlot::Weapon)
+                .map(|w| w.id.def().name)
+                .unwrap_or("Unarmed");
+            text(weapon, px, py + 36.0, 15.0, INK);
             let styles = [
-                (CombatStyle::Accurate, "Accurate (+3 Attack XP)"),
-                (CombatStyle::Aggressive, "Aggressive (+3 Strength XP)"),
-                (CombatStyle::Defensive, "Defensive (+3 Defence XP)"),
-                (CombatStyle::Controlled, "Controlled (Shared XP)"),
+                (CombatStyle::Accurate, "Accurate", "Trains Attack"),
+                (CombatStyle::Aggressive, "Aggressive", "Trains Strength"),
+                (CombatStyle::Defensive, "Defensive", "Trains Defence"),
+                (CombatStyle::Controlled, "Controlled", "Trains all three"),
             ];
-            for (i, (style, desc)) in styles.iter().enumerate() {
-                let by = content_y + 38.0 + i as f32 * 52.0;
-                let active = combat_style == *style;
-                draw_beveled_box(
-                    sb_x + 14.0,
-                    by,
-                    SIDEBAR_W - 28.0,
-                    44.0,
-                    if active {
-                        Color::from_rgba(130, 45, 35, 255)
-                    } else {
-                        COL_STONE_DARK
-                    },
+            for (i, (style, name, desc)) in styles.iter().enumerate() {
+                let x = px + (i % 2) as f32 * (pw / 2.0);
+                let y = py + 50.0 + (i / 2) as f32 * 62.0;
+                let r = frame::button(
+                    x,
+                    y,
+                    pw / 2.0 - 4.0,
+                    56.0,
+                    combat_style == *style,
+                    Rect::new(x, y, pw / 2.0 - 4.0, 56.0).contains(mouse),
                 );
-                draw_text(desc, sb_x + 22.0, by + 27.0, 15.0, WHITE);
-                if left_clicked
-                    && Rect::new(sb_x + 14.0, by, SIDEBAR_W - 28.0, 44.0).contains(vec2(mx, my))
-                {
-                    triggered_action = Some(ContextAction::SetCombatStyle(*style));
+                centered(name, r.x + r.w / 2.0, r.y + 24.0, 17.0, INK);
+                centered(desc, r.x + r.w / 2.0, r.y + 44.0, 13.0, HIGHLIGHT);
+                if left_clicked && r.contains(mouse) {
+                    action = Some(ContextAction::SetCombatStyle(*style));
                 }
             }
-            let spec_rect = Rect::new(sb_x + 14.0, content_y + 255.0, SIDEBAR_W - 28.0, 40.0);
-            draw_beveled_box(
-                spec_rect.x,
-                spec_rect.y,
-                spec_rect.w,
-                spec_rect.h,
+            // Special attack bar
+            let y = py + 190.0;
+            let r = Rect::new(px, y, pw, 30.0);
+            draw_rectangle(r.x, r.y, r.w, r.h, SLATE_DARK);
+            draw_rectangle(
+                r.x + 2.0,
+                r.y + 2.0,
+                (r.w - 4.0) * spec_energy as f32 / 100.0,
+                r.h - 4.0,
                 if spec_armed {
-                    Color::from_rgba(185, 145, 30, 255)
+                    HIGHLIGHT
                 } else {
-                    Color::from_rgba(35, 115, 130, 255)
+                    Color::new(0.2, 0.6, 0.5, 1.0)
                 },
             );
-            draw_text(
-                &format!(
-                    "Special Attack: {}% {}",
-                    spec_energy,
-                    if spec_armed { "[ARMED]" } else { "" }
-                ),
-                spec_rect.x + 12.0,
-                spec_rect.y + 25.0,
-                15.0,
-                if spec_armed { YELLOW } else { WHITE },
+            draw_rectangle_lines(
+                r.x,
+                r.y,
+                r.w,
+                r.h,
+                2.0,
+                if spec_armed { HIGHLIGHT } else { BRASS_DARK },
             );
-            if left_clicked && spec_rect.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::ToggleSpecialAttack);
+            centered(
+                &format!("Special attack: {}%", spec_energy),
+                r.x + r.w / 2.0,
+                r.y + 20.0,
+                16.0,
+                if spec_armed { BLACK } else { INK },
+            );
+            if r.contains(mouse) {
+                ui.hover_text = "Use special attack".to_string();
+                if left_clicked {
+                    action = Some(ContextAction::ToggleSpecialAttack);
+                }
             }
         }
         SidebarTab::Prayer => {
-            draw_text(
+            text(
                 &format!(
-                    "Prayer: {}/{}",
+                    "Prayer {}/{}",
                     prayer_points.ceil() as u32,
                     skills.get_level(Skill::Prayer)
                 ),
-                sb_x + 16.0,
-                content_y + 20.0,
+                px,
+                py + 16.0,
                 19.0,
-                COL_GOLD_TEXT,
+                HIGHLIGHT,
             );
             let prayers = [
                 Prayer::HardyHide,
@@ -591,196 +734,378 @@ pub fn draw_hud_and_handle_ui(
                 Prayer::WardMissiles,
                 Prayer::WardMelee,
             ];
+            let (cw, ch) = (pw / 3.0, 96.0);
             for (i, p) in prayers.iter().enumerate() {
-                let by = content_y + 32.0 + i as f32 * 38.0;
-                let active = active_prayers.contains(p);
+                let x = px + (i % 3) as f32 * cw;
+                let y = py + 30.0 + (i / 3) as f32 * (ch + 4.0);
                 let unlocked = skills.get_level(Skill::Prayer) >= p.required_level();
-                draw_beveled_box(
-                    sb_x + 12.0,
-                    by,
-                    SIDEBAR_W - 24.0,
-                    34.0,
-                    if active {
-                        Color::from_rgba(165, 135, 45, 255)
-                    } else {
-                        COL_STONE_DARK
-                    },
+                let hover = Rect::new(x, y, cw - 4.0, ch).contains(mouse);
+                let r = frame::button(x, y, cw - 4.0, ch, active_prayers.contains(p), hover);
+                draw_tab_icon(TabIcon::Prayer, x + cw / 2.0 - 2.0, y + 26.0);
+                let tint = if unlocked {
+                    INK
+                } else {
+                    Color::new(0.55, 0.5, 0.45, 1.0)
+                };
+                for (k, word) in p.name().split_whitespace().enumerate() {
+                    centered(
+                        word,
+                        x + cw / 2.0 - 2.0,
+                        y + 54.0 + k as f32 * 12.0,
+                        12.0,
+                        tint,
+                    );
+                }
+                centered(
+                    &format!("Lv {}", p.required_level()),
+                    x + cw / 2.0 - 2.0,
+                    y + ch - 4.0,
+                    12.0,
+                    HIGHLIGHT,
                 );
-                draw_text(
-                    &format!("Lvl {} - {}", p.required_level(), p.name()),
-                    sb_x + 18.0,
-                    by + 22.0,
-                    14.0,
-                    if unlocked { WHITE } else { GRAY },
-                );
-                if left_clicked
-                    && unlocked
-                    && Rect::new(sb_x + 12.0, by, SIDEBAR_W - 24.0, 34.0).contains(vec2(mx, my))
-                {
-                    triggered_action = Some(ContextAction::TogglePrayer(*p));
+                if hover {
+                    ui.hover_text = format!("{} (level {})", p.name(), p.required_level());
+                }
+                if left_clicked && unlocked && r.contains(mouse) {
+                    action = Some(ContextAction::TogglePrayer(*p));
                 }
             }
         }
         SidebarTab::Magic => {
-            draw_text(
-                "Standard Spellbook",
-                sb_x + 16.0,
-                content_y + 20.0,
-                19.0,
-                COL_GOLD_TEXT,
-            );
-            let r1 = Rect::new(sb_x + 14.0, content_y + 36.0, SIDEBAR_W - 28.0, 46.0);
-            draw_beveled_box(r1.x, r1.y, r1.w, r1.h, COL_STONE_DARK);
-            draw_text(
-                "Home Teleport (Free)",
-                r1.x + 8.0,
-                r1.y + 27.0,
-                14.0,
-                SKYBLUE,
-            );
-            if left_clicked && r1.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::CastHomeTeleport);
+            text("Spellbook", px, py + 16.0, 19.0, HIGHLIGHT);
+            let spells: [(&str, &str, Color, ContextAction); 5] = [
+                (
+                    "Home Teleport",
+                    "Free",
+                    Color::new(0.55, 0.8, 1.0, 1.0),
+                    ContextAction::CastHomeTeleport,
+                ),
+                (
+                    "Gust Bolt",
+                    "1 Air, 1 Mind",
+                    INK,
+                    ContextAction::CastGustBolt,
+                ),
+                (
+                    "Flame Bolt",
+                    "3 Fire, 2 Air, 1 Mind",
+                    Color::new(1.0, 0.6, 0.25, 1.0),
+                    ContextAction::CastFlameBolt,
+                ),
+                (
+                    "Frost Storm",
+                    "4 Death, 2 Blood, 6 Water",
+                    Color::new(0.6, 0.9, 1.0, 1.0),
+                    ContextAction::CastFrostStorm,
+                ),
+                (
+                    "Crimson Drain",
+                    "2 Death, 4 Blood",
+                    Color::new(1.0, 0.35, 0.35, 1.0),
+                    ContextAction::CastCrimsonDrain,
+                ),
+            ];
+            for (i, (name, cost, col, act)) in spells.into_iter().enumerate() {
+                let y = py + 30.0 + i as f32 * 54.0;
+                let r = frame::button(
+                    px,
+                    y,
+                    pw,
+                    48.0,
+                    false,
+                    Rect::new(px, y, pw, 48.0).contains(mouse),
+                );
+                text(name, px + 10.0, y + 20.0, 18.0, col);
+                text(cost, px + 10.0, y + 39.0, 13.0, HIGHLIGHT);
+                if r.contains(mouse) {
+                    ui.hover_text = format!("Cast {}", name);
+                    if left_clicked {
+                        action = Some(act);
+                    }
+                }
             }
-            let r2 = Rect::new(sb_x + 14.0, content_y + 92.0, SIDEBAR_W - 28.0, 46.0);
-            draw_beveled_box(r2.x, r2.y, r2.w, r2.h, COL_STONE_DARK);
-            draw_text(
-                "Gust Bolt (1 Air + 1 Mind)",
-                r2.x + 8.0,
-                r2.y + 27.0,
-                14.0,
-                WHITE,
-            );
-            if left_clicked && r2.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::CastGustBolt);
-            }
-            let r3 = Rect::new(sb_x + 14.0, content_y + 148.0, SIDEBAR_W - 28.0, 46.0);
-            draw_beveled_box(r3.x, r3.y, r3.w, r3.h, COL_STONE_DARK);
-            draw_text(
-                "Flame Bolt (3 Fire + 2 Air + 1 Mind)",
-                r3.x + 8.0,
-                r3.y + 27.0,
+        }
+        SidebarTab::Leaderboard => {
+            text("Leaderboard", px, py + 16.0, 19.0, HIGHLIGHT);
+            text(
+                "#   Name               Total  Cmb",
+                px,
+                py + 38.0,
                 13.0,
-                ORANGE,
+                BRASS,
             );
-            if left_clicked && r3.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::CastFlameBolt);
+            let rows = crate::trade::build_leaderboard(skills, bots);
+            let me = rows
+                .iter()
+                .find(|r| r.is_player)
+                .map(|r| r.rank)
+                .unwrap_or(0);
+            for (i, row) in rows.iter().take(14).enumerate() {
+                let y = py + 58.0 + i as f32 * 19.0;
+                let col = if row.is_player { HIGHLIGHT } else { INK };
+                text(
+                    &format!(
+                        "{:<3} {:<18} {:>5}  {:>3}",
+                        row.rank, row.name, row.total_level, row.combat_level
+                    ),
+                    px,
+                    y,
+                    13.0,
+                    col,
+                );
             }
-            let r4 = Rect::new(sb_x + 14.0, content_y + 204.0, SIDEBAR_W - 28.0, 44.0);
-            draw_beveled_box(r4.x, r4.y, r4.w, r4.h, COL_STONE_DARK);
-            draw_text(
-                "Frost Storm (4 Death, 2 Blood, 6 Water)",
-                r4.x + 6.0,
-                r4.y + 26.0,
-                12.0,
-                SKYBLUE,
+            if me > 14 {
+                text(
+                    &format!("You are ranked #{}", me),
+                    px,
+                    PANEL_Y + PANEL_H - 10.0,
+                    15.0,
+                    HIGHLIGHT,
+                );
+            }
+        }
+        SidebarTab::Music => {
+            text("Music", px, py + 16.0, 19.0, HIGHLIGHT);
+            text("Now playing:", px, py + 50.0, 15.0, BRASS);
+            text("Morning on the Moor", px, py + 70.0, 18.0, INK);
+            let r = frame::button(
+                px,
+                py + 100.0,
+                pw,
+                40.0,
+                !music_muted,
+                Rect::new(px, py + 100.0, pw, 40.0).contains(mouse),
             );
-            if left_clicked && r4.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::CastFrostStorm);
+            centered(
+                if music_muted {
+                    "Music: off (M)"
+                } else {
+                    "Music: on (M)"
+                },
+                r.x + r.w / 2.0,
+                r.y + 26.0,
+                18.0,
+                INK,
+            );
+            if left_clicked && r.contains(mouse) {
+                action = Some(ContextAction::ToggleMuteMusic);
             }
+        }
+        SidebarTab::Settings => {
+            text("Settings", px, py + 16.0, 19.0, HIGHLIGHT);
+            let buttons: [(&str, ContextAction); 2] = [
+                ("Save game (F5)", ContextAction::SaveGame),
+                ("Load game (F9)", ContextAction::LoadGame),
+            ];
+            for (i, (label, act)) in buttons.into_iter().enumerate() {
+                let y = py + 34.0 + i as f32 * 48.0;
+                let r = frame::button(
+                    px,
+                    y,
+                    pw,
+                    40.0,
+                    false,
+                    Rect::new(px, y, pw, 40.0).contains(mouse),
+                );
+                centered(label, r.x + r.w / 2.0, r.y + 26.0, 18.0, INK);
+                if left_clicked && r.contains(mouse) {
+                    action = Some(act);
+                }
+            }
+            let y = py + 140.0;
+            let r = frame::button(
+                px,
+                y,
+                pw,
+                40.0,
+                *running,
+                Rect::new(px, y, pw, 40.0).contains(mouse),
+            );
+            centered(
+                if *running {
+                    "Running: on"
+                } else {
+                    "Running: off"
+                },
+                r.x + r.w / 2.0,
+                r.y + 26.0,
+                18.0,
+                INK,
+            );
+            if left_clicked && r.contains(mouse) {
+                *running = !*running;
+            }
+            let help = [
+                "Left click: default action",
+                "Right click: all options",
+                "Arrow keys / wheel: camera",
+                "Enter: chat   H: leaderboard",
+                "M: music   F5/F9: save/load",
+            ];
+            for (i, l) in help.iter().enumerate() {
+                text(l, px, y + 70.0 + i as f32 * 20.0, 14.0, INK);
+            }
+        }
+        SidebarTab::Friends => {
+            text(
+                &format!("Friends ({} online)", bots.len()),
+                px,
+                py + 16.0,
+                19.0,
+                HIGHLIGHT,
+            );
+            for (i, b) in bots.iter().take(15).enumerate() {
+                let y = py + 40.0 + i as f32 * 20.0;
+                text(b.name, px + 4.0, y, 15.0, INK);
+                let where_: String = world.current_region(b.pos).chars().take(16).collect();
+                let w = measure_text(&where_, None, 13, 1.0).width;
+                text(
+                    &where_,
+                    px + pw - w - 4.0,
+                    y,
+                    13.0,
+                    Color::new(0.4, 1.0, 0.45, 1.0),
+                );
+            }
+        }
+        SidebarTab::Logout => {
+            centered(
+                "When you have finished playing",
+                px + pw / 2.0,
+                py + 40.0,
+                16.0,
+                INK,
+            );
+            centered(
+                "Driftmoor, always use the button",
+                px + pw / 2.0,
+                py + 60.0,
+                16.0,
+                INK,
+            );
+            centered(
+                "below to save and log out.",
+                px + pw / 2.0,
+                py + 80.0,
+                16.0,
+                INK,
+            );
+            let r = Rect::new(px + 20.0, py + 120.0, pw - 40.0, 44.0);
+            frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
+            centered(
+                "Click here to logout",
+                r.x + r.w / 2.0,
+                r.y + 28.0,
+                18.0,
+                HIGHLIGHT,
+            );
+            if r.contains(mouse) {
+                ui.hover_text = "Save and logout".to_string();
+                if left_clicked {
+                    action = Some(ContextAction::Logout);
+                }
+            }
+        }
+    }
 
-            let r5 = Rect::new(sb_x + 14.0, content_y + 256.0, SIDEBAR_W - 28.0, 44.0);
-            draw_beveled_box(r5.x, r5.y, r5.w, r5.h, COL_STONE_DARK);
-            draw_text(
-                "Crimson Drain (2 Death, 4 Blood)",
-                r5.x + 6.0,
-                r5.y + 26.0,
-                13.0,
-                RED,
-            );
-            if left_clicked && r5.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::CastCrimsonDrain);
-            }
-        }
-        SidebarTab::Quests => {
-            draw_text(
-                &format!("Quest Points: {}", quests.total_qp()),
-                sb_x + 16.0,
-                content_y + 20.0,
-                19.0,
-                COL_GOLD_TEXT,
-            );
-            for (i, q) in QuestId::ALL.iter().enumerate() {
-                let qy = content_y + 46.0 + i as f32 * 30.0;
-                let col = match quests.status(*q) {
-                    QuestStatus::NotStarted => RED,
-                    QuestStatus::InProgress => YELLOW,
-                    QuestStatus::Completed => GREEN,
-                };
-                draw_text(q.name(), sb_x + 16.0, qy, 17.0, col);
-            }
+    // ---------------------------------------------------------------- chat box
+    // Filter buttons in a row of eight slots under the chat; unused slots stay plain wood.
+    let filters: [Option<(ChatFilter, &str)>; 8] = [
+        Some((ChatFilter::All, "All")),
+        Some((ChatFilter::Game, "Game")),
+        Some((ChatFilter::Public, "Public")),
+        None,
+        None,
+        None,
+        Some((ChatFilter::Trade, "Trade")),
+        None,
+    ];
+    let slot_w = (VIEW_X * 2.0 + VIEW_W) / filters.len() as f32;
+    for (i, f) in filters.iter().enumerate() {
+        let r = Rect::new(2.0 + i as f32 * slot_w, FILTER_Y, slot_w - 4.0, FILTER_H);
+        let Some((f, name)) = f else {
+            continue;
+        };
+        frame::button(r.x, r.y, r.w, r.h, ui.chat_filter == *f, r.contains(mouse));
+        centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) {
+            ui.chat_filter = *f;
         }
     }
-    // 5. Bottom-Left Chatbox (Classic Parchment Box)
-    let chat_w = sw - SIDEBAR_W;
-    let chat_y = sh - CHATBOX_H;
-    draw_beveled_box(0.0, chat_y, chat_w, CHATBOX_H, COL_PARCHMENT);
-    let visible_lines = 6;
-    let start_idx = chat_log.len().saturating_sub(visible_lines);
-    for (i, msg) in chat_log[start_idx..].iter().enumerate() {
-        let ly = chat_y + 22.0 + i as f32 * 19.0;
+    let fy = CHAT_Y + CHAT_H - 22.0;
+    let visible: Vec<&ChatMessage> = chat_log
+        .iter()
+        .filter(|m| match ui.chat_filter {
+            ChatFilter::All => true,
+            ChatFilter::Game => m.sender.is_none(),
+            ChatFilter::Public => m.sender.is_some() && !m.is_trade,
+            ChatFilter::Trade => m.is_trade,
+        })
+        .collect();
+    let lines = 7;
+    for (i, msg) in visible[visible.len().saturating_sub(lines)..]
+        .iter()
+        .enumerate()
+    {
+        let y = CHAT_Y + 18.0 + i as f32 * 19.0;
         if let Some(sender) = &msg.sender {
-            draw_text(&format!("{}: ", sender), 10.0, ly, 17.0, BLACK);
-            let name_w = measure_text(&format!("{}: ", sender), None, 17, 1.0).width;
-            let text_col = if msg.is_trade {
-                Color::from_rgba(128, 0, 128, 255)
+            let head = format!("{}: ", sender);
+            text(&head, CHAT_X + 8.0, y, 16.0, INK);
+            let w = measure_text(&head, None, 16, 1.0).width;
+            let col = if msg.is_trade {
+                Color::new(0.95, 0.55, 0.95, 1.0)
             } else {
-                Color::from_rgba(0, 0, 165, 255)
+                Color::new(0.55, 0.8, 1.0, 1.0)
             };
-            draw_text(&msg.text, 10.0 + name_w, ly, 17.0, text_col);
+            text(&msg.text, CHAT_X + 8.0 + w, y, 16.0, col);
         } else {
-            draw_text(&msg.text, 10.0, ly, 17.0, BLACK);
+            text(
+                &msg.text,
+                CHAT_X + 8.0,
+                y,
+                16.0,
+                Color::new(0.85, 0.88, 0.8, 1.0),
+            );
         }
     }
-    draw_line(6.0, sh - 28.0, chat_w - 6.0, sh - 28.0, 1.0, DARKGRAY);
+    draw_line(
+        CHAT_X + 4.0,
+        fy - 6.0,
+        CHAT_X + CHAT_W - 4.0,
+        fy - 6.0,
+        1.0,
+        BRASS_DARK,
+    );
     let prompt = if ui.typing_chat {
-        format!("Player: {}*", ui.chat_input)
+        format!("You: {}*", ui.chat_input)
     } else {
-        "Press ENTER to chat (try 'selling cowhides' or 'wc lvl?')".to_string()
+        "You: (press Enter to chat)".to_string()
     };
-    draw_text(&prompt, 10.0, sh - 10.0, 16.0, BLACK);
-    // 6. Bank Modal Window
+    text(
+        &prompt,
+        CHAT_X + 8.0,
+        fy + 16.0,
+        16.0,
+        if ui.typing_chat {
+            Color::new(0.55, 0.8, 1.0, 1.0)
+        } else {
+            Color::new(0.65, 0.68, 0.62, 1.0)
+        },
+    );
+
+    // ---------------------------------------------------------------- modals
     if ui.bank_open {
-        let bw = 460.0;
-        let bh = 320.0;
-        let bx = (chat_w - bw) * 0.5;
-        let by = (chat_y - bh) * 0.5;
-        draw_beveled_box(bx, by, bw, bh, COL_STONE_MID);
-        draw_text(
-            "The Bank of Driftmoor",
-            bx + 16.0,
-            by + 26.0,
-            22.0,
-            COL_GOLD_TEXT,
-        );
-        let close_rect = Rect::new(bx + bw - 34.0, by + 8.0, 26.0, 24.0);
-        draw_beveled_box(close_rect.x, close_rect.y, close_rect.w, close_rect.h, RED);
-        draw_text("X", close_rect.x + 8.0, close_rect.y + 18.0, 18.0, WHITE);
-        if left_clicked && close_rect.contains(vec2(mx, my)) {
-            triggered_action = Some(ContextAction::CloseBank);
+        let (bw, bh) = (500.0, 380.0);
+        let (bx, by, close) = modal("The Bank of Driftmoor", bw, bh, mouse, left_clicked);
+        if close {
+            action = Some(ContextAction::CloseBank);
         }
-        let dep_rect = Rect::new(bx + 16.0, by + bh - 38.0, 140.0, 28.0);
-        draw_beveled_box(
-            dep_rect.x,
-            dep_rect.y,
-            dep_rect.w,
-            dep_rect.h,
-            COL_STONE_DARK,
-        );
-        draw_text(
-            "Deposit Inventory",
-            dep_rect.x + 10.0,
-            dep_rect.y + 19.0,
-            15.0,
-            COL_GOLD_TEXT,
-        );
-        if left_clicked && dep_rect.contains(vec2(mx, my)) {
-            triggered_action = Some(ContextAction::DepositAll);
-        }
-        // Rows that fit between the title and the Deposit button; scroll for the rest.
-        let visible_rows = (((bh - 42.0 - 44.0) / 48.0).floor() as usize).max(1);
-        let total_rows = bank.len().div_ceil(8);
+        let cell = 54.0;
+        let cols = 9;
+        let visible_rows = ((bh - 28.0 - 50.0) / cell).floor() as usize;
+        let total_rows = bank.len().div_ceil(cols);
         let max_scroll = total_rows.saturating_sub(visible_rows);
-        if Rect::new(bx, by, bw, bh).contains(vec2(mx, my)) {
+        if Rect::new(bx, by, bw, bh).contains(mouse) {
             let wheel = mouse_wheel().1;
             if wheel < 0.0 {
                 ui.bank_scroll = (ui.bank_scroll + 1).min(max_scroll);
@@ -789,315 +1114,348 @@ pub fn draw_hud_and_handle_ui(
             }
         }
         ui.bank_scroll = ui.bank_scroll.min(max_scroll);
+        let first = ui.bank_scroll * cols;
+        for (i, stack) in bank
+            .iter()
+            .enumerate()
+            .skip(first)
+            .take(visible_rows * cols)
+        {
+            let x = bx + 8.0 + ((i - first) % cols) as f32 * cell;
+            let y = by + 6.0 + ((i - first) / cols) as f32 * cell;
+            let r = Rect::new(x, y, cell - 2.0, cell - 2.0);
+            if r.contains(mouse) {
+                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
+                ui.hover_text = format!("Withdraw {}", stack.id.def().name);
+                ui.hovered_item = Some(stack.id.def().name.to_string());
+                if left_clicked {
+                    action = Some(ContextAction::WithdrawBankIndex(i));
+                }
+            }
+            item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
+        }
+        let dep = frame::button(
+            bx + 8.0,
+            by + bh - 28.0 - 40.0,
+            180.0,
+            32.0,
+            false,
+            Rect::new(bx + 8.0, by + bh - 68.0, 180.0, 32.0).contains(mouse),
+        );
+        centered(
+            "Deposit inventory",
+            dep.x + dep.w / 2.0,
+            dep.y + 21.0,
+            16.0,
+            INK,
+        );
+        if left_clicked && dep.contains(mouse) {
+            action = Some(ContextAction::DepositAll);
+        }
         if max_scroll > 0 {
-            draw_text(
+            text(
                 &format!(
                     "Scroll for more ({}/{})",
                     ui.bank_scroll + 1,
                     max_scroll + 1
                 ),
-                bx + 170.0,
-                by + bh - 18.0,
-                14.0,
-                LIGHTGRAY,
+                bx + 210.0,
+                by + bh - 46.0,
+                15.0,
+                INK,
             );
-        }
-        let first = ui.bank_scroll * 8;
-        for (i, stack) in bank.iter().enumerate().skip(first).take(visible_rows * 8) {
-            let c = ((i - first) % 8) as f32;
-            let r = ((i - first) / 8) as f32;
-            let ix = bx + 16.0 + c * 54.0;
-            let iy = by + 42.0 + r * 48.0;
-            draw_beveled_box(ix, iy, 50.0, 44.0, COL_STONE_DARK);
-            let def = stack.id.def();
-            draw_rectangle(ix + 10.0, iy + 8.0, 30.0, 22.0, def.color);
-            draw_text(
-                &format!("{}", stack.amount),
-                ix + 4.0,
-                iy + 14.0,
-                13.0,
-                YELLOW,
-            );
-            let short: String = def.name.chars().take(6).collect();
-            draw_text(&short, ix + 4.0, iy + 40.0, 11.0, WHITE);
-            if left_clicked && Rect::new(ix, iy, 50.0, 44.0).contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::WithdrawBankIndex(i));
-            }
         }
     }
-    // 7. General Store Modal Window
     if ui.shop_open {
-        let bw = 470.0;
-        let bh = 52.0 + shop.stock.len().div_ceil(8) as f32 * 62.0;
-        let bx = (chat_w - bw) * 0.5;
-        let by = (chat_y - bh) * 0.5;
-        draw_beveled_box(bx, by, bw, bh, COL_STONE_MID);
-        draw_text(
-            "Millbrook General Store (Click Inventory to Sell)",
-            bx + 14.0,
-            by + 25.0,
-            18.0,
-            COL_GOLD_TEXT,
-        );
-        let close_rect = Rect::new(bx + bw - 34.0, by + 8.0, 26.0, 24.0);
-        draw_beveled_box(close_rect.x, close_rect.y, close_rect.w, close_rect.h, RED);
-        draw_text("X", close_rect.x + 8.0, close_rect.y + 18.0, 18.0, WHITE);
-        if left_clicked && close_rect.contains(vec2(mx, my)) {
-            triggered_action = Some(ContextAction::CloseShop);
+        let cols = 9;
+        let cell = 54.0;
+        let rows = shop.stock.len().div_ceil(cols);
+        let (bw, bh) = (500.0, 28.0 + 14.0 + rows as f32 * (cell + 12.0));
+        let (bx, by, close) = modal("Millbrook General Store", bw, bh, mouse, left_clicked);
+        if close {
+            action = Some(ContextAction::CloseShop);
         }
         for (i, stack) in shop.stock.iter().enumerate() {
-            let c = (i % 8) as f32;
-            let r = (i / 8) as f32;
-            let ix = bx + 14.0 + c * 55.0;
-            let iy = by + 42.0 + r * 62.0;
-            draw_beveled_box(ix, iy, 51.0, 56.0, COL_STONE_DARK);
+            let x = bx + 8.0 + (i % cols) as f32 * cell;
+            let y = by + 6.0 + (i / cols) as f32 * (cell + 12.0);
             let def = stack.id.def();
-            draw_rectangle(ix + 10.0, iy + 8.0, 30.0, 20.0, def.color);
-            draw_text(
-                &format!("x{}", stack.amount),
-                ix + 4.0,
-                iy + 14.0,
-                12.0,
-                YELLOW,
-            );
-            let short: String = def.name.chars().take(6).collect();
-            draw_text(&short, ix + 4.0, iy + 39.0, 11.0, WHITE);
-            draw_text(
-                &format!("{}gp", def.value.max(1)),
-                ix + 4.0,
-                iy + 52.0,
-                11.0,
-                GREEN,
-            );
-            if Rect::new(ix, iy, 51.0, 56.0).contains(vec2(mx, my)) {
-                ui.hover_text = format!("Buy {} ({} gp)", def.name, def.value.max(1));
+            let r = Rect::new(x, y, cell - 2.0, cell + 10.0);
+            if r.contains(mouse) {
+                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
+                ui.hover_text = format!(
+                    "Buy {} for {} gp ({} in stock)",
+                    def.name,
+                    def.value.max(1),
+                    stack.amount
+                );
+                ui.hovered_item = Some(def.name.to_string());
                 if left_clicked {
-                    triggered_action = Some(ContextAction::ShopBuyIndex(i));
+                    action = Some(ContextAction::ShopBuyIndex(i));
                 }
             }
+            item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
+            centered(
+                &format!("{}gp", def.value.max(1)),
+                x + cell / 2.0,
+                y + cell + 6.0,
+                12.0,
+                Color::new(0.5, 1.0, 0.5, 1.0),
+            );
         }
     }
-    // 8. Ashford Trading Post Modal Window
     if ui.market_open {
-        let bw = 520.0;
-        let bh = 350.0;
-        let bx = (chat_w - bw) * 0.5;
-        let by = (chat_y - bh) * 0.5;
-        draw_beveled_box(bx, by, bw, bh, COL_STONE_MID);
-        draw_text(
-            "Trading Post (Click Inventory Item to Place Sell Offer)",
-            bx + 14.0,
-            by + 25.0,
-            18.0,
-            COL_GOLD_TEXT,
-        );
-        let close_rect = Rect::new(bx + bw - 34.0, by + 8.0, 26.0, 24.0);
-        draw_beveled_box(close_rect.x, close_rect.y, close_rect.w, close_rect.h, RED);
-        draw_text("X", close_rect.x + 8.0, close_rect.y + 18.0, 18.0, WHITE);
-        if left_clicked && close_rect.contains(vec2(mx, my)) {
-            triggered_action = Some(ContextAction::CloseGe);
+        let (bw, bh) = (560.0, 380.0);
+        let (bx, by, close) = modal("Trading Post", bw, bh, mouse, left_clicked);
+        if close {
+            action = Some(ContextAction::CloseGe);
         }
-        // Quick Buy Offers Row
-        draw_text("Quick Buy Orders:", bx + 14.0, by + 50.0, 15.0, WHITE);
-        let quick_buys = [
-            (ItemId::Shrimps, 10, "Buy 10 Shrimps (150gp)"),
-            (
-                ItemId::StarmetalScimitar,
-                1,
-                "Buy Starmetal Scimitar (25.5k)",
-            ),
-            (
-                ItemId::StarmetalPlatebody,
-                1,
-                "Buy Starmetal Platebody (64k)",
-            ),
-            (ItemId::AirRune, 50, "Buy 50 Air Runes (250gp)"),
+        text(
+            "Click an item in your inventory to sell it. Quick buys:",
+            bx + 10.0,
+            by + 20.0,
+            15.0,
+            INK,
+        );
+        let quick: [(ItemId, u32, &str); 4] = [
+            (ItemId::Shrimps, 10, "10 Shrimps"),
+            (ItemId::StarmetalScimitar, 1, "Starmetal scimitar"),
+            (ItemId::StarmetalPlatebody, 1, "Starmetal platebody"),
+            (ItemId::AirRune, 50, "50 Air runes"),
         ];
-        for (i, (item, qty, label)) in quick_buys.iter().enumerate() {
-            let rx = bx + 14.0 + (i % 2) as f32 * 248.0;
-            let ry = by + 58.0 + (i / 2) as f32 * 34.0;
-            let rect = Rect::new(rx, ry, 240.0, 28.0);
-            draw_beveled_box(rect.x, rect.y, rect.w, rect.h, COL_STONE_DARK);
-            draw_text(label, rect.x + 8.0, rect.y + 19.0, 14.0, SKYBLUE);
-            if left_clicked && rect.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::MarketPlaceBuy(*item, *qty));
+        for (i, (item, qty, label)) in quick.iter().enumerate() {
+            let x = bx + 10.0 + (i % 2) as f32 * 272.0;
+            let y = by + 30.0 + (i / 2) as f32 * 48.0;
+            let r = frame::button(
+                x,
+                y,
+                264.0,
+                42.0,
+                false,
+                Rect::new(x, y, 264.0, 42.0).contains(mouse),
+            );
+            models.draw_icon(*item, x + 4.0, y + 3.0, 36.0);
+            text(label, x + 46.0, y + 18.0, 16.0, INK);
+            text(
+                &format!("{} gp each", item.def().value.max(1)),
+                x + 46.0,
+                y + 35.0,
+                13.0,
+                HIGHLIGHT,
+            );
+            if left_clicked && r.contains(mouse) {
+                action = Some(ContextAction::MarketPlaceBuy(*item, *qty));
             }
         }
-        // Active 6 Trading Post Slots
-        draw_text(
-            "Active Offers (Click to Collect):",
-            bx + 14.0,
-            by + 146.0,
+        text(
+            "Your offers (click to collect) - 6 slots",
+            bx + 10.0,
+            by + 144.0,
             15.0,
-            COL_GOLD_TEXT,
+            HIGHLIGHT,
         );
-        for (i, offer) in market.offers.iter().enumerate() {
-            let oy = by + 156.0 + i as f32 * 30.0;
-            let orect = Rect::new(bx + 14.0, oy, bw - 28.0, 26.0);
-            draw_beveled_box(orect.x, orect.y, orect.w, orect.h, COL_STONE_DARK);
-            let kind = if offer.is_buy { "BUY" } else { "SELL" };
-            let status = format!(
-                "[{}] {} x{}/{} @ {}gp | Ready to collect: {}",
-                kind,
-                offer.item.def().name,
-                offer.quantity_filled,
-                offer.quantity_total,
-                offer.price_each,
-                offer.coins_or_items_ready
-            );
-            draw_text(
-                &status,
-                orect.x + 8.0,
-                orect.y + 18.0,
-                14.0,
+        for i in 0..6 {
+            let x = bx + 10.0 + (i % 3) as f32 * 180.0;
+            let y = by + 154.0 + (i / 3) as f32 * 92.0;
+            let r = Rect::new(x, y, 172.0, 86.0);
+            draw_rectangle(r.x, r.y, r.w, r.h, SLATE_DARK);
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5, BRASS_DARK);
+            if let Some(offer) = market.offers.get(i) {
+                models.draw_icon(offer.item, x + 4.0, y + 6.0, 40.0);
+                text(
+                    if offer.is_buy { "Buy" } else { "Sell" },
+                    x + 50.0,
+                    y + 18.0,
+                    15.0,
+                    if offer.is_buy {
+                        Color::new(0.5, 0.8, 1.0, 1.0)
+                    } else {
+                        Color::new(1.0, 0.7, 0.4, 1.0)
+                    },
+                );
+                let name: String = offer.item.def().name.chars().take(14).collect();
+                text(&name, x + 50.0, y + 34.0, 14.0, INK);
+                let pct = offer.quantity_filled as f32 / offer.quantity_total.max(1) as f32;
+                draw_rectangle(x + 4.0, y + 62.0, 164.0, 10.0, BLACK);
+                draw_rectangle(
+                    x + 4.0,
+                    y + 62.0,
+                    164.0 * pct,
+                    10.0,
+                    if pct >= 1.0 {
+                        Color::new(0.2, 0.8, 0.3, 1.0)
+                    } else {
+                        Color::new(0.9, 0.6, 0.1, 1.0)
+                    },
+                );
+                text(
+                    &format!(
+                        "{}/{} @ {}gp",
+                        offer.quantity_filled, offer.quantity_total, offer.price_each
+                    ),
+                    x + 4.0,
+                    y + 56.0,
+                    13.0,
+                    INK,
+                );
                 if offer.coins_or_items_ready > 0 {
-                    GREEN
-                } else {
-                    WHITE
-                },
-            );
-            if left_clicked && orect.contains(vec2(mx, my)) {
-                triggered_action = Some(ContextAction::MarketCollectSlot(i));
+                    text(
+                        "Ready to collect",
+                        x + 4.0,
+                        y + 84.0,
+                        12.0,
+                        Color::new(0.4, 1.0, 0.45, 1.0),
+                    );
+                }
+                if r.contains(mouse) {
+                    ui.hover_text = format!("Collect from {} offer", offer.item.def().name);
+                    if left_clicked {
+                        action = Some(ContextAction::MarketCollectSlot(i));
+                    }
+                }
+            } else {
+                centered(
+                    "Empty",
+                    x + 86.0,
+                    y + 48.0,
+                    15.0,
+                    Color::new(0.5, 0.52, 0.5, 1.0),
+                );
             }
         }
     }
-    // 10. Player-to-Player Trade Screen Modal
     if let Some(trade) = active_trade {
-        let bw = 500.0;
-        let bh = 330.0;
-        let bx = (chat_w - bw) * 0.5;
-        let by = (chat_y - bh) * 0.5;
-        draw_beveled_box(bx, by, bw, bh, COL_STONE_MID);
-        draw_text(
-            &format!("Trading With: {}", trade.bot_name),
-            bx + 16.0,
-            by + 26.0,
-            20.0,
-            COL_GOLD_TEXT,
+        let (bw, bh) = (560.0, 360.0);
+        let (bx, by, close) = modal(
+            &format!("Trading with {}", trade.bot_name),
+            bw,
+            bh,
+            mouse,
+            left_clicked,
         );
-
-        // Left Pane: Your Offer
-        draw_beveled_box(bx + 14.0, by + 40.0, 226.0, 210.0, COL_STONE_DARK);
-        draw_text("Your Offer (Click Inv):", bx + 22.0, by + 58.0, 14.0, WHITE);
-        for (i, item) in trade.player_offer.iter().enumerate() {
-            draw_text(
-                &format!("{} x{}", item.id.def().name, item.amount),
-                bx + 22.0,
-                by + 80.0 + i as f32 * 20.0,
-                14.0,
-                YELLOW,
-            );
+        if close {
+            action = Some(ContextAction::TradeDecline);
         }
-
-        // Right Pane: Bot's Offer
-        draw_beveled_box(bx + 256.0, by + 40.0, 230.0, 210.0, COL_STONE_DARK);
-        draw_text(
-            &format!("{}'s Offer:", trade.bot_name),
-            bx + 264.0,
-            by + 58.0,
-            14.0,
-            WHITE,
-        );
-        for (i, item) in trade.bot_offer.iter().enumerate() {
-            draw_text(
-                &format!("{} x{}", item.id.def().name, item.amount),
-                bx + 264.0,
-                by + 80.0 + i as f32 * 20.0,
-                14.0,
-                SKYBLUE,
-            );
+        for (side, (title, items, x)) in [
+            ("Your offer", &trade.player_offer, bx + 10.0),
+            (
+                &*format!("{}'s offer", trade.bot_name),
+                &trade.bot_offer,
+                bx + 286.0,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            draw_rectangle(x, by + 8.0, 264.0, 230.0, SLATE_DARK);
+            draw_rectangle_lines(x, by + 8.0, 264.0, 230.0, 1.5, BRASS_DARK);
+            text(title, x + 6.0, by + 26.0, 16.0, HIGHLIGHT);
+            for (i, st) in items.iter().enumerate() {
+                let cx = x + 6.0 + (i % 5) as f32 * 51.0;
+                let cy = by + 34.0 + (i / 5) as f32 * 51.0;
+                item_cell(models, *st, cx, cy, 46.0);
+                if Rect::new(cx, cy, 46.0, 46.0).contains(mouse) {
+                    ui.hover_text = format!("{} x{}", st.id.def().name, st.amount);
+                }
+            }
+            if side == 0 && items.is_empty() {
+                text(
+                    "Click items in your inventory to offer them.",
+                    x + 6.0,
+                    by + 60.0,
+                    13.0,
+                    INK,
+                );
+            }
         }
-
-        let status_text = if trade.bot_accepted {
-            format!("{} has accepted the trade.", trade.bot_name)
+        let status = if trade.bot_accepted {
+            format!("{} has accepted.", trade.bot_name)
         } else {
-            format!("{} is waiting for a fair offer...", trade.bot_name)
+            format!("{} wants a fair price.", trade.bot_name)
         };
-        draw_text(
-            &status_text,
-            bx + 16.0,
-            by + 270.0,
-            15.0,
-            if trade.bot_accepted { GREEN } else { YELLOW },
+        text(
+            &status,
+            bx + 10.0,
+            by + 262.0,
+            16.0,
+            if trade.bot_accepted {
+                Color::new(0.4, 1.0, 0.45, 1.0)
+            } else {
+                HIGHLIGHT
+            },
         );
-
-        let acc_rect = Rect::new(bx + 90.0, by + 284.0, 130.0, 32.0);
-        draw_beveled_box(acc_rect.x, acc_rect.y, acc_rect.w, acc_rect.h, DARKGREEN);
-        draw_text("Accept", acc_rect.x + 38.0, acc_rect.y + 21.0, 17.0, WHITE);
-        if left_clicked && acc_rect.contains(vec2(mx, my)) {
-            triggered_action = Some(ContextAction::TradeAccept);
+        let acc = frame::button(
+            bx + 120.0,
+            by + 280.0,
+            140.0,
+            36.0,
+            false,
+            Rect::new(bx + 120.0, by + 280.0, 140.0, 36.0).contains(mouse),
+        );
+        centered(
+            "Accept",
+            acc.x + acc.w / 2.0,
+            acc.y + 24.0,
+            18.0,
+            Color::new(0.5, 1.0, 0.5, 1.0),
+        );
+        if left_clicked && acc.contains(mouse) {
+            action = Some(ContextAction::TradeAccept);
         }
-
-        let dec_rect = Rect::new(bx + 270.0, by + 284.0, 130.0, 32.0);
-        draw_beveled_box(dec_rect.x, dec_rect.y, dec_rect.w, dec_rect.h, MAROON);
-        draw_text("Decline", dec_rect.x + 34.0, dec_rect.y + 21.0, 17.0, WHITE);
-        if left_clicked && dec_rect.contains(vec2(mx, my)) {
-            triggered_action = Some(ContextAction::TradeDecline);
+        let dec = frame::button(
+            bx + 300.0,
+            by + 280.0,
+            140.0,
+            36.0,
+            false,
+            Rect::new(bx + 300.0, by + 280.0, 140.0, 36.0).contains(mouse),
+        );
+        centered(
+            "Decline",
+            dec.x + dec.w / 2.0,
+            dec.y + 24.0,
+            18.0,
+            Color::new(1.0, 0.5, 0.45, 1.0),
+        );
+        if left_clicked && dec.contains(mouse) {
+            action = Some(ContextAction::TradeDecline);
         }
     }
 
-    // 11. Leaderboard Leaderboard Modal (Toggle with H)
-    if ui.leaderboard_open {
-        let bw = 440.0;
-        let bh = 360.0;
-        let bx = (chat_w - bw) * 0.5;
-        let by = (chat_y - bh) * 0.5;
-        draw_beveled_box(bx, by, bw, bh, COL_PARCHMENT);
-        draw_text(
-            "Driftmoor Leaderboard (Press H)",
-            bx + 16.0,
-            by + 26.0,
-            19.0,
-            BLACK,
-        );
-
-        let rows = crate::trade::build_leaderboard(skills, bots);
-        for row in rows.iter().take(14) {
-            let ry = by + 50.0 + (row.rank - 1) as f32 * 21.0;
-            let col = if row.is_player { MAROON } else { BLACK };
-            draw_text(
-                &format!(
-                    "#{:<2}  {:<18} Total: {:<4}  Cmb: {}",
-                    row.rank, row.name, row.total_level, row.combat_level
-                ),
-                bx + 18.0,
-                ry,
-                15.0,
-                col,
-            );
-        }
+    // ---------------------------------------------------------------- item tooltip
+    if let Some(name) = &ui.hovered_item {
+        let w = measure_text(name, None, 15, 1.0).width + 12.0;
+        let (x, y) = ((mx + 14.0).min(FRAME_W - w - 2.0), my - 26.0);
+        draw_rectangle(x, y, w, 20.0, Color::new(0.08, 0.07, 0.05, 0.92));
+        draw_rectangle_lines(x, y, w, 20.0, 1.0, BRASS);
+        draw_text(name, x + 6.0, y + 15.0, 15.0, HIGHLIGHT);
     }
-    // 9. Right-Click Context Menu
+
+    // ---------------------------------------------------------------- right-click menu
     if let Some(menu) = &ui.context_menu {
-        let mw = 230.0;
+        let mw = 250.0;
         let row_h = 22.0;
-        let mh = 22.0 + menu.options.len() as f32 * row_h;
-        draw_beveled_box(menu.x, menu.y, mw, mh, COL_STONE_DARK);
-        draw_text(
-            "Choose Option",
+        let mh = 24.0 + menu.options.len() as f32 * row_h;
+        draw_rectangle(menu.x, menu.y, mw, mh, Color::new(0.1, 0.08, 0.06, 0.95));
+        draw_rectangle_lines(menu.x, menu.y, mw, mh, 2.0, BRASS);
+        text(
+            "Choose option",
             menu.x + 6.0,
             menu.y + 16.0,
             15.0,
-            COL_GOLD_TEXT,
+            HIGHLIGHT,
         );
         for (i, opt) in menu.options.iter().enumerate() {
-            let ry = menu.y + 20.0 + i as f32 * row_h;
-            let row_rect = Rect::new(menu.x, ry, mw, row_h);
-            if row_rect.contains(vec2(mx, my)) {
-                draw_rectangle(
-                    menu.x + 2.0,
-                    ry,
-                    mw - 4.0,
-                    row_h,
-                    Color::from_rgba(110, 95, 70, 255),
-                );
-                if left_clicked {
-                    triggered_action = Some(opt.action.clone());
+            let ry = menu.y + 22.0 + i as f32 * row_h;
+            let r = Rect::new(menu.x, ry, mw, row_h);
+            if r.contains(mouse) {
+                draw_rectangle(menu.x + 2.0, ry, mw - 4.0, row_h, WALNUT_LIGHT);
+                if clicked {
+                    action = Some(opt.action.clone());
                 }
             }
-            draw_text(&opt.label, menu.x + 6.0, ry + 16.0, 15.0, WHITE);
+            text(&opt.label, menu.x + 6.0, ry + 16.0, 15.0, INK);
             let lw = measure_text(&opt.label, None, 15, 1.0).width;
-            draw_text(
+            text(
                 &opt.target_name,
                 menu.x + 10.0 + lw,
                 ry + 16.0,
@@ -1105,9 +1463,46 @@ pub fn draw_hud_and_handle_ui(
                 opt.target_color,
             );
         }
-        if left_clicked {
+        // Moving well away from the menu closes it, like clicking elsewhere.
+        let far = mx < menu.x - 30.0
+            || mx > menu.x + mw + 30.0
+            || my < menu.y - 30.0
+            || my > menu.y + mh + 30.0;
+        if clicked || far {
             ui.context_menu = None;
         }
     }
-    triggered_action
+
+    ui.leaderboard_open = ui.active_tab == SidebarTab::Leaderboard;
+    action
+}
+
+/// The frame is drawn around the game view (never over it).
+fn draw_frame_around_view() {
+    wood(0.0, 0.0, FRAME_W, VIEW_Y - 3.0);
+    wood(0.0, 0.0, VIEW_X - 3.0, FRAME_H);
+    wood(
+        VIEW_X + VIEW_W + 3.0,
+        0.0,
+        FRAME_W - VIEW_X - VIEW_W - 3.0,
+        FRAME_H,
+    );
+    wood(
+        0.0,
+        VIEW_Y + VIEW_H + 3.0,
+        FRAME_W,
+        FRAME_H - VIEW_Y - VIEW_H - 3.0,
+    );
+    brass_border(VIEW_X - 4.0, VIEW_Y - 4.0, VIEW_W + 8.0, VIEW_H + 8.0);
+    // Chat box: parchment-dark slate inside a brass rim, filter row beneath.
+    slate(CHAT_X, CHAT_Y, CHAT_W, CHAT_H);
+    brass_border(CHAT_X - 3.0, CHAT_Y - 3.0, CHAT_W + 6.0, CHAT_H + 6.0);
+    // Side panel between the two tab rows.
+    slate(SIDE_X + 4.0, PANEL_Y, SIDE_W - 8.0, PANEL_H);
+    brass_border(
+        SIDE_X - 3.0,
+        TOP_TABS_Y - 3.0,
+        SIDE_W + 6.0,
+        TAB_H * 2.0 + PANEL_H + 6.0,
+    );
 }

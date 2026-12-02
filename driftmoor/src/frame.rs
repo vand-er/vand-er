@@ -3,28 +3,38 @@
 
 use macroquad::prelude::*;
 
-/// Fixed logical size of the whole interface.
-pub const FRAME_W: f32 = 1024.0;
-pub const FRAME_H: f32 = 700.0;
+/// Fixed logical size of the whole interface. The layout follows the classic fixed-frame
+/// arrangement (game view top-left, chat box under it, minimap with orbs top-right, tab rows
+/// above and below the side panel), with Driftmoor's own art.
+pub const FRAME_W: f32 = 1020.0;
+pub const FRAME_H: f32 = 671.0;
 /// The 3D game view inside the frame.
-pub const VIEW_X: f32 = 8.0;
-pub const VIEW_Y: f32 = 8.0;
-pub const VIEW_W: f32 = 740.0;
-pub const VIEW_H: f32 = 500.0;
-/// Chat box under the game view.
-pub const CHAT_X: f32 = 8.0;
-pub const CHAT_Y: f32 = 516.0;
-pub const CHAT_W: f32 = 740.0;
-pub const CHAT_H: f32 = 176.0;
-/// Right-hand column: minimap on top, then the tabbed side panel.
-pub const SIDE_X: f32 = 756.0;
-pub const SIDE_W: f32 = 260.0;
-pub const MAP_CY: f32 = 92.0;
-pub const TAB_H: f32 = 34.0;
-pub const TOP_TABS_Y: f32 = 182.0;
+pub const VIEW_X: f32 = 5.0;
+pub const VIEW_Y: f32 = 5.0;
+pub const VIEW_W: f32 = 683.0;
+pub const VIEW_H: f32 = 445.0;
+/// Chat box under the game view (messages and the input line); the filter buttons sit below it.
+pub const CHAT_X: f32 = 9.0;
+pub const CHAT_Y: f32 = 459.0;
+pub const CHAT_W: f32 = 674.0;
+pub const CHAT_H: f32 = 174.0;
+pub const FILTER_Y: f32 = 640.0;
+pub const FILTER_H: f32 = 28.0;
+/// Right-hand column: minimap with compass and orbs on top, then the tabbed side panel.
+pub const SIDE_X: f32 = 696.0;
+pub const SIDE_W: f32 = 320.0;
+pub const MAP_CX: f32 = 864.0;
+pub const MAP_CY: f32 = 108.0;
+pub const MAP_R: f32 = 88.0;
+pub const COMPASS: (f32, f32) = (750.0, 28.0);
+pub const TAB_H: f32 = 46.0;
+pub const TOP_TABS_Y: f32 = 224.0;
 pub const PANEL_Y: f32 = TOP_TABS_Y + TAB_H;
-pub const PANEL_H: f32 = 434.0;
+pub const PANEL_H: f32 = 351.0;
 pub const BOTTOM_TABS_Y: f32 = PANEL_Y + PANEL_H;
+/// The usable area inside the side panel.
+pub const PANEL_INNER_X: f32 = 733.0;
+pub const PANEL_INNER_W: f32 = 246.0;
 
 pub const WALNUT: Color = Color::new(0.33, 0.21, 0.12, 1.0);
 pub const WALNUT_DARK: Color = Color::new(0.2, 0.12, 0.07, 1.0);
@@ -52,7 +62,14 @@ pub fn wood(x: f32, y: f32, w: f32, h: f32) {
     while yy < y + h - 2.0 {
         let g = grain(i);
         let c = if g > 0.5 { WALNUT_LIGHT } else { WALNUT_DARK };
-        draw_line(x + 2.0, yy, x + w - 2.0, yy + (g - 0.5) * 2.0, 1.0, Color::new(c.r, c.g, c.b, 0.35));
+        draw_line(
+            x + 2.0,
+            yy,
+            x + w - 2.0,
+            yy + (g - 0.5) * 2.0,
+            1.0,
+            Color::new(c.r, c.g, c.b, 0.35),
+        );
         yy += 4.0 + g * 5.0;
         i = i.wrapping_add(7);
     }
@@ -62,7 +79,12 @@ pub fn wood(x: f32, y: f32, w: f32, h: f32) {
 pub fn brass_border(x: f32, y: f32, w: f32, h: f32) {
     draw_rectangle_lines(x, y, w, h, 3.0, BRASS_DARK);
     draw_rectangle_lines(x + 1.0, y + 1.0, w - 2.0, h - 2.0, 1.0, BRASS);
-    for (cx, cy) in [(x + 5.0, y + 5.0), (x + w - 5.0, y + 5.0), (x + 5.0, y + h - 5.0), (x + w - 5.0, y + h - 5.0)] {
+    for (cx, cy) in [
+        (x + 5.0, y + 5.0),
+        (x + w - 5.0, y + 5.0),
+        (x + 5.0, y + h - 5.0),
+        (x + w - 5.0, y + h - 5.0),
+    ] {
         draw_circle(cx, cy, 3.0, BRASS_DARK);
         draw_circle(cx - 0.6, cy - 0.6, 1.8, BRASS);
     }
@@ -79,9 +101,22 @@ pub fn slate(x: f32, y: f32, w: f32, h: f32) {
 
 /// A raised button; returns the rect for hit testing.
 pub fn button(x: f32, y: f32, w: f32, h: f32, active: bool, hover: bool) -> Rect {
-    let base = if active { Color::new(0.45, 0.24, 0.14, 1.0) } else if hover { WALNUT_LIGHT } else { WALNUT };
+    let base = if active {
+        Color::new(0.45, 0.24, 0.14, 1.0)
+    } else if hover {
+        WALNUT_LIGHT
+    } else {
+        WALNUT
+    };
     draw_rectangle(x, y, w, h, base);
-    draw_line(x, y, x + w, y, 1.0, if active { BRASS } else { WALNUT_LIGHT });
+    draw_line(
+        x,
+        y,
+        x + w,
+        y,
+        1.0,
+        if active { BRASS } else { WALNUT_LIGHT },
+    );
     draw_line(x, y + h, x + w, y + h, 1.0, WALNUT_DARK);
     if active {
         draw_rectangle_lines(x, y, w, h, 2.0, BRASS);
@@ -102,6 +137,8 @@ pub enum TabIcon {
     Leaderboard,
     Music,
     Settings,
+    Friends,
+    Logout,
 }
 
 pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
@@ -110,31 +147,74 @@ pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
         TabIcon::Combat => {
             for s in [-1.0f32, 1.0] {
                 draw_line(cx - 9.0 * s, cy + 9.0, cx + 8.0 * s, cy - 9.0, 3.0, steel);
-                draw_line(cx - 7.0 * s - 3.0, cy + 4.0, cx - 7.0 * s + 3.0, cy + 9.0, 2.0, BRASS);
+                draw_line(
+                    cx - 7.0 * s - 3.0,
+                    cy + 4.0,
+                    cx - 7.0 * s + 3.0,
+                    cy + 9.0,
+                    2.0,
+                    BRASS,
+                );
             }
         }
         TabIcon::Skills => {
             for (i, h) in [6.0, 11.0, 8.0, 15.0].iter().enumerate() {
-                draw_rectangle(cx - 10.0 + i as f32 * 5.5, cy + 9.0 - h, 4.0, *h, [BRASS, steel, HIGHLIGHT, Color::new(0.4, 0.75, 0.45, 1.0)][i]);
+                draw_rectangle(
+                    cx - 10.0 + i as f32 * 5.5,
+                    cy + 9.0 - h,
+                    4.0,
+                    *h,
+                    [BRASS, steel, HIGHLIGHT, Color::new(0.4, 0.75, 0.45, 1.0)][i],
+                );
             }
         }
         TabIcon::Quests => {
-            draw_rectangle(cx - 8.0, cy - 9.0, 16.0, 18.0, Color::new(0.92, 0.86, 0.68, 1.0));
+            draw_rectangle(
+                cx - 8.0,
+                cy - 9.0,
+                16.0,
+                18.0,
+                Color::new(0.92, 0.86, 0.68, 1.0),
+            );
             draw_circle(cx - 8.0, cy - 9.0, 3.0, Color::new(0.82, 0.74, 0.55, 1.0));
             draw_circle(cx + 8.0, cy + 9.0, 3.0, Color::new(0.82, 0.74, 0.55, 1.0));
             for k in 0..3 {
-                draw_line(cx - 5.0, cy - 4.0 + k as f32 * 4.0, cx + 5.0, cy - 4.0 + k as f32 * 4.0, 1.0, WALNUT_DARK);
+                draw_line(
+                    cx - 5.0,
+                    cy - 4.0 + k as f32 * 4.0,
+                    cx + 5.0,
+                    cy - 4.0 + k as f32 * 4.0,
+                    1.0,
+                    WALNUT_DARK,
+                );
             }
         }
         TabIcon::Inventory => {
-            draw_rectangle(cx - 9.0, cy - 5.0, 18.0, 14.0, Color::new(0.55, 0.36, 0.2, 1.0));
-            draw_rectangle(cx - 9.0, cy - 5.0, 18.0, 5.0, Color::new(0.45, 0.28, 0.15, 1.0));
+            draw_rectangle(
+                cx - 9.0,
+                cy - 5.0,
+                18.0,
+                14.0,
+                Color::new(0.55, 0.36, 0.2, 1.0),
+            );
+            draw_rectangle(
+                cx - 9.0,
+                cy - 5.0,
+                18.0,
+                5.0,
+                Color::new(0.45, 0.28, 0.15, 1.0),
+            );
             draw_circle_lines(cx, cy - 6.0, 4.0, 2.0, Color::new(0.45, 0.28, 0.15, 1.0));
             draw_rectangle(cx - 2.0, cy - 1.0, 4.0, 3.0, BRASS);
         }
         TabIcon::Equipment => {
             draw_rectangle(cx - 7.0, cy - 8.0, 14.0, 15.0, steel);
-            draw_triangle(vec2(cx - 7.0, cy + 7.0), vec2(cx + 7.0, cy + 7.0), vec2(cx, cy + 11.0), steel);
+            draw_triangle(
+                vec2(cx - 7.0, cy + 7.0),
+                vec2(cx + 7.0, cy + 7.0),
+                vec2(cx, cy + 11.0),
+                steel,
+            );
             draw_rectangle(cx - 5.0, cy - 3.0, 10.0, 2.0, SLATE_DARK);
             draw_line(cx, cy - 1.0, cx, cy + 6.0, 1.5, SLATE_DARK);
         }
@@ -148,7 +228,12 @@ pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
         }
         TabIcon::Magic => {
             let hat = Color::new(0.3, 0.35, 0.8, 1.0);
-            draw_triangle(vec2(cx - 9.0, cy + 6.0), vec2(cx + 9.0, cy + 6.0), vec2(cx + 2.0, cy - 11.0), hat);
+            draw_triangle(
+                vec2(cx - 9.0, cy + 6.0),
+                vec2(cx + 9.0, cy + 6.0),
+                vec2(cx + 2.0, cy - 11.0),
+                hat,
+            );
             draw_rectangle(cx - 11.0, cy + 6.0, 22.0, 3.0, hat);
             draw_circle(cx - 1.0, cy - 1.0, 1.5, HIGHLIGHT);
             draw_circle(cx + 3.0, cy + 3.0, 1.2, HIGHLIGHT);
@@ -168,10 +253,35 @@ pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
             draw_line(cx + 9.0, cy + 4.0, cx + 9.0, cy - 10.0, 2.0, INK);
             draw_line(cx - 2.0, cy - 8.0, cx + 9.0, cy - 10.0, 3.0, INK);
         }
+        TabIcon::Friends => {
+            let face = Color::new(0.95, 0.8, 0.35, 1.0);
+            for (dx, s) in [(-5.0f32, 0.8f32), (5.0, 1.0)] {
+                draw_circle(cx + dx, cy - 4.0 * s, 4.5 * s, face);
+                draw_rectangle(cx + dx - 6.0 * s, cy + 2.0, 12.0 * s, 8.0, face);
+            }
+        }
+        TabIcon::Logout => {
+            draw_rectangle(cx - 7.0, cy - 10.0, 14.0, 20.0, WALNUT_DARK);
+            draw_rectangle(
+                cx - 5.0,
+                cy - 8.0,
+                10.0,
+                18.0,
+                Color::new(0.55, 0.36, 0.2, 1.0),
+            );
+            draw_circle(cx + 2.5, cy + 1.0, 1.5, BRASS);
+            draw_rectangle(cx - 9.0, cy + 9.0, 18.0, 2.0, BRASS_DARK);
+        }
         TabIcon::Settings => {
             for k in 0..8 {
                 let a = k as f32 * std::f32::consts::FRAC_PI_4;
-                draw_rectangle(cx + a.cos() * 8.0 - 2.0, cy + a.sin() * 8.0 - 2.0, 4.0, 4.0, steel);
+                draw_rectangle(
+                    cx + a.cos() * 8.0 - 2.0,
+                    cy + a.sin() * 8.0 - 2.0,
+                    4.0,
+                    4.0,
+                    steel,
+                );
             }
             draw_circle(cx, cy, 8.0, steel);
             draw_circle(cx, cy, 3.0, SLATE_DARK);
@@ -179,13 +289,35 @@ pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
     }
 }
 
-/// A round status orb (hitpoints, prayer, run) with a fill level.
-pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, label: &str, value: &str) {
-    draw_circle(cx, cy, 19.0, BRASS_DARK);
-    draw_circle(cx, cy, 17.0, SLATE_DARK);
+/// Small glyphs drawn inside the status orbs.
+#[derive(Clone, Copy)]
+pub enum OrbGlyph {
+    Heart,
+    Star,
+    Boot,
+    Blade,
+}
+
+/// A round status orb beside the minimap: fill level inside, the value to its left (coloured
+/// green, yellow or red by how full it is).
+pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &str, lit: bool) {
     let fill = fill.clamp(0.0, 1.0);
+    // Value plaque to the left.
+    draw_rectangle(cx - 46.0, cy - 9.0, 30.0, 18.0, WALNUT_DARK);
+    let vcol = if fill > 0.66 {
+        Color::new(0.35, 1.0, 0.35, 1.0)
+    } else if fill > 0.33 {
+        Color::new(1.0, 0.9, 0.2, 1.0)
+    } else {
+        Color::new(1.0, 0.3, 0.25, 1.0)
+    };
+    let tw = measure_text(value, None, 16, 1.0).width;
+    draw_text(value, cx - 31.0 - tw / 2.0 + 1.0, cy + 6.0, 16.0, BLACK);
+    draw_text(value, cx - 31.0 - tw / 2.0, cy + 5.0, 16.0, vcol);
+    draw_circle(cx, cy, 17.0, if lit { HIGHLIGHT } else { BRASS_DARK });
+    draw_circle(cx, cy, 15.0, SLATE_DARK);
     // Fill from the bottom up with horizontal slices.
-    let r = 15.0f32;
+    let r = 14.0f32;
     let top = cy + r - 2.0 * r * fill;
     let mut y = top.max(cy - r);
     while y < cy + r {
@@ -194,9 +326,61 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, label: &str, value: &str) 
         draw_line(cx - half, y, cx + half, y, 1.5, color);
         y += 1.0;
     }
-    let tw = measure_text(value, None, 16, 1.0).width;
-    draw_text(value, cx - tw / 2.0 + 1.0, cy + 6.0, 16.0, BLACK);
-    draw_text(value, cx - tw / 2.0, cy + 5.0, 16.0, WHITE);
-    let lw = measure_text(label, None, 11, 1.0).width;
-    draw_text(label, cx - lw / 2.0, cy + 30.0, 11.0, INK);
+    let ink = Color::new(1.0, 1.0, 1.0, 0.9);
+    match glyph {
+        OrbGlyph::Heart => {
+            draw_circle(cx - 3.0, cy - 2.0, 3.5, ink);
+            draw_circle(cx + 3.0, cy - 2.0, 3.5, ink);
+            draw_triangle(
+                vec2(cx - 6.4, cy - 1.0),
+                vec2(cx + 6.4, cy - 1.0),
+                vec2(cx, cy + 7.0),
+                ink,
+            );
+        }
+        OrbGlyph::Star => {
+            for k in 0..4 {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                draw_line(
+                    cx - a.cos() * 7.0,
+                    cy - a.sin() * 7.0,
+                    cx + a.cos() * 7.0,
+                    cy + a.sin() * 7.0,
+                    2.0,
+                    ink,
+                );
+            }
+        }
+        OrbGlyph::Boot => {
+            draw_rectangle(cx - 4.0, cy - 7.0, 6.0, 11.0, ink);
+            draw_rectangle(cx - 4.0, cy + 2.0, 11.0, 5.0, ink);
+        }
+        OrbGlyph::Blade => {
+            draw_line(cx - 6.0, cy + 6.0, cx + 6.0, cy - 6.0, 2.5, ink);
+            draw_line(cx - 6.0, cy + 1.0, cx - 1.0, cy + 6.0, 2.0, BRASS);
+        }
+    }
+}
+
+/// The compass beside the minimap; the needle points north as seen from the camera.
+pub fn compass(cx: f32, cy: f32, cam_yaw: f32) {
+    draw_circle(cx, cy, 20.0, BRASS_DARK);
+    draw_circle(cx, cy, 18.0, Color::new(0.9, 0.85, 0.72, 1.0));
+    // The eye sits at (cos yaw, sin yaw) from the player, so world north (-z) appears on
+    // screen in direction (cos yaw, -sin yaw).
+    let a = -cam_yaw;
+    let (s, c) = a.sin_cos();
+    let tip = vec2(cx + c * 14.0, cy + s * 14.0);
+    let tail = vec2(cx - c * 14.0, cy - s * 14.0);
+    let side = vec2(-s, c) * 4.0;
+    let mid = vec2(cx, cy);
+    draw_triangle(
+        tip,
+        mid + side,
+        mid - side,
+        Color::new(0.8, 0.15, 0.12, 1.0),
+    );
+    draw_triangle(tail, mid + side, mid - side, SLATE_DARK);
+    let n = vec2(cx + c * 7.0, cy + s * 7.0);
+    draw_text("N", n.x - 4.0, n.y + 4.0, 13.0, WHITE);
 }
