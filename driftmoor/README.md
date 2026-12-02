@@ -19,7 +19,9 @@ cargo run --release -p driftmoor
 ```
 
 On Linux install `libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev` first.
-`cargo test -p driftmoor` runs the test suite.
+`cargo test -p driftmoor` runs the test suite, including a check that every NPC, object and
+item spawn on the map can be reached. `DRIFTMOOR_TOUR=<dir> cargo run -p driftmoor` saves a
+screenshot tour of the UI and every major town.
 
 ## Controls
 
@@ -46,9 +48,19 @@ prayers and the spellbook. Click an inventory item to use, eat, bury or equip it
 - **Combat**: accuracy and max-hit rolls from levels and gear, four melee styles, bows and
   arrows, spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword.
-- **Places**: Millbrook (castle, courtyard, cow field), Fenwick village and bank, Millbrook
-  Marsh, Raiders' Camp, Ashford with its Trading Post, Edgemere, the Blightlands (PvP), the
-  Cinder Isle lair, the Sunken Crypts, the Ember Pits and Warlord's Keep.
+- **A whole continent** (1400 x 1040 tiles plus an underground band of dungeons), laid out the
+  way a classic-MMO veteran expects: starter castle town in the south, the great walled city
+  to the north, the Blightlands (PvP, levels 1-56) over the ditch, the white city and the bay
+  towns to the west, the elven lands past the mountains, the fjords and troll peaks in the
+  north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
+  isle and a dwarven city under the mountains. About 60 towns and cities with their own
+  shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
+  dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
+- **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
+  magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
+  entrances (right-click a station to pick a destination), and city teleport spells
+  (law runes) in the spellbook.
+- **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
 - **Economy**: bank (scroll with the wheel), general store, a Trading Post with buy/sell
   offers that fill over time, and trades with bots (they want a fair price).
 - **Quests**: The Harvest Feast (Baker Hilda), Wyrmbane (the Guildmaster; slay Vyrnax),
