@@ -4,7 +4,36 @@ Paste the main description into the itch page body. Put a gameplay GIF (walking 
 
 ---
 
-## Main description (paste this)
+## Main description: self-aware version (paste this)
+
+**hey! this is driftmoor, a totally original old school click-to-move fantasy mmo that is definitely not based on anything lol. it's just you and 24 bots who think they're real players**
+
+it runs right in your browser, 600ms ticks like god intended, just hit play
+
+**stuff that will feel weirdly familiar**
+
+- a wave cave where you fight 5 waves of fire guys and then a big lava boss (magmaw)
+- six cursed brothers in crypts, kill them all and loot the chest
+- a keep where you grind 10 killcount to open the boss door
+- a pvp wasteland over a ditch with obelisks, levers and bots that will hunt you
+- a capture the flag minigame, red vs blue, for tickets and fancy armour
+- a trading post with buy and sell offers, clue scrolls and a spade, slayer tasks, a whip with a spec
+- 23 skills to 99, 43 towns, 30+ dungeons, 25+ bosses and a dragon
+
+**controls**
+
+- left click to do stuff, right click anything for all the options
+- middle mouse drag to spin and tilt the camera
+- mouse wheel, +/- or pgup/pgdn to zoom
+- F1 shows every control
+
+**saves:** make your own profile and start from zero, it saves in your browser every 15 seconds
+
+**tell me what to add!!** comment what you want, a skill, a boss, a raid, whatever, i'm down to add basically anything
+
+---
+
+## Main description: plain version
 
 **hey! this is driftmoor, an old school click-to-move fantasy mmo except it's just you and 24 bots who think they're real players lol**
 
