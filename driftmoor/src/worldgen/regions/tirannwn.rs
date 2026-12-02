@@ -25,7 +25,7 @@ pub fn build(b: &mut Builder) {
     dungeons(b);
 }
 
-/// A timber house built around a living tree trunk (a treehouse).
+/// A timber house leaning against a living oak (`trunk` stands just outside a wall).
 fn treehouse(b: &mut Builder, a: TilePos, c: TilePos, door: TilePos, trunk: TilePos) {
     b.house(a, c, door);
     b.object(trunk, O::OakTree);
@@ -214,7 +214,7 @@ fn crystalspire(b: &mut Builder) {
     );
     // The market square with a fountain and stalls.
     b.plaza(p(84, 541), p(109, 552));
-    b.fill(p(90, 545), p(92, 547), Terrain::Water);
+    b.fill(p(89, 545), p(92, 547), Terrain::Water);
     for s in [p(86, 543), p(86, 550), p(103, 543), p(103, 550)] {
         b.object(s, O::SilkStall);
     }
@@ -252,7 +252,8 @@ fn crystalspire(b: &mut Builder) {
 
     b.label("Crystalspire", p(64, 530), LabelKind::City);
     b.label("Crystal Caverns", p(64, 541), LabelKind::Dungeon);
-    // A small mine in the foothills north-east of the city.
+    // A small mine on stony ground in the foothills north-east of the city.
+    b.blob(p(126, 500), 8, 6, Terrain::CaveFloor, true);
     b.mine(
         p(126, 500),
         &[
@@ -299,7 +300,7 @@ fn leafhaven(b: &mut Builder) {
     // The bank.
     b.bank(p(105, 639), p(117, 647));
     // Treehouses: general store, bowyer, larder and homes.
-    treehouse(b, p(123, 643), p(130, 652), p(123, 648), p(128, 650));
+    treehouse(b, p(123, 643), p(130, 652), p(123, 648), p(131, 647));
     b.shop(
         "Leafhaven Stores",
         p(126, 646),
@@ -314,7 +315,7 @@ fn leafhaven(b: &mut Builder) {
             (ItemId::VialOfWater, 20),
         ],
     );
-    treehouse(b, p(123, 657), p(130, 666), p(123, 661), p(128, 664));
+    treehouse(b, p(123, 657), p(130, 666), p(123, 661), p(131, 662));
     b.shop(
         "Greenstring Bowyer",
         p(126, 659),
@@ -325,7 +326,7 @@ fn leafhaven(b: &mut Builder) {
             (ItemId::Logs, 30),
         ],
     );
-    treehouse(b, p(113, 668), p(120, 676), p(116, 668), p(119, 671));
+    treehouse(b, p(113, 668), p(120, 676), p(116, 668), p(118, 677));
     b.shop(
         "Leafhaven Larder",
         p(116, 672),
@@ -338,11 +339,11 @@ fn leafhaven(b: &mut Builder) {
     );
     b.object(p(119, 675), O::CookingRange);
     b.item_spawn(p(114, 675), ItemId::Knife, 1, 150);
-    treehouse(b, p(102, 668), p(109, 676), p(105, 668), p(106, 673));
+    treehouse(b, p(102, 668), p(109, 676), p(105, 668), p(107, 677));
     b.npc(crate::combat::NpcKind::Woman, p(104, 671));
-    treehouse(b, p(91, 647), p(98, 655), p(98, 651), p(94, 651));
+    treehouse(b, p(91, 647), p(98, 655), p(98, 651), p(90, 651));
     b.npc(crate::combat::NpcKind::Man, p(96, 649));
-    treehouse(b, p(91, 659), p(98, 667), p(98, 663), p(94, 663));
+    treehouse(b, p(91, 659), p(98, 667), p(98, 663), p(90, 663));
     // A herb garden.
     b.fenced(p(90, 669), p(99, 677), p(99, 673), Some(Terrain::Grass));
     for h in [p(92, 671), p(92, 675), p(96, 671)] {
@@ -411,9 +412,9 @@ fn isafdar(b: &mut Builder) {
 fn poison_waste(b: &mut Builder) {
     for (c, rx, ry) in [
         (p(34, 724), 3, 2),
-        (p(56, 733), 2, 2),
-        (p(28, 740), 2, 2),
-        (p(50, 714), 2, 1),
+        (p(57, 733), 3, 2),
+        (p(28, 739), 3, 2),
+        (p(55, 715), 3, 2),
     ] {
         b.blob(c, rx, ry, Terrain::Water, false);
     }
@@ -424,6 +425,8 @@ fn poison_waste(b: &mut Builder) {
     b.fill(p(40, 742), p(47, 746), Terrain::WoodFloor);
     b.fill(p(38, 747), p(49, 751), Terrain::Water);
     b.fill(p(43, 747), p(44, 751), Terrain::Bridge);
+    // The ferry's creek winds from the jetty pool down to the sea.
+    b.river(&[p(44, 751), p(45, 762), p(47, 772), p(48, 782)], 3);
     b.creatures(Cr::Snake, p(46, 724), 10, 16);
     b.creatures(Cr::Turoth, p(30, 732), 8, 10);
     b.item_spawn(p(60, 726), ItemId::Bones, 1, 100);
@@ -442,8 +445,9 @@ fn serpents_shrine(b: &mut Builder) {
     b.ring(a, c, Terrain::CastleWall, &|t| {
         t == p(24, 800) || t == p(25, 800)
     });
+    // Four stone pillars hold up the shrine roof.
     for (x, y) in [(19, 804), (29, 804), (19, 809), (29, 809)] {
-        b.set(p(x, y), Terrain::Water);
+        b.set(p(x, y), Terrain::CastleWall);
     }
     // Path from the landing to the shrine door.
     for t in [p(24, 799), p(25, 799), p(26, 799), p(26, 798), p(27, 798)] {
