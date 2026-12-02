@@ -795,3 +795,128 @@ mod timing {
         println!("generate {:?}, 10 clones {:?}, new_state {:?}, 50 ticks {:?}", took, t2 - t, new_state, t3.elapsed());
     }
 }
+
+/// `DRIFTMOOR_MAP_PNG=<file> cargo test -p driftmoor export_map_png` writes the surface
+/// as a picture (one pixel per tile) for checking the geography.
+#[cfg(test)]
+mod export {
+    #[test]
+    fn export_map_png() {
+        let Some(path) = std::env::var_os("DRIFTMOOR_MAP_PNG") else { return };
+        let w = crate::world::World::new();
+        let (mw, mh) = (crate::types::MAP_WIDTH as u16, crate::types::MAP_HEIGHT as u16);
+        let mut img = macroquad::texture::Image::gen_image_color(mw, mh, macroquad::color::BLACK);
+        for y in 0..mh as i32 {
+            for x in 0..mw as i32 {
+                let (r, g, b) = w.get_terrain(crate::types::TilePos::new(x, y)).map_rgb();
+                img.set_pixel(x as u32, y as u32, macroquad::color::Color::from_rgba(r, g, b, 255));
+            }
+        }
+        for o in &w.objects {
+            let c = match o.kind {
+                crate::world::ObjectKind::Transport(_) => macroquad::color::Color::from_rgba(0, 255, 255, 255),
+                crate::world::ObjectKind::BankBooth => macroquad::color::Color::from_rgba(255, 220, 0, 255),
+                _ => macroquad::color::Color::from_rgba(20, 55, 20, 255),
+            };
+            img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);
+        }
+        for (_, p) in &w.npc_spawns {
+            img.set_pixel(p.x as u32, p.y as u32, macroquad::color::Color::from_rgba(255, 0, 255, 255));
+        }
+        img.export_png(&path.to_string_lossy());
+    }
+}
+
+/// Reachability: starting in Millbrook, walking and using every transport network,
+/// you can get next to every NPC, shop, object, item spawn and transport stop.
+/// (The walled throne room, entered by its door, is skipped.)
+#[cfg(test)]
+pub(crate) mod reach {
+    use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
+    use crate::world::World;
+    use std::collections::{HashMap, VecDeque};
+
+    /// Tiles reachable from `start` (walking plus transport).
+    pub fn reachable(w: &World, start: TilePos) -> Vec<bool> {
+        let mut by_pos: HashMap<TilePos, Vec<TilePos>> = HashMap::new();
+        for (i, s) in w.stations.iter().enumerate() {
+            let dests = w
+                .stations
+                .iter()
+                .enumerate()
+                .filter(|(j, d)| *j != i && d.network == s.network)
+                .map(|(_, d)| d.arrive);
+            by_pos.entry(s.pos).or_default().extend(dests);
+        }
+        let mut seen = vec![false; (MAP_WIDTH * MAP_HEIGHT) as usize];
+        let mut q = VecDeque::from([start]);
+        seen[tile_index(start.x, start.y)] = true;
+        while let Some(p) = q.pop_front() {
+            for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let n = TilePos::new(p.x + dx, p.y + dy);
+                    if !in_map(n.x, n.y) {
+                        continue;
+                    }
+                    if let Some(dests) = by_pos.get(&n) {
+                        for &d in dests {
+                            if in_map(d.x, d.y) && !seen[tile_index(d.x, d.y)] {
+                                seen[tile_index(d.x, d.y)] = true;
+                                q.push_back(d);
+                            }
+                        }
+                    }
+                    if (dx == 0 || dy == 0) && !seen[tile_index(n.x, n.y)] && w.is_tile_walkable(n) {
+                        seen[tile_index(n.x, n.y)] = true;
+                        q.push_back(n);
+                    }
+                }
+            }
+        }
+        seen
+    }
+
+    /// Everything in the world that can't be reached, as readable lines.
+    pub fn unreachable(w: &World, npcs: &[(String, TilePos)]) -> Vec<String> {
+        let seen = reachable(w, crate::legacy::legacy(34, 107));
+        let near = |p: TilePos| {
+            (-1..=1).any(|dx| {
+                (-1..=1).any(|dy| {
+                    let n = TilePos::new(p.x + dx, p.y + dy);
+                    in_map(n.x, n.y) && seen[tile_index(n.x, n.y)]
+                })
+            })
+        };
+        let skip = |p: TilePos| crate::keep::in_throne_room(p);
+        let mut bad = Vec::new();
+        for (name, p) in npcs {
+            if !skip(*p) && !near(*p) {
+                bad.push(format!("npc {} at {:?}", name, p));
+            }
+        }
+        for o in &w.objects {
+            if !skip(o.pos) && !near(o.pos) {
+                bad.push(format!("object {:?} at {:?}", o.kind, o.pos));
+            }
+        }
+        for s in &w.item_spawns {
+            if !near(s.pos) {
+                bad.push(format!("item spawn {:?} at {:?}", s.stack.id, s.pos));
+            }
+        }
+        bad
+    }
+
+    #[test]
+    fn everything_is_reachable() {
+        let g = crate::GameState::new_headless();
+        let npcs: Vec<(String, TilePos)> = g
+            .npcs
+            .iter()
+            .map(|n| (n.kind.stats().name.to_string(), n.pos))
+            .chain(g.bots.iter().map(|b| (b.name.to_string(), b.pos)))
+            .collect();
+        let bad = unreachable(&g.world, &npcs);
+        assert!(bad.is_empty(), "{} unreachable things, for example:\n{}", bad.len(), bad.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+    }
+}
