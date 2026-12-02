@@ -200,10 +200,7 @@ impl QuestLog {
     ) -> (bool, String) {
         if self.night_watch == QuestStatus::Completed {
             // Once the quest is done the stalker stays down like any other monster.
-            return (
-                true,
-                "The Night Stalker crumbles to dust.".to_string(),
-            );
+            return (true, "The Night Stalker crumbles to dust.".to_string());
         }
         if !(inv.contains(ItemId::Stake) && inv.contains(ItemId::Hammer)) {
             return (

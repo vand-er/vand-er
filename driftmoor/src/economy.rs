@@ -336,7 +336,11 @@ impl TradingPost {
 
     /// Collects what an offer has made so far. An offer with nothing ready that
     /// hasn't completed is aborted instead: its unfilled part is refunded.
-    pub fn collect_offer(&mut self, idx: usize, inv: &mut Inventory) -> Result<String, &'static str> {
+    pub fn collect_offer(
+        &mut self,
+        idx: usize,
+        inv: &mut Inventory,
+    ) -> Result<String, &'static str> {
         if idx >= self.offers.len() {
             return Err("There is no offer in that slot.");
         }

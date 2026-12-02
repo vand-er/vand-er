@@ -851,10 +851,8 @@ impl GameState {
                                     let old_target = bot.target_npc_id.take();
                                     bot.target_obj_id = None;
                                     // Release the NPC the bot was fighting.
-                                    if let Some(n) = self
-                                        .npcs
-                                        .iter_mut()
-                                        .find(|n| Some(n.id) == old_target)
+                                    if let Some(n) =
+                                        self.npcs.iter_mut().find(|n| Some(n.id) == old_target)
                                     {
                                         n.target_bot_id = None;
                                     }

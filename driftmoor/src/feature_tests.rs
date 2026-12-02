@@ -464,7 +464,10 @@ fn hunter() -> Outcome {
         let slot = s.slot(ItemId::BoxTrap)?;
         s.act(ContextAction::UseInventorySlot(slot));
         check!(s.count(ItemId::BoxTrap) == 0, "box trap wasn't laid");
-        check!(s.until(20, |g| g.inventory.contains(ItemId::BoxTrap)), "box trap never came back");
+        check!(
+            s.until(20, |g| g.inventory.contains(ItemId::BoxTrap)),
+            "box trap never came back"
+        );
         if s.count(ItemId::Sparkhopper) > 0 {
             break;
         }
@@ -700,7 +703,10 @@ fn magic_spells() -> Outcome {
         s.count(ItemId::AirRune) == air - 1 && s.count(ItemId::MindRune) == mind - 1,
         "Gust Bolt didn't use runes"
     );
-    check!(s.until(10, |g| g.attack_cooldown == 0), "spell delay never ended");
+    check!(
+        s.until(10, |g| g.attack_cooldown == 0),
+        "spell delay never ended"
+    );
     s.act(ContextAction::CastFlameBolt);
     check!(
         s.count(ItemId::FireRune) == fire - 3,
@@ -723,7 +729,10 @@ fn elder_spells() -> Outcome {
         s.count(ItemId::DeathRune) == 16,
         "Frost Storm didn't use 4 death runes"
     );
-    check!(s.until(10, |g| g.attack_cooldown == 0), "spell delay never ended");
+    check!(
+        s.until(10, |g| g.attack_cooldown == 0),
+        "spell delay never ended"
+    );
     s.act(ContextAction::CastCrimsonDrain);
     check!(
         s.count(ItemId::BloodRune) == 14,
@@ -1994,7 +2003,11 @@ fn spells_respect_attack_cooldown() -> Outcome {
     s.give(ItemId::BloodRune, 20);
     s.give(ItemId::WaterRune, 60);
     let (gid, pos) = s.npc(NpcKind::Guard)?;
-    s.g.npcs.iter_mut().find(|n| n.id == gid).unwrap().current_hp = 1000;
+    s.g.npcs
+        .iter_mut()
+        .find(|n| n.id == gid)
+        .unwrap()
+        .current_hp = 1000;
     s.tp_next_to(pos)?;
     for _ in 0..10 {
         s.act(ContextAction::CastFrostStorm);
@@ -2177,12 +2190,24 @@ fn frost_storm_freezes_movement() -> Outcome {
         // Spells now have an attack delay; let it pass between attempts.
         s.g.attack_cooldown = 0;
         s.act(ContextAction::CastFrostStorm);
-        if s.g.npcs.iter().find(|n| n.id == rid).unwrap().attack_cooldown >= 8 {
+        if s.g
+            .npcs
+            .iter()
+            .find(|n| n.id == rid)
+            .unwrap()
+            .attack_cooldown
+            >= 8
+        {
             break;
         }
     }
     check!(
-        s.g.npcs.iter().find(|n| n.id == rid).unwrap().attack_cooldown >= 8,
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == rid)
+            .unwrap()
+            .attack_cooldown
+            >= 8,
         "never frozen"
     );
     let before = s.g.npcs.iter().find(|n| n.id == rid).unwrap().pos;
@@ -2367,10 +2392,7 @@ fn market_sell_can_be_cancelled() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::EmberCape, 1);
     s.act(ContextAction::MarketPlaceSell(ItemId::EmberCape));
-    check!(
-        s.count(ItemId::EmberCape) == 0,
-        "sell didn't take the cape"
-    );
+    check!(s.count(ItemId::EmberCape) == 0, "sell didn't take the cape");
     // Collecting an offer that has not filled at all should abort it and return the item.
     s.act(ContextAction::MarketCollectSlot(0));
     check!(
@@ -2594,10 +2616,7 @@ fn banner_clash_afk_gets_nothing() -> Outcome {
     check!(s.g.cw.active, "match didn't start");
     s.act(ContextAction::CastHomeTeleport);
     s.tick(1);
-    check!(
-        !banner_clash::in_arena(s.g.player_pos),
-        "still in arena"
-    );
+    check!(!banner_clash::in_arena(s.g.player_pos), "still in arena");
     let away = s.g.player_pos;
     s.tick(330);
     let tickets = s.count(ItemId::ClashTicket);
@@ -3265,11 +3284,7 @@ const SCENARIOS: &[Scenario] = &[
         "Frost Storm freeze stops NPC movement",
         frost_storm_freezes_movement,
     ),
-    (
-        "Regression",
-        "Dying cures poison",
-        death_cures_poison,
-    ),
+    ("Regression", "Dying cures poison", death_cures_poison),
     (
         "Regression",
         "Loading doesn't duplicate dropped items",
