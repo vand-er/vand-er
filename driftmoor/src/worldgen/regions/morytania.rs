@@ -31,6 +31,7 @@ const GENERAL: &[(I, u32)] = &[
 pub fn build(b: &mut Builder) {
     let (x0, y0, x1, y1) = dungeon_area("morytania");
     b.cave_rock(t(x0, y0), t(x1, y1));
+    holy_river(b);
     temple(b);
     hollowmere(b);
     tower_of_torment(b);
@@ -86,6 +87,14 @@ fn tower_floor(b: &mut Builder, a: TilePos, c: TilePos) {
         b.block(t(x, a.y + 4), Terrain::CastleWall);
         b.block(t(x, c.y - 4), Terrain::CastleWall);
     }
+}
+
+// ---------------------------------------------------------------------------- the holy river
+fn holy_river(b: &mut Builder) {
+    // The river used to start out of nowhere at the edge of the haunted lands; carry
+    // it on north to the sea, so it cuts the kingdom off from the west end to end and
+    // the temple bridge is the way across.
+    b.river(&[t(990, 318), t(990, 302), t(996, 288), t(1006, 276), t(1016, 266), t(1024, 258)], 5);
 }
 
 // ---------------------------------------------------------------------------- the temple
@@ -181,6 +190,10 @@ fn tower_of_torment(b: &mut Builder) {
         "Tower of Torment, top floor",
     );
     let mid = |f: (TilePos, TilePos)| t((f.0.x + f.1.x) / 2, (f.0.y + f.1.y) / 2);
+    // Region names underground, so the corner of the screen says where you are.
+    b.region("Tower of Torment, first floor", mid(f1));
+    b.region("Tower of Torment, second floor", mid(f2));
+    b.region("Tower of Torment, top floor", mid(f3));
     let m1 = mid(f1);
     b.creatures(Cr::CrawlingHand, t(m1.x - 15, m1.y), 8, 6);
     b.creatures(Cr::Banshee, t(m1.x + 15, m1.y), 8, 6);
@@ -318,6 +331,10 @@ fn nightspire(b: &mut Builder) {
     b.shop("Nightspire Provisioner", t(1145, 519), &[(I::IronScimitar, 5), (I::SteelScimitar, 3), (I::IronKiteshield, 3), (I::Antipoison, 5)]);
     b.house(t(1158, 516), t(1166, 522), t(1162, 516));
     b.house(t(1168, 516), t(1176, 522), t(1172, 516));
+    // The houses along the south wall share their party walls (no blind slots).
+    for x in [1140, 1167] {
+        b.fill(t(x, 516), t(x, 522), Terrain::HouseWall);
+    }
     b.house(t(1162, 507), t(1176, 511), t(1166, 511));
     b.creatures(Cr::Vampyre, t(1153, 500), 8, 18);
     b.item_spawn(t(1172, 519), I::BloodRune, 2, 300);
@@ -366,6 +383,8 @@ fn gravelock(b: &mut Builder) {
         "Experiments cave",
     );
     b.label("Experiments cave", t(1120, 341), L::Dungeon);
+    b.region("Experiments cave", t(ox + 35, oy + 18));
+    b.region("Experiments cave", t(ox + 70, oy + 30));
     b.creatures(Cr::Zombie, t(ox + 35, oy + 18), 6, 6);
     b.creatures(Cr::Ghoul, t(ox + 70, oy + 30), 7, 8);
     b.creatures(Cr::Zombie, t(ox + 30, oy + 45), 4, 5);
@@ -374,6 +393,18 @@ fn gravelock(b: &mut Builder) {
 
 // ---------------------------------------------------------------------------- the swamps
 fn swamps(b: &mut Builder) {
+    // Black pools in the Mournfen.
+    for (x, y, rx, ry) in [(1035, 455, 4, 3), (1042, 492, 5, 3), (1034, 518, 3, 3), (1078, 470, 4, 3)] {
+        b.blob(t(x, y), rx, ry, Terrain::Water, false);
+    }
+    // The Rotmarsh drains west through a sluggish creek into the holy river; the swamp
+    // road crosses it on the old rotten bridge that gave Rotbridge its name.
+    b.blob(t(1100, 597), 6, 4, Terrain::Water, false);
+    b.river(&[t(1096, 599), t(1080, 601), t(1060, 602), t(1040, 603), t(1022, 603)], 3);
+    b.road(&[t(1066, 588), t(1069, 612)], 3);
+    for (x, y, rx, ry) in [(1128, 640, 5, 3), (1140, 618, 3, 3)] {
+        b.blob(t(x, y), rx, ry, Terrain::Water, false);
+    }
     b.creatures(Cr::Ghost, t(1033, 466), 6, 10);
     b.creatures(Cr::Ghoul, t(1040, 500), 4, 8);
     b.creatures(Cr::Ghoul, t(1115, 618), 5, 8);
@@ -413,6 +444,17 @@ fn corsair_isle(b: &mut Builder) {
     b.house(t(1245, 796), t(1252, 805), t(1248, 805));
     b.house(t(1244, 809), t(1252, 815), t(1248, 809));
     b.street(&[t(1254, 806), t(1262, 775)], 3);
+    // The east pier is a fishing jetty: a dirt path down to the shore, planks beyond.
+    for y in 808..=830 {
+        for x in 1232..=1234 {
+            let p = t(x, y);
+            let wet = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| b.get(t(x + dx, y + dy)) == Some(Terrain::Water));
+            if b.get(p) == Some(Terrain::Bridge) && !wet {
+                b.set(p, Terrain::DirtPath);
+            }
+        }
+    }
+    b.object(t(1233, 828), O::FishingSpotNet);
     b.creatures(Cr::Pirate, t(1235, 795), 10, 16);
     b.label("Corsair Isle", t(1235, 788), L::Town);
 
@@ -436,6 +478,7 @@ fn corsair_isle(b: &mut Builder) {
         "Corsair Isle cave exit",
     );
     b.label("Corsair cave", t(1262, 772), L::Dungeon);
+    b.region("Corsair cave", t(ox + 28, oy + 15));
     b.creatures(Cr::GiantBat, t(ox + 28, oy + 15), 5, 6);
     b.creatures(Cr::Skeleton, t(ox + 50, oy + 30), 5, 5);
     b.item_spawn(t(ox + 52, oy + 33), I::Coins, 50, 300);
@@ -459,12 +502,28 @@ fn fossil_isle(b: &mut Builder) {
     b.ellipse(v, 3, 3, Terrain::Lava);
     b.road(&[t(1264, 150), t(1295, 128), t(1305, 125)], 2);
     b.mine(t(1300, 128), &[(O::CoalRock, 7), (O::IronRock, 5)]);
-    b.mine(t(1324, 126), &[(O::CoalRock, 5), (O::IronRock, 4)]);
+    b.mine(t(1316, 130), &[(O::CoalRock, 5), (O::IronRock, 4)]);
+    // A lone puddle the noisy coast left on the east slope.
+    for y in 118..=130 {
+        for x in 1314..=1330 {
+            let wet = |dx: i32, dy: i32| b.get(t(x + dx, y + dy)) == Some(Terrain::Water);
+            if wet(0, 0) && !wet(1, 0) && !wet(-1, 0) && !wet(0, 1) && !wet(0, -1) {
+                b.set(t(x, y), Terrain::Grass);
+            }
+        }
+    }
     b.label("the Fossil Isle volcano", t(1305, 100), L::Area);
 
     // The mushroom forest in the south, home to baby dragons.
-    b.fill_ground(t(1250, 180), t(1320, 215), Terrain::DarkGrass);
-    b.forest(t(1250, 180), t(1320, 215), 28, None, &[O::Tree, O::OakTree]);
+    b.blob(t(1285, 198), 36, 17, Terrain::DarkGrass, true);
+    for y in 178..=218 {
+        for x in 1246..=1324 {
+            let h = hash(x * 7 + 3, y * 11 + 5);
+            if b.get(t(x, y)) == Some(Terrain::DarkGrass) && h % 100 < 28 {
+                b.scenery(t(x, y), if (h / 100) % 2 == 0 { O::Tree } else { O::OakTree });
+            }
+        }
+    }
     b.creatures(Cr::BabyDragon, t(1290, 198), 7, 14);
     b.label("the Mushroom forest", t(1285, 190), L::Area);
 
@@ -491,6 +550,9 @@ fn fossil_isle(b: &mut Builder) {
         "Sea caves exit",
     );
     b.label("Fossil Isle sea caves", t(1285, 218), L::Dungeon);
+    b.region("Fossil Isle sea caves", t(ox + 40, oy + 35));
+    b.region("Fossil Isle sea caves", t(ox + 20, oy + 75));
+    b.region("the Deep Kraken's pool", t(ox + 45, oy + 120));
     b.creatures(Cr::RockCrab, t(ox + 40, oy + 35), 7, 10);
     b.creatures(Cr::Dagannoth, t(ox + 20, oy + 75), 6, 8);
     b.creature(Cr::DeepKraken, t(ox + 50, oy + 116));

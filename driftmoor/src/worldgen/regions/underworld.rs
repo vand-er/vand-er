@@ -6,9 +6,9 @@
 
 use crate::combat::NpcKind;
 use crate::creatures::Cr;
-use crate::types::{ItemId, TilePos};
+use crate::types::{ItemId, MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{ObjectKind, Terrain, TransportKind};
-use crate::worldgen::{Builder, LabelKind, dungeon_area, hash};
+use crate::worldgen::{Builder, DUNGEON_Y, LabelKind, dungeon_area, hash};
 
 fn t(x: i32, y: i32) -> TilePos {
     TilePos::new(x, y)
@@ -118,6 +118,96 @@ pub fn build(b: &mut Builder) {
     b.cave_rock(t(ax0, ay0), t(ax1, ay1));
     deephammer(b);
     glade(b);
+    // This pass runs after every kingdom has dug its dungeons, so it can tidy the
+    // whole underground band at once.
+    seal_band(b);
+    smooth_caves(b);
+}
+
+// ---------------------------------------------------------------------- the whole band
+
+/// Water down here that touches no floor at all is left-over sea between the dungeon
+/// rectangles (it showed as blue borders around the desert dungeons): make it rock.
+fn seal_band(b: &mut Builder) {
+    let w = MAP_WIDTH as usize;
+    let idx = |x: i32, y: i32| (y - DUNGEON_Y) as usize * w + x as usize;
+    let h = (MAP_HEIGHT - DUNGEON_Y) as usize;
+    let mut seen = vec![false; w * h];
+    let water = |b: &Builder, x: i32, y: i32| y >= DUNGEON_Y && b.get(t(x, y)) == Some(Terrain::Water);
+    for y0 in DUNGEON_Y..MAP_HEIGHT {
+        for x0 in 0..MAP_WIDTH {
+            if seen[idx(x0, y0)] || !water(b, x0, y0) {
+                continue;
+            }
+            seen[idx(x0, y0)] = true;
+            let mut comp = vec![t(x0, y0)];
+            let mut i = 0;
+            let mut shore = false;
+            while i < comp.len() {
+                let p = comp[i];
+                i += 1;
+                for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                    let (x, y) = (p.x + dx, p.y + dy);
+                    if water(b, x, y) {
+                        if !seen[idx(x, y)] {
+                            seen[idx(x, y)] = true;
+                            comp.push(t(x, y));
+                        }
+                    } else if b.get(t(x, y)).is_some_and(|c| c.is_walkable()) {
+                        shore = true;
+                    }
+                }
+            }
+            if !shore {
+                for p in comp {
+                    b.set(p, Terrain::CaveWall);
+                }
+            }
+        }
+    }
+}
+
+/// Fill the one-tile notches that rough cave edges leave behind (they read as
+/// doorways into solid rock), repeatedly, so dead-end slivers close up too. A tile is
+/// only filled when everything walkable around it lies on its one open side, so no
+/// passage is ever cut; occupied and protected tiles (ladders, landings, spawns) stay.
+fn smooth_caves(b: &mut Builder) {
+    let ground = |c: Terrain| matches!(c, Terrain::CaveFloor | Terrain::StoneFloor | Terrain::Grass | Terrain::DarkGrass);
+    for _ in 0..40 {
+        let mut fill = Vec::new();
+        for y in DUNGEON_Y + 1..MAP_HEIGHT - 1 {
+            for x in 1..MAP_WIDTH - 1 {
+                let p = t(x, y);
+                if !b.get(p).is_some_and(ground) || b.occupied(p) || b.is_protected(p) || b.is_reserved(p) {
+                    continue;
+                }
+                let rock = |dx: i32, dy: i32| b.get(t(x + dx, y + dy)) == Some(Terrain::CaveWall);
+                let sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+                let open: Vec<(i32, i32)> = sides.iter().copied().filter(|&(dx, dy)| !rock(dx, dy)).collect();
+                let lonely = match open[..] {
+                    // A notch: everything passable around it must touch its open side.
+                    [(ox, oy)] => (-1..=1).all(|dy: i32| {
+                        (-1..=1).all(|dx: i32| {
+                            let on_open_side = (ox != 0 && dx == ox) || (oy != 0 && dy == oy);
+                            (dx == 0 && dy == 0) || on_open_side || !b.walkable(t(x + dx, y + dy))
+                        })
+                    }),
+                    // A speck hanging on by at most one corner.
+                    [] => (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy))).filter(|&(dx, dy)| b.walkable(t(x + dx, y + dy))).count() <= 2,
+                    _ => false,
+                };
+                if lonely {
+                    fill.push(p);
+                }
+            }
+        }
+        if fill.is_empty() {
+            break;
+        }
+        for p in fill {
+            b.set(p, Terrain::CaveWall);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------- Deephammer
@@ -151,11 +241,15 @@ fn deephammer(b: &mut Builder) {
             t(1204, 1280),
             t(1208, 1314),
             t(1205, 1350),
-            t(1209, 1368),
+            t(1209, 1366),
+            t(1214, 1374),
         ],
-        4,
+        5,
     );
-    b.ellipse(t(1222, 1376), 12, 7, Terrain::Water);
+    // It wells up from a spring pool under the north wall and drains into the
+    // Deepmere, the lake by the south quay.
+    b.blob(t(1206, 1245), 6, 3, Terrain::Water, false);
+    b.ellipse(t(1226, 1377), 21, 10, Terrain::Water);
 
     // Streets: three avenues across the river (bridges) and two long north-south streets.
     pave(b, &[t(1127, 1280), t(1294, 1280)], 3);
@@ -393,6 +487,11 @@ fn deephammer(b: &mut Builder) {
     home_row(b, 1259, 1291, 1370, 1382, 9, true);
     // A fishing quay on the lake shore.
     square(b, 1236, 1366, 1252, 1386);
+    for y in [1370, 1376, 1382] {
+        if let Some(x) = (1236..=1252).find(|&x| b.get(t(x, y)) == Some(Terrain::StoneFloor)) {
+            b.object(t(x, y), ObjectKind::FishingSpotNet);
+        }
+    }
 
     // Dwarves walking the streets.
     for (x, y) in [
