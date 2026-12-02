@@ -457,7 +457,21 @@ fn crafting() -> Outcome {
     )
 }
 fn hunter() -> Outcome {
-    use_item_skill(ItemId::BoxTrap, None, ItemId::Sparkhopper, Skill::Hunter)
+    let mut s = Sim::new();
+    s.give(ItemId::BoxTrap, 1);
+    // The trap is laid, springs a few ticks later and comes back; it may need a few tries.
+    for _ in 0..20 {
+        let slot = s.slot(ItemId::BoxTrap)?;
+        s.act(ContextAction::UseInventorySlot(slot));
+        check!(s.count(ItemId::BoxTrap) == 0, "box trap wasn't laid");
+        check!(s.until(20, |g| g.inventory.contains(ItemId::BoxTrap)), "box trap never came back");
+        if s.count(ItemId::Sparkhopper) > 0 {
+            break;
+        }
+    }
+    check!(s.count(ItemId::Sparkhopper) > 0, "box trap caught nothing");
+    check!(s.xp(Skill::Hunter) > 0, "no Hunter XP");
+    Ok(())
 }
 
 fn construction() -> Outcome {
@@ -649,13 +663,16 @@ fn ranged_combat() -> Outcome {
             .map(|a| a.amount)
             .unwrap_or(0);
     check!(left < 100, "no arrows were fired");
+    // Arrows can miss; keep shooting until one lands.
     check!(
-        s.xp(Skill::Ranged) > 0
-            || s.g
-                .npcs
-                .iter()
-                .any(|n| n.id == id && n.current_hp < n.kind.stats().max_hp),
-        "arrows did nothing"
+        s.until(60, |g| {
+            if g.pending_interaction.is_none() {
+                return true;
+            }
+            g.skills.get_xp(Skill::Ranged) > 0
+        }) && s.xp(Skill::Ranged) > 0,
+        "arrows did nothing ({} fired)",
+        100 - left
     );
     // The last arrow is fired, not thrown away.
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 1);
@@ -683,6 +700,7 @@ fn magic_spells() -> Outcome {
         s.count(ItemId::AirRune) == air - 1 && s.count(ItemId::MindRune) == mind - 1,
         "Gust Bolt didn't use runes"
     );
+    check!(s.until(10, |g| g.attack_cooldown == 0), "spell delay never ended");
     s.act(ContextAction::CastFlameBolt);
     check!(
         s.count(ItemId::FireRune) == fire - 3,
@@ -705,6 +723,7 @@ fn elder_spells() -> Outcome {
         s.count(ItemId::DeathRune) == 16,
         "Frost Storm didn't use 4 death runes"
     );
+    check!(s.until(10, |g| g.attack_cooldown == 0), "spell delay never ended");
     s.act(ContextAction::CastCrimsonDrain);
     check!(
         s.count(ItemId::BloodRune) == 14,
@@ -1645,17 +1664,31 @@ fn venom_and_antipoison() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     s.equip(EquipSlot::Weapon, ItemId::VenomfangDagger, 1);
-    s.act(ContextAction::ToggleSpecialAttack);
     let (id, pos) = s.npc(NpcKind::LesserDemon)?;
-    s.tp_next_to(pos)?;
-    s.act(ContextAction::AttackNpc(id));
-    s.tick(3);
-    let poisoned =
-        s.g.npcs
-            .iter()
-            .find(|n| n.id == id)
-            .map(|n| n.poison)
-            .unwrap_or(0);
+    // The special only poisons when it lands, so retry a missed one.
+    let mut poisoned = 0;
+    for _ in 0..10 {
+        s.g.spec.spec_energy = 100;
+        s.g.attack_cooldown = 0;
+        if !s.g.spec.spec_armed {
+            s.act(ContextAction::ToggleSpecialAttack);
+        }
+        let pos = s.g.npcs.iter().find(|n| n.id == id).map_or(pos, |n| n.pos);
+        if s.g.player_pos.chebyshev_distance(pos) > 1 {
+            s.tp_next_to(pos)?;
+        }
+        s.act(ContextAction::AttackNpc(id));
+        s.tick(1);
+        poisoned =
+            s.g.npcs
+                .iter()
+                .find(|n| n.id == id)
+                .map(|n| n.poison)
+                .unwrap_or(0);
+        if poisoned > 0 {
+            break;
+        }
+    }
     check!(poisoned > 0, "Venomfang special didn't poison the target");
     s.g.spec.player_poison_dmg = 3;
     s.give(ItemId::Antipoison, 1);
@@ -1809,6 +1842,1167 @@ fn tick_engine() -> Outcome {
     check!(
         (crate::types::TICK_DURATION - 0.6).abs() < 1e-6,
         "game tick isn't 600 ms"
+    );
+    Ok(())
+}
+
+// ------------------------------------------------------------------ regressions
+
+fn ember_pits_survive_save_load() -> Outcome {
+    let dir = std::env::temp_dir().join(format!("driftmoor_vc_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    // SAFETY: see save_and_load.
+    unsafe {
+        std::env::set_var("XDG_DATA_HOME", &dir);
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("HOME", &dir);
+    }
+    let mut s = Sim::new();
+    for sk in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ] {
+        s.set_level(sk, 99);
+    }
+    let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
+    s.tp_next_to(epos)?;
+    s.act(ContextAction::InteractObject(ent));
+    s.tick(1);
+    check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
+    s.act(ContextAction::SaveGame);
+    s.act(ContextAction::LoadGame);
+    s.tick(1);
+    let imps =
+        s.g.npcs
+            .iter()
+            .filter(|n| n.kind == NpcKind::EmberImp)
+            .count();
+    std::fs::remove_dir_all(&dir).ok();
+    check!(
+        (s.g.pvm.ember_pit_wave == 1 && imps <= 2) || (s.g.pvm.ember_pit_wave == 0 && imps == 0),
+        "after save/load: wave {} (was 1), {} Ember imps in the world",
+        s.g.pvm.ember_pit_wave,
+        imps
+    );
+    Ok(())
+}
+
+fn ember_pits_resume_after_load() -> Outcome {
+    let dir = std::env::temp_dir().join(format!("driftmoor_econ_e2_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // SAFETY: see save_and_load.
+    unsafe {
+        std::env::set_var("XDG_DATA_HOME", &dir);
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("HOME", &dir);
+    }
+    let mut s = Sim::new();
+    s.tank();
+    let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
+    s.tp_next_to(epos)?;
+    s.act(ContextAction::InteractObject(ent));
+    s.tick(2);
+    check!(
+        s.g.pvm.ember_pit_wave == 1,
+        "pits didn't start (wave {})",
+        s.g.pvm.ember_pit_wave
+    );
+    let wave1 = s.g.pvm.ember_wave_npcs.clone();
+    check!(wave1.len() == 2, "wave 1 should have 2 imps");
+    s.act(ContextAction::SaveGame);
+    s.act(ContextAction::LoadGame);
+    s.tick(1);
+    let orphans = wave1
+        .iter()
+        .filter(|id| {
+            s.g.npcs.iter().any(|n| n.id == **id && n.is_alive())
+                && !s.g.pvm.ember_wave_npcs.contains(id)
+        })
+        .count();
+    let imps =
+        s.g.npcs
+            .iter()
+            .filter(|n| n.kind == NpcKind::EmberImp && n.is_alive())
+            .count();
+    std::fs::remove_dir_all(&dir).ok();
+    check!(
+        s.g.pvm.ember_pit_wave == 1 && orphans == 0,
+        "after load: wave {}, {} untracked wave-1 imps, {} live imps total, wave2 logged: {}",
+        s.g.pvm.ember_pit_wave,
+        orphans,
+        imps,
+        s.log_has("Wave 2 of 5")
+    );
+    Ok(())
+}
+
+fn ember_pits_load_doesnt_skip_or_orphan() -> Outcome {
+    let dir = std::env::temp_dir().join(format!("driftmoor_vc_ember_{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&dir);
+    // SAFETY: see save_and_load.
+    unsafe {
+        std::env::set_var("XDG_DATA_HOME", &dir);
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("HOME", &dir);
+    }
+    // A: load a pre-pits save while wave 1 is alive.
+    let mut s = Sim::new();
+    s.tank();
+    s.act(ContextAction::SaveGame);
+    check!(s.log_has("Game saved"), "save failed");
+    let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
+    s.tp_next_to(epos)?;
+    s.act(ContextAction::InteractObject(ent));
+    s.tick(1);
+    let ids = s.g.pvm.ember_wave_npcs.clone();
+    check!(!ids.is_empty(), "wave 1 didn't spawn");
+    s.act(ContextAction::LoadGame);
+    s.tick(1);
+    let orphans: Vec<usize> =
+        s.g.npcs
+            .iter()
+            .filter(|n| ids.contains(&n.id))
+            .map(|n| n.id)
+            .collect();
+    check!(
+        orphans.is_empty(),
+        "after LoadGame, wave-1 monsters {:?} still in the world",
+        orphans
+    );
+    // B: a save taken at wave 5 must not load straight into 'conquered'.
+    s.act(ContextAction::InteractObject(ent));
+    s.tick(1);
+    s.g.pvm.ember_pit_wave = 5;
+    s.act(ContextAction::SaveGame);
+    let mut t = Sim::new();
+    t.act(ContextAction::LoadGame);
+    t.tick(2);
+    std::fs::remove_dir_all(&dir).ok();
+    check!(
+        !t.log_has("conquered the Ember Pits"),
+        "loading a wave-5 save conquered the Ember Pits without killing Magmaw"
+    );
+    Ok(())
+}
+
+fn spells_respect_attack_cooldown() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.give(ItemId::DeathRune, 40);
+    s.give(ItemId::BloodRune, 20);
+    s.give(ItemId::WaterRune, 60);
+    let (gid, pos) = s.npc(NpcKind::Guard)?;
+    s.g.npcs.iter_mut().find(|n| n.id == gid).unwrap().current_hp = 1000;
+    s.tp_next_to(pos)?;
+    for _ in 0..10 {
+        s.act(ContextAction::CastFrostStorm);
+    }
+    let casts = (40 - s.count(ItemId::DeathRune)) / 4;
+    check!(
+        casts <= 1,
+        "Frost Storm was cast {} times in a single tick",
+        casts
+    );
+    Ok(())
+}
+
+fn npc_poison_cleared_on_death() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, _) = s.npc(NpcKind::Goblin)?;
+    s.g.npcs.iter_mut().find(|n| n.id == id).unwrap().poison = 6;
+    s.kill_id(id, 200)?;
+    let kc = s.g.keep.keep_kc;
+    s.tp(TilePos::new(32, 107));
+    let poison_after_death = s.g.npcs.iter().find(|n| n.id == id).unwrap().poison;
+    s.tick(200);
+    check!(
+        poison_after_death == 0 && s.g.keep.keep_kc == kc,
+        "dead goblin kept poison {} and the respawned goblin died again (keep kc {} -> {})",
+        poison_after_death,
+        kc,
+        s.g.keep.keep_kc
+    );
+    Ok(())
+}
+
+fn vyrnax_needs_wyrmbane_started() -> Outcome {
+    let mut s = Sim::new();
+    for sk in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ] {
+        s.set_level(sk, 99);
+    }
+    check!(
+        s.g.quests.wyrmbane == QuestStatus::NotStarted,
+        "quest already started"
+    );
+    s.kill(NpcKind::Vyrnax, 600)?;
+    check!(
+        s.g.quests.wyrmbane != QuestStatus::Completed,
+        "Wyrmbane completed by killing Vyrnax without starting the quest"
+    );
+    Ok(())
+}
+
+fn grukk_not_attackable_through_wall() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let outside = TilePos::new(111, 16);
+    check!(
+        s.g.world.is_tile_walkable(outside),
+        "outside tile not walkable"
+    );
+    s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+    s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 500);
+    let (gid, _) = s.npc(NpcKind::WarlordGrukk)?;
+    let gmax = s.g.npcs.iter().find(|n| n.id == gid).unwrap().current_hp;
+    s.tp(outside);
+    for _ in 0..60 {
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == gid) {
+            n.pos = TilePos::new(117, 16);
+        }
+        if s.g.pending_interaction.is_none() {
+            s.act(ContextAction::AttackNpc(gid));
+        }
+        s.tick(1);
+    }
+    let g = s.g.npcs.iter().find(|n| n.id == gid).unwrap();
+    check!(
+        g.current_hp == gmax,
+        "Grukk took {} damage through the throne-room wall",
+        gmax - g.current_hp
+    );
+    Ok(())
+}
+
+fn venomfang_spec_poison_once_and_only_on_hit() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(Skill::Attack, 1);
+    s.set_level(Skill::Strength, 1);
+    s.equip(EquipSlot::Weapon, ItemId::VenomfangDagger, 1);
+    let (gid, pos) = s.npc(NpcKind::Guard)?;
+    s.tp_next_to(pos)?;
+    let mut miss_poisoned = false;
+    let mut extra_dmg = None;
+    for _ in 0..300 {
+        {
+            let n = s.g.npcs.iter_mut().find(|n| n.id == gid).unwrap();
+            n.current_hp = 22;
+            n.poison = 0;
+            n.poison_timer = 0;
+        }
+        s.g.attack_cooldown = 0;
+        s.g.spec.spec_energy = 100;
+        if !s.g.spec.spec_armed {
+            s.act(ContextAction::ToggleSpecialAttack);
+        }
+        let before = s.g.chat_log.len();
+        let gpos = s.g.npcs.iter().find(|n| n.id == gid).unwrap().pos;
+        if s.g.player_pos.chebyshev_distance(gpos) > 1 {
+            s.tp_next_to(gpos)?;
+        }
+        s.act(ContextAction::AttackNpc(gid));
+        s.tick(1);
+        let Some(msg) = s.g.chat_log[before..]
+            .iter()
+            .find(|m| m.text.contains("Special Attack"))
+            .map(|m| m.text.clone())
+        else {
+            continue;
+        };
+        let nums: Vec<u32> = msg
+            .split(|c: char| !c.is_ascii_digit())
+            .filter_map(|t| t.parse().ok())
+            .collect();
+        let (h1, h2) = (nums[nums.len() - 3], nums[nums.len() - 2]);
+        let n = s.g.npcs.iter().find(|n| n.id == gid).unwrap();
+        let lost = 22 - n.current_hp;
+        if h1 + h2 == 0 && n.poison > 0 {
+            miss_poisoned = true;
+        }
+        if h1 + h2 > 0 && h1 + h2 < 10 && lost > h1 + h2 {
+            extra_dmg = Some((h1, h2, lost, n.poison));
+        }
+        if miss_poisoned && extra_dmg.is_some() {
+            break;
+        }
+    }
+    check!(
+        !miss_poisoned && extra_dmg.is_none(),
+        "poisoned on a full miss: {}; extra damage (hit1, hit2, lost, poison): {:?}",
+        miss_poisoned,
+        extra_dmg
+    );
+    Ok(())
+}
+
+fn frost_storm_freezes_movement() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (rid, rpos) = s.npc(NpcKind::Raider)?;
+    let mut spot = None;
+    for (dx, dy) in [
+        (4, 0),
+        (-4, 0),
+        (0, 4),
+        (0, -4),
+        (4, 4),
+        (-4, -4),
+        (4, -4),
+        (-4, 4),
+    ] {
+        let t = TilePos::new(rpos.x + dx, rpos.y + dy);
+        if s.g.world.is_tile_walkable(t) && !s.g.world.find_path(rpos, t, true).is_empty() {
+            spot = Some(t);
+            break;
+        }
+    }
+    let spot = spot.ok_or("no spot")?;
+    for _ in 0..50 {
+        s.give(ItemId::DeathRune, 4);
+        s.give(ItemId::BloodRune, 2);
+        s.give(ItemId::WaterRune, 6);
+        let n = s.g.npcs.iter_mut().find(|n| n.id == rid).unwrap();
+        n.current_hp = 1000;
+        n.pos = rpos;
+        n.attack_cooldown = 0;
+        s.tp(spot);
+        // Spells now have an attack delay; let it pass between attempts.
+        s.g.attack_cooldown = 0;
+        s.act(ContextAction::CastFrostStorm);
+        if s.g.npcs.iter().find(|n| n.id == rid).unwrap().attack_cooldown >= 8 {
+            break;
+        }
+    }
+    check!(
+        s.g.npcs.iter().find(|n| n.id == rid).unwrap().attack_cooldown >= 8,
+        "never frozen"
+    );
+    let before = s.g.npcs.iter().find(|n| n.id == rid).unwrap().pos;
+    s.tick(2);
+    let after = s.g.npcs.iter().find(|n| n.id == rid).unwrap().pos;
+    check!(
+        before == after,
+        "frozen raider moved from {:?} to {:?}",
+        before,
+        after
+    );
+    Ok(())
+}
+
+fn death_cures_poison() -> Outcome {
+    let mut s = Sim::new();
+    s.g.spec.player_poison_dmg = 3;
+    let (gid, pos) = s.npc(NpcKind::Guard)?;
+    s.tp_next_to(pos)?;
+    let mut died = false;
+    for _ in 0..300 {
+        s.g.player_hp = 1;
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == gid) {
+            n.target_player = true;
+        }
+        s.tick(1);
+        if s.log_has("Oh dear, you are dead") {
+            died = true;
+            break;
+        }
+        s.g.spec.player_poison_dmg = 3;
+    }
+    check!(died, "never died");
+    check!(
+        s.g.spec.player_poison_dmg == 0,
+        "still poisoned ({}) after dying and respawning",
+        s.g.spec.player_poison_dmg
+    );
+    Ok(())
+}
+
+fn load_does_not_duplicate_dropped_items() -> Outcome {
+    let dir = std::env::temp_dir().join(format!("driftmoor_econ_e1_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // SAFETY: see save_and_load.
+    unsafe {
+        std::env::set_var("XDG_DATA_HOME", &dir);
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("HOME", &dir);
+    }
+    let mut s = Sim::new();
+    let before = s.count(ItemId::Coins);
+    s.give(ItemId::Coins, 10_000);
+    let total = before + 10_000;
+    s.act(ContextAction::SaveGame);
+    let slot = s.slot(ItemId::Coins)?;
+    s.act(ContextAction::DropInventorySlot(slot));
+    let gid =
+        s.g.world
+            .ground_items
+            .iter()
+            .find(|g| g.stack.id == ItemId::Coins && g.pos == s.g.player_pos)
+            .map(|g| g.id)
+            .ok_or("no ground coins")?;
+    s.act(ContextAction::LoadGame);
+    check!(s.log_has("Game loaded"), "load failed");
+    s.act(ContextAction::TakeGroundItem(gid));
+    s.tick(2);
+    let after = s.count(ItemId::Coins);
+    std::fs::remove_dir_all(&dir).ok();
+    check!(
+        after == total,
+        "drop/save/load duplicated coins: had {}, now {}",
+        total,
+        after
+    );
+    Ok(())
+}
+
+fn bot_trade_market_arbitrage() -> Outcome {
+    let mut s = Sim::new();
+    let (bid, bpos) =
+        s.g.bots
+            .iter()
+            .find(|b| b.role == crate::bots::BotRole::MillbrookCowSlayer)
+            .map(|b| (b.id, b.pos))
+            .ok_or("no cow slayer bot")?;
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Coins, 100);
+    s.tp_next_to(bpos)?;
+    s.act(ContextAction::TradeWithBot(bid));
+    check!(s.g.active_trade.is_some(), "trade didn't open");
+    let slot = s.slot(ItemId::Coins)?;
+    s.act(ContextAction::TradeOfferInvSlot(slot));
+    s.act(ContextAction::TradeAccept);
+    if s.g.active_trade.is_some() {
+        // The bot refuses a lowball offer: nothing to flip.
+        s.act(ContextAction::TradeDecline);
+        check!(s.count(ItemId::Coins) == 100, "decline lost coins");
+        return Ok(());
+    }
+    let spent = 100 - s.count(ItemId::Coins);
+    let hides = s.count(ItemId::Cowhide);
+    s.act(ContextAction::MarketPlaceSell(ItemId::Cowhide));
+    check!(
+        s.until(500, |g| g
+            .market
+            .offers
+            .first()
+            .is_some_and(|o| o.quantity_filled >= o.quantity_total)),
+        "sell never filled"
+    );
+    s.act(ContextAction::MarketCollectSlot(0));
+    let coins = s.count(ItemId::Coins);
+    check!(
+        coins <= 100,
+        "100 coins became {} ({} cowhides bought for {} coins in a bot trade, sold on the Trading Post)",
+        coins,
+        hides,
+        spent
+    );
+    Ok(())
+}
+
+fn non_stackable_ground_items_stay_separate() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::BronzeSword, 2);
+    let a = s.slot(ItemId::BronzeSword)?;
+    s.act(ContextAction::DropInventorySlot(a));
+    let b = s.slot(ItemId::BronzeSword)?;
+    s.act(ContextAction::DropInventorySlot(b));
+    let here = s.g.player_pos;
+    let piles: Vec<(usize, u32)> =
+        s.g.world
+            .ground_items
+            .iter()
+            .filter(|g| g.pos == here && g.stack.id == ItemId::BronzeSword)
+            .map(|g| (g.id, g.stack.amount))
+            .collect();
+    while s.g.inventory.free_slots() > 1 {
+        s.give(ItemId::Logs, 1);
+    }
+    let gid = piles[0].0;
+    s.act(ContextAction::TakeGroundItem(gid));
+    s.tick(2);
+    check!(
+        s.count(ItemId::BronzeSword) == 1,
+        "piles {:?}; picked up {} swords with 1 free slot (log has space msg: {})",
+        piles,
+        s.count(ItemId::BronzeSword),
+        s.log_has("enough inventory space")
+    );
+    Ok(())
+}
+
+fn bank_closes_when_player_leaves() -> Outcome {
+    let mut s = Sim::new();
+    let (bid, bpos) = s.npc(NpcKind::Banker)?;
+    s.tp_next_to(bpos)?;
+    s.act(ContextAction::TalkNpc(bid));
+    check!(s.until(10, |g| g.ui.bank_open), "bank never opened");
+    s.act(ContextAction::CastHomeTeleport);
+    s.tick(1);
+    s.tp(TilePos::new(108, 139));
+    s.tick(1);
+    let far = s.g.player_pos.chebyshev_distance(bpos);
+    let open = s.g.ui.bank_open;
+    let coins = s.count(ItemId::Coins);
+    s.act(ContextAction::DepositAll);
+    check!(
+        !open,
+        "bank still open {} tiles from the banker; DepositAll moved {} coins to bank (inv now {})",
+        far,
+        coins,
+        s.count(ItemId::Coins)
+    );
+    Ok(())
+}
+
+fn market_sell_can_be_cancelled() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::EmberCape, 1);
+    s.act(ContextAction::MarketPlaceSell(ItemId::EmberCape));
+    check!(
+        s.count(ItemId::EmberCape) == 0,
+        "sell didn't take the cape"
+    );
+    // Collecting an offer that has not filled at all should abort it and return the item.
+    s.act(ContextAction::MarketCollectSlot(0));
+    check!(
+        s.count(ItemId::EmberCape) == 1,
+        "no way to get an unfilled sell offer's item back (offers: {:?})",
+        s.g.market
+            .offers
+            .iter()
+            .map(|o| (o.item, o.quantity_filled, o.quantity_total))
+            .collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+fn equip_ammo_merges() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 10);
+    s.give(ItemId::BronzeArrow, 50);
+    let slot = s.slot(ItemId::BronzeArrow)?;
+    s.act(ContextAction::UseInventorySlot(slot));
+    let worn =
+        s.g.equipment
+            .worn
+            .get(&EquipSlot::Ammo)
+            .map(|x| x.amount)
+            .unwrap_or(0);
+    check!(
+        worn == 60 && s.count(ItemId::BronzeArrow) == 0,
+        "worn {} arrows, {} left in inventory",
+        worn,
+        s.count(ItemId::BronzeArrow)
+    );
+    // Unequip into a full inventory that already holds the same ammo.
+    s.give(ItemId::BronzeArrow, 5);
+    while s.g.inventory.free_slots() > 0 {
+        s.give(ItemId::Logs, 1);
+    }
+    s.act(ContextAction::UnequipSlot(EquipSlot::Ammo));
+    check!(
+        s.count(ItemId::BronzeArrow) == 65 && !s.g.equipment.worn.contains_key(&EquipSlot::Ammo),
+        "unequip refused: inv {} arrows, worn {:?}",
+        s.count(ItemId::BronzeArrow),
+        s.g.equipment.worn.get(&EquipSlot::Ammo)
+    );
+    Ok(())
+}
+
+fn shop_stock_persists_and_unique() -> Outcome {
+    let dir = std::env::temp_dir().join(format!("driftmoor_econ_e8_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // SAFETY: see save_and_load.
+    unsafe {
+        std::env::set_var("XDG_DATA_HOME", &dir);
+        std::env::set_var("APPDATA", &dir);
+        std::env::set_var("HOME", &dir);
+    }
+    let mut s = Sim::new();
+    let mut seen = std::collections::HashSet::new();
+    let dups: Vec<ItemId> =
+        s.g.shop
+            .stock
+            .iter()
+            .filter(|st| !seen.insert(st.id))
+            .map(|st| st.id)
+            .collect();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::StarmetalScimitar, 1);
+    let slot = s.slot(ItemId::StarmetalScimitar)?;
+    s.act(ContextAction::ShopSellSlot(slot));
+    s.act(ContextAction::SaveGame);
+    let mut t = Sim::new();
+    t.act(ContextAction::LoadGame);
+    let has =
+        t.g.shop
+            .stock
+            .iter()
+            .any(|st| st.id == ItemId::StarmetalScimitar && st.amount > 0);
+    std::fs::remove_dir_all(&dir).ok();
+    check!(
+        has && dups.is_empty(),
+        "sold scimitar in shop after load: {}; duplicate stock rows: {:?}",
+        has,
+        dups
+    );
+    Ok(())
+}
+
+fn market_collect_full_inventory_reports_failure() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Coins, 100_000);
+    s.act(ContextAction::MarketPlaceBuy(ItemId::Shrimps, 10));
+    check!(
+        s.until(300, |g| g
+            .market
+            .offers
+            .iter()
+            .any(|o| o.coins_or_items_ready > 0)),
+        "never filled"
+    );
+    while s.g.inventory.free_slots() > 0 {
+        s.give(ItemId::Logs, 1);
+    }
+    s.act(ContextAction::MarketCollectSlot(0));
+    check!(
+        !s.log_has("Collected 0x"),
+        "collect with full inventory said: {:?}",
+        s.g.chat_log.last().map(|m| m.text.clone())
+    );
+    Ok(())
+}
+
+fn box_trap_is_not_infinite() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::BoxTrap, 1);
+    for _ in 0..100 {
+        if let Ok(i) = s.slot(ItemId::BoxTrap) {
+            s.act(ContextAction::UseInventorySlot(i));
+        }
+    }
+    let caught = s.count(ItemId::Sparkhopper);
+    let xp = s.xp(Skill::Hunter);
+    check!(
+        caught <= 5 && xp < 1000,
+        "100 instant clicks on one box trap caught {} Sparkhoppers ({} Hunter XP); trap still held: {}",
+        caught,
+        xp,
+        s.count(ItemId::BoxTrap)
+    );
+    Ok(())
+}
+
+fn night_stalker_killable_after_quest() -> Outcome {
+    let mut s = Sim::new();
+    for sk in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ] {
+        s.set_level(sk, 90);
+    }
+    talk_to(&mut s, NpcKind::Corwin)?;
+    s.give(ItemId::Hammer, 1);
+    let (id, _) = s.npc(NpcKind::NightStalker)?;
+    s.kill_id(id, 600)?;
+    check!(
+        s.g.quests.night_watch == QuestStatus::Completed,
+        "quest not completed"
+    );
+    check!(
+        s.until(200, |g| g.npcs.iter().any(|n| n.id == id && n.is_alive())),
+        "never respawned"
+    );
+    talk_to(&mut s, NpcKind::Corwin)?;
+    s.g.world.ground_items.clear();
+    let _ = s.kill_id(id, 300);
+    let dropped =
+        s.g.world
+            .ground_items
+            .iter()
+            .any(|gi| gi.stack.id == ItemId::Coins && gi.stack.amount == 300);
+    check!(
+        !s.log_has("rises again") && dropped,
+        "after The Night Watch the Night Stalker rises again forever (stakes held: {}, dropped: {})",
+        s.count(ItemId::Stake),
+        dropped
+    );
+    Ok(())
+}
+
+fn night_stalker_loot_reachable() -> Outcome {
+    let mut s = Sim::new();
+    for sk in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ] {
+        s.set_level(sk, 90);
+    }
+    s.g.quests.night_watch = QuestStatus::InProgress;
+    s.give(ItemId::Stake, 1);
+    s.give(ItemId::Hammer, 1);
+    let (id, spos) = s.npc(NpcKind::NightStalker)?;
+    let died = s.kill_id(id, 600)?;
+    let (gid, gpos) =
+        s.g.world
+            .ground_items
+            .iter()
+            .find(|gi| gi.stack.id == ItemId::Coins && gi.stack.amount == 300)
+            .map(|gi| (gi.id, gi.pos))
+            .ok_or("no 300 coin drop")?;
+    let before = s.count(ItemId::Coins);
+    s.act(ContextAction::TakeGroundItem(gid));
+    s.tick(20);
+    check!(
+        s.count(ItemId::Coins) >= before + 300,
+        "loot at {:?} (spawn {:?}, died {:?}) couldn't be picked up; player at {:?}",
+        gpos,
+        spos,
+        died,
+        s.g.player_pos
+    );
+    // Every NPC must start on a tile it can stand on.
+    for n in &s.g.npcs {
+        check!(
+            s.g.world.is_tile_walkable(n.spawn_pos),
+            "{:?} spawns on an unwalkable tile {:?}",
+            n.kind,
+            n.spawn_pos
+        );
+    }
+    Ok(())
+}
+
+fn banner_clash_afk_gets_nothing() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    talk_to(&mut s, NpcKind::Pell)?;
+    check!(s.g.cw.active, "match didn't start");
+    s.act(ContextAction::CastHomeTeleport);
+    s.tick(1);
+    check!(
+        !banner_clash::in_arena(s.g.player_pos),
+        "still in arena"
+    );
+    let away = s.g.player_pos;
+    s.tick(330);
+    let tickets = s.count(ItemId::ClashTicket);
+    check!(
+        tickets == 0 && s.g.player_pos == away,
+        "left Banner Clash yet got {} tickets and was moved to {:?} (was at {:?})",
+        tickets,
+        s.g.player_pos,
+        away
+    );
+    Ok(())
+}
+
+fn grukk_not_killable_through_walls() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(Skill::Ranged, 99);
+    s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+    s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 5000);
+    let (id, _) = s.npc(NpcKind::WarlordGrukk)?;
+    s.tp(TilePos::new(111, 16));
+    for _ in 0..3000 {
+        let Some(gp) =
+            s.g.npcs
+                .iter()
+                .find(|n| n.id == id && n.is_alive())
+                .map(|n| n.pos)
+        else {
+            return Err(format!(
+                "Grukk killed from outside the walls at {:?} with keep_kc={}",
+                s.g.player_pos, s.g.keep.keep_kc
+            ));
+        };
+        if s.g.player_pos.chebyshev_distance(gp) > 7 {
+            if s.g.player_path.is_empty() {
+                // Walk to the nearest walkable tile outside the throne-room walls within bow range.
+                let mut best: Option<(i32, TilePos)> = None;
+                for x in gp.x - 6..=gp.x + 6 {
+                    for y in gp.y - 6..=gp.y + 6 {
+                        let t = TilePos::new(x, y);
+                        let outside = !(113..=123).contains(&x) || !(11..=21).contains(&y);
+                        if outside && s.g.world.is_tile_walkable(t) {
+                            let d = t.chebyshev_distance(s.g.player_pos);
+                            if best.is_none_or(|(bd, _)| d < bd) {
+                                best = Some((d, t));
+                            }
+                        }
+                    }
+                }
+                if let Some((_, t)) = best {
+                    s.g.pending_interaction = None;
+                    s.g.player_path = s.g.world.find_path(s.g.player_pos, t, false);
+                }
+            }
+        } else if s.g.pending_interaction.is_none() {
+            s.act(ContextAction::AttackNpc(id));
+        }
+        s.tick(1);
+    }
+    Ok(())
+}
+
+fn keep_door_while_grukk_dead() -> Outcome {
+    let mut s = Sim::new();
+    s.g.keep.keep_kc = 20;
+    let (gid, _) = s.npc(NpcKind::WarlordGrukk)?;
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == gid) {
+        n.current_hp = 0;
+        n.respawn_timer = 200;
+    }
+    let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
+    s.tp_next_to(dpos)?;
+    s.act(ContextAction::InteractObject(door));
+    s.tick(1);
+    let kc = s.g.keep.keep_kc;
+    s.act(ContextAction::InteractObject(door));
+    s.tick(30);
+    let got_out = s.g.player_pos.chebyshev_distance(dpos) <= 1;
+    check!(
+        kc == 20 && got_out,
+        "door charged KC while Grukk dead (kc 20 -> {}); could walk back to door: {} (now at {:?})",
+        kc,
+        got_out,
+        s.g.player_pos
+    );
+    Ok(())
+}
+
+fn keep_throne_room_has_an_exit() -> Outcome {
+    let mut s = Sim::new();
+    s.g.keep.keep_kc = 10;
+    let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
+    s.tp_next_to(dpos)?;
+    s.act(ContextAction::InteractObject(door));
+    s.tick(1);
+    check!(
+        keep::in_throne_room(s.g.player_pos),
+        "didn't enter the throne room"
+    );
+    s.act(ContextAction::InteractObject(door));
+    s.tick(2);
+    check!(
+        s.g.player_pos.chebyshev_distance(dpos) <= 1 && s.g.keep.keep_kc == 0,
+        "couldn't leave the throne room (at {:?}, kc {})",
+        s.g.player_pos,
+        s.g.keep.keep_kc
+    );
+    Ok(())
+}
+
+fn agility_log_bounded() -> Outcome {
+    let mut s = Sim::new();
+    let (id, pos) = s.obj(ObjectKind::AgilityLogBalance)?;
+    s.tp_next_to(pos)?;
+    let start = s.g.player_pos;
+    for _ in 0..100 {
+        s.act(ContextAction::InteractObject(id));
+        s.tick(1);
+    }
+    let xp = s.xp(Skill::Agility);
+    check!(
+        xp < 1000 || s.g.player_pos != start,
+        "100 clicks gave {} Agility XP without moving (still at {:?})",
+        xp,
+        s.g.player_pos
+    );
+    Ok(())
+}
+
+fn far_walkable(s: &Sim, from: TilePos, min: i32, max: i32) -> Result<TilePos, String> {
+    for d in min..=max {
+        for (dx, dy) in [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+        ] {
+            let t = TilePos::new(from.x + dx * d, from.y + dy * d);
+            if s.g.world.is_tile_walkable(t) && !s.g.world.find_path(from, t, false).is_empty() {
+                return Ok(t);
+            }
+        }
+    }
+    Err(format!("no walkable tile {}..{} from {:?}", min, max, from))
+}
+
+fn interact_while_walking() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.give(ItemId::BronzeAxe, 1);
+    let (id, pos) = s.obj(ObjectKind::Tree)?;
+    s.tp_next_to(pos)?;
+    let dest = far_walkable(&s, s.g.player_pos, 8, 12)?;
+    s.act(ContextAction::WalkHere(dest));
+    s.act(ContextAction::InteractObject(id));
+    s.tick(40);
+    check!(
+        s.count(ItemId::Logs) > 0,
+        "no logs: player at {:?} ({} from tree), pending {:?}",
+        s.g.player_pos,
+        s.g.player_pos.chebyshev_distance(pos),
+        s.g.pending_interaction
+    );
+    // Ground item on the player's own tile while a walk is queued.
+    let here = s.g.player_pos;
+    let before = s.count(ItemId::Bones);
+    s.g.world.spawn_ground_item(
+        ItemStack {
+            id: ItemId::Bones,
+            amount: 1,
+        },
+        here,
+    );
+    let gid =
+        s.g.world
+            .ground_items
+            .iter()
+            .find(|g| g.pos == here && g.stack.id == ItemId::Bones)
+            .map(|g| g.id)
+            .ok_or("no ground item")?;
+    let dest = far_walkable(&s, here, 6, 10)?;
+    s.act(ContextAction::WalkHere(dest));
+    s.act(ContextAction::TakeGroundItem(gid));
+    s.tick(30);
+    check!(
+        s.count(ItemId::Bones) > before,
+        "bones not picked up: player at {:?}, pending {:?}",
+        s.g.player_pos,
+        s.g.pending_interaction
+    );
+    Ok(())
+}
+
+fn attack_adjacent_while_walking() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    let dest = far_walkable(&s, s.g.player_pos, 10, 14)?;
+    s.act(ContextAction::WalkHere(dest));
+    s.act(ContextAction::AttackNpc(id));
+    let max = NpcKind::Cow.stats().max_hp;
+    let mut farthest = 0;
+    let mut hit = false;
+    for _ in 0..6 {
+        s.tick(1);
+        let n = s.g.npcs.iter().find(|n| n.id == id).ok_or("cow gone")?;
+        farthest = farthest.max(s.g.player_pos.chebyshev_distance(n.pos));
+        if n.current_hp < max || !n.hitsplats.is_empty() || !n.is_alive() {
+            hit = true;
+        }
+    }
+    check!(
+        farthest <= 2 && hit,
+        "player wandered {} tiles from the cow it was attacking; swung={}",
+        farthest,
+        hit
+    );
+    Ok(())
+}
+
+fn attack_bot_with_bow() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+    s.g.equipment.worn.remove(&EquipSlot::Shield);
+    s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 100);
+    let (bid, bpos) =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
+            .map(|b| (b.id, b.pos))
+            .ok_or("no PKer")?;
+    s.tp(bpos);
+    let str0 = s.xp(Skill::Strength);
+    s.act(ContextAction::AttackBot(bid));
+    s.tick(30);
+    let left =
+        s.g.equipment
+            .worn
+            .get(&EquipSlot::Ammo)
+            .map(|a| a.amount)
+            .unwrap_or(0);
+    check!(
+        left < 100 && s.xp(Skill::Ranged) > 0 && s.xp(Skill::Strength) == str0,
+        "bow attack on bot: arrows left {}, ranged xp {}, str xp gained {}",
+        left,
+        s.xp(Skill::Ranged),
+        s.xp(Skill::Strength) - str0
+    );
+    Ok(())
+}
+
+fn trade_far_bot() -> Outcome {
+    let mut s = Sim::new();
+    let (bid, bpos) =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::BankStanderMerchant))
+            .map(|b| (b.id, b.pos))
+            .ok_or("no merchant")?;
+    let start = far_walkable(&s, bpos, 8, 10)?;
+    s.tp(start);
+    s.act(ContextAction::TradeWithBot(bid));
+    let opened = s.until(30, |g| g.active_trade.is_some());
+    let d =
+        s.g.bots
+            .iter()
+            .find(|b| b.id == bid)
+            .unwrap()
+            .pos
+            .chebyshev_distance(s.g.player_pos);
+    check!(
+        opened,
+        "trade never opened; player ended {} tiles from the bot",
+        d
+    );
+    Ok(())
+}
+
+fn bot_same_tile_freeze() -> Outcome {
+    let mut s = Sim::new();
+    let bidx =
+        s.g.bots
+            .iter()
+            .position(|b| matches!(b.role, crate::bots::BotRole::RaiderBrawler))
+            .ok_or("no brawler")?;
+    let bot_id = s.g.bots[bidx].id;
+    let ridx =
+        s.g.npcs
+            .iter()
+            .position(|n| n.kind == NpcKind::Raider && n.is_alive())
+            .ok_or("no raider")?;
+    let rid = s.g.npcs[ridx].id;
+    let rpos = s.g.npcs[ridx].pos;
+    s.tp(TilePos::new(64, 90));
+    for b in s.g.bots.iter_mut() {
+        if matches!(b.role, crate::bots::BotRole::RaiderBrawler) && b.id != bot_id {
+            b.pos = b.spawn_pos;
+            b.path.clear();
+            b.target_npc_id = None;
+            b.role = crate::bots::BotRole::BankStanderMerchant;
+        }
+    }
+    {
+        let b = &mut s.g.bots[bidx];
+        b.pos = rpos;
+        b.prev_pos = rpos;
+        b.path.clear();
+        b.target_npc_id = Some(rid);
+        b.action_cooldown = 0;
+    }
+    let mut idle = 0;
+    for _ in 0..30 {
+        let bp = s.g.bots[bidx].pos;
+        s.g.npcs[ridx].pos = bp;
+        s.g.npcs[ridx].hitsplats.clear();
+        s.tick(1);
+        let n = &s.g.npcs[ridx];
+        let acted = !n.hitsplats.is_empty() || s.g.bots[bidx].pos != bp;
+        if n.pos != bp {
+            continue; // raider wandered this tick
+        }
+        if acted {
+            return Ok(());
+        }
+        idle += 1;
+    }
+    Err(format!(
+        "bot sharing a tile with its raider idled {} ticks without attacking or stepping off",
+        idle
+    ))
+}
+
+fn bots_pile_on() -> Outcome {
+    let mut s = Sim::new();
+    for t in 0..2000 {
+        s.tick(1);
+        let mut ids: Vec<usize> = s.g.bots.iter().filter_map(|b| b.target_npc_id).collect();
+        let n = ids.len();
+        ids.sort();
+        ids.dedup();
+        check!(
+            n == ids.len(),
+            "tick {}: {} bots share an NPC target",
+            t,
+            n - ids.len()
+        );
+    }
+    Ok(())
+}
+
+fn bot_hp_regen_and_scaling() -> Outcome {
+    let mut s = Sim::new();
+    let bidx =
+        s.g.bots
+            .iter()
+            .position(|b| matches!(b.role, crate::bots::BotRole::BankStanderMerchant))
+            .ok_or("no merchant")?;
+    let max = s.g.bots[bidx].max_hp;
+    s.g.bots[bidx].current_hp = max.saturating_sub(5).max(1);
+    let fidx =
+        s.g.bots
+            .iter()
+            .position(|b| matches!(b.role, crate::bots::BotRole::GoblinFighter))
+            .ok_or("no fighter")?;
+    let lvl0 = s.g.bots[fidx].skills.get_level(Skill::Hitpoints);
+    let max0 = s.g.bots[fidx].max_hp;
+    let target = SkillSet::xp_for_level(lvl0 + 5);
+    let cur = s.g.bots[fidx].skills.get_xp(Skill::Hitpoints);
+    s.g.bots[fidx].skills.add_xp(Skill::Hitpoints, target - cur);
+    s.tick(2000);
+    check!(
+        s.g.bots[bidx].current_hp == s.g.bots[bidx].max_hp,
+        "bot hp {} / {} after 2000 ticks",
+        s.g.bots[bidx].current_hp,
+        s.g.bots[bidx].max_hp
+    );
+    check!(
+        s.g.bots[fidx].max_hp > max0,
+        "bot HP level {} -> {} but max_hp stays {}",
+        lvl0,
+        s.g.bots[fidx].skills.get_level(Skill::Hitpoints),
+        s.g.bots[fidx].max_hp
+    );
+    Ok(())
+}
+
+fn run_single_tile() -> Outcome {
+    let mut s = Sim::new();
+    s.g.running = true;
+    s.g.run_energy = 50.0;
+    let here = s.g.player_pos;
+    let dest = far_walkable(&s, here, 1, 1)?;
+    s.act(ContextAction::WalkHere(dest));
+    s.tick(1);
+    check!(s.g.player_pos == dest, "didn't move to {:?}", dest);
+    check!(
+        s.g.run_energy >= 50.0,
+        "1-tile move while running drained energy to {}",
+        s.g.run_energy
     );
     Ok(())
 }
@@ -2026,6 +3220,176 @@ const SCENARIOS: &[Scenario] = &[
         bot_roles_train,
     ),
     ("Audio", "Procedural sound synthesis", procedural_audio),
+    (
+        "Regression",
+        "Ember Pits save/load doesn't skip waves or leave monsters",
+        ember_pits_survive_save_load,
+    ),
+    (
+        "Regression",
+        "Loading mid Ember Pits resumes the saved wave",
+        ember_pits_resume_after_load,
+    ),
+    (
+        "Regression",
+        "Loading around the Ember Pits removes old waves; wave 5 isn't free",
+        ember_pits_load_doesnt_skip_or_orphan,
+    ),
+    (
+        "Regression",
+        "Spells respect the attack delay",
+        spells_respect_attack_cooldown,
+    ),
+    (
+        "Regression",
+        "NPC poison is cleared on death",
+        npc_poison_cleared_on_death,
+    ),
+    (
+        "Regression",
+        "Vyrnax only completes Wyrmbane once started",
+        vyrnax_needs_wyrmbane_started,
+    ),
+    (
+        "Regression",
+        "Grukk can't be shot through the throne-room wall",
+        grukk_not_attackable_through_wall,
+    ),
+    (
+        "Regression",
+        "Venomfang spec: no flat bonus, poisons only on a hit",
+        venomfang_spec_poison_once_and_only_on_hit,
+    ),
+    (
+        "Regression",
+        "Frost Storm freeze stops NPC movement",
+        frost_storm_freezes_movement,
+    ),
+    (
+        "Regression",
+        "Dying cures poison",
+        death_cures_poison,
+    ),
+    (
+        "Regression",
+        "Loading doesn't duplicate dropped items",
+        load_does_not_duplicate_dropped_items,
+    ),
+    (
+        "Regression",
+        "Bot trades can't be flipped on the Trading Post",
+        bot_trade_market_arbitrage,
+    ),
+    (
+        "Regression",
+        "Non-stackable ground items stay separate",
+        non_stackable_ground_items_stay_separate,
+    ),
+    (
+        "Regression",
+        "Bank closes when the player walks away",
+        bank_closes_when_player_leaves,
+    ),
+    (
+        "Regression",
+        "Unfilled Trading Post offers can be aborted",
+        market_sell_can_be_cancelled,
+    ),
+    (
+        "Regression",
+        "Equipping/unequipping ammo merges stacks",
+        equip_ammo_merges,
+    ),
+    (
+        "Regression",
+        "Shop stock is saved and has no duplicate rows",
+        shop_stock_persists_and_unique,
+    ),
+    (
+        "Regression",
+        "Collecting with a full inventory reports failure",
+        market_collect_full_inventory_reports_failure,
+    ),
+    (
+        "Regression",
+        "Box trap is laid and can't be spammed",
+        box_trap_is_not_infinite,
+    ),
+    (
+        "Regression",
+        "Night Stalker stays killable after The Night Watch",
+        night_stalker_killable_after_quest,
+    ),
+    (
+        "Regression",
+        "Night Stalker loot is reachable; NPCs spawn on walkable tiles",
+        night_stalker_loot_reachable,
+    ),
+    (
+        "Regression",
+        "Leaving Banner Clash forfeits the match",
+        banner_clash_afk_gets_nothing,
+    ),
+    (
+        "Regression",
+        "Grukk can't be killed from outside the walls",
+        grukk_not_killable_through_walls,
+    ),
+    (
+        "Regression",
+        "Keep Door: no KC spent while Grukk is dead",
+        keep_door_while_grukk_dead,
+    ),
+    (
+        "Regression",
+        "Keep throne room has an exit",
+        keep_throne_room_has_an_exit,
+    ),
+    (
+        "Regression",
+        "Agility log moves the player and is rate-limited",
+        agility_log_bounded,
+    ),
+    (
+        "Regression",
+        "Clicking an object/ground item while walking",
+        interact_while_walking,
+    ),
+    (
+        "Regression",
+        "Attacking an adjacent NPC while walking",
+        attack_adjacent_while_walking,
+    ),
+    (
+        "Regression",
+        "Attacking a bot with a bow uses Ranged",
+        attack_bot_with_bow,
+    ),
+    (
+        "Regression",
+        "Trading a far-away bot walks over and opens the trade",
+        trade_far_bot,
+    ),
+    (
+        "Regression",
+        "Combat bots attack an NPC on their own tile",
+        bot_same_tile_freeze,
+    ),
+    (
+        "Regression",
+        "Combat bots don't pile onto one NPC",
+        bots_pile_on,
+    ),
+    (
+        "Regression",
+        "Bot HP regenerates and max HP follows the level",
+        bot_hp_regen_and_scaling,
+    ),
+    (
+        "Regression",
+        "Running a single tile doesn't drain energy",
+        run_single_tile,
+    ),
 ];
 
 #[test]

@@ -134,7 +134,13 @@ mod tests {
             let want: u32 = t
                 .bot_offer
                 .iter()
-                .map(|s| if s.id == ItemId::Coins { 1 } else { s.id.def().value.max(1) } * s.amount)
+                .map(|s| {
+                    if s.id == ItemId::Coins {
+                        1
+                    } else {
+                        crate::economy::TradingPost::market_guide_price(s.id)
+                    }
+                } * s.amount)
                 .sum();
             // Offering one coin less than the goods are worth is refused...
             if want > 1 {

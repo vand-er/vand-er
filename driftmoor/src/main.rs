@@ -184,7 +184,7 @@ impl GameState {
             (NpcKind::Sylas, TilePos::new(108, 127)),
             (NpcKind::Ezrin, TilePos::new(112, 127)),
             (NpcKind::Corwin, TilePos::new(16, 128)),
-            (NpcKind::NightStalker, TilePos::new(24, 140)),
+            (NpcKind::NightStalker, TilePos::new(26, 140)),
             (NpcKind::Ada, TilePos::new(55, 98)),
             (NpcKind::Sheep, TilePos::new(57, 100)),
             (NpcKind::Sheep, TilePos::new(59, 99)),
