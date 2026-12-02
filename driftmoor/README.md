@@ -13,7 +13,9 @@ Each character is saved as its own profile, `profiles/<name>.json`, in `%APPDATA
 (Windows), `~/Library/Application Support/Driftmoor` (Mac) or `~/.local/share/driftmoor` (Linux);
 `DRIFTMOOR_DATA_DIR` overrides the folder. The login screen lists your characters and creates
 or deletes them. The game autosaves every minute, on logout and when the window is closed.
-New characters start at level 1 (Hitpoints 10) with a small starter kit and a short guide.
+New characters start from zero: every skill at level 1 (Hitpoints 10), a small starter kit,
+an empty bank and a short getting-started guide in Millbrook. Press F1 at any time for the
+controls and the guide.
 
 ## Build from source
 
@@ -24,7 +26,12 @@ cargo run --release -p driftmoor
 On Linux install `libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev` first.
 `cargo test -p driftmoor` runs the test suite, including a check that every NPC, object and
 item spawn on the map can be reached. `DRIFTMOOR_TOUR=<dir> cargo run -p driftmoor` saves a
-screenshot tour of the UI and every major town.
+screenshot tour of the login screen, the UI, every major town and the animations
+(`DRIFTMOOR_TOUR_ONLY=anim:` captures just the animation poses).
+
+**Creative mode** (`DRIFTMOOR_CREATIVE=1`) is for building the world: no-clip, no damage,
+teleporting and coordinate labels, plus a headless map inspector and screenshots at given
+tiles. See [CREATIVE.md](CREATIVE.md).
 
 ## Controls
 
@@ -76,6 +83,8 @@ prayers and the spellbook. Click an inventory item to use, eat, bury or equip it
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, open the casket.
 - **Random events**: a genie with an XP lamp, a travelling baker, a tipsy miner, and the occasional rabid rooster.
-- **Procedural music and sound effects**, and JSON save/load.
+- **Animations**: the player, NPCs and bots visibly walk, run, chop, mine, fish, cook, smith,
+  swing, shoot, cast, eat, pray and more; creatures attack and die.
+- **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.
