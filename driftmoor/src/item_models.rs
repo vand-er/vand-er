@@ -1,0 +1,807 @@
+//! A small 3D model for every item, built from shaded boxes, cylinders and spheres.
+//!
+//! The same model is used twice:
+//! * on the ground, lying on its tile, and
+//! * as the item's icon in the inventory, bank, shop, equipment and trade screens: at
+//!   startup every model is rendered once into an icon atlas, so icons always match
+//!   what you see on the ground.
+//!
+//! `item_model` is an exhaustive match, so adding an item without a model fails to compile.
+
+use crate::types::ItemId;
+use macroquad::prelude::*;
+use std::collections::HashMap;
+
+#[derive(Clone, Copy)]
+enum Shape {
+    Box(Vec3),
+    /// Radius at the bottom, radius at the top, height (along the local Y axis).
+    Cyl(f32, f32, f32),
+    Sphere(f32),
+}
+
+#[derive(Clone, Copy)]
+struct Part {
+    shape: Shape,
+    pos: Vec3,
+    rot: Quat,
+    color: Color,
+}
+
+fn bx(pos: Vec3, size: Vec3, color: Color) -> Part {
+    Part { shape: Shape::Box(size), pos, rot: Quat::IDENTITY, color }
+}
+fn cyl(pos: Vec3, r_bot: f32, r_top: f32, h: f32, color: Color) -> Part {
+    Part { shape: Shape::Cyl(r_bot, r_top, h), pos, rot: Quat::IDENTITY, color }
+}
+fn ball(pos: Vec3, r: f32, color: Color) -> Part {
+    Part { shape: Shape::Sphere(r), pos, rot: Quat::IDENTITY, color }
+}
+impl Part {
+    fn rot_y(mut self, a: f32) -> Self {
+        self.rot = Quat::from_rotation_y(a) * self.rot;
+        self
+    }
+    fn rot_z(mut self, a: f32) -> Self {
+        self.rot = Quat::from_rotation_z(a) * self.rot;
+        self
+    }
+}
+
+const fn rgb(r: u8, g: u8, b: u8) -> Color {
+    Color::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
+}
+
+// Palette
+const WOOD: Color = rgb(122, 82, 44);
+const DARK_WOOD: Color = rgb(84, 55, 30);
+const LEATHER: Color = rgb(110, 70, 38);
+const GOLD: Color = rgb(222, 180, 60);
+const BRONZE: Color = rgb(184, 115, 51);
+const IRON: Color = rgb(140, 140, 148);
+const STEEL: Color = rgb(178, 182, 190);
+const COBALT: Color = rgb(64, 102, 216);
+const ORICHALCUM: Color = rgb(88, 166, 115);
+const STARMETAL: Color = rgb(90, 205, 228);
+const PAPER: Color = rgb(236, 226, 196);
+const STONE: Color = rgb(128, 124, 118);
+const BONE: Color = rgb(232, 226, 205);
+const GLASS: Color = Color::new(0.82, 0.92, 0.95, 1.0);
+const RED_WAX: Color = rgb(170, 30, 35);
+
+// ------------------------------------------------------------------ shape builders
+// Items lie on the ground: long items run along +X, y = 0 is the floor.
+
+fn hilt(at: f32, guard: Color, grip: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(at, 0.03, 0.0), vec3(0.04, 0.04, 0.16), guard),
+        bx(vec3(at - 0.08, 0.03, 0.0), vec3(0.12, 0.035, 0.035), grip),
+        ball(vec3(at - 0.15, 0.03, 0.0), 0.028, guard),
+    ]
+}
+
+fn sword(blade: Color, len: f32, width: f32) -> Vec<Part> {
+    let mut v = hilt(-0.12, GOLD, LEATHER);
+    v.push(bx(vec3(-0.1 + len / 2.0, 0.025, 0.0), vec3(len, 0.02, width), blade));
+    v.push(bx(vec3(-0.1 + len + 0.03, 0.025, 0.0), vec3(0.06, 0.02, width * 0.5), blade));
+    v
+}
+
+fn scimitar(blade: Color) -> Vec<Part> {
+    let mut v = hilt(-0.14, darker(blade, 0.7), LEATHER);
+    v.push(bx(vec3(0.0, 0.025, 0.0), vec3(0.24, 0.02, 0.07), blade));
+    v.push(bx(vec3(0.2, 0.025, 0.035), vec3(0.2, 0.02, 0.065), blade).rot_y(-0.35));
+    v.push(bx(vec3(0.34, 0.025, 0.1), vec3(0.1, 0.02, 0.045), blade).rot_y(-0.7));
+    v
+}
+
+fn dagger(blade: Color) -> Vec<Part> {
+    let mut v = hilt(-0.05, darker(blade, 0.7), LEATHER);
+    v.push(bx(vec3(0.07, 0.025, 0.0), vec3(0.18, 0.02, 0.05), blade));
+    v.push(bx(vec3(0.18, 0.025, 0.0), vec3(0.05, 0.02, 0.025), blade));
+    v
+}
+
+fn axe(head: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.0, 0.03, 0.0), vec3(0.5, 0.04, 0.04), WOOD),
+        bx(vec3(0.2, 0.035, 0.07), vec3(0.1, 0.05, 0.12), head),
+        bx(vec3(0.2, 0.035, 0.15), vec3(0.14, 0.04, 0.05), head),
+    ]
+}
+
+fn pickaxe(head: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.0, 0.03, 0.0), vec3(0.5, 0.04, 0.04), WOOD),
+        bx(vec3(0.23, 0.04, 0.0), vec3(0.06, 0.05, 0.42), head),
+        bx(vec3(0.21, 0.04, 0.22), vec3(0.04, 0.04, 0.06), head).rot_y(0.4),
+        bx(vec3(0.21, 0.04, -0.22), vec3(0.04, 0.04, 0.06), head).rot_y(-0.4),
+    ]
+}
+
+fn platebody(col: Color, trim: Option<Color>) -> Vec<Part> {
+    let mut v = vec![
+        bx(vec3(0.0, 0.06, 0.0), vec3(0.32, 0.12, 0.38), col),
+        bx(vec3(0.0, 0.07, 0.25), vec3(0.18, 0.1, 0.14), col),
+        bx(vec3(0.0, 0.07, -0.25), vec3(0.18, 0.1, 0.14), col),
+        bx(vec3(0.14, 0.13, 0.0), vec3(0.06, 0.02, 0.12), darker(col, 0.5)),
+    ];
+    if let Some(t) = trim {
+        v.push(bx(vec3(0.0, 0.125, 0.0), vec3(0.33, 0.012, 0.04), t));
+        v.push(bx(vec3(-0.15, 0.125, 0.0), vec3(0.03, 0.012, 0.38), t));
+    }
+    v
+}
+
+fn platelegs(col: Color, trim: Option<Color>) -> Vec<Part> {
+    let mut v = vec![
+        bx(vec3(0.17, 0.05, 0.0), vec3(0.1, 0.09, 0.3), col),
+        bx(vec3(-0.06, 0.045, 0.08), vec3(0.36, 0.08, 0.12), col),
+        bx(vec3(-0.06, 0.045, -0.08), vec3(0.36, 0.08, 0.12), col),
+    ];
+    if let Some(t) = trim {
+        v.push(bx(vec3(0.17, 0.1, 0.0), vec3(0.03, 0.012, 0.3), t));
+    }
+    v
+}
+
+fn helm(col: Color, trim: Option<Color>) -> Vec<Part> {
+    let mut v = vec![
+        bx(vec3(0.0, 0.13, 0.0), vec3(0.24, 0.26, 0.24), col),
+        bx(vec3(0.0, 0.27, 0.0), vec3(0.18, 0.04, 0.18), col),
+        bx(vec3(0.122, 0.15, 0.0), vec3(0.01, 0.03, 0.16), darker(col, 0.3)),
+    ];
+    if let Some(t) = trim {
+        v.push(bx(vec3(0.0, 0.03, 0.0), vec3(0.25, 0.03, 0.25), t));
+    }
+    v
+}
+
+fn kiteshield(col: Color, emblem: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.05, 0.03, 0.0), vec3(0.26, 0.05, 0.3), col),
+        bx(vec3(-0.12, 0.03, 0.0), vec3(0.16, 0.05, 0.16), col).rot_y(std::f32::consts::FRAC_PI_4),
+        bx(vec3(0.03, 0.06, 0.0), vec3(0.14, 0.015, 0.1), emblem),
+    ]
+}
+
+fn logs(bark: Color, end: Color) -> Vec<Part> {
+    let mut v = Vec::new();
+    for (z, y) in [(-0.07, 0.07), (0.07, 0.07), (0.0, 0.18)] {
+        v.push(cyl(vec3(-0.22, y, z), 0.07, 0.07, 0.44, bark).rot_z(-std::f32::consts::FRAC_PI_2));
+        v.push(cyl(vec3(0.225, y, z), 0.06, 0.06, 0.01, end).rot_z(-std::f32::consts::FRAC_PI_2));
+    }
+    v
+}
+
+fn ore(speck: Color) -> Vec<Part> {
+    vec![
+        ball(vec3(0.0, 0.09, 0.0), 0.13, STONE),
+        ball(vec3(0.1, 0.06, 0.06), 0.08, darker(STONE, 0.85)),
+        ball(vec3(0.03, 0.18, 0.06), 0.035, speck),
+        ball(vec3(-0.08, 0.13, -0.05), 0.04, speck),
+        ball(vec3(0.12, 0.1, -0.05), 0.03, speck),
+        ball(vec3(0.0, 0.08, 0.13), 0.03, speck),
+    ]
+}
+
+fn shrimps(col: Color) -> Vec<Part> {
+    let mut v = Vec::new();
+    for (i, (x, z)) in [(0.0, 0.0), (0.09, 0.07), (-0.08, 0.06)].iter().enumerate() {
+        for k in 0..4 {
+            let a = k as f32 * 0.7 + i as f32;
+            v.push(ball(vec3(x + a.cos() * 0.05, 0.035, z + a.sin() * 0.05), 0.03 - k as f32 * 0.004, col));
+        }
+    }
+    v
+}
+
+fn bones(scale: f32, col: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.0, 0.03, 0.0) * scale, vec3(0.3, 0.04, 0.05) * scale, col),
+        ball(vec3(0.16, 0.035, 0.03) * scale, 0.04 * scale, col),
+        ball(vec3(0.16, 0.035, -0.03) * scale, 0.04 * scale, col),
+        ball(vec3(-0.16, 0.035, 0.03) * scale, 0.04 * scale, col),
+        ball(vec3(-0.16, 0.035, -0.03) * scale, 0.04 * scale, col),
+    ]
+}
+
+fn rune(symbol: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.0, 0.03, 0.0), vec3(0.18, 0.06, 0.18), rgb(176, 170, 160)),
+        bx(vec3(0.0, 0.065, 0.0), vec3(0.09, 0.012, 0.03), symbol),
+        bx(vec3(0.0, 0.065, 0.0), vec3(0.03, 0.012, 0.09), symbol),
+        ball(vec3(0.0, 0.07, 0.0), 0.025, symbol),
+    ]
+}
+
+fn coins() -> Vec<Part> {
+    let mut v = Vec::new();
+    for (i, (x, z)) in [(0.0, 0.0), (0.09, 0.05), (-0.07, 0.07), (0.04, -0.09), (-0.1, -0.05)].iter().enumerate() {
+        let stack = [4, 2, 3, 1, 2][i];
+        for k in 0..stack {
+            v.push(cyl(vec3(*x, 0.012 + k as f32 * 0.022, *z), 0.05, 0.05, 0.02, if k % 2 == 0 { GOLD } else { darker(GOLD, 0.85) }));
+        }
+    }
+    v
+}
+
+fn vial(liquid: Color) -> Vec<Part> {
+    vec![
+        cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
+        cyl(vec3(0.0, 0.0, 0.0), 0.058, 0.058, 0.13, liquid),
+        cyl(vec3(0.0, 0.2, 0.0), 0.03, 0.03, 0.05, GLASS),
+        cyl(vec3(0.0, 0.245, 0.0), 0.032, 0.032, 0.03, DARK_WOOD),
+    ]
+}
+
+fn letter(seal: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.0, 0.006, 0.0), vec3(0.26, 0.012, 0.18), PAPER),
+        bx(vec3(0.0, 0.014, 0.0), vec3(0.26, 0.004, 0.01), darker(PAPER, 0.85)).rot_y(0.6),
+        bx(vec3(0.0, 0.014, 0.0), vec3(0.26, 0.004, 0.01), darker(PAPER, 0.85)).rot_y(-0.6),
+        cyl(vec3(0.0, 0.012, 0.0), 0.035, 0.035, 0.012, seal),
+    ]
+}
+
+fn herb(leaf: Color) -> Vec<Part> {
+    vec![
+        bx(vec3(0.0, 0.02, 0.0), vec3(0.24, 0.02, 0.02), darker(leaf, 0.7)),
+        bx(vec3(0.06, 0.03, 0.05), vec3(0.12, 0.015, 0.07), leaf).rot_y(0.5),
+        bx(vec3(0.06, 0.03, -0.05), vec3(0.12, 0.015, 0.07), leaf).rot_y(-0.5),
+        bx(vec3(-0.04, 0.03, 0.05), vec3(0.1, 0.015, 0.06), leaf).rot_y(-0.4),
+        bx(vec3(-0.04, 0.03, -0.05), vec3(0.1, 0.015, 0.06), leaf).rot_y(0.4),
+        bx(vec3(0.14, 0.03, 0.0), vec3(0.08, 0.015, 0.06), leaf),
+    ]
+}
+
+fn darker(c: Color, f: f32) -> Color {
+    Color::new(c.r * f, c.g * f, c.b * f, c.a)
+}
+
+/// The parts that make up an item's model.
+fn item_model(id: ItemId) -> Vec<Part> {
+    use ItemId as I;
+    match id {
+        // --- weapons
+        I::BronzeSword => sword(BRONZE, 0.42, 0.06),
+        I::IronScimitar => scimitar(IRON),
+        I::SteelScimitar => scimitar(STEEL),
+        I::CobaltScimitar => scimitar(COBALT),
+        I::OrichalcumScimitar => scimitar(ORICHALCUM),
+        I::StarmetalScimitar => scimitar(STARMETAL),
+        I::VenomfangDagger => {
+            let mut v = dagger(rgb(40, 40, 46));
+            v.push(bx(vec3(0.12, 0.04, 0.0), vec3(0.12, 0.01, 0.02), rgb(90, 200, 60)));
+            v.push(ball(vec3(0.21, 0.03, 0.0), 0.018, rgb(90, 200, 60)));
+            v
+        }
+        I::Knife => dagger(STEEL),
+        I::WarlordGreatsword => {
+            let mut v = hilt(-0.2, GOLD, rgb(70, 50, 30));
+            v.push(bx(vec3(0.12, 0.03, 0.0), vec3(0.56, 0.03, 0.13), rgb(160, 150, 130)));
+            v.push(bx(vec3(0.12, 0.048, 0.0), vec3(0.5, 0.006, 0.03), GOLD));
+            v.push(bx(vec3(0.43, 0.03, 0.0), vec3(0.08, 0.03, 0.07), rgb(160, 150, 130)));
+            v
+        }
+        I::MorvanesGreataxe => vec![
+            bx(vec3(0.0, 0.03, 0.0), vec3(0.62, 0.04, 0.04), DARK_WOOD),
+            bx(vec3(0.24, 0.04, 0.1), vec3(0.16, 0.05, 0.2), rgb(70, 70, 78)),
+            bx(vec3(0.24, 0.04, -0.1), vec3(0.16, 0.05, 0.2), rgb(70, 70, 78)),
+        ],
+        I::UlrichsFlail => vec![
+            bx(vec3(-0.12, 0.03, 0.0), vec3(0.28, 0.04, 0.04), DARK_WOOD),
+            ball(vec3(0.04, 0.03, 0.0), 0.02, IRON),
+            ball(vec3(0.09, 0.03, 0.02), 0.02, IRON),
+            ball(vec3(0.14, 0.03, 0.05), 0.02, IRON),
+            ball(vec3(0.21, 0.06, 0.09), 0.06, rgb(70, 70, 78)),
+            bx(vec3(0.21, 0.06, 0.09), vec3(0.16, 0.02, 0.02), IRON),
+            bx(vec3(0.21, 0.06, 0.09), vec3(0.02, 0.02, 0.16), IRON),
+        ],
+        I::KessasWarspear => vec![
+            bx(vec3(-0.05, 0.03, 0.0), vec3(0.6, 0.03, 0.03), DARK_WOOD),
+            bx(vec3(0.3, 0.03, 0.0), vec3(0.14, 0.02, 0.07), rgb(70, 70, 78)),
+            bx(vec3(0.39, 0.03, 0.0), vec3(0.05, 0.02, 0.035), rgb(70, 70, 78)),
+            bx(vec3(0.2, 0.03, 0.0), vec3(0.03, 0.03, 0.12), rgb(70, 70, 78)),
+        ],
+        I::VoidlashWhip => {
+            let mut v = vec![bx(vec3(-0.18, 0.03, 0.0), vec3(0.12, 0.04, 0.04), rgb(60, 30, 70))];
+            for k in 0..9 {
+                let t = k as f32 / 8.0;
+                v.push(ball(vec3(-0.1 + t * 0.34, 0.025, (t * 6.0).sin() * 0.08), 0.022, rgb(110, 60, 130)));
+            }
+            v
+        }
+        I::Shortbow => {
+            let mut v = Vec::new();
+            for k in 0..7 {
+                let a = (k as f32 / 6.0 - 0.5) * 2.0;
+                v.push(bx(vec3(a * 0.2, 0.025, -0.06 * (1.0 - a * a)), vec3(0.08, 0.025, 0.03), WOOD).rot_y(a * 0.5));
+            }
+            v.push(bx(vec3(0.0, 0.02, 0.0), vec3(0.4, 0.006, 0.006), PAPER));
+            v
+        }
+        I::BronzeArrow => {
+            let mut v = Vec::new();
+            for z in [-0.05, 0.0, 0.05] {
+                v.push(bx(vec3(0.0, 0.015, z), vec3(0.36, 0.012, 0.012), WOOD));
+                v.push(bx(vec3(0.19, 0.015, z), vec3(0.04, 0.012, 0.03), BRONZE));
+                v.push(bx(vec3(-0.16, 0.02, z), vec3(0.06, 0.02, 0.004), PAPER));
+            }
+            v
+        }
+        // --- armour
+        I::WoodenShield => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.18, 0.18, 0.04, WOOD),
+            cyl(vec3(0.0, 0.04, 0.0), 0.05, 0.04, 0.03, IRON),
+            bx(vec3(0.0, 0.042, 0.0), vec3(0.36, 0.006, 0.03), DARK_WOOD),
+        ],
+        I::IronKiteshield => kiteshield(IRON, rgb(160, 40, 40)),
+        I::StarmetalKiteshield => kiteshield(STARMETAL, GOLD),
+        I::AntiDragonShield => kiteshield(rgb(140, 140, 150), rgb(200, 80, 30)),
+        I::BronzePlatebody => platebody(BRONZE, None),
+        I::IronPlatebody => platebody(IRON, None),
+        I::StarmetalPlatebody => platebody(STARMETAL, None),
+        I::StarmetalPlatebodyG => platebody(STARMETAL, Some(GOLD)),
+        I::MorvanesPlatebody => platebody(rgb(60, 60, 68), Some(rgb(110, 30, 30))),
+        I::DecorativePlatebody => platebody(rgb(170, 35, 35), Some(GOLD)),
+        I::WarlordChestplate => platebody(rgb(120, 95, 60), Some(GOLD)),
+        I::GoblinMail => platebody(rgb(96, 110, 80), None),
+        I::LeatherBody => platebody(LEATHER, Some(DARK_WOOD)),
+        I::BronzePlatelegs => platelegs(BRONZE, None),
+        I::IronPlatelegs => platelegs(IRON, None),
+        I::StarmetalPlatelegs => platelegs(STARMETAL, None),
+        I::StarmetalPlatelegsG => platelegs(STARMETAL, Some(GOLD)),
+        I::WarlordTassets => platelegs(rgb(120, 95, 60), Some(GOLD)),
+        I::BronzeFullHelm => helm(BRONZE, None),
+        I::IronFullHelm => helm(IRON, None),
+        I::StarmetalFullHelm => helm(STARMETAL, None),
+        I::StarmetalFullHelmG => helm(STARMETAL, Some(GOLD)),
+        I::EmberCape => vec![
+            bx(vec3(0.0, 0.015, 0.0), vec3(0.4, 0.02, 0.3), rgb(200, 60, 20)),
+            bx(vec3(-0.05, 0.028, 0.0), vec3(0.2, 0.006, 0.18), rgb(250, 160, 40)),
+            bx(vec3(0.08, 0.03, 0.05), vec3(0.12, 0.006, 0.05), rgb(255, 220, 80)),
+            bx(vec3(0.2, 0.025, 0.0), vec3(0.04, 0.03, 0.18), rgb(120, 30, 15)),
+        ],
+        // --- tools
+        I::BronzeAxe => axe(BRONZE),
+        I::StarmetalAxe => axe(STARMETAL),
+        I::BronzePickaxe => pickaxe(BRONZE),
+        I::StarmetalPickaxe => pickaxe(STARMETAL),
+        I::SmallFishingNet => {
+            let mut v = vec![bx(vec3(-0.18, 0.03, 0.0), vec3(0.14, 0.03, 0.03), WOOD)];
+            v.push(cyl(vec3(0.05, 0.0, 0.0), 0.15, 0.15, 0.02, rgb(200, 190, 160)));
+            for k in -2..=2 {
+                v.push(bx(vec3(0.05 + k as f32 * 0.05, 0.022, 0.0), vec3(0.006, 0.006, 0.26), DARK_WOOD));
+                v.push(bx(vec3(0.05, 0.022, k as f32 * 0.05), vec3(0.26, 0.006, 0.006), DARK_WOOD));
+            }
+            v
+        }
+        I::Tinderbox => vec![
+            bx(vec3(0.0, 0.04, 0.0), vec3(0.18, 0.08, 0.12), rgb(150, 120, 80)),
+            bx(vec3(0.0, 0.085, 0.0), vec3(0.19, 0.012, 0.13), DARK_WOOD),
+            bx(vec3(0.06, 0.095, 0.0), vec3(0.03, 0.008, 0.03), IRON),
+        ],
+        I::Spade => vec![
+            bx(vec3(-0.08, 0.025, 0.0), vec3(0.4, 0.035, 0.035), WOOD),
+            bx(vec3(-0.29, 0.025, 0.0), vec3(0.03, 0.035, 0.12), WOOD),
+            bx(vec3(0.2, 0.02, 0.0), vec3(0.18, 0.02, 0.15), IRON),
+        ],
+        I::Needle => vec![
+            bx(vec3(0.0, 0.01, 0.0), vec3(0.2, 0.012, 0.012), STEEL),
+            bx(vec3(-0.08, 0.02, 0.0), vec3(0.04, 0.006, 0.02), rgb(160, 30, 30)),
+        ],
+        I::Hammer => vec![
+            bx(vec3(-0.05, 0.03, 0.0), vec3(0.3, 0.035, 0.035), WOOD),
+            bx(vec3(0.12, 0.045, 0.0), vec3(0.07, 0.07, 0.16), IRON),
+        ],
+        I::BoxTrap => {
+            let mut v = vec![bx(vec3(0.0, 0.01, 0.0), vec3(0.26, 0.02, 0.2), DARK_WOOD)];
+            for k in -2..=2 {
+                v.push(bx(vec3(k as f32 * 0.06, 0.08, 0.0), vec3(0.012, 0.14, 0.2), WOOD));
+            }
+            v.push(bx(vec3(0.0, 0.16, 0.0), vec3(0.26, 0.02, 0.2), WOOD));
+            v
+        }
+        I::Stake => vec![
+            cyl(vec3(-0.15, 0.04, 0.0), 0.035, 0.035, 0.24, WOOD).rot_z(-std::f32::consts::FRAC_PI_2),
+            cyl(vec3(0.09, 0.04, 0.0), 0.035, 0.0, 0.12, darker(WOOD, 0.85)).rot_z(-std::f32::consts::FRAC_PI_2),
+        ],
+        // --- resources
+        I::Logs => logs(WOOD, rgb(196, 160, 100)),
+        I::OakLogs => logs(rgb(100, 80, 50), rgb(190, 150, 95)),
+        I::WillowLogs => logs(rgb(110, 110, 70), rgb(210, 190, 130)),
+        I::Plank => vec![
+            bx(vec3(0.0, 0.02, 0.0), vec3(0.46, 0.04, 0.14), rgb(176, 130, 80)),
+            bx(vec3(0.0, 0.041, 0.03), vec3(0.44, 0.003, 0.006), WOOD),
+            bx(vec3(0.0, 0.041, -0.03), vec3(0.44, 0.003, 0.006), WOOD),
+        ],
+        I::CopperOre => ore(rgb(210, 110, 50)),
+        I::TinOre => ore(rgb(200, 205, 210)),
+        I::IronOre => ore(rgb(140, 70, 50)),
+        I::Coal => vec![
+            ball(vec3(0.0, 0.07, 0.0), 0.09, rgb(30, 30, 34)),
+            ball(vec3(0.09, 0.05, 0.05), 0.06, rgb(42, 42, 46)),
+            ball(vec3(-0.07, 0.05, 0.06), 0.055, rgb(36, 36, 40)),
+        ],
+        I::RawEssence => vec![
+            bx(vec3(0.0, 0.035, 0.0), vec3(0.18, 0.07, 0.18), rgb(210, 210, 220)),
+            bx(vec3(0.0, 0.075, 0.0), vec3(0.12, 0.01, 0.12), rgb(235, 235, 245)),
+        ],
+        I::Cowhide => vec![
+            bx(vec3(0.0, 0.01, 0.0), vec3(0.4, 0.02, 0.3), rgb(235, 232, 225)),
+            bx(vec3(0.08, 0.022, 0.05), vec3(0.12, 0.006, 0.1), rgb(40, 35, 30)),
+            bx(vec3(-0.1, 0.022, -0.06), vec3(0.1, 0.006, 0.08), rgb(40, 35, 30)),
+            bx(vec3(0.22, 0.01, 0.0), vec3(0.06, 0.02, 0.1), rgb(235, 232, 225)),
+        ],
+        I::Feather => vec![
+            bx(vec3(0.0, 0.01, 0.0), vec3(0.24, 0.006, 0.008), rgb(220, 215, 200)),
+            bx(vec3(0.03, 0.012, 0.0), vec3(0.18, 0.006, 0.07), rgb(245, 245, 250)).rot_y(0.1),
+        ],
+        I::Wool => vec![
+            ball(vec3(0.0, 0.09, 0.0), 0.09, rgb(240, 240, 235)),
+            bx(vec3(0.0, 0.09, 0.0), vec3(0.185, 0.02, 0.02), rgb(215, 215, 210)).rot_y(0.5),
+            bx(vec3(0.0, 0.11, 0.0), vec3(0.17, 0.02, 0.02), rgb(215, 215, 210)).rot_y(-0.6),
+        ],
+        I::Bones => bones(1.0, BONE),
+        I::BigBones => bones(1.4, BONE),
+        I::DragonBones => bones(1.6, rgb(210, 225, 200)),
+        I::GrimySagewort => herb(rgb(70, 90, 40)),
+        I::CleanSagewort => herb(rgb(90, 180, 60)),
+        I::SagewortSeed => vec![
+            ball(vec3(0.0, 0.02, 0.0), 0.02, rgb(120, 85, 40)),
+            ball(vec3(0.04, 0.02, 0.03), 0.018, rgb(110, 80, 35)),
+            ball(vec3(-0.03, 0.02, 0.04), 0.018, rgb(130, 90, 45)),
+        ],
+        I::Sparkhopper => vec![
+            ball(vec3(0.0, 0.08, 0.0), 0.08, rgb(230, 140, 40)),
+            ball(vec3(0.07, 0.12, 0.0), 0.05, rgb(240, 160, 60)),
+            ball(vec3(0.11, 0.14, 0.025), 0.012, BLACK),
+            ball(vec3(0.11, 0.14, -0.025), 0.012, BLACK),
+            bx(vec3(0.06, 0.18, 0.03), vec3(0.02, 0.06, 0.02), rgb(240, 160, 60)),
+            bx(vec3(0.06, 0.18, -0.03), vec3(0.02, 0.06, 0.02), rgb(240, 160, 60)),
+            ball(vec3(-0.09, 0.1, 0.0), 0.03, rgb(255, 230, 120)),
+        ],
+        // --- runes and coins
+        I::AirRune => rune(rgb(235, 240, 245)),
+        I::MindRune => rune(rgb(230, 150, 40)),
+        I::WaterRune => rune(rgb(50, 110, 220)),
+        I::EarthRune => rune(rgb(110, 80, 40)),
+        I::FireRune => rune(rgb(225, 60, 30)),
+        I::DeathRune => rune(rgb(30, 30, 30)),
+        I::BloodRune => rune(rgb(160, 15, 25)),
+        I::Coins => coins(),
+        // --- food and drink
+        I::RawShrimps => shrimps(rgb(205, 150, 150)),
+        I::Shrimps => shrimps(rgb(235, 120, 90)),
+        I::BurntShrimps => shrimps(rgb(45, 35, 30)),
+        I::RawBeef => vec![
+            bx(vec3(0.0, 0.03, 0.0), vec3(0.24, 0.05, 0.16), rgb(190, 70, 70)),
+            bx(vec3(0.0, 0.057, 0.0), vec3(0.2, 0.006, 0.12), rgb(225, 150, 150)),
+            bx(vec3(0.15, 0.03, 0.0), vec3(0.08, 0.03, 0.03), BONE),
+        ],
+        I::CookedMeat => vec![
+            bx(vec3(0.0, 0.03, 0.0), vec3(0.24, 0.05, 0.16), rgb(120, 65, 35)),
+            bx(vec3(0.0, 0.057, 0.0), vec3(0.2, 0.006, 0.12), rgb(150, 90, 50)),
+            bx(vec3(0.15, 0.03, 0.0), vec3(0.08, 0.03, 0.03), BONE),
+        ],
+        I::Baguette => vec![
+            cyl(vec3(-0.2, 0.05, 0.0), 0.045, 0.045, 0.4, rgb(210, 160, 90)).rot_z(-std::f32::consts::FRAC_PI_2),
+            bx(vec3(0.0, 0.09, 0.0), vec3(0.3, 0.008, 0.02), rgb(240, 210, 150)).rot_y(0.3),
+        ],
+        I::Kebab => vec![
+            bx(vec3(0.0, 0.04, 0.0), vec3(0.4, 0.01, 0.01), rgb(190, 180, 160)),
+            ball(vec3(-0.1, 0.05, 0.0), 0.04, rgb(140, 75, 40)),
+            ball(vec3(-0.02, 0.05, 0.0), 0.035, rgb(90, 160, 60)),
+            ball(vec3(0.06, 0.05, 0.0), 0.04, rgb(140, 75, 40)),
+            ball(vec3(0.13, 0.05, 0.0), 0.035, rgb(200, 60, 40)),
+        ],
+        I::Beer => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.07, 0.07, 0.18, rgb(150, 110, 60)),
+            cyl(vec3(0.0, 0.18, 0.0), 0.065, 0.065, 0.02, rgb(250, 245, 230)),
+            bx(vec3(0.09, 0.09, 0.0), vec3(0.04, 0.1, 0.02), rgb(130, 95, 50)),
+        ],
+        I::PotOfFlour => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.09, 0.08, 0.14, rgb(170, 110, 70)),
+            cyl(vec3(0.0, 0.14, 0.0), 0.08, 0.06, 0.03, rgb(250, 248, 240)),
+        ],
+        I::BucketOfMilk => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.08, 0.1, 0.16, rgb(150, 150, 160)),
+            cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(250, 250, 250)),
+            bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
+        ],
+        I::Egg => vec![ball(vec3(0.0, 0.05, 0.0), 0.05, rgb(245, 238, 220)), ball(vec3(0.0, 0.085, 0.0), 0.04, rgb(245, 238, 220))],
+        // --- potions
+        I::VialOfWater => vial(rgb(90, 150, 230)),
+        I::AttackPotion => vial(rgb(70, 170, 230)),
+        I::Antipoison => vial(rgb(160, 220, 90)),
+        // --- quest and treasure items
+        I::ClueScroll => vec![
+            cyl(vec3(-0.13, 0.04, 0.0), 0.04, 0.04, 0.26, PAPER).rot_z(-std::f32::consts::FRAC_PI_2),
+            cyl(vec3(0.0, 0.04, 0.0), 0.043, 0.043, 0.03, RED_WAX).rot_z(-std::f32::consts::FRAC_PI_2),
+        ],
+        I::RewardCasket => vec![
+            bx(vec3(0.0, 0.07, 0.0), vec3(0.26, 0.14, 0.18), rgb(110, 70, 35)),
+            bx(vec3(0.0, 0.15, 0.0), vec3(0.27, 0.03, 0.19), rgb(90, 55, 25)),
+            bx(vec3(0.08, 0.08, 0.0), vec3(0.02, 0.15, 0.19), GOLD),
+            bx(vec3(-0.08, 0.08, 0.0), vec3(0.02, 0.15, 0.19), GOLD),
+            bx(vec3(0.0, 0.1, 0.095), vec3(0.04, 0.04, 0.01), GOLD),
+        ],
+        I::GenieLamp => vec![
+            ball(vec3(0.0, 0.06, 0.0), 0.07, GOLD),
+            bx(vec3(0.1, 0.07, 0.0), vec3(0.12, 0.02, 0.025), GOLD).rot_z(0.4),
+            bx(vec3(-0.08, 0.07, 0.0), vec3(0.04, 0.05, 0.02), GOLD),
+            ball(vec3(0.0, 0.12, 0.0), 0.02, darker(GOLD, 0.8)),
+        ],
+        I::LoveLetter => letter(rgb(200, 60, 110)),
+        I::ReplyLetter => letter(rgb(90, 60, 170)),
+        I::ResearchNotes => vec![
+            bx(vec3(-0.07, 0.012, 0.0), vec3(0.14, 0.024, 0.2), PAPER).rot_z(0.08),
+            bx(vec3(0.07, 0.012, 0.0), vec3(0.14, 0.024, 0.2), PAPER).rot_z(-0.08),
+            bx(vec3(0.0, 0.006, 0.0), vec3(0.3, 0.012, 0.22), rgb(110, 40, 40)),
+        ],
+        I::StrangeTalisman => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.09, 0.09, 0.03, rgb(180, 190, 200)),
+            bx(vec3(0.0, 0.034, 0.0), vec3(0.1, 0.008, 0.02), rgb(240, 245, 250)),
+            bx(vec3(0.0, 0.034, 0.0), vec3(0.02, 0.008, 0.1), rgb(240, 245, 250)),
+            bx(vec3(0.0, 0.01, 0.11), vec3(0.01, 0.01, 0.05), rgb(120, 90, 60)),
+        ],
+        I::ClashTicket => vec![
+            bx(vec3(0.0, 0.006, 0.0), vec3(0.22, 0.012, 0.12), rgb(200, 50, 50)),
+            bx(vec3(0.0, 0.014, 0.0), vec3(0.16, 0.004, 0.07), GOLD),
+            bx(vec3(0.0, 0.017, 0.0), vec3(0.04, 0.004, 0.04), rgb(60, 90, 200)),
+        ],
+    }
+}
+
+// ------------------------------------------------------------------ meshing
+
+const LIGHT: Vec3 = Vec3::new(0.45, 0.85, 0.3);
+
+fn shade(c: Color, normal: Vec3) -> [u8; 4] {
+    let b = 0.5 + 0.5 * normal.normalize().dot(LIGHT.normalize()).max(0.0);
+    [(c.r * b * 255.0) as u8, (c.g * b * 255.0) as u8, (c.b * b * 255.0) as u8, 255]
+}
+
+struct MeshBuf {
+    v: Vec<Vertex>,
+    i: Vec<u16>,
+}
+
+impl MeshBuf {
+    fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, n: Vec3, col: Color) {
+        let start = self.v.len() as u16;
+        let rgba = shade(col, n);
+        for p in [a, b, c] {
+            self.v.push(Vertex { position: p, uv: Vec2::ZERO, color: rgba, normal: n.extend(0.0) });
+        }
+        self.i.extend_from_slice(&[start, start + 1, start + 2]);
+    }
+    fn quad(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, n: Vec3, col: Color) {
+        self.tri(a, b, c, n, col);
+        self.tri(a, c, d, n, col);
+    }
+}
+
+fn add_part(m: &mut MeshBuf, p: &Part) {
+    let xf = |v: Vec3| p.pos + p.rot * v;
+    let nf = |n: Vec3| p.rot * n;
+    match p.shape {
+        Shape::Box(s) => {
+            let h = s * 0.5;
+            let c = |x: f32, y: f32, z: f32| xf(vec3(x * h.x, y * h.y, z * h.z));
+            let faces = [
+                (vec3(0.0, 1.0, 0.0), [c(-1., 1., -1.), c(-1., 1., 1.), c(1., 1., 1.), c(1., 1., -1.)]),
+                (vec3(0.0, -1.0, 0.0), [c(-1., -1., -1.), c(1., -1., -1.), c(1., -1., 1.), c(-1., -1., 1.)]),
+                (vec3(1.0, 0.0, 0.0), [c(1., -1., -1.), c(1., 1., -1.), c(1., 1., 1.), c(1., -1., 1.)]),
+                (vec3(-1.0, 0.0, 0.0), [c(-1., -1., -1.), c(-1., -1., 1.), c(-1., 1., 1.), c(-1., 1., -1.)]),
+                (vec3(0.0, 0.0, 1.0), [c(-1., -1., 1.), c(1., -1., 1.), c(1., 1., 1.), c(-1., 1., 1.)]),
+                (vec3(0.0, 0.0, -1.0), [c(-1., -1., -1.), c(-1., 1., -1.), c(1., 1., -1.), c(1., -1., -1.)]),
+            ];
+            for (n, q) in faces {
+                m.quad(q[0], q[1], q[2], q[3], nf(n), p.color);
+            }
+        }
+        Shape::Cyl(rb, rt, h) => {
+            const SEG: usize = 10;
+            let ring = |r: f32, y: f32, k: usize| {
+                let a = k as f32 / SEG as f32 * std::f32::consts::TAU;
+                vec3(a.cos() * r, y, a.sin() * r)
+            };
+            for k in 0..SEG {
+                let (b0, b1) = (ring(rb, 0.0, k), ring(rb, 0.0, k + 1));
+                let (t0, t1) = (ring(rt, h, k), ring(rt, h, k + 1));
+                let mid = (k as f32 + 0.5) / SEG as f32 * std::f32::consts::TAU;
+                let n = vec3(mid.cos(), (rb - rt) / h.max(0.001), mid.sin());
+                m.quad(xf(b0), xf(t0), xf(t1), xf(b1), nf(n), p.color);
+                if rt > 0.0 {
+                    m.tri(xf(vec3(0.0, h, 0.0)), xf(t1), xf(t0), nf(Vec3::Y), p.color);
+                }
+                m.tri(xf(Vec3::ZERO), xf(b0), xf(b1), nf(-Vec3::Y), p.color);
+            }
+        }
+        Shape::Sphere(r) => {
+            const LAT: usize = 6;
+            const LON: usize = 10;
+            let pt = |i: usize, j: usize| {
+                let th = i as f32 / LAT as f32 * std::f32::consts::PI;
+                let ph = j as f32 / LON as f32 * std::f32::consts::TAU;
+                vec3(th.sin() * ph.cos(), th.cos(), th.sin() * ph.sin())
+            };
+            for i in 0..LAT {
+                for j in 0..LON {
+                    let (a, b, c, d) = (pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1));
+                    let n = (a + b + c + d).normalize();
+                    m.quad(xf(a * r), xf(b * r), xf(c * r), xf(d * r), nf(n), p.color);
+                }
+            }
+        }
+    }
+}
+
+fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
+    let mut m = MeshBuf { v: Vec::new(), i: Vec::new() };
+    for p in parts {
+        add_part(&mut m, p);
+    }
+    let mut lo = Vec3::splat(f32::MAX);
+    let mut hi = Vec3::splat(f32::MIN);
+    for v in &m.v {
+        lo = lo.min(v.position);
+        hi = hi.max(v.position);
+    }
+    (Mesh { vertices: m.v, indices: m.i, texture: None }, lo, hi)
+}
+
+/// A copy of `mesh` with triangles ordered far-to-near as seen from direction `eye`.
+fn depth_sorted(mesh: &Mesh, eye: Vec3) -> Mesh {
+    let eye = eye.normalize();
+    let mut tris: Vec<[u16; 3]> = mesh.indices.chunks(3).map(|t| [t[0], t[1], t[2]]).collect();
+    let depth = |t: &[u16; 3]| -> f32 {
+        t.iter().map(|&i| mesh.vertices[i as usize].position.dot(eye)).sum::<f32>()
+    };
+    tris.sort_by(|a, b| depth(a).partial_cmp(&depth(b)).unwrap_or(std::cmp::Ordering::Equal));
+    Mesh { vertices: mesh.vertices.clone(), indices: tris.into_iter().flatten().collect(), texture: None }
+}
+
+// ------------------------------------------------------------------ public API
+
+const ICON_PX: u32 = 64;
+const ICON_COLS: u32 = 16;
+
+pub struct ItemModels {
+    meshes: HashMap<ItemId, (Mesh, Vec3, Vec3)>,
+    icons: Option<(RenderTarget, HashMap<ItemId, u32>)>,
+}
+
+impl ItemModels {
+    pub fn new() -> Self {
+        Self { meshes: HashMap::new(), icons: None }
+    }
+
+    fn mesh(&mut self, id: ItemId) -> &(Mesh, Vec3, Vec3) {
+        self.meshes.entry(id).or_insert_with(|| bake(&item_model(id)))
+    }
+
+    /// Draws an item lying on the ground. `seed` varies the angle so piles look natural.
+    pub fn draw_ground(&mut self, id: ItemId, pos: Vec3, seed: usize) {
+        let yaw = (seed.wrapping_mul(2654435761) % 628) as f32 / 100.0;
+        let (mesh, ..) = self.mesh(id);
+        let gl = unsafe { get_internal_gl() }.quad_gl;
+        gl.push_model_matrix(Mat4::from_translation(pos + vec3(0.0, 0.005, 0.0)) * Mat4::from_rotation_y(yaw) * Mat4::from_scale(Vec3::splat(1.25)));
+        draw_mesh(mesh);
+        gl.pop_model_matrix();
+    }
+
+    /// Renders every item's model into an icon atlas. Call once, inside the game loop.
+    pub fn build_icons(&mut self, items: &[ItemId]) {
+        let rows = (items.len() as u32).div_ceil(ICON_COLS).max(1);
+        let rt = render_target_ex(
+            ICON_COLS * ICON_PX,
+            rows * ICON_PX,
+            RenderTargetParams { sample_count: 1, depth: true },
+        );
+        rt.texture.set_filter(FilterMode::Linear);
+        let mut index = HashMap::new();
+        for (n, &id) in items.iter().enumerate() {
+            let (mesh, lo, hi) = self.mesh(id);
+            let (lo, hi) = (*lo, *hi);
+            let center = (lo + hi) * 0.5;
+            let extent = (hi - lo).max_element().max(0.01);
+            let cell = n as u32;
+            let (cx, cy) = (cell % ICON_COLS, cell / ICON_COLS);
+            set_camera(&Camera3D {
+                position: center + vec3(0.9, 1.1, 0.75) * extent,
+                target: center,
+                up: Vec3::Y,
+                fovy: extent * 1.25,
+                aspect: Some(1.0),
+                projection: Projection::Orthographics,
+                render_target: Some(rt.clone()),
+                viewport: Some(((cx * ICON_PX) as i32, (cy * ICON_PX) as i32, ICON_PX as i32, ICON_PX as i32)),
+                ..Default::default()
+            });
+            if n == 0 {
+                clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+            }
+            // Painter's algorithm: the icon render target has no reliable depth buffer on
+            // every platform, so draw triangles back to front from the fixed icon angle.
+            draw_mesh(&depth_sorted(mesh, vec3(0.9, 1.1, 0.75)));
+            index.insert(id, cell);
+        }
+        set_default_camera();
+        self.icons = Some((rt, index));
+    }
+
+    /// Draws an item's icon into a `size`-pixel square.
+    pub fn draw_icon(&self, id: ItemId, x: f32, y: f32, size: f32) {
+        let Some((rt, index)) = &self.icons else {
+            draw_rectangle(x + size * 0.2, y + size * 0.2, size * 0.6, size * 0.6, id.def().color);
+            return;
+        };
+        let Some(&cell) = index.get(&id) else { return };
+        let (cx, cy) = (cell % ICON_COLS, cell / ICON_COLS);
+        draw_texture_ex(
+            &rt.texture,
+            x,
+            y,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(size, size)),
+                source: Some(Rect::new((cx * ICON_PX) as f32, (cy * ICON_PX) as f32, ICON_PX as f32, ICON_PX as f32)),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+    }
+}
+
+/// Every item in the game (used to build the icon atlas and by the tests).
+pub fn all_items() -> Vec<ItemId> {
+    use ItemId as I;
+    vec![
+        I::Wool, I::Stake, I::LoveLetter, I::ReplyLetter, I::StrangeTalisman, I::ResearchNotes, I::Antipoison,
+        I::GenieLamp, I::Baguette, I::Kebab, I::Beer, I::VenomfangDagger, I::VoidlashWhip, I::DeathRune, I::BloodRune,
+        I::Knife, I::Needle, I::LeatherBody, I::GrimySagewort, I::CleanSagewort, I::VialOfWater, I::AttackPotion,
+        I::RawEssence, I::BoxTrap, I::Sparkhopper, I::Hammer, I::Plank, I::SagewortSeed, I::ClashTicket,
+        I::DecorativePlatebody, I::WarlordChestplate, I::WarlordTassets, I::WarlordGreatsword, I::EmberCape,
+        I::MorvanesGreataxe, I::MorvanesPlatebody, I::UlrichsFlail, I::KessasWarspear, I::Coins, I::BronzeSword,
+        I::IronScimitar, I::SteelScimitar, I::CobaltScimitar, I::OrichalcumScimitar, I::StarmetalScimitar,
+        I::WoodenShield, I::IronKiteshield, I::StarmetalKiteshield, I::AntiDragonShield, I::BronzePlatebody,
+        I::IronPlatebody, I::StarmetalPlatebody, I::StarmetalPlatebodyG, I::BronzePlatelegs, I::IronPlatelegs,
+        I::StarmetalPlatelegs, I::StarmetalPlatelegsG, I::BronzeFullHelm, I::IronFullHelm, I::StarmetalFullHelm,
+        I::StarmetalFullHelmG, I::BronzeAxe, I::StarmetalAxe, I::BronzePickaxe, I::StarmetalPickaxe,
+        I::SmallFishingNet, I::Tinderbox, I::Spade, I::ClueScroll, I::RewardCasket, I::Logs, I::OakLogs,
+        I::WillowLogs, I::CopperOre, I::TinOre, I::IronOre, I::Coal, I::RawShrimps, I::Shrimps, I::BurntShrimps,
+        I::RawBeef, I::CookedMeat, I::Bones, I::BigBones, I::DragonBones, I::Cowhide, I::Feather, I::GoblinMail,
+        I::AirRune, I::MindRune, I::WaterRune, I::EarthRune, I::FireRune, I::Shortbow, I::BronzeArrow,
+        I::PotOfFlour, I::BucketOfMilk, I::Egg,
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_item_has_a_distinct_model() {
+        let items = all_items();
+        let mut seen: HashMap<Vec<u32>, ItemId> = HashMap::new();
+        for id in items {
+            let (mesh, lo, hi) = bake(&item_model(id));
+            assert!(!mesh.vertices.is_empty(), "{:?} has no model", id);
+            assert!(mesh.vertices.len() < u16::MAX as usize);
+            assert!(lo.y >= -0.05, "{:?} sinks into the ground", id);
+            assert!((hi - lo).max_element() < 0.9, "{:?} is bigger than a tile", id);
+            // Fingerprint shape + colours; no two items may look identical.
+            let fp: Vec<u32> = mesh
+                .vertices
+                .iter()
+                .flat_map(|v| [(v.position.x * 1000.0) as i32 as u32, (v.position.z * 1000.0) as i32 as u32, u32::from_le_bytes(v.color)])
+                .collect();
+            if let Some(other) = seen.insert(fp, id) {
+                panic!("{:?} and {:?} have identical models", other, id);
+            }
+        }
+    }
+}
