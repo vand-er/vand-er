@@ -61,6 +61,8 @@ pub enum ContextAction {
     Travel(usize),
     /// Cast a city teleport (index into `spells::TELEPORTS`).
     CastTeleport(usize),
+    /// Print an examine text in the chat.
+    Examine(String),
 }
 
 #[derive(Debug, Clone)]
@@ -488,11 +490,11 @@ pub fn draw_hud_and_handle_ui(
                         } else if ui.bank_open {
                             format!("Deposit {}", def.name)
                         } else if def.equip_slot.is_some() {
-                            format!("Wear {} / Drop (right click)", def.name)
+                            format!("Wear {} / right-click for more options", def.name)
                         } else if def.heal_amount > 0 {
-                            format!("Eat {} / Drop (right click)", def.name)
+                            format!("Eat {} / right-click for more options", def.name)
                         } else {
-                            format!("Use {} / Drop (right click)", def.name)
+                            format!("Use {} / right-click for more options", def.name)
                         };
                         if left_clicked {
                             action = Some(if active_trade.is_some() {
@@ -507,7 +509,36 @@ pub fn draw_hud_and_handle_ui(
                                 ContextAction::UseInventorySlot(idx)
                             });
                         } else if right_clicked && !menu_open {
-                            action = Some(ContextAction::DropInventorySlot(idx));
+                            // Every option, as in the game view (drop is never a misclick).
+                            let first = ui.hover_text.split(" / ").next().unwrap_or_default();
+                            let verb = first.strip_suffix(def.name).unwrap_or(first).to_string();
+                            let primary = if active_trade.is_some() {
+                                ContextAction::TradeOfferInvSlot(idx)
+                            } else if ui.shop_open {
+                                ContextAction::ShopSellSlot(idx)
+                            } else if ui.market_open {
+                                ContextAction::MarketPlaceSell(stack.id)
+                            } else if ui.bank_open {
+                                ContextAction::DepositInventorySlot(idx)
+                            } else {
+                                ContextAction::UseInventorySlot(idx)
+                            };
+                            let item = |label: &str, action: ContextAction| MenuOption {
+                                label: label.to_string(),
+                                target_name: def.name.to_string(),
+                                target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+                                action,
+                            };
+                            let options = vec![
+                                item(&verb, primary),
+                                item("Drop ", ContextAction::DropInventorySlot(idx)),
+                                item("Examine ", ContextAction::Examine(crate::help::item_examine(stack.id))),
+                            ];
+                            ui.context_menu = Some(RightClickMenu {
+                                x: mx.min(FRAME_W - 252.0),
+                                y: my.min(FRAME_H - 24.0 - 22.0 * options.len() as f32),
+                                options,
+                            });
                         }
                     }
                 }
@@ -581,7 +612,10 @@ pub fn draw_hud_and_handle_ui(
                 };
                 text(q.name(), px + 4.0, y, 17.0, col);
                 if Rect::new(px, y - 16.0, pw, 26.0).contains(mouse) {
-                    ui.hover_text = format!("{} ({}) - start: {}", q.name(), state, q.start_hint());
+                    ui.hover_text = match crate::help::next_step(quests, *q, inventory) {
+                        Some(step) => format!("{}: {}", q.name(), step),
+                        None => format!("{} ({}) - start: {}", q.name(), state, q.start_hint()),
+                    };
                 }
             }
         }

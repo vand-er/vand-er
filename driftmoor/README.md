@@ -9,8 +9,11 @@ with [macroquad](https://macroquad.rs); no asset files.
 
 Ready-to-play builds for Windows, Mac and Linux are on the
 [latest release](https://github.com/vand-er/vand-er/releases/latest) page (the `Driftmoor-*` files).
-Saves go to `%APPDATA%\Driftmoor` (Windows), `~/Library/Application Support/Driftmoor` (Mac)
-or `~/.local/share/driftmoor` (Linux).
+Each character is saved as its own profile, `profiles/<name>.json`, in `%APPDATA%\Driftmoor`
+(Windows), `~/Library/Application Support/Driftmoor` (Mac) or `~/.local/share/driftmoor` (Linux);
+`DRIFTMOOR_DATA_DIR` overrides the folder. The login screen lists your characters and creates
+or deletes them. The game autosaves every minute, on logout and when the window is closed.
+New characters start at level 1 (Hitpoints 10) with a small starter kit and a short guide.
 
 ## Build from source
 
@@ -31,14 +34,17 @@ screenshot tour of the UI and every major town.
 | Right click | Menu with every option for what's under the mouse |
 | Minimap click | Walk there |
 | Arrow keys / mouse wheel | Rotate / zoom the camera |
-| Run orb | Toggle running |
+| Run orb / R | Toggle running |
+| W / globe by the minimap | World map |
 | Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?") |
 | H | Leaderboard |
 | M | Music on/off |
-| F5 / F9 | Save / load |
+| F5 / F9 | Save / load this character |
+| F1 | Help: all controls and the getting-started guide |
+| Esc | Close menus and windows |
 
 Sidebar tabs: combat styles and special attack, skills, quests, inventory, equipment,
-prayers and the spellbook. Click an inventory item to use, eat, bury or equip it; right click drops it.
+prayers and the spellbook. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
 
 ## What's in it
 

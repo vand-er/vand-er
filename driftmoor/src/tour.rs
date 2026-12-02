@@ -8,6 +8,7 @@
 use crate::GameState;
 use crate::combat::NpcKind;
 use crate::item_models::{self, ItemModels};
+use crate::login::LoginScreen;
 use crate::types::{ItemId, ItemStack, SidebarTab, TilePos};
 use crate::ui::{ChatFilter, ContextAction, MenuOption, RightClickMenu};
 use macroquad::prelude::*;
@@ -25,6 +26,13 @@ pub struct Tour {
 }
 
 const STEPS: &[&str] = &[
+    "login",
+    "login-new-name",
+    "login-delete",
+    "guide",
+    "guide-skilling",
+    "controls",
+    "quest-tracker",
     "inventory",
     "combat",
     "skills",
@@ -90,6 +98,11 @@ impl Tour {
             eprintln!("DRIFTMOOR_SHOTS has no valid \"x,y,name\" entries");
             std::process::exit(2);
         }
+        // The tour's characters live in the tour folder, never with the player's saves.
+        let data = dir.join("data");
+        let _ = std::fs::remove_dir_all(&data);
+        // SAFETY: called once at startup, before the game starts any threads of its own.
+        unsafe { std::env::set_var("DRIFTMOOR_DATA_DIR", &data) };
         Some(Self {
             dir,
             steps,
@@ -150,11 +163,43 @@ impl Tour {
         }
     }
 
+    /// Called each frame while the login screen is up. Returns true when the current
+    /// step is a login-screen step (to be captured); false means "start playing".
+    pub fn before_login_frame(&mut self, screen: &mut LoginScreen, g: &GameState) -> bool {
+        let step = self.current().to_string();
+        if !step.starts_with("login") {
+            return false;
+        }
+        if self.frame != 0 {
+            return true;
+        }
+        match step.as_str() {
+            "login" => {
+                // A few characters to choose from.
+                for (name, xp) in [("Rowan", 2_000u32), ("Mira of Fen", 40_000), ("Old Tobias", 900_000)] {
+                    let mut d = g.save_data();
+                    d.player_name = name.to_string();
+                    for skill in crate::types::Skill::ALL {
+                        d.skills.add_xp(skill, xp / (1 + skill as u32 % 4));
+                    }
+                    let _ = crate::save::save_profile(name, &d);
+                }
+                screen.show_list();
+            }
+            "login-new-name" => screen.show_new_name("Rowan", Some("A character called Rowan already exists.")),
+            "login-delete" => screen.show_delete_confirm(),
+            _ => {}
+        }
+        true
+    }
+
     /// Called at the start of each frame; sets the game up for the current step.
     pub fn before_frame(&mut self, g: &mut GameState) {
         if self.frame != 0 {
             return;
         }
+        g.help.guide_page = None;
+        g.help.controls_open = false;
         // Reset to a clean slate for each step.
         g.ui.bank_open = false;
         g.ui.shop_open = false;
@@ -169,6 +214,19 @@ impl Tour {
         let home = crate::legacy::legacy(34, 107);
         let step = self.current().to_string();
         match step.as_str() {
+            "guide" => {
+                g.teleport_player(home);
+                g.help.guide_page = Some(0);
+            }
+            "guide-skilling" => g.help.guide_page = Some(3),
+            "controls" => g.help.controls_open = true,
+            "quest-tracker" => {
+                g.ui.active_tab = SidebarTab::Quests;
+                g.quests.harvest_feast = crate::quests::QuestStatus::InProgress;
+                g.quests.wool_for_the_weaver = crate::quests::QuestStatus::InProgress;
+                g.inventory.add_or_overflow(ItemId::Egg, 1);
+                g.inventory.add_or_overflow(ItemId::Wool, 4);
+            }
             "inventory" => g.teleport_player(home),
             "combat" => g.ui.active_tab = SidebarTab::Combat,
             "skills" => g.ui.active_tab = SidebarTab::Skills,

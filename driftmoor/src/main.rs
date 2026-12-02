@@ -24,6 +24,8 @@ mod pvm;
 mod quests;
 mod random_events;
 mod save;
+mod help;
+mod login;
 mod spells;
 mod skilling_expanded;
 mod special_combat;
@@ -50,7 +52,7 @@ use macroquad::prelude::*;
 use projectiles::{Projectile, ProjectileKind};
 use pvm::PvmState;
 use quests::{QuestLog, QuestStatus};
-use save::{SaveData, load_game, save_game};
+use save::SaveData;
 use std::collections::{HashSet, VecDeque};
 use trade::TradeSession;
 use types::{
@@ -62,6 +64,9 @@ use ui::{
 };
 use legacy::legacy;
 use world::{TransportKind, ObjectKind, Terrain, World};
+
+/// Seconds between autosaves.
+const AUTOSAVE_SECS: f64 = 60.0;
 
 /// Ticks between spell casts.
 const SPELL_ATTACK_SPEED: u8 = 5;
@@ -136,6 +141,42 @@ struct GameState {
     creative: bool,
     /// Creative mode: coordinates and names drawn over the world.
     creative_labels: bool,
+    /// The character (save profile) being played.
+    profile: String,
+    /// False until a character has been picked, so the first login can reuse the world.
+    session_started: bool,
+    /// Getting-started guide, controls panel and area banner.
+    help: help::HelpState,
+}
+
+/// What a brand-new character carries: an OSRS-style starter kit and an empty bank.
+fn starter_kit() -> (Inventory, Equipment, Vec<ItemStack>) {
+    let mut inventory = Inventory::default();
+    for (id, n) in [
+        (ItemId::BronzeAxe, 1),
+        (ItemId::BronzePickaxe, 1),
+        (ItemId::SmallFishingNet, 1),
+        (ItemId::Tinderbox, 1),
+        (ItemId::Shortbow, 1),
+        (ItemId::BronzeArrow, 30),
+        (ItemId::AirRune, 30),
+        (ItemId::MindRune, 15),
+        (ItemId::WaterRune, 6),
+        (ItemId::EarthRune, 4),
+        (ItemId::Baguette, 2),
+        (ItemId::Shrimps, 3),
+        (ItemId::Coins, 25),
+    ] {
+        inventory.add_or_overflow(id, n);
+    }
+    let mut equipment = Equipment::default();
+    for (slot, id) in [
+        (EquipSlot::Weapon, ItemId::BronzeSword),
+        (EquipSlot::Shield, ItemId::WoodenShield),
+    ] {
+        equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+    }
+    (inventory, equipment, Vec::new())
 }
 
 impl GameState {
@@ -228,104 +269,7 @@ impl GameState {
             next_npc_id += 1;
         }
 
-        let mut inventory = Inventory::default();
-        inventory.add_or_overflow(ItemId::BronzeAxe, 1);
-        inventory.add_or_overflow(ItemId::BronzePickaxe, 1);
-        inventory.add_or_overflow(ItemId::SmallFishingNet, 1);
-        inventory.add_or_overflow(ItemId::Tinderbox, 1);
-        inventory.add_or_overflow(ItemId::Spade, 1);
-        inventory.add_or_overflow(ItemId::ClueScroll, 1);
-        inventory.add_or_overflow(ItemId::Shrimps, 4);
-        inventory.add_or_overflow(ItemId::AirRune, 40);
-        inventory.add_or_overflow(ItemId::MindRune, 25);
-        inventory.add_or_overflow(ItemId::FireRune, 45);
-        inventory.add_or_overflow(ItemId::Coins, 250);
-        let mut equipment = Equipment::default();
-        equipment.worn.insert(
-            EquipSlot::Weapon,
-            ItemStack {
-                id: ItemId::BronzeSword,
-                amount: 1,
-            },
-        );
-        equipment.worn.insert(
-            EquipSlot::Shield,
-            ItemStack {
-                id: ItemId::WoodenShield,
-                amount: 1,
-            },
-        );
-
-        let bank = vec![
-            ItemStack {
-                id: ItemId::Coins,
-                amount: 5000,
-            },
-            ItemStack {
-                id: ItemId::IronScimitar,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::StarmetalScimitar,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::Shortbow,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::BronzeArrow,
-                amount: 150,
-            },
-            ItemStack {
-                id: ItemId::StarmetalPlatebody,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::StarmetalPlatelegs,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::StarmetalFullHelm,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::Shrimps,
-                amount: 25,
-            },
-            ItemStack {
-                id: ItemId::Egg,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::BucketOfMilk,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::PotOfFlour,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::VenomfangDagger,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::VoidlashWhip,
-                amount: 1,
-            },
-            ItemStack {
-                id: ItemId::DeathRune,
-                amount: 100,
-            },
-            ItemStack {
-                id: ItemId::BloodRune,
-                amount: 100,
-            },
-            ItemStack {
-                id: ItemId::WaterRune,
-                amount: 200,
-            },
-        ];
+        let (inventory, equipment, bank) = starter_kit();
 
         let chat_log = vec![
             ChatMessage {
@@ -336,7 +280,7 @@ impl GameState {
             },
             ChatMessage {
                 sender: None,
-                text: "Press H for Leaderboard | Right-click any bot to Trade | F5 Save / F9 Load"
+                text: "Press F1 for help and controls. Right-click anything to see your options."
                     .to_string(),
                 is_trade: false,
                 is_game: true,
@@ -393,11 +337,143 @@ impl GameState {
             agility_ticks: 0,
             creative: false,
             creative_labels: false,
+            profile: "Player".to_string(),
+            session_started: false,
+            help: help::HelpState::default(),
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))
                 .collect(),
         }
+    }
+
+    /// Everything that is kept between sessions.
+    fn save_data(&self) -> SaveData {
+        SaveData {
+            player_name: self.profile.clone(),
+            pos: self.player_pos,
+            current_hp: self.player_hp,
+            prayer_points: self.prayer_points,
+            run_energy: self.run_energy,
+            skills: self.skills.clone(),
+            inventory: {
+                // A box trap that is still laid out goes back in the pack.
+                let mut inv = self.inventory.clone();
+                if self.laid_trap.is_some() {
+                    inv.add_or_overflow(ItemId::BoxTrap, 1);
+                }
+                inv
+            },
+            equipment: self.equipment.clone(),
+            bank: self.bank.clone(),
+            market: self.market.clone(),
+            combat_style: self.combat_style,
+            quests: self.quests.clone(),
+            clues: self.clues.clone(),
+            pvm: self.pvm.clone(),
+            keep: self.keep.clone(),
+            shop: self.shop.clone(),
+            version: crate::save::SAVE_VERSION,
+            shops: self.all_shops(),
+            shop_index: self.shop_index,
+            guide_seen: self.help.guide_seen,
+        }
+    }
+
+    /// Writes the current character's save file.
+    fn save_profile(&mut self) -> Result<(), String> {
+        save::save_profile(&self.profile, &self.save_data())
+    }
+
+    /// Autosave: quiet unless it fails; skipped mid-trade (items are in escrow).
+    fn autosave(&mut self) {
+        if self.active_trade.is_none() {
+            if let Err(e) = self.save_profile() {
+                self.log_game(format!("Autosave failed: {}", e));
+            }
+        }
+    }
+
+    /// Replaces the character with a saved one.
+    fn apply_save(&mut self, data: SaveData) {
+        // Saves from the original small map: move the player to the same
+        // spot in the continent (or home if it no longer exists).
+        let pos = if data.version < 2 {
+            crate::legacy::site_of(data.pos.x, data.pos.y)
+                .map(|s| TilePos::new(data.pos.x + s.dx, data.pos.y + s.dy))
+                .unwrap_or(legacy(34, 107))
+        } else {
+            data.pos
+        };
+        self.player_pos = pos;
+        self.player_prev_pos = pos;
+        self.player_path.clear();
+        self.player_hp = data.current_hp;
+        self.prayer_points = data.prayer_points;
+        self.run_energy = data.run_energy;
+        self.skills = data.skills;
+        self.inventory = data.inventory;
+        self.equipment = data.equipment;
+        self.bank = data.bank;
+        self.market = data.market;
+        self.combat_style = data.combat_style;
+        self.quests = data.quests;
+        self.clues = data.clues;
+        // Clear out the current Ember Pits run before taking the saved one;
+        // a saved run is resumed by rebuilding its wave.
+        self.end_ember_pits();
+        self.pvm = data.pvm;
+        if self.pvm.ember_pit_wave > 0 {
+            self.spawn_ember_wave();
+        }
+        self.keep = data.keep;
+        self.shop = data.shop;
+        if data.shops.len() == self.shops.len() {
+            self.shops = data.shops;
+            self.shop_index = data.shop_index.min(self.shops.len() - 1);
+        } else {
+            self.shop_index = 0;
+        }
+        // Ground items aren't saved; piles made after the save must go.
+        self.world.ground_items.clear();
+        self.laid_trap = None;
+        self.agility_ticks = 0;
+        // The loaded inventory replaces any escrowed trade items.
+        self.active_trade = None;
+        self.known_levels.clear();
+        self.pending_interaction = None;
+        self.active_prayers.clear();
+        self.cw = BannerClashMatch::default();
+        self.close_windows();
+        self.ui.context_menu = None;
+        self.help.guide_seen = data.guide_seen;
+        self.help.guide_page = if data.guide_seen { None } else { Some(0) };
+    }
+
+    /// Starts playing a character: a fresh world, then the saved game if there is one
+    /// (a new character starts with the guide open).
+    fn start_session(&mut self, name: String, data: Option<SaveData>) {
+        if self.session_started {
+            let sfx = std::mem::replace(&mut self.sfx, SoundBank::silent());
+            let muted = self.music_muted;
+            let map_tex = self.ui.world_map_tex.take();
+            let (creative, labels) = (self.creative, self.creative_labels);
+            *self = GameState::with_sound(sfx);
+            self.music_muted = muted;
+            self.creative = creative;
+            self.creative_labels = labels;
+            self.ui.world_map_tex = map_tex;
+        }
+        self.session_started = true;
+        self.profile = name;
+        match data {
+            Some(d) => self.apply_save(d),
+            None => {
+                self.help.guide_seen = false;
+                self.help.guide_page = Some(0);
+            }
+        }
+        self.log_game(format!("Welcome, {}.", self.profile));
     }
 
     fn log_game(&mut self, msg: impl Into<String>) {
@@ -2255,98 +2331,28 @@ impl GameState {
                     self.sfx.start_music();
                 }
             }
-            ContextAction::Logout => self.execute_action(ContextAction::SaveGame),
+            ContextAction::Logout => {
+                // Items offered in a trade go back to the pack before saving.
+                if let Some(t) = self.active_trade.take() {
+                    t.cancel(&mut self.inventory);
+                }
+                self.execute_action(ContextAction::SaveGame);
+            }
             ContextAction::Travel(dest) => self.travel(dest),
+            ContextAction::Examine(text) => self.log_game(text),
             ContextAction::SaveGame => {
                 if self.active_trade.is_some() {
                     self.log_game("Finish or decline your trade before saving.");
                     return;
                 }
-                let data = SaveData {
-                    player_name: "Player".to_string(),
-                    pos: self.player_pos,
-                    current_hp: self.player_hp,
-                    prayer_points: self.prayer_points,
-                    run_energy: self.run_energy,
-                    skills: self.skills.clone(),
-                    inventory: {
-                        // A box trap that is still laid out goes back in the pack.
-                        let mut inv = self.inventory.clone();
-                        if self.laid_trap.is_some() {
-                            inv.add_or_overflow(ItemId::BoxTrap, 1);
-                        }
-                        inv
-                    },
-                    equipment: self.equipment.clone(),
-                    bank: self.bank.clone(),
-                    market: self.market.clone(),
-                    combat_style: self.combat_style,
-                    quests: self.quests.clone(),
-                    clues: self.clues.clone(),
-                    pvm: self.pvm.clone(),
-                    keep: self.keep.clone(),
-                    shop: self.shop.clone(),
-                    version: crate::save::SAVE_VERSION,
-                    shops: self.all_shops(),
-                    shop_index: self.shop_index,
-                };
-                match save_game(&data) {
+                match self.save_profile() {
                     Ok(()) => self.log_game("Game saved."),
                     Err(e) => self.log_game(format!("Save failed: {}", e)),
                 }
             }
-            ContextAction::LoadGame => match load_game() {
+            ContextAction::LoadGame => match save::load_profile(&self.profile) {
                 Ok(data) => {
-                    // Saves from the original small map: move the player to the same
-                    // spot in the continent (or home if it no longer exists).
-                    let pos = if data.version < 2 {
-                        crate::legacy::site_of(data.pos.x, data.pos.y)
-                            .map(|s| TilePos::new(data.pos.x + s.dx, data.pos.y + s.dy))
-                            .unwrap_or(legacy(34, 107))
-                    } else {
-                        data.pos
-                    };
-                    self.player_pos = pos;
-                    self.player_prev_pos = pos;
-                    self.player_path.clear();
-                    self.player_hp = data.current_hp;
-                    self.prayer_points = data.prayer_points;
-                    self.run_energy = data.run_energy;
-                    self.skills = data.skills;
-                    self.inventory = data.inventory;
-                    self.equipment = data.equipment;
-                    self.bank = data.bank;
-                    self.market = data.market;
-                    self.combat_style = data.combat_style;
-                    self.quests = data.quests;
-                    self.clues = data.clues;
-                    // Clear out the current Ember Pits run before taking the saved one;
-                    // a saved run is resumed by rebuilding its wave.
-                    self.end_ember_pits();
-                    self.pvm = data.pvm;
-                    if self.pvm.ember_pit_wave > 0 {
-                        self.spawn_ember_wave();
-                    }
-                    self.keep = data.keep;
-                    self.shop = data.shop;
-                    if data.shops.len() == self.shops.len() {
-                        self.shops = data.shops;
-                        self.shop_index = data.shop_index.min(self.shops.len() - 1);
-                    } else {
-                        self.shop_index = 0;
-                    }
-                    // Ground items aren't saved; piles made after the save must go.
-                    self.world.ground_items.clear();
-                    self.laid_trap = None;
-                    self.agility_ticks = 0;
-                    // The loaded inventory replaces any escrowed trade items.
-                    self.active_trade = None;
-                    self.known_levels.clear();
-                    self.pending_interaction = None;
-                    self.active_prayers.clear();
-                    self.cw = BannerClashMatch::default();
-                    self.close_windows();
-                    self.ui.context_menu = None;
+                    self.apply_save(data);
                     self.log_game("Game loaded.");
                 }
                 Err(e) => self.log_game(format!("Load failed: {}", e)),
@@ -2850,10 +2856,44 @@ async fn main() {
     state.creative_labels = state.creative;
     let mut tour = tour::Tour::from_env();
     let mut tick_accumulator = 0.0f32;
+    // Closing the window saves first.
+    prevent_quit();
+    let mut login = Some(login::LoginScreen::new());
+    let mut next_autosave = 0.0f64;
     loop {
         if !icons_built {
             models.build_icons(&item_models::all_items());
             icons_built = true;
+        }
+        if let Some(screen) = &mut login {
+            if is_quit_requested() {
+                break;
+            }
+            let shot = tour.as_mut().is_some_and(|t| t.before_login_frame(screen, &state));
+            let mut choice = screen.frame(&state.world, &mut state.ui.world_map_tex);
+            if let Some(t) = &mut tour {
+                if shot {
+                    t.after_frame();
+                } else if choice.is_none() {
+                    choice = Some(login::LoginChoice::Play { name: "Tourist".to_string(), data: None });
+                }
+            }
+            if let Some(login::LoginChoice::Play { name, data }) = choice {
+                state.start_session(name, data);
+                login = None;
+                tick_accumulator = 0.0;
+                next_autosave = get_time() + AUTOSAVE_SECS;
+            }
+            next_frame().await;
+            continue;
+        }
+        if is_quit_requested() {
+            state.execute_action(ContextAction::Logout);
+            break;
+        }
+        if get_time() >= next_autosave {
+            next_autosave = get_time() + AUTOSAVE_SECS;
+            state.autosave();
         }
         if let Some(t) = &mut tour {
             t.before_frame(&mut state);
@@ -2884,6 +2924,33 @@ async fn main() {
         if is_key_pressed(KeyCode::F9) {
             state.execute_action(ContextAction::LoadGame);
         }
+        if is_key_pressed(KeyCode::F1) {
+            state.help.toggle_controls();
+        }
+        if is_key_pressed(KeyCode::Escape) {
+            // Close the topmost thing: a menu, a help window, the map, then other windows.
+            if state.ui.context_menu.take().is_some() || state.help.close_top() {
+            } else if state.ui.world_map.take().is_some() {
+            } else if state.ui.typing_chat {
+                state.ui.typing_chat = false;
+                state.ui.chat_input.clear();
+            } else {
+                state.close_windows();
+            }
+        }
+        if !state.ui.typing_chat && is_key_pressed(KeyCode::R) {
+            state.running = !state.running;
+        }
+        if !state.ui.typing_chat && is_key_pressed(KeyCode::W) {
+            state.ui.world_map = match state.ui.world_map {
+                Some(_) => None,
+                None => Some(ui::WorldMapView {
+                    zoom: 1.0,
+                    center: vec2(state.player_pos.x as f32, state.player_pos.y as f32),
+                    drag_from: None,
+                }),
+            };
+        }
         if !state.ui.typing_chat && is_key_pressed(KeyCode::M) {
             state.execute_action(ContextAction::ToggleMuteMusic);
         }
@@ -2898,7 +2965,7 @@ async fn main() {
                 } else if !text.is_empty() {
                     state.player_overhead = Some((text.clone(), 7));
                     state.chat_log.push(ChatMessage {
-                        sender: Some("Player".to_string()),
+                        sender: Some(state.profile.clone()),
                         text: text.clone(),
                         is_trade: text.to_lowercase().contains("selling")
                             || text.to_lowercase().contains("buying"),
@@ -3393,7 +3460,8 @@ async fn main() {
             || state.ui.leaderboard_open
             || state.ui.world_map.is_some()
             || state.active_trade.is_some();
-        let in_viewport = in_game_view(mx, my) && !window_open;
+        let in_viewport =
+            in_game_view(mx, my) && !window_open && !state.help.blocks_mouse(vec2(mx, my));
         if in_viewport {
             if let Some(hovered_tile) = screen_ray_to_ground(&cam, mx, my) {
                 let mut options: Vec<MenuOption> = Vec::new();
@@ -3420,8 +3488,16 @@ async fn main() {
                             mouse,
                         )
                 };
+                // Examine options go last, after "Walk here".
+                let mut examines: Vec<MenuOption> = Vec::new();
                 for npc in state.npcs.iter().filter(|n| n.is_alive() && npc_hit(n)) {
                     let stats = npc.kind.stats();
+                    examines.push(MenuOption {
+                        label: "Examine ".to_string(),
+                        target_name: stats.name.to_string(),
+                        target_color: YELLOW,
+                        action: ContextAction::Examine(help::npc_examine(npc.kind)),
+                    });
                     if stats.attackable {
                         options.push(MenuOption {
                             label: "Attack ".to_string(),
@@ -3475,13 +3551,24 @@ async fn main() {
                 });
                 if let Some(obj) = picked_obj {
                     if obj.depleted_ticks == 0 {
+                        // Say up front when the player's level is too low.
+                        let short = help::object_requirement(obj.kind)
+                            .filter(|&(skill, lvl)| state.skills.get_level(skill) < lvl)
+                            .map(|(skill, lvl)| format!(" (needs {} {})", skill.name(), lvl))
+                            .unwrap_or_default();
                         options.push(MenuOption {
                             label: format!("{} ", obj.kind.default_action()),
-                            target_name: obj.kind.name().to_string(),
-                            target_color: SKYBLUE,
+                            target_name: format!("{}{}", obj.kind.name(), short),
+                            target_color: if short.is_empty() { SKYBLUE } else { Color::new(1.0, 0.45, 0.35, 1.0) },
                             action: ContextAction::InteractObject(obj.id),
                         });
                     }
+                    examines.push(MenuOption {
+                        label: "Examine ".to_string(),
+                        target_name: obj.kind.name().to_string(),
+                        target_color: SKYBLUE,
+                        action: ContextAction::Examine(help::object_examine(obj.kind)),
+                    });
                 }
                 options.push(MenuOption {
                     label: "Walk here".to_string(),
@@ -3489,6 +3576,7 @@ async fn main() {
                     target_color: WHITE,
                     action: ContextAction::WalkHere(hovered_tile),
                 });
+                options.extend(examines);
                 state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_name);
                 if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
                     let primary = options[0].action.clone();
@@ -3497,7 +3585,7 @@ async fn main() {
                     state.ui.context_menu = Some(RightClickMenu {
                         x: mx.min(frame::VIEW_X + frame::VIEW_W - 252.0),
                         y: my
-                            .min(frame::VIEW_Y + frame::VIEW_H - 24.0 - 22.0 * 8.0)
+                            .min(frame::VIEW_Y + frame::VIEW_H - 24.0 - 22.0 * options.len().max(8) as f32)
                             .max(frame::VIEW_Y),
                         options,
                     });
@@ -3591,9 +3679,11 @@ async fn main() {
             let logout = matches!(ui_action, ContextAction::Logout);
             state.execute_action(ui_action);
             if logout {
-                break;
+                login = Some(login::LoginScreen::new());
             }
         }
+        state.help.update_region(region);
+        state.help.draw(&state.quests, &state.inventory, state.ui.world_map.is_some());
         if std::mem::take(&mut state.ui.reset_camera) {
             state.cam_yaw = 0.78;
         }
