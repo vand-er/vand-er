@@ -1,6 +1,9 @@
 //! Visual tour: `DRIFTMOOR_TOUR=<folder> driftmoor` steps through every screen of the
 //! interface, saves a PNG of each into the folder, writes an index, and exits.
 //! Use it to check the UI on any machine without clicking through by hand.
+//!
+//! With `DRIFTMOOR_SHOTS="x,y,name;x,y,name[,dist[,yaw]]"` it instead stands at each
+//! listed tile, saves `NN-name.png`, and exits (see `CREATIVE.md`).
 
 use crate::GameState;
 use crate::combat::NpcKind;
@@ -14,6 +17,8 @@ const SETTLE_FRAMES: u32 = 8;
 
 pub struct Tour {
     dir: std::path::PathBuf,
+    /// The steps to take: the built-in `STEPS`, or `shot:x,y,name,dist,yaw` entries.
+    steps: Vec<String>,
     step: usize,
     frame: u32,
     done: Vec<String>,
@@ -77,26 +82,57 @@ impl Tour {
         let dir = std::env::var_os("DRIFTMOOR_TOUR")?;
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).ok()?;
+        let steps = match std::env::var("DRIFTMOOR_SHOTS") {
+            Ok(shots) => Self::parse_shots(&shots),
+            Err(_) => STEPS.iter().map(|s| s.to_string()).collect(),
+        };
+        if steps.is_empty() {
+            eprintln!("DRIFTMOOR_SHOTS has no valid \"x,y,name\" entries");
+            std::process::exit(2);
+        }
         Some(Self {
             dir,
+            steps,
             step: 0,
             frame: 0,
             done: Vec::new(),
         })
     }
 
+    /// `x,y,name[,dist[,yaw]]` entries separated by `;` -> `shot:...` steps.
+    fn parse_shots(spec: &str) -> Vec<String> {
+        spec.split(';')
+            .filter_map(|e| {
+                let f: Vec<&str> = e.split(',').map(str::trim).collect();
+                let (x, y) = (f.first()?.parse::<i32>().ok()?, f.get(1)?.parse::<i32>().ok()?);
+                let name = f.get(2).filter(|n| !n.is_empty()).map(|n| n.to_string()).unwrap_or(format!("{x}-{y}"));
+                let dist: f32 = f.get(3).and_then(|v| v.parse().ok()).unwrap_or(0.0);
+                let yaw: f32 = f.get(4).and_then(|v| v.parse().ok()).unwrap_or(f32::NAN);
+                Some(format!("shot:{x},{y},{dist},{yaw},{name}"))
+            })
+            .collect()
+    }
+
+    fn current(&self) -> &str {
+        self.steps.get(self.step).map(String::as_str).unwrap_or("")
+    }
+
     /// Whether the current step replaces the game screen with the icon gallery.
     pub fn showing_gallery(&self) -> bool {
-        STEPS.get(self.step) == Some(&"item-icons")
+        self.current() == "item-icons"
     }
 
     pub fn showing_world_map(&self) -> bool {
-        STEPS.get(self.step) == Some(&"world-map")
+        self.current() == "world-map"
     }
 
     /// File-name-safe step name.
     fn file_name(step: &str) -> String {
-        step.replace("place:", "").replace([' ', '\''], "-").to_lowercase()
+        let step = match step.strip_prefix("shot:") {
+            Some(rest) => rest.splitn(5, ',').nth(4).unwrap_or(rest),
+            None => step,
+        };
+        step.replace("place:", "").replace([' ', '\'', '/', ','], "-").to_lowercase()
     }
 
     /// Draws the whole surface, scaled to the window, with the place names.
@@ -131,7 +167,8 @@ impl Tour {
             t.cancel(&mut g.inventory);
         }
         let home = crate::legacy::legacy(34, 107);
-        match STEPS[self.step] {
+        let step = self.current().to_string();
+        match step.as_str() {
             "inventory" => g.teleport_player(home),
             "combat" => g.ui.active_tab = SidebarTab::Combat,
             "skills" => g.ui.active_tab = SidebarTab::Skills,
@@ -243,6 +280,18 @@ impl Tour {
                 g.pvm.ember_pit_wave = 4;
                 g.spawn_ember_wave();
             }
+            step if step.starts_with("shot:") => {
+                g.ui.world_map = None;
+                let f: Vec<&str> = step[5..].splitn(5, ',').collect();
+                let num = |i: usize| f.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(f32::NAN);
+                g.teleport_player(TilePos::new(num(0) as i32, num(1) as i32));
+                if num(2) > 0.0 {
+                    g.cam_dist = num(2).clamp(6.0, 50.0);
+                }
+                if num(3).is_finite() {
+                    g.cam_yaw = num(3);
+                }
+            }
             "dragon-lair" => {
                 if let Some(n) = g.npcs.iter().find(|n| n.kind == NpcKind::Vyrnax) {
                     let p = TilePos::new(n.pos.x + 3, n.pos.y + 3);
@@ -271,14 +320,14 @@ impl Tour {
         if self.frame < SETTLE_FRAMES {
             return;
         }
-        let name = STEPS[self.step];
+        let name = self.current();
         let file = self.dir.join(format!("{:02}-{}.png", self.step + 1, Self::file_name(name)));
         get_screen_data().export_png(&file.to_string_lossy());
         self.done
             .push(file.file_name().unwrap().to_string_lossy().to_string());
         self.step += 1;
         self.frame = 0;
-        if self.step >= STEPS.len() {
+        if self.step >= self.steps.len() {
             let index = format!(
                 "# Driftmoor visual tour\n\n{} screens captured.\n\n{}\n",
                 self.done.len(),

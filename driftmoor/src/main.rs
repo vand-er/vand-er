@@ -6,6 +6,7 @@ mod banner_clash;
 mod bots;
 mod clues;
 mod combat;
+mod creative;
 mod creature_models;
 mod creatures;
 mod legacy;
@@ -28,6 +29,8 @@ mod skilling_expanded;
 mod special_combat;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod inspect;
 mod tour;
 mod trade;
 mod types;
@@ -129,6 +132,10 @@ struct GameState {
     laid_trap: Option<u8>,
     /// Ticks until the player has finished crossing an agility obstacle.
     agility_ticks: u8,
+    /// Creative mode (`DRIFTMOOR_CREATIVE=1`): no-clip, no damage, teleporting.
+    creative: bool,
+    /// Creative mode: coordinates and names drawn over the world.
+    creative_labels: bool,
 }
 
 impl GameState {
@@ -384,6 +391,8 @@ impl GameState {
             window_anchor: None,
             laid_trap: None,
             agility_ticks: 0,
+            creative: false,
+            creative_labels: false,
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))
@@ -771,7 +780,7 @@ impl GameState {
         let mut tiles_moved = 0;
         for _ in 0..steps {
             if let Some(next_tile) = self.player_path.pop_front() {
-                if self.world.is_tile_walkable(next_tile) {
+                if self.creative || self.world.is_tile_walkable(next_tile) {
                     self.player_pos = next_tile;
                     tiles_moved += 1;
                 } else {
@@ -1288,6 +1297,10 @@ impl GameState {
                 });
             }
         }
+        if self.creative {
+            total_dmg_to_player = 0;
+            self.player_hp = self.skills.get_level(Skill::Hitpoints);
+        }
         if total_dmg_to_player > 0 {
             self.sfx.play_sfx(&self.sfx.hit_dmg);
             self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
@@ -1313,7 +1326,7 @@ impl GameState {
             }
         }
         if let Some(poison) = self.spec.tick() {
-            if poison > 0 && self.player_hp > 0 {
+            if poison > 0 && self.player_hp > 0 && !self.creative {
                 self.player_hp = self.player_hp.saturating_sub(poison).max(1);
                 self.player_hitsplats.push(HitSplat {
                     damage: poison,
@@ -1687,7 +1700,11 @@ impl GameState {
         match action {
             ContextAction::WalkHere(tile) => {
                 self.pending_interaction = None;
-                self.player_path = self.world.find_path(self.player_pos, tile, false);
+                self.player_path = if self.creative {
+                    creative::straight_path(self.player_pos, tile)
+                } else {
+                    self.world.find_path(self.player_pos, tile, false)
+                };
             }
             ContextAction::InteractObject(obj_id) => {
                 if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
@@ -2829,6 +2846,8 @@ async fn main() {
     let mut state = GameState::new().await;
     let mut models = item_models::ItemModels::new();
     let mut icons_built = false;
+    state.creative = creative::enabled_by_env();
+    state.creative_labels = state.creative;
     let mut tour = tour::Tour::from_env();
     let mut tick_accumulator = 0.0f32;
     loop {
@@ -2874,7 +2893,9 @@ async fn main() {
         if is_key_pressed(KeyCode::Enter) {
             if state.ui.typing_chat {
                 let text = state.ui.chat_input.trim().to_string();
-                if !text.is_empty() {
+                if state.creative && creative::chat_command(&mut state, &text) {
+                    // A creative-mode command, not chat.
+                } else if !text.is_empty() {
                     state.player_overhead = Some((text.clone(), 7));
                     state.chat_log.push(ChatMessage {
                         sender: Some("Player".to_string()),
@@ -2956,6 +2977,9 @@ async fn main() {
             )),
             ..Default::default()
         };
+        if state.creative {
+            creative::handle_keys(&mut state, &cam);
+        }
         // Daylight sky above ground; darkness in the dungeons.
         if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
             clear_background(Color::from_rgba(8, 7, 6, 255));
@@ -3532,6 +3556,9 @@ async fn main() {
             &state.player_hitsplats,
             player_hp_bar,
         );
+        if state.creative {
+            creative::draw_overlay(&state, &cam);
+        }
         let region = state.world.current_region(state.player_pos);
         if let Some(ui_action) = draw_hud_and_handle_ui(
             &mut state.ui,
