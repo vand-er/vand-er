@@ -4,6 +4,37 @@ Paste the main description into the itch page body. Put a gameplay GIF (walking 
 
 ---
 
+## Main description: osrs version (paste this)
+
+**hey! this is driftmoor, basically single player old school runescape that i made from scratch lol. it's just you and 24 bots who think they're real players**
+
+it runs right in your browser, 600ms ticks like god intended, just hit play
+
+**if you play osrs you already know how to play this**
+
+- fight caves but it's the ember pits, 5 waves of fire guys then magmaw instead of jad
+- barrows but it's the crypts, six cursed brothers then loot the chest
+- god wars but it's warlord's keep, 10 killcount then warlord grukk
+- wildy but it's the blightlands, a ditch, obelisks, levers and bots that pk you
+- castle wars but it's banner clash, red vs blue for tickets and fancy armour
+- a grand exchange (the trading post), clue scrolls, slayer tasks, a whip with a spec, a dds style dagger spec
+- 23 skills to 99, 43 towns, 30+ dungeons, 25+ bosses and a dragon
+
+**controls**
+
+- left click to do stuff, right click anything for all the options
+- middle mouse drag to spin and tilt the camera
+- mouse wheel, +/- or pgup/pgdn to zoom
+- F1 shows every control
+
+**saves:** make your own profile and start from zero, it saves in your browser every 15 seconds
+
+**tell me what to add!!** comment what you want, a skill, a boss, a raid, whatever, i'm down to add basically anything
+
+*fan made and not affiliated with or endorsed by jagex. old school runescape is a trademark of jagex ltd. no jagex assets are used, everything in here is made from scratch in code.*
+
+---
+
 ## Main description: self-aware version (paste this)
 
 **hey! this is driftmoor, a totally original old school click-to-move fantasy mmo that is definitely not based on anything lol. it's just you and 24 bots who think they're real players**
