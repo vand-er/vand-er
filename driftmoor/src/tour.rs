@@ -25,6 +25,13 @@ pub struct Tour {
     done: Vec<String>,
 }
 
+/// Animation steps take longer so the character has turned to face its target.
+const ANIM_SETTLE_FRAMES: u32 = 24;
+
+/// Poses captured by the animation part of the tour: `action@seconds`
+/// (see anim_tour.rs).
+const ANIM_STEPS: &[&str] = crate::anim_tour::STEPS;
+
 const STEPS: &[&str] = &[
     "login",
     "login-new-name",
@@ -90,13 +97,29 @@ impl Tour {
         let dir = std::env::var_os("DRIFTMOOR_TOUR")?;
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).ok()?;
-        let steps = match std::env::var("DRIFTMOOR_SHOTS") {
-            Ok(shots) => Self::parse_shots(&shots),
-            Err(_) => STEPS.iter().map(|s| s.to_string()).collect(),
+        // DRIFTMOOR_SHOTS=x,y,name;... captures just those places; otherwise the
+        // built-in steps, narrowed by DRIFTMOOR_TOUR_ONLY=<prefix> (e.g. "anim:").
+        let steps: Vec<String> = match std::env::var("DRIFTMOOR_SHOTS") {
+            Ok(shots) => {
+                let steps = Self::parse_shots(&shots);
+                if steps.is_empty() {
+                    eprintln!("DRIFTMOOR_SHOTS has no valid \"x,y,name\" entries");
+                    std::process::exit(2);
+                }
+                steps
+            }
+            Err(_) => {
+                let only = std::env::var("DRIFTMOOR_TOUR_ONLY").unwrap_or_default();
+                STEPS
+                    .iter()
+                    .map(|s| s.to_string())
+                    .chain(ANIM_STEPS.iter().map(|s| format!("anim:{s}")))
+                    .filter(|s| s.starts_with(&only))
+                    .collect()
+            }
         };
         if steps.is_empty() {
-            eprintln!("DRIFTMOOR_SHOTS has no valid \"x,y,name\" entries");
-            std::process::exit(2);
+            return None;
         }
         // The tour's characters live in the tour folder, never with the player's saves.
         let data = dir.join("data");
@@ -145,7 +168,7 @@ impl Tour {
             Some(rest) => rest.splitn(5, ',').nth(4).unwrap_or(rest),
             None => step,
         };
-        step.replace("place:", "").replace([' ', '\'', '/', ','], "-").to_lowercase()
+        step.replace("place:", "").replace([' ', '\'', '/', ',', ':', '@'], "-").to_lowercase()
     }
 
     /// Draws the whole surface, scaled to the window, with the place names.
@@ -196,6 +219,9 @@ impl Tour {
     /// Called at the start of each frame; sets the game up for the current step.
     pub fn before_frame(&mut self, g: &mut GameState) {
         if self.frame != 0 {
+            if let Some(anim_step) = self.current().strip_prefix("anim:") {
+                crate::anim_tour::every_frame(g, anim_step, self.frame);
+            }
             return;
         }
         g.help.guide_page = None;
@@ -212,7 +238,12 @@ impl Tour {
             t.cancel(&mut g.inventory);
         }
         let home = crate::legacy::legacy(34, 107);
+        crate::anim::freeze_time(None);
         let step = self.current().to_string();
+        if let Some(anim_step) = step.strip_prefix("anim:") {
+            crate::anim_tour::setup(g, anim_step);
+            return;
+        }
         match step.as_str() {
             "guide" => {
                 g.teleport_player(home);
@@ -375,7 +406,8 @@ impl Tour {
     /// Called after everything is drawn; captures the screen when the step has settled.
     pub fn after_frame(&mut self) {
         self.frame += 1;
-        if self.frame < SETTLE_FRAMES {
+        let settle = if self.current().starts_with("anim:") { ANIM_SETTLE_FRAMES } else { SETTLE_FRAMES };
+        if self.frame < settle {
             return;
         }
         let name = self.current();

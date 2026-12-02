@@ -1,6 +1,8 @@
 // No console window behind the game on Windows release builds.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod anim;
+mod anim_tour;
 mod audio;
 mod banner_clash;
 mod bots;
@@ -40,6 +42,7 @@ mod ui;
 mod world;
 mod worldgen;
 
+use anim::Act;
 use audio::SoundBank;
 use banner_clash::{BannerClashMatch, CwTeam};
 use bots::SimBot;
@@ -147,6 +150,10 @@ struct GameState {
     session_started: bool,
     /// Getting-started guide, controls panel and area banner.
     help: help::HelpState,
+    /// What the player is visibly doing (drives the animation).
+    action: anim::ActionState,
+    /// Game ticks since start (lets the renderer tell fresh hitsplats from old ones).
+    tick_count: u64,
 }
 
 /// What a brand-new character carries: an OSRS-style starter kit and an empty bank.
@@ -340,6 +347,8 @@ impl GameState {
             profile: "Player".to_string(),
             session_started: false,
             help: help::HelpState::default(),
+            action: anim::ActionState::default(),
+            tick_count: 0,
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))
@@ -568,6 +577,16 @@ impl GameState {
         Some(macroquad::rand::gen_range(0, max_hit + 1))
     }
 
+    /// Starts the swing (or bow draw) for an attack on whoever stands at `target`.
+    fn play_attack(&mut self, ranged: bool, target: TilePos) {
+        let act = if ranged {
+            Act::Ranged
+        } else {
+            Act::Melee(anim::swing_for(self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id)))
+        };
+        self.action.play(act, Some(target), self.attack_cooldown.max(2));
+    }
+
     /// Combat XP for a player hit: Ranged, or the melee skill the combat style trains.
     fn grant_combat_xp(&mut self, dmg: u32, ranged: bool) {
         if dmg == 0 {
@@ -777,7 +796,28 @@ impl GameState {
             }
             self.inventory.remove_amount(ItemId::Coins, src.cost);
         }
+        let kind = self.world.objects.iter().find(|o| o.id == src.object_id).map(|o| o.kind);
         self.teleport_player(dst.arrive);
+        let act = match kind {
+            Some(ObjectKind::Transport(
+                TransportKind::LadderDown
+                | TransportKind::LadderUp
+                | TransportKind::Trapdoor
+                | TransportKind::StairsDown
+                | TransportKind::StairsUp
+                | TransportKind::CaveEntrance
+                | TransportKind::CaveExit,
+            )) => Act::Climb,
+            Some(ObjectKind::Transport(
+                TransportKind::SpiritTree
+                | TransportKind::FairyRing
+                | TransportKind::Obelisk
+                | TransportKind::Portal
+                | TransportKind::Lever,
+            )) => Act::Teleport,
+            _ => Act::Board,
+        };
+        self.action.play(act, None, 3);
         self.log_game(format!("You arrive at {}.", dst.name));
     }
 
@@ -800,6 +840,7 @@ impl GameState {
     }
 
     fn game_tick(&mut self) {
+        self.tick_count += 1;
         self.announce_level_ups();
         self.drop_overflow();
         self.player_prev_pos = self.player_pos;
@@ -905,6 +946,7 @@ impl GameState {
                             self.player_path.clear();
                             if self.attack_cooldown == 0 {
                                 self.attack_cooldown = self.equipment.attack_speed();
+                                self.play_attack(ranged, npc_pos);
                                 let stats = self.npcs[idx].kind.stats();
                                 let bonus = self.equipment.total_bonuses();
                                 let dmg = if ranged {
@@ -1001,6 +1043,7 @@ impl GameState {
                             self.player_path.clear();
                             if self.attack_cooldown == 0 {
                                 self.attack_cooldown = self.equipment.attack_speed();
+                                self.play_attack(ranged, bpos);
                                 let bonus = self.equipment.total_bonuses();
                                 let def_lvl = self.bots[bidx].skills.get_level(Skill::Defence);
                                 let dmg = if ranged {
@@ -1074,6 +1117,8 @@ impl GameState {
                             self.pending_interaction = None;
                             self.active_trade = Some(TradeSession::start_with_bot(bot));
                             let name = bot.name;
+                            let bpos = bot.pos;
+                            self.action.play(Act::Talk, Some(bpos), 3);
                             self.log_game(format!("Sending trade offer to {}...", name));
                         } else if self.player_path.is_empty() {
                             // The bot moved on; follow it.
@@ -1091,6 +1136,8 @@ impl GameState {
                     if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
                         if self.player_pos.chebyshev_distance(npc.pos) <= 2 {
                             self.pending_interaction = None;
+                            let talk = if npc.kind == NpcKind::Banker { Act::Bank } else { Act::Talk };
+                            self.action.play(talk, Some(npc.pos), 4);
                             match npc.kind {
                                 NpcKind::Cook => {
                                     let reply = self
@@ -1203,6 +1250,7 @@ impl GameState {
                             let item = self.world.ground_items[pos_idx].stack;
                             if self.inventory.add(item.id, item.amount) {
                                 self.world.ground_items.remove(pos_idx);
+                                self.action.play(Act::Pickup, None, 2);
                             } else {
                                 self.log_game(
                                     "You don't have enough inventory space to hold that item.",
@@ -1382,6 +1430,8 @@ impl GameState {
             self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
             if self.player_hp == 0 {
                 self.log_game("Oh dear, you are dead! You respawn in Millbrook Castle.");
+                let died_at = self.player_pos;
+                self.action.play(Act::Death, Some(died_at), 6);
                 self.player_pos = legacy(25, 107);
                 self.player_prev_pos = self.player_pos;
                 self.player_path.clear();
@@ -1448,6 +1498,7 @@ impl GameState {
             self.close_windows();
         }
         self.world.tick();
+        self.action.tick();
     }
 
     /// Lays the box trap from inventory slot `idx`; it springs a few ticks later.
@@ -1458,6 +1509,7 @@ impl GameState {
         }
         self.inventory.remove_one_at(idx);
         self.laid_trap = Some(10);
+        self.action.play(Act::LayTrap, None, 3);
         self.log_game("You set up your box trap.");
     }
 
@@ -1516,6 +1568,7 @@ impl GameState {
                     return;
                 }
                 self.sfx.play_sfx(&self.sfx.chop_mine);
+                self.action.keep(Act::Chop, Some(obj.pos), 3);
                 if macroquad::rand::gen_range(0, 100) < 45 {
                     self.inventory.add_or_overflow(log_item, 1);
                     self.log_game(format!(
@@ -1568,6 +1621,7 @@ impl GameState {
                     return;
                 }
                 self.sfx.play_sfx(&self.sfx.chop_mine);
+                self.action.keep(Act::Mine, Some(obj.pos), 3);
                 if macroquad::rand::gen_range(0, 100) < 42 {
                     self.inventory.add_or_overflow(ore_item, 1);
                     self.log_game(format!(
@@ -1592,6 +1646,7 @@ impl GameState {
                     self.pending_interaction = None;
                     return;
                 }
+                self.action.keep(Act::Fish, Some(obj.pos), 5);
                 if macroquad::rand::gen_range(0, 100) < 45 {
                     self.inventory.add_or_overflow(ItemId::RawShrimps, 1);
                     self.log_game("You catch some raw shrimps.");
@@ -1600,6 +1655,9 @@ impl GameState {
             }
             ObjectKind::CookingRange | ObjectKind::Fire => {
                 self.pending_interaction = None;
+                if self.inventory.contains(ItemId::RawShrimps) || self.inventory.contains(ItemId::RawBeef) {
+                    self.action.play(Act::Cook, Some(obj.pos), 4);
+                }
                 if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
                     if macroquad::rand::gen_range(0, 100) < 75 {
                         self.inventory.add_or_overflow(ItemId::Shrimps, 1);
@@ -1619,16 +1677,19 @@ impl GameState {
             }
             ObjectKind::BankBooth => {
                 self.pending_interaction = None;
+                self.action.play(Act::Bank, Some(obj.pos), 3);
                 self.ui.bank_open = true;
                 self.window_anchor = Some(self.player_pos);
             }
             ObjectKind::MarketBooth => {
                 self.pending_interaction = None;
+                self.action.play(Act::Bank, Some(obj.pos), 3);
                 self.ui.market_open = true;
                 self.window_anchor = Some(self.player_pos);
             }
             ObjectKind::CryptChest => {
                 self.pending_interaction = None;
+                self.action.play(Act::Loot, Some(obj.pos), 3);
                 let msg = self.pvm.loot_crypt_chest(&mut self.inventory);
                 self.sfx.play_sfx(&self.sfx.level_up);
                 self.log_game(msg);
@@ -1639,6 +1700,7 @@ impl GameState {
                     self.log_game("You're already fighting in the Ember Pits.");
                 } else {
                     self.teleport_player(pvm::EMBER_PIT_ARENA);
+                    self.action.play(Act::Climb, None, 3);
                     self.pvm.ember_pit_wave = 1;
                     self.spawn_ember_wave();
                     self.log_game("Wave 1 of 5: Survive the Ember Pits! Magmaw waits at the end.");
@@ -1646,6 +1708,7 @@ impl GameState {
             }
             ObjectKind::KeepDoor => {
                 self.pending_interaction = None;
+                self.action.play(Act::Push, None, 2);
                 if keep::in_throne_room(self.player_pos) {
                     self.teleport_player(keep::KEEP_EXIT);
                     self.log_game("You leave Warlord Grukk's Stronghold.");
@@ -1673,16 +1736,19 @@ impl GameState {
                 self.pending_interaction = None;
                 let max_p = self.skills.get_level(Skill::Prayer) as f32;
                 self.prayer_points = max_p;
+                self.action.play(Act::PrayAltar, Some(obj.pos), 4);
                 self.log_game("You recharge your Prayer points.");
             }
             ObjectKind::GateClosed => {
                 self.pending_interaction = None;
+                self.action.play(Act::Push, Some(obj.pos), 2);
                 if let Some(wobj) = self.world.object_at_mut(obj_id) {
                     wobj.kind = ObjectKind::GateOpen;
                 }
             }
             ObjectKind::GateOpen => {
                 self.pending_interaction = None;
+                self.action.play(Act::Push, Some(obj.pos), 2);
                 if let Some(wobj) = self.world.object_at_mut(obj_id) {
                     wobj.kind = ObjectKind::GateClosed;
                 }
@@ -1694,6 +1760,7 @@ impl GameState {
                 {
                     self.inventory.remove_amount(ItemId::CopperOre, 1);
                     self.inventory.remove_amount(ItemId::TinOre, 1);
+                    self.action.play(Act::Smelt, Some(obj.pos), 4);
                     self.inventory.add_or_overflow(ItemId::BronzeSword, 1);
                     self.log_game("You smelt the copper and tin into a Bronze sword.");
                     self.grant_xp(Skill::Smithing, 25);
@@ -1713,6 +1780,7 @@ impl GameState {
                 self.pending_interaction = None;
                 let ess = self.inventory.count(ItemId::RawEssence);
                 if ess > 0 {
+                    self.action.play(Act::Runebind, Some(obj.pos), 4);
                     self.inventory.remove_amount(ItemId::RawEssence, ess);
                     let mult = (self.skills.get_level(Skill::Runebinding) / 11) + 1;
                     self.inventory.add_or_overflow(ItemId::AirRune, ess * mult);
@@ -1727,6 +1795,7 @@ impl GameState {
             }
             ObjectKind::SilkStall => {
                 self.pending_interaction = None;
+                self.action.play(Act::Thieve, Some(obj.pos), 3);
                 self.inventory.add_or_overflow(ItemId::Coins, 60);
                 self.log_game("You steal fine silk from the Ashford merchant's stall (+60 coins)!");
                 self.grant_xp(Skill::Thieving, 24);
@@ -1748,7 +1817,10 @@ impl GameState {
                     self.log_game("You can't cross the log from here.");
                     return;
                 }
+                let start = self.player_pos;
                 self.teleport_player(dest);
+                self.action.play(Act::Agility, Some(dest), 5);
+                self.action.from = Some(start);
                 self.agility_ticks = 4;
                 self.run_energy = (self.run_energy + 15.0).min(100.0);
                 self.log_game("You deftly walk across the slippery log balance.");
@@ -1757,6 +1829,7 @@ impl GameState {
             ObjectKind::FarmingHerbPatch => {
                 self.pending_interaction = None;
                 if self.inventory.remove_amount(ItemId::SagewortSeed, 1) {
+                    self.action.play(Act::Farm, Some(obj.pos), 4);
                     self.inventory.add_or_overflow(ItemId::GrimySagewort, 3);
                     self.log_game(
                         "You plant a Sagewort seed and harvest 3 fresh Grimy sagewort leaves!",
@@ -1768,6 +1841,7 @@ impl GameState {
             }
             ObjectKind::Anvil => {
                 self.pending_interaction = None;
+                self.action.play(Act::Smith, Some(obj.pos), 4);
                 self.log_game("You inspect the anvil. Smelt ores at the furnace!");
             }
         }
@@ -1831,6 +1905,7 @@ impl GameState {
                     if self.player_pos.chebyshev_distance(bot.pos) <= 4 {
                         self.pending_interaction = None;
                         self.player_path.clear();
+                        self.action.play(Act::Talk, Some(bot.pos), 3);
                         self.active_trade = Some(TradeSession::start_with_bot(bot));
                         self.log_game(format!("Sending trade offer to {}...", bot.name));
                     } else {
@@ -1899,6 +1974,7 @@ impl GameState {
                 let def = stack.id.def();
                 if stack.id == ItemId::GenieLamp {
                     self.inventory.remove_one_at(idx);
+                    self.action.play(Act::Rub, None, 3);
                     let (skill, xp, msg) =
                         random_events::RandomEventManager::rub_genie_lamp(&mut self.skills);
                     self.log_game(msg);
@@ -1917,28 +1993,40 @@ impl GameState {
                 ) {
                     self.log_game(msg);
                     if xp > 0 {
+                        let act = match skill {
+                            Skill::Fletching => Act::Fletch,
+                            Skill::Crafting => Act::Craft,
+                            Skill::Herblore => Act::Herblore,
+                            Skill::Construction => Act::Construct,
+                            _ => Act::Drink,
+                        };
+                        self.action.play(act, None, 4);
                         self.grant_xp(skill, xp);
                     }
                     return;
                 }
                 if stack.id == ItemId::Antipoison {
                     self.inventory.remove_one_at(idx);
+                    self.action.play(Act::Drink, None, 3);
                     self.spec.player_poison_dmg = 0;
                     self.log_game("You drink the antipoison. The poison is cured.");
                     return;
                 }
                 if stack.id == ItemId::ClueScroll {
                     let hint = self.clues.current_hint().to_string();
+                    self.action.play(Act::Read, None, 4);
                     self.log_game(format!("Clue Scroll: {}", hint));
                     return;
                 }
                 if stack.id == ItemId::Spade {
+                    self.action.play(Act::Dig, None, 4);
                     let msg = self.clues.try_dig(self.player_pos, &mut self.inventory);
                     self.log_game(msg);
                     return;
                 }
                 if stack.id == ItemId::RewardCasket {
                     self.inventory.remove_one_at(idx);
+                    self.action.play(Act::Loot, None, 3);
                     self.sfx.play_sfx(&self.sfx.level_up);
                     let msg = ClueState::open_casket(&mut self.inventory);
                     self.log_game(msg);
@@ -1946,6 +2034,8 @@ impl GameState {
                 }
                 if def.heal_amount > 0 {
                     self.inventory.remove_one_at(idx);
+                    let act = if stack.id == ItemId::Beer { Act::Drink } else { Act::Eat };
+                    self.action.play(act, None, 3);
                     let max_hp = self.skills.get_level(Skill::Hitpoints);
                     self.player_hp = (self.player_hp + def.heal_amount).min(max_hp);
                     self.log_game(format!(
@@ -1956,6 +2046,7 @@ impl GameState {
                 }
                 if def.prayer_xp > 0 {
                     self.inventory.remove_one_at(idx);
+                    self.action.play(Act::Bury, None, 3);
                     self.log_game("You bury the bones.");
                     self.grant_xp(Skill::Prayer, def.prayer_xp);
                     return;
@@ -1976,6 +2067,7 @@ impl GameState {
                             return;
                         }
                         self.inventory.remove_one_at(idx);
+                        self.action.play(Act::Firemake, Some(self.player_pos), 5);
                         self.log_game("The fire catches and the logs begin to burn.");
                         self.grant_xp(Skill::Firemaking, xp);
                     } else {
@@ -2002,6 +2094,7 @@ impl GameState {
                             return;
                         }
                     }
+                    self.action.play(Act::Equip, None, 2);
                     let worn = self.equipment.worn.get_mut(&slot);
                     match worn {
                         // Stackable ammo joins the matching worn stack.
@@ -2018,10 +2111,12 @@ impl GameState {
             ContextAction::DropInventorySlot(idx) => {
                 if let Some(stack) = self.inventory.slots[idx].take() {
                     self.world.spawn_ground_item(stack, self.player_pos);
+                    self.action.play(Act::Drop, None, 2);
                 }
             }
             ContextAction::UnequipSlot(slot) => {
                 if let Some(item) = self.equipment.worn.get(&slot).copied() {
+                    self.action.play(Act::Equip, None, 2);
                     let fits = !self.inventory.is_full()
                         || (item.id.def().stackable && self.inventory.contains(item.id));
                     if fits {
@@ -2033,6 +2128,7 @@ impl GameState {
                 }
             }
             ContextAction::DepositInventorySlot(idx) => {
+                self.action.keep(Act::Bank, None, 3);
                 if let Some(stack) = self.inventory.slots[idx].take() {
                     if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
                         existing.amount += stack.amount;
@@ -2042,6 +2138,7 @@ impl GameState {
                 }
             }
             ContextAction::WithdrawBankIndex(bidx) => {
+                self.action.keep(Act::Bank, None, 3);
                 if bidx < self.bank.len() {
                     let id = self.bank[bidx].id;
                     if id.def().stackable {
@@ -2062,6 +2159,7 @@ impl GameState {
                 }
             }
             ContextAction::DepositAll => {
+                self.action.keep(Act::Bank, None, 3);
                 for idx in 0..types::INVENTORY_SIZE {
                     if let Some(stack) = self.inventory.slots[idx].take() {
                         if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
@@ -2074,6 +2172,7 @@ impl GameState {
             }
             ContextAction::CloseBank => self.ui.bank_open = false,
             ContextAction::ShopBuyIndex(sidx) => {
+                self.action.keep(Act::Bank, None, 3);
                 match self.shop.buy_from_shop(sidx, &mut self.inventory) {
                     Ok(msg) => {
                         self.sfx.play_sfx(&self.sfx.coin_jingle);
@@ -2083,6 +2182,7 @@ impl GameState {
                 }
             }
             ContextAction::ShopSellSlot(idx) => {
+                self.action.keep(Act::Bank, None, 3);
                 match self.shop.sell_to_shop(idx, &mut self.inventory) {
                     Ok(msg) => {
                         self.sfx.play_sfx(&self.sfx.coin_jingle);
@@ -2093,6 +2193,7 @@ impl GameState {
             }
             ContextAction::CloseShop => self.ui.shop_open = false,
             ContextAction::MarketPlaceBuy(item, qty) => {
+                self.action.keep(Act::Bank, None, 3);
                 match self.market.create_buy_offer(item, qty, &mut self.inventory) {
                     Ok(msg) => {
                         self.sfx.play_sfx(&self.sfx.coin_jingle);
@@ -2102,6 +2203,7 @@ impl GameState {
                 }
             }
             ContextAction::MarketPlaceSell(item) => {
+                self.action.keep(Act::Bank, None, 3);
                 match self.market.create_sell_offer(item, &mut self.inventory) {
                     Ok(msg) => {
                         self.sfx.play_sfx(&self.sfx.coin_jingle);
@@ -2111,6 +2213,7 @@ impl GameState {
                 }
             }
             ContextAction::MarketCollectSlot(idx) => {
+                self.action.keep(Act::Bank, None, 3);
                 match self.market.collect_offer(idx, &mut self.inventory) {
                     Ok(msg) => {
                         self.sfx.play_sfx(&self.sfx.coin_jingle);
@@ -2125,6 +2228,7 @@ impl GameState {
                     self.active_prayers.remove(&p);
                 } else if self.prayer_points > 0.0 {
                     self.active_prayers.insert(p);
+                    self.action.play(Act::Pray, None, 3);
                 } else {
                     self.log_game("You need to recharge your Prayer at an altar.");
                 }
@@ -2153,11 +2257,13 @@ impl GameState {
                     .find(|p| self.world.is_tile_walkable(*p))
                     .unwrap_or(legacy(32, 107));
                 self.teleport_player(dest);
+                self.action.play(Act::Teleport, None, 4);
                 self.grant_xp(Skill::Magic, spell.xp);
                 self.log_game(format!("You cast {}.", spell.name));
             }
             ContextAction::CastHomeTeleport => {
                 self.teleport_player(legacy(32, 107));
+                self.action.play(Act::Teleport, None, 4);
                 self.log_game("You cast Home Teleport.");
             }
             ContextAction::CastGustBolt
@@ -2189,6 +2295,7 @@ impl GameState {
                         self.inventory.remove_amount(ItemId::MindRune, 1);
                         self.attack_cooldown = SPELL_ATTACK_SPEED;
                         let npc_pos = self.npcs[idx].pos;
+                        self.action.play(Act::Cast(anim::Element::Air), Some(npc_pos), 3);
                         self.projectiles.push(Projectile::new(
                             ProjectileKind::GustBolt,
                             self.player_pos,
@@ -2243,6 +2350,7 @@ impl GameState {
                         self.inventory.remove_amount(ItemId::MindRune, 1);
                         self.attack_cooldown = SPELL_ATTACK_SPEED;
                         let npc_pos = self.npcs[idx].pos;
+                        self.action.play(Act::Cast(anim::Element::Fire), Some(npc_pos), 3);
                         self.projectiles.push(Projectile::new(
                             ProjectileKind::FlameBolt,
                             self.player_pos,
@@ -2298,6 +2406,8 @@ impl GameState {
                 ) {
                     Ok((dmg, heal, msg)) => {
                         self.attack_cooldown = SPELL_ATTACK_SPEED;
+                        let element = if ice { anim::Element::Ice } else { anim::Element::Blood };
+                        self.action.play(Act::Cast(element), None, 3);
                         self.sfx.play_sfx(if dmg > 0 {
                             &self.sfx.hit_dmg
                         } else {
@@ -2423,83 +2533,38 @@ fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
         None
     }
 }
-#[allow(clippy::too_many_arguments)]
-fn draw_character_3d(
-    pos: Vec3,
-    shirt: Color,
-    legs: Color,
-    head: Color,
-    weapon: Option<Color>,
-    shield: Option<Color>,
-    firework: bool,
-    scale: f32,
-) {
-    draw_cylinder(
-        pos + vec3(0.0, 0.02, 0.0),
-        0.32 * scale,
-        0.32 * scale,
-        0.02,
-        None,
-        Color::from_rgba(0, 0, 0, 90),
-    );
-    draw_cube(
-        pos + vec3(0.0, 0.35 * scale, 0.0),
-        vec3(0.34, 0.70, 0.22) * scale,
-        None,
-        legs,
-    );
-    draw_cube(
-        pos + vec3(0.0, 0.98 * scale, 0.0),
-        vec3(0.42, 0.58, 0.26) * scale,
-        None,
-        shirt,
-    );
-    draw_sphere(pos + vec3(0.0, 1.48 * scale, 0.0), 0.20 * scale, None, head);
-    if let Some(wcol) = weapon {
-        draw_cube(
-            pos + vec3(0.32 * scale, 0.95 * scale, 0.15 * scale),
-            vec3(0.08, 0.72, 0.10) * scale,
-            None,
-            wcol,
-        );
-    }
-    if let Some(scol) = shield {
-        draw_cube(
-            pos + vec3(-0.30 * scale, 0.95 * scale, 0.10 * scale),
-            vec3(0.08, 0.48, 0.36) * scale,
-            None,
-            scol,
-        );
-    }
-    if firework {
-        for i in 0..8 {
-            let ang = i as f32 * 0.785;
-            let p = pos
-                + vec3(
-                    ang.cos() * 0.55,
-                    1.85 + (ang * 2.0).sin() * 0.25,
-                    ang.sin() * 0.55,
-                );
-            draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
-        }
+/// The level-up firework ring above a character's head.
+fn draw_firework(pos: Vec3) {
+    for i in 0..8 {
+        let ang = i as f32 * 0.785;
+        let p = pos + vec3(ang.cos() * 0.55, 1.95 + (ang * 2.0).sin() * 0.25, ang.sin() * 0.55);
+        draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
     }
 }
-/// Non-humanoid models (animals, frogs, the dragon). Returns false for humanoids.
-fn draw_creature_3d(
-    kind: NpcKind,
-    pos: Vec3,
-    dir: Vec3,
-    body: Color,
-    head: Color,
-    scale: f32,
-) -> bool {
-    let yaw = if dir.length_squared() > 0.0 {
-        dir.z.atan2(dir.x)
-    } else {
-        0.6
-    };
+/// The weapon a humanoid NPC carries (None = fights with its fists).
+fn npc_weapon(kind: NpcKind) -> Option<(anim::WeaponShape, Color)> {
+    use anim::WeaponShape as W;
+    let iron = Color::from_rgba(150, 150, 158, 255);
+    match kind {
+        NpcKind::Guard => Some((W::Sword, iron)),
+        NpcKind::Raider => Some((W::Scimitar, iron)),
+        NpcKind::WarlordGrukk => Some((W::Greatsword, Color::from_rgba(120, 30, 30, 255))),
+        NpcKind::Morvane => Some((W::Greataxe, Color::from_rgba(90, 70, 110, 255))),
+        NpcKind::Ulrich => Some((W::Flail, Color::from_rgba(110, 110, 120, 255))),
+        NpcKind::Kessa => Some((W::Spear, iron)),
+        NpcKind::Creature(cr) => match cr.def().shape {
+            creatures::Shape::Skeleton => Some((W::Sword, Color::from_rgba(200, 195, 180, 255))),
+            creatures::Shape::Giant => Some((W::Club, Color::from_rgba(110, 80, 50, 255))),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+/// Non-humanoid models (animals, frogs, the dragon), drawn in the frame `model`
+/// (feet at the origin, +x forward). Returns false for humanoids.
+fn draw_creature_3d(kind: NpcKind, model: Mat4, body: Color, head: Color, scale: f32) -> bool {
     let gl = unsafe { get_internal_gl() }.quad_gl;
-    gl.push_model_matrix(Mat4::from_translation(pos) * Mat4::from_rotation_y(-yaw));
+    gl.push_model_matrix(model);
     let leg = |x: f32, z: f32, h: f32, w: f32, c: Color| {
         draw_cube(vec3(x, h * 0.5, z), vec3(w, h, w), None, c);
     };
@@ -2860,6 +2925,9 @@ async fn main() {
     prevent_quit();
     let mut login = Some(login::LoginScreen::new());
     let mut next_autosave = 0.0f64;
+    let mut player_anim = anim::Animator::new(0.0, 0);
+    let mut npc_anims: std::collections::HashMap<usize, anim::Animator> = Default::default();
+    let mut bot_anims: std::collections::HashMap<usize, anim::Animator> = Default::default();
     loop {
         if !icons_built {
             models.build_icons(&item_models::all_items());
@@ -2880,6 +2948,10 @@ async fn main() {
             }
             if let Some(login::LoginChoice::Play { name, data }) = choice {
                 state.start_session(name, data);
+                // A fresh character (or the same one, re-logged) starts its animation afresh.
+                player_anim = anim::Animator::new(0.0, 0);
+                npc_anims.clear();
+                bot_anims.clear();
                 login = None;
                 tick_accumulator = 0.0;
                 next_autosave = get_time() + AUTOSAVE_SECS;
@@ -3023,7 +3095,27 @@ async fn main() {
                 state.cam_dist = (state.cam_dist - wheel * 1.5).clamp(10.0, 34.0);
             }
         }
-        let player_world = interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
+        let mut player_world = interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
+        let player_act = state.action.act;
+        // Visual-only placement: walk across the log balance, lie where you fell.
+        if player_act == Act::Agility {
+            if let Some(from) = state.action.from {
+                let k = (player_anim.t / 2.0).clamp(0.0, 1.0);
+                player_world = tile_to_world_vec3(from).lerp(tile_to_world_vec3(state.player_pos), k);
+            }
+        }
+        let showing_death = player_act == Act::Death && state.player_prev_pos == state.player_pos;
+        if showing_death {
+            if let Some(at) = state.action.target {
+                player_world = tile_to_world_vec3(at);
+            }
+        }
+        let player_face = state
+            .action
+            .target
+            .filter(|_| !matches!(player_act, Act::None | Act::Death | Act::Firemake))
+            .map(tile_to_world_vec3);
+        player_anim.update(dt, state.action.seq, player_world, player_face, &state.player_hitsplats, state.tick_count);
         let cam_offset = vec3(
             state.cam_yaw.cos() * state.cam_pitch.cos() * state.cam_dist,
             state.cam_pitch.sin() * state.cam_dist,
@@ -3385,12 +3477,40 @@ async fn main() {
             let gp = tile_to_world_vec3(g.pos);
             models.draw_ground(g.stack.id, gp, g.id);
         }
+        let now = get_time() as f32;
         for npc in &state.npcs {
-            if !npc.is_alive() || npc.pos.chebyshev_distance(state.player_pos) > view_r {
+            if npc.pos.chebyshev_distance(state.player_pos) > view_r {
+                continue;
+            }
+            let alive = npc.is_alive();
+            let is_new = !npc_anims.contains_key(&npc.id);
+            let na = npc_anims
+                .entry(npc.id)
+                .or_insert_with(|| anim::Animator::new(0.6 + (npc.id % 7) as f32, npc.id));
+            // Seconds since it died (the corpse falls and fades, then vanishes).
+            let death = if alive {
+                na.dead_for = None;
+                None
+            } else {
+                let d = na.dead_for.map_or(if is_new { 99.0 } else { 0.0 }, |d| d + dt);
+                na.dead_for = Some(d);
+                Some(d).filter(|d| *d < 2.0)
+            };
+            if !alive && death.is_none() {
                 continue;
             }
             let stats = npc.kind.stats();
             let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+            let talking_to =
+                matches!(player_act, Act::Talk | Act::Bank) && state.action.target == Some(npc.pos);
+            let face = (alive && (npc.target_player || talking_to)).then_some(player_world);
+            na.update(dt, 0, np, face, &npc.hitsplats, state.tick_count);
+            // The swing plays during the tick after the NPC's attack lands.
+            let attack = (alive && npc.target_player && npc.attack_cooldown > 0)
+                .then(|| {
+                    (stats.attack_speed as f32 - npc.attack_cooldown as f32 + tick_alpha) * TICK_DURATION
+                })
+                .filter(|s| (0.0..0.9).contains(s));
             let scale = match npc.kind {
                 NpcKind::Magmaw => 2.10,
                 NpcKind::WarlordGrukk => 1.85,
@@ -3399,57 +3519,113 @@ async fn main() {
                 NpcKind::Creature(cr) => cr.def().scale,
                 _ => 1.0,
             };
-            let dir = tile_to_world_vec3(npc.pos) - tile_to_world_vec3(npc.prev_pos);
-            if !draw_creature_3d(npc.kind, np, dir, stats.body_color, stats.head_color, scale) {
-                draw_character_3d(
-                    np,
-                    stats.body_color,
-                    DARKGRAY,
-                    stats.head_color,
-                    None,
-                    None,
-                    false,
+            let motion = anim::CreatureMotion::compute(na, now, attack.map(|a| a / 0.9), death, npc.id);
+            if !draw_creature_3d(
+                npc.kind,
+                motion.matrix(np, na.yaw),
+                motion.tint(stats.body_color),
+                motion.tint(stats.head_color),
+                scale,
+            ) {
+                let weapon = npc_weapon(npc.kind);
+                let look = anim::Look {
+                    shirt: stats.body_color,
+                    legs: DARKGRAY,
+                    skin: stats.head_color,
+                    hair: Color::from_rgba(60, 45, 30, 255),
+                    weapon,
+                    shield: None,
                     scale,
-                );
+                };
+                let swing = weapon.map_or(anim::Swing::Punch, |(shape, _)| match shape {
+                    anim::WeaponShape::Spear | anim::WeaponShape::Dagger => anim::Swing::Stab,
+                    anim::WeaponShape::Flail | anim::WeaponShape::Greataxe | anim::WeaponShape::Club => {
+                        anim::Swing::Crush
+                    }
+                    _ => anim::Swing::Slash,
+                });
+                let talk = if talking_to { Act::Talk } else { Act::None };
+                let pose = anim::npc_pose(na, talk, attack.map(|a| (swing, a)), death, weapon.is_some(), dt);
+                anim::draw_humanoid(np, na.yaw, &look, &pose);
             }
         }
         for bot in &state.bots {
             let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
-            draw_character_3d(
-                bp,
-                bot.shirt_color,
-                bot.legs_color,
-                Color::from_rgba(225, 185, 150, 255),
-                Some(bot.weapon_color),
-                if bot.has_shield {
-                    Some(bot.weapon_color)
-                } else {
-                    None
-                },
-                bot.level_up_firework_ticks > 0,
-                1.0,
-            );
+            let ba = bot_anims
+                .entry(bot.id)
+                .or_insert_with(|| anim::Animator::new(1.0, bot.id));
+            // What the bot is busy with: an adjacent skilling spot or monster.
+            let still = bot.prev_pos == bot.pos && bot.path.is_empty();
+            let obj = bot
+                .target_obj_id
+                .and_then(|id| state.world.objects.iter().find(|o| o.id == id))
+                .filter(|o| still && o.pos.chebyshev_distance(bot.pos) <= 1);
+            let foe = bot
+                .target_npc_id
+                .and_then(|id| state.npcs.iter().find(|n| n.id == id && n.is_alive()))
+                .filter(|n| still && n.pos.chebyshev_distance(bot.pos) <= 1);
+            let act = match obj.map(|o| o.kind) {
+                Some(ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree) => Act::Chop,
+                Some(
+                    ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock,
+                ) => Act::Mine,
+                Some(ObjectKind::FishingSpotNet) => Act::Fish,
+                _ => Act::None,
+            };
+            let face = obj
+                .map(|o| tile_to_world_vec3(o.pos))
+                .or(foe.map(|n| tile_to_world_vec3(n.pos)));
+            let seq = obj.map_or(0, |o| o.id as u32 + 1);
+            ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
+            let attack = foe.map(|_| {
+                let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
+                (anim::Swing::Slash, s.min(0.9))
+            });
+            let look = anim::Look {
+                shirt: bot.shirt_color,
+                legs: bot.legs_color,
+                skin: Color::from_rgba(225, 185, 150, 255),
+                hair: Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255),
+                weapon: Some((anim::WeaponShape::Sword, bot.weapon_color)),
+                shield: bot.has_shield.then_some(bot.weapon_color),
+                scale: 1.0,
+            };
+            let pose = anim::npc_pose(ba, act, attack, None, true, dt);
+            let rig = anim::draw_humanoid(bp, ba.yaw, &look, &pose);
+            if act != Act::None {
+                anim::draw_fx(act, ba.t, &rig, face);
+            }
+            if bot.level_up_firework_ticks > 0 {
+                draw_firework(bp);
+            }
         }
-        let weapon_col = state
-            .equipment
-            .worn
-            .get(&EquipSlot::Weapon)
-            .map(|w| w.id.def().color);
-        let shield_col = state
-            .equipment
-            .worn
-            .get(&EquipSlot::Shield)
-            .map(|s| s.id.def().color);
-        draw_character_3d(
-            player_world,
-            Color::from_rgba(45, 95, 50, 255),
-            Color::from_rgba(75, 55, 40, 255),
-            Color::from_rgba(230, 190, 155, 255),
-            weapon_col,
-            shield_col,
-            state.player_firework_ticks > 0,
-            1.0,
-        );
+        let weapon_id = state.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
+        let look = anim::Look {
+            shirt: Color::from_rgba(45, 95, 50, 255),
+            legs: Color::from_rgba(75, 55, 40, 255),
+            skin: Color::from_rgba(230, 190, 155, 255),
+            hair: Color::from_rgba(95, 62, 32, 255),
+            weapon: weapon_id.map(|id| (anim::weapon_shape(id), id.def().color)),
+            shield: state.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id.def().color),
+            scale: 1.0,
+        };
+        let pose_act = if player_act == Act::Death && !showing_death {
+            Act::None
+        } else {
+            player_act
+        };
+        let pose = anim::pose(pose_act, player_anim.t, &player_anim, look.weapon.is_some());
+        let pose = player_anim.settle(pose_act, pose, dt);
+        let mut draw_at = player_world;
+        if pose_act == Act::Firemake && state.action.target == Some(state.player_pos) {
+            // Kneel just behind the new fire rather than in it.
+            draw_at -= player_anim.forward() * 0.6;
+        }
+        let rig = anim::draw_humanoid(draw_at, player_anim.yaw, &look, &pose);
+        anim::draw_fx(pose_act, player_anim.t, &rig, state.action.target.map(tile_to_world_vec3));
+        if state.player_firework_ticks > 0 {
+            draw_firework(player_world);
+        }
         for proj in &state.projectiles {
             proj.draw_3d();
         }

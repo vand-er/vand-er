@@ -1,0 +1,280 @@
+//! The animation part of the visual tour (`DRIFTMOOR_TOUR=dir`, optionally with
+//! `DRIFTMOOR_TOUR_ONLY=anim:`): poses the player (and some NPCs) mid-action and
+//! freezes the animation clock so each screenshot shows a chosen moment.
+
+use crate::GameState;
+use crate::anim::{self, Act, Element, Swing};
+use crate::combat::NpcKind;
+use crate::types::{EquipSlot, ItemId, ItemStack, Skill, TilePos};
+use crate::world::ObjectKind;
+
+/// `action@seconds` (no time = let it run).
+pub const STEPS: &[&str] = &[
+    "idle@0.5", "walk", "run", "chop@0.25", "chop@0.75", "mine@0.4", "mine@0.73", "fish@0.5", "fish@1.2",
+    "cook@0.8", "firemake@0.8", "firemake@2.0", "smelt@0.5", "smith@0.2", "smith@0.42", "fletch@0.5",
+    "craft@0.5", "herblore@0.3", "construct@0.35", "slash@0.2", "slash@0.36", "stab@0.2", "stab@0.36",
+    "crush@0.25", "crush@0.4", "lash@0.36", "punch@0.36", "guard@1.0", "ranged@0.35", "ranged@0.55",
+    "cast@0.3", "cast@0.45", "teleport@0.6", "eat@0.6", "drink@0.6", "bury@0.6", "pray@0.6",
+    "prayaltar@0.8", "pickup@0.45", "drop@0.45", "talk@0.5", "bank@0.3", "agility@0.8", "climb@0.4",
+    "board@0.45", "thieve@0.45", "farm@1.3", "laytrap@0.5", "dig@0.6", "runebind@0.9", "push@0.45",
+    "loot@0.7", "read@0.5", "rub@0.5", "equip@0.45", "death@0.6", "death@1.5", "hurt", "npc-attack",
+    "npc-death", "npc-flinch", "creature-attack", "bots",
+];
+
+fn parse(step: &str) -> (&str, Option<f32>) {
+    match step.split_once('@') {
+        Some((n, t)) => (n, t.parse().ok()),
+        None => (step, None),
+    }
+}
+
+fn wield(g: &mut GameState, id: Option<ItemId>) {
+    match id {
+        Some(id) => {
+            g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id, amount: 1 });
+        }
+        None => {
+            g.equipment.worn.remove(&EquipSlot::Weapon);
+        }
+    }
+}
+
+/// Stands the player next to the nearest object matching `want`; returns its tile.
+fn beside(g: &mut GameState, want: impl Fn(ObjectKind) -> bool) -> Option<TilePos> {
+    let home = crate::legacy::legacy(34, 107);
+    let obj = g
+        .world
+        .objects
+        .iter()
+        .filter(|o| want(o.kind) && o.depleted_ticks == 0 && o.pos.y < crate::worldgen::DUNGEON_Y)
+        .min_by_key(|o| o.pos.manhattan_distance(home))?
+        .pos;
+    let spot = [(-1, 0), (0, 1), (1, 0), (0, -1), (-1, 1), (1, 1)]
+        .iter()
+        .map(|(dx, dy)| TilePos::new(obj.x + dx, obj.y + dy))
+        .find(|p| g.world.is_tile_walkable(*p))?;
+    g.teleport_player(spot);
+    Some(obj)
+}
+
+/// Stands the player next to an NPC of `kind`; returns its index.
+fn beside_npc(g: &mut GameState, kind: NpcKind) -> Option<usize> {
+    let idx = g.npcs.iter().position(|n| n.kind == kind && n.is_alive())?;
+    let p = g.npcs[idx].pos;
+    let spot = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+        .iter()
+        .map(|(dx, dy)| TilePos::new(p.x + dx, p.y + dy))
+        .find(|t| g.world.is_tile_walkable(*t))?;
+    g.teleport_player(spot);
+    g.npcs[idx].frozen_ticks = 250;
+    Some(idx)
+}
+
+pub fn setup(g: &mut GameState, step: &str) {
+    let (name, t) = parse(step);
+    // An open field near Millbrook, away from the crowd at the castle.
+    let home = crate::legacy::legacy(62, 101);
+    g.ui.world_map = None;
+    g.cam_dist = 7.0;
+    g.cam_pitch = 0.8;
+    g.teleport_player(home);
+    g.player_hp = g.skills.get_level(Skill::Hitpoints).max(10) * 10;
+    g.action = anim::ActionState::default();
+    g.player_hitsplats.clear();
+    wield(g, Some(ItemId::BronzeSword));
+    g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::WoodenShield, amount: 1 });
+    let hold = 250;
+    let mut target = None;
+    let act = match name {
+        "idle" => Act::None,
+        "walk" | "run" => {
+            g.running = name == "run";
+            g.run_energy = 100.0;
+            g.player_path = g.world.find_path(home, TilePos::new(home.x + 9, home.y), false);
+            Act::None
+        }
+        "chop" => {
+            target = beside(g, |k| matches!(k, ObjectKind::Tree | ObjectKind::OakTree));
+            Act::Chop
+        }
+        "mine" => {
+            target = beside(g, |k| matches!(k, ObjectKind::CopperRock | ObjectKind::TinRock));
+            Act::Mine
+        }
+        "fish" => {
+            target = beside(g, |k| k == ObjectKind::FishingSpotNet);
+            Act::Fish
+        }
+        "cook" => {
+            target = beside(g, |k| k == ObjectKind::CookingRange);
+            Act::Cook
+        }
+        "firemake" => {
+            target = Some(g.player_pos);
+            Act::Firemake
+        }
+        "smelt" => {
+            target = beside(g, |k| k == ObjectKind::Furnace);
+            Act::Smelt
+        }
+        "smith" => {
+            target = beside(g, |k| k == ObjectKind::Anvil);
+            Act::Smith
+        }
+        "fletch" => Act::Fletch,
+        "craft" => Act::Craft,
+        "herblore" => Act::Herblore,
+        "construct" => Act::Construct,
+        "slash" | "stab" | "crush" | "lash" | "punch" | "guard" | "ranged" => {
+            let (weapon, act) = match name {
+                "slash" | "guard" => (Some(ItemId::IronScimitar), Act::Melee(Swing::Slash)),
+                "stab" => (Some(ItemId::VenomfangDagger), Act::Melee(Swing::Stab)),
+                "crush" => (Some(ItemId::UlrichsFlail), Act::Melee(Swing::Crush)),
+                "lash" => (Some(ItemId::VoidlashWhip), Act::Melee(Swing::Lash)),
+                "punch" => (None, Act::Melee(Swing::Punch)),
+                _ => (Some(ItemId::Shortbow), Act::Ranged),
+            };
+            wield(g, weapon);
+            if let Some(i) = beside_npc(g, NpcKind::Goblin) {
+                target = Some(g.npcs[i].pos);
+            }
+            act
+        }
+        "cast" => {
+            if let Some(i) = beside_npc(g, NpcKind::Goblin) {
+                target = Some(g.npcs[i].pos);
+            }
+            Act::Cast(Element::Fire)
+        }
+        "teleport" => Act::Teleport,
+        "eat" => Act::Eat,
+        "drink" => Act::Drink,
+        "bury" => Act::Bury,
+        "pray" => Act::Pray,
+        "prayaltar" => {
+            target = beside(g, |k| k == ObjectKind::Altar);
+            Act::PrayAltar
+        }
+        "pickup" => Act::Pickup,
+        "drop" => Act::Drop,
+        "talk" => {
+            if let Some(i) = beside_npc(g, NpcKind::Man) {
+                target = Some(g.npcs[i].pos);
+            }
+            Act::Talk
+        }
+        "bank" => {
+            target = beside(g, |k| k == ObjectKind::BankBooth);
+            Act::Bank
+        }
+        "agility" => {
+            target = Some(g.player_pos);
+            Act::Agility
+        }
+        "climb" => Act::Climb,
+        "board" => Act::Board,
+        "thieve" => {
+            target = beside(g, |k| k == ObjectKind::SilkStall);
+            Act::Thieve
+        }
+        "farm" => {
+            target = beside(g, |k| k == ObjectKind::FarmingHerbPatch);
+            Act::Farm
+        }
+        "laytrap" => Act::LayTrap,
+        "dig" => Act::Dig,
+        "runebind" => {
+            target = beside(g, |k| k == ObjectKind::AirRunebindingAltar);
+            Act::Runebind
+        }
+        "push" => {
+            target = beside(g, |k| matches!(k, ObjectKind::GateClosed | ObjectKind::GateOpen));
+            Act::Push
+        }
+        "loot" => {
+            target = beside(g, |k| k == ObjectKind::CryptChest);
+            Act::Loot
+        }
+        "read" => Act::Read,
+        "rub" => Act::Rub,
+        "equip" => Act::Equip,
+        "death" => {
+            target = Some(g.player_pos);
+            Act::Death
+        }
+        "npc-attack" | "npc-death" | "npc-flinch" => {
+            if let Some(i) = beside_npc(g, NpcKind::Goblin) {
+                g.npcs[i].target_player = name == "npc-attack";
+                target = Some(g.npcs[i].pos);
+            }
+            Act::None
+        }
+        "creature-attack" => {
+            if let Some(i) = beside_npc(g, NpcKind::Cow) {
+                g.npcs[i].target_player = true;
+            }
+            Act::None
+        }
+        "bots" => {
+            if let Some(b) = g.bots.iter().find(|b| b.target_obj_id.is_some() || b.target_npc_id.is_some()) {
+                let p = TilePos::new(b.pos.x + 2, b.pos.y + 1);
+                if g.world.is_tile_walkable(p) {
+                    g.teleport_player(p);
+                }
+            }
+            Act::None
+        }
+        _ => Act::None,
+    };
+    // Something to face, so untargeted poses are seen side-on too.
+    let face = target.unwrap_or(TilePos::new(g.player_pos.x + 1, g.player_pos.y));
+    let target = if target.is_none() && !matches!(act, Act::Teleport | Act::Climb | Act::Board) {
+        Some(face)
+    } else {
+        target
+    };
+    // Look from the side (a little in front) of the line to the target.
+    let d = (face.x - g.player_pos.x, face.y - g.player_pos.y);
+    if d != (0, 0) {
+        g.cam_yaw = (d.0 as f32).atan2(-(d.1 as f32)) + 0.25;
+    }
+    if act != Act::None {
+        g.action.play(act, target, hold);
+        if act == Act::Agility {
+            g.action.from = Some(TilePos::new(g.player_pos.x - 2, g.player_pos.y));
+        }
+    }
+    anim::freeze_time(t);
+}
+
+/// Per-frame upkeep for steps that need something to keep happening.
+pub fn every_frame(g: &mut GameState, step: &str, frame: u32) {
+    let (name, _) = parse(step);
+    let near = |g: &GameState, kind: NpcKind| {
+        g.npcs
+            .iter()
+            .position(|n| n.kind == kind && n.pos.chebyshev_distance(g.player_pos) <= 1)
+    };
+    g.player_hp = g.player_hp.max(50);
+    match name {
+        "hurt" => g.player_hitsplats.push(crate::types::HitSplat { damage: 3, ticks_remaining: 3, is_heal: false }),
+        "npc-flinch" => {
+            if let Some(i) = near(g, NpcKind::Goblin) {
+                g.npcs[i].hitsplats.push(crate::types::HitSplat { damage: 2, ticks_remaining: 3, is_heal: false });
+            }
+        }
+        "npc-attack" | "creature-attack" => {
+            let kind = if name == "npc-attack" { NpcKind::Goblin } else { NpcKind::Cow };
+            if let Some(i) = near(g, kind) {
+                g.npcs[i].target_player = true;
+                g.npcs[i].attack_cooldown = g.npcs[i].kind.stats().attack_speed;
+            }
+        }
+        "npc-death" if frame == 14 => {
+            if let Some(i) = near(g, NpcKind::Goblin) {
+                g.npcs[i].die();
+            }
+        }
+        _ => {}
+    }
+}
