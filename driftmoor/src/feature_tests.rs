@@ -6,6 +6,7 @@
 //!     cargo test -p driftmoor feature_report -- --nocapture
 //! The report is also written to `target/driftmoor-feature-report.md`.
 
+use crate::legacy::legacy;
 use crate::GameState;
 use crate::banner_clash;
 use crate::combat::NpcKind;
@@ -248,10 +249,10 @@ fn pathfinding_long_distance() -> Outcome {
 
 fn home_teleport() -> Outcome {
     let mut s = Sim::new();
-    s.tp(TilePos::new(80, 60));
+    s.tp(legacy(80, 60));
     s.act(ContextAction::CastHomeTeleport);
     check!(
-        s.g.player_pos.chebyshev_distance(TilePos::new(32, 107)) <= 2,
+        s.g.player_pos.chebyshev_distance(legacy(32, 107)) <= 2,
         "home teleport landed at {:?}",
         s.g.player_pos
     );
@@ -261,9 +262,9 @@ fn home_teleport() -> Outcome {
 fn region_names() -> Outcome {
     let s = Sim::new();
     for (pos, expect) in [
-        (TilePos::new(34, 107), "Millbrook"),
-        (TilePos::new(85, 60), "Ashford"),
-        (TilePos::new(60, 10), "Blightlands"),
+        (legacy(34, 107), "Millbrook"),
+        (legacy(85, 60), "Ashford"),
+        (legacy(60, 10), "Blightlands"),
     ] {
         let name = s.g.world.current_region(pos);
         check!(
@@ -363,7 +364,7 @@ fn cooking() -> Outcome {
 
 fn firemaking() -> Outcome {
     let mut s = Sim::new();
-    s.tp(TilePos::new(60, 100));
+    s.tp(legacy(60, 100));
     s.give(ItemId::Logs, 1);
     let slot = s.slot(ItemId::Logs)?;
     let before = s.xp(Skill::Firemaking);
@@ -822,7 +823,7 @@ fn death_and_respawn() -> Outcome {
     });
     check!(s.log_has("you are dead"), "player didn't die");
     check!(
-        s.g.player_pos.chebyshev_distance(TilePos::new(25, 107)) <= 1,
+        s.g.player_pos.chebyshev_distance(legacy(25, 107)) <= 1,
         "didn't respawn in Millbrook"
     );
     check!(s.g.player_hp > 1, "HP not restored on respawn");
@@ -1233,11 +1234,11 @@ fn treasure_trails() -> Outcome {
     check!(s.log_has("Clue Scroll:"), "reading the clue showed no hint");
     // Dig at every listed spot until the trail pays out.
     let spots = [
-        TilePos::new(34, 107),
-        TilePos::new(20, 136),
-        TilePos::new(84, 65),
-        TilePos::new(29, 60),
-        TilePos::new(33, 33),
+        legacy(34, 107),
+        legacy(20, 136),
+        legacy(84, 65),
+        legacy(29, 60),
+        legacy(33, 33),
     ];
     for _ in 0..10 {
         if s.count(ItemId::RewardCasket) > 0 {
@@ -1390,7 +1391,7 @@ fn save_and_load() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::IronOre, 3);
     s.g.skills.add_xp(Skill::Mining, 5000);
-    s.tp(TilePos::new(60, 100));
+    s.tp(legacy(60, 100));
     s.g.quests.harvest_feast = QuestStatus::Completed;
     s.g.quests.goblin_truce = QuestStatus::InProgress;
     s.g.keep.keep_kc = 7;
@@ -1418,7 +1419,7 @@ fn save_and_load() -> Outcome {
         "skills not restored"
     );
     check!(
-        t.g.player_pos == TilePos::new(60, 100),
+        t.g.player_pos == legacy(60, 100),
         "position not restored"
     );
     check!(
@@ -2028,7 +2029,7 @@ fn npc_poison_cleared_on_death() -> Outcome {
     s.g.npcs.iter_mut().find(|n| n.id == id).unwrap().poison = 6;
     s.kill_id(id, 200)?;
     let kc = s.g.keep.keep_kc;
-    s.tp(TilePos::new(32, 107));
+    s.tp(legacy(32, 107));
     let poison_after_death = s.g.npcs.iter().find(|n| n.id == id).unwrap().poison;
     s.tick(200);
     check!(
@@ -2066,7 +2067,7 @@ fn vyrnax_needs_wyrmbane_started() -> Outcome {
 fn grukk_not_attackable_through_wall() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    let outside = TilePos::new(111, 16);
+    let outside = legacy(111, 16);
     check!(
         s.g.world.is_tile_walkable(outside),
         "outside tile not walkable"
@@ -2078,7 +2079,7 @@ fn grukk_not_attackable_through_wall() -> Outcome {
     s.tp(outside);
     for _ in 0..60 {
         if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == gid) {
-            n.pos = TilePos::new(117, 16);
+            n.pos = legacy(117, 16);
         }
         if s.g.pending_interaction.is_none() {
             s.act(ContextAction::AttackNpc(gid));
@@ -2372,7 +2373,7 @@ fn bank_closes_when_player_leaves() -> Outcome {
     check!(s.until(10, |g| g.ui.bank_open), "bank never opened");
     s.act(ContextAction::CastHomeTeleport);
     s.tick(1);
-    s.tp(TilePos::new(108, 139));
+    s.tp(legacy(108, 139));
     s.tick(1);
     let far = s.g.player_pos.chebyshev_distance(bpos);
     let open = s.g.ui.bank_open;
@@ -2637,7 +2638,7 @@ fn grukk_not_killable_through_walls() -> Outcome {
     s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 5000);
     let (id, _) = s.npc(NpcKind::WarlordGrukk)?;
-    s.tp(TilePos::new(111, 16));
+    s.tp(legacy(111, 16));
     for _ in 0..3000 {
         let Some(gp) =
             s.g.npcs
@@ -2916,7 +2917,7 @@ fn bot_same_tile_freeze() -> Outcome {
             .ok_or("no raider")?;
     let rid = s.g.npcs[ridx].id;
     let rpos = s.g.npcs[ridx].pos;
-    s.tp(TilePos::new(64, 90));
+    s.tp(legacy(64, 90));
     for b in s.g.bots.iter_mut() {
         if matches!(b.role, crate::bots::BotRole::RaiderBrawler) && b.id != bot_id {
             b.pos = b.spawn_pos;
@@ -3412,7 +3413,11 @@ fn feature_report() {
     let mut rows = Vec::new();
     let mut failures = 0;
     for (area, name, f) in SCENARIOS {
+        let started = std::time::Instant::now();
         let result = std::panic::catch_unwind(f);
+        if std::env::var_os("FEATURE_TIMING").is_some() {
+            eprintln!("{:>8.2?}  {} / {}", started.elapsed(), area, name);
+        }
         let (ok, detail) = match result {
             Ok(Ok(())) => (true, String::new()),
             Ok(Err(e)) => (false, e),

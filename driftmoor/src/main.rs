@@ -6,6 +6,9 @@ mod banner_clash;
 mod bots;
 mod clues;
 mod combat;
+mod creature_models;
+mod creatures;
+mod legacy;
 mod economy;
 #[cfg(test)]
 mod feature_tests;
@@ -29,6 +32,7 @@ mod trade;
 mod types;
 mod ui;
 mod world;
+mod worldgen;
 
 use audio::SoundBank;
 use banner_clash::{BannerClashMatch, CwTeam};
@@ -52,7 +56,8 @@ use types::{
 use ui::{
     ContextAction, MenuOption, RightClickMenu, UiState, draw_hud_and_handle_ui, in_game_view,
 };
-use world::{ObjectKind, Terrain, World};
+use legacy::legacy;
+use world::{TransportKind, ObjectKind, Terrain, World};
 
 /// Ticks between spell casts.
 const SPELL_ATTACK_SPEED: u8 = 5;
@@ -88,7 +93,14 @@ struct GameState {
     inventory: Inventory,
     equipment: Equipment,
     bank: Vec<ItemStack>,
+    /// The shop currently being browsed (a copy of `shops[shop_index]`, kept live).
     shop: GeneralStore,
+    /// Every shop in the world; index 0 is Millbrook's general store.
+    shops: Vec<GeneralStore>,
+    shop_keepers: Vec<TilePos>,
+    shop_index: usize,
+    /// The transport stop the player last used (for the destination menu).
+    travel_from: Option<usize>,
     market: TradingPost,
     active_prayers: HashSet<Prayer>,
     combat_style: CombatStyle,
@@ -134,72 +146,75 @@ impl GameState {
 
     fn with_sound(sfx: SoundBank) -> Self {
         let world = World::new();
+        let world_shops = world.shops.clone();
         let mut npcs = Vec::new();
         let mut next_npc_id = 1;
 
         let spawns = [
             // Millbrook & Fenwick
-            (NpcKind::Cook, TilePos::new(21, 112)),
-            (NpcKind::Guildmaster, TilePos::new(33, 104)),
-            (NpcKind::Pell, TilePos::new(31, 105)),
-            (NpcKind::Shopkeeper, TilePos::new(36, 104)),
-            (NpcKind::Banker, TilePos::new(12, 122)),
-            (NpcKind::Banker, TilePos::new(16, 122)),
-            (NpcKind::Man, TilePos::new(34, 105)),
-            (NpcKind::Woman, TilePos::new(36, 109)),
-            (NpcKind::Man, TilePos::new(38, 103)),
-            (NpcKind::Goblin, TilePos::new(53, 105)),
-            (NpcKind::Goblin, TilePos::new(55, 109)),
-            (NpcKind::Goblin, TilePos::new(58, 106)),
-            (NpcKind::Goblin, TilePos::new(54, 112)),
-            (NpcKind::Cow, TilePos::new(62, 86)),
-            (NpcKind::Cow, TilePos::new(66, 88)),
-            (NpcKind::Cow, TilePos::new(71, 87)),
-            (NpcKind::Cow, TilePos::new(68, 93)),
-            (NpcKind::Cow, TilePos::new(61, 94)),
-            (NpcKind::Chicken, TilePos::new(51, 95)),
-            (NpcKind::Chicken, TilePos::new(53, 97)),
-            (NpcKind::GiantFrog, TilePos::new(31, 140)),
-            (NpcKind::GiantFrog, TilePos::new(35, 141)),
+            (NpcKind::Cook, legacy(21, 112)),
+            (NpcKind::Guildmaster, legacy(33, 104)),
+            (NpcKind::Pell, legacy(31, 105)),
+            (NpcKind::Shopkeeper, legacy(36, 104)),
+            (NpcKind::Banker, legacy(12, 122)),
+            (NpcKind::Banker, legacy(16, 122)),
+            (NpcKind::Man, legacy(34, 105)),
+            (NpcKind::Woman, legacy(36, 109)),
+            (NpcKind::Man, legacy(38, 103)),
+            (NpcKind::Goblin, legacy(53, 105)),
+            (NpcKind::Goblin, legacy(55, 109)),
+            (NpcKind::Goblin, legacy(58, 106)),
+            (NpcKind::Goblin, legacy(54, 112)),
+            (NpcKind::Cow, legacy(62, 86)),
+            (NpcKind::Cow, legacy(66, 88)),
+            (NpcKind::Cow, legacy(71, 87)),
+            (NpcKind::Cow, legacy(68, 93)),
+            (NpcKind::Cow, legacy(61, 94)),
+            (NpcKind::Chicken, legacy(51, 95)),
+            (NpcKind::Chicken, legacy(53, 97)),
+            (NpcKind::GiantFrog, legacy(31, 140)),
+            (NpcKind::GiantFrog, legacy(35, 141)),
             // Raiders' Camp, Edgemere, Ashford Square & Trading Post
-            (NpcKind::Orrin, TilePos::new(35, 33)),
-            (NpcKind::Raider, TilePos::new(26, 58)),
-            (NpcKind::Raider, TilePos::new(30, 62)),
-            (NpcKind::Raider, TilePos::new(28, 63)),
-            (NpcKind::Guard, TilePos::new(82, 60)),
-            (NpcKind::Guard, TilePos::new(92, 62)),
-            (NpcKind::Guard, TilePos::new(96, 58)),
-            (NpcKind::Banker, TilePos::new(78, 55)),
-            (NpcKind::Banker, TilePos::new(82, 55)),
-            (NpcKind::Banker, TilePos::new(33, 30)),
-            (NpcKind::MarketClerk, TilePos::new(64, 39)),
-            (NpcKind::MarketClerk, TilePos::new(70, 39)),
-            (NpcKind::DarkWizard, TilePos::new(85, 74)),
+            (NpcKind::Orrin, legacy(35, 33)),
+            (NpcKind::Raider, legacy(26, 58)),
+            (NpcKind::Raider, legacy(30, 62)),
+            (NpcKind::Raider, legacy(28, 63)),
+            (NpcKind::Guard, legacy(82, 60)),
+            (NpcKind::Guard, legacy(92, 62)),
+            (NpcKind::Guard, legacy(96, 58)),
+            (NpcKind::Banker, legacy(78, 55)),
+            (NpcKind::Banker, legacy(82, 55)),
+            (NpcKind::Banker, legacy(33, 30)),
+            (NpcKind::MarketClerk, legacy(64, 39)),
+            (NpcKind::MarketClerk, legacy(70, 39)),
+            (NpcKind::DarkWizard, legacy(85, 74)),
             // Blightlands, Cinder Isle Lair, & Warlord's Keep
-            (NpcKind::LesserDemon, TilePos::new(62, 10)),
-            (NpcKind::LesserDemon, TilePos::new(72, 12)),
-            (NpcKind::Vyrnax, TilePos::new(95, 10)),
-            (NpcKind::WarlordGrukk, TilePos::new(118, 16)),
+            (NpcKind::LesserDemon, legacy(62, 10)),
+            (NpcKind::LesserDemon, legacy(72, 12)),
+            (NpcKind::Vyrnax, legacy(95, 10)),
+            (NpcKind::WarlordGrukk, legacy(118, 16)),
             // Crypt Lords Crypts & Ember Pits
-            (NpcKind::Morvane, TilePos::new(104, 122)),
-            (NpcKind::Ulrich, TilePos::new(108, 122)),
-            (NpcKind::Kessa, TilePos::new(112, 122)),
-            (NpcKind::Brannoc, TilePos::new(104, 127)),
-            (NpcKind::Sylas, TilePos::new(108, 127)),
-            (NpcKind::Ezrin, TilePos::new(112, 127)),
-            (NpcKind::Corwin, TilePos::new(16, 128)),
-            (NpcKind::NightStalker, TilePos::new(26, 140)),
-            (NpcKind::Ada, TilePos::new(55, 98)),
-            (NpcKind::Sheep, TilePos::new(57, 100)),
-            (NpcKind::Sheep, TilePos::new(59, 99)),
-            (NpcKind::Sheep, TilePos::new(58, 102)),
-            (NpcKind::Sheep, TilePos::new(55, 101)),
-            (NpcKind::Tomas, TilePos::new(88, 60)),
-            (NpcKind::Elsie, TilePos::new(36, 110)),
-            (NpcKind::Aldwin, TilePos::new(30, 104)),
-            (NpcKind::Mirela, TilePos::new(92, 64)),
-            (NpcKind::Grubfoot, TilePos::new(56, 108)),
+            (NpcKind::Morvane, legacy(104, 122)),
+            (NpcKind::Ulrich, legacy(108, 122)),
+            (NpcKind::Kessa, legacy(112, 122)),
+            (NpcKind::Brannoc, legacy(104, 127)),
+            (NpcKind::Sylas, legacy(108, 127)),
+            (NpcKind::Ezrin, legacy(112, 127)),
+            (NpcKind::Corwin, legacy(16, 128)),
+            (NpcKind::NightStalker, legacy(26, 140)),
+            (NpcKind::Ada, legacy(55, 98)),
+            (NpcKind::Sheep, legacy(57, 100)),
+            (NpcKind::Sheep, legacy(59, 99)),
+            (NpcKind::Sheep, legacy(58, 102)),
+            (NpcKind::Sheep, legacy(55, 101)),
+            (NpcKind::Tomas, legacy(88, 60)),
+            (NpcKind::Elsie, legacy(36, 110)),
+            (NpcKind::Aldwin, legacy(30, 104)),
+            (NpcKind::Mirela, legacy(92, 64)),
+            (NpcKind::Grubfoot, legacy(56, 108)),
         ];
+        // Everyone the world generator placed: townsfolk, shopkeepers, monsters, bosses.
+        let spawns = spawns.into_iter().chain(world.npc_spawns.iter().copied());
         for (kind, pos) in spawns {
             npcs.push(Npc::new(next_npc_id, kind, pos));
             next_npc_id += 1;
@@ -330,8 +345,8 @@ impl GameState {
             cw: BannerClashMatch::default(),
             keep: KeepState::default(),
             active_trade: None,
-            player_pos: TilePos::new(34, 107),
-            player_prev_pos: TilePos::new(34, 107),
+            player_pos: legacy(34, 107),
+            player_prev_pos: legacy(34, 107),
             player_path: VecDeque::new(),
             player_hp: 10,
             prayer_points: 1.0,
@@ -342,6 +357,10 @@ impl GameState {
             equipment,
             bank,
             shop: GeneralStore::default(),
+            shops: std::iter::once(GeneralStore::default()).chain(world_shops.iter().map(|s| s.store.clone())).collect(),
+            shop_keepers: std::iter::once(legacy(36, 104)).chain(world_shops.iter().map(|s| s.keeper)).collect(),
+            shop_index: 0,
+            travel_from: None,
             market: TradingPost::default(),
             active_prayers: HashSet::new(),
             combat_style: CombatStyle::Aggressive,
@@ -588,6 +607,92 @@ impl GameState {
                 self.log_game(format!("Wave {} of 5.", wave));
             }
         }
+    }
+
+    /// Make the shop whose keeper stands nearest `keeper` the one being browsed.
+    fn select_shop(&mut self, keeper: TilePos) {
+        let idx = self
+            .shop_keepers
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, k)| k.chebyshev_distance(keeper))
+            .map(|(i, _)| i)
+            .unwrap_or(0);
+        if idx != self.shop_index {
+            let current = std::mem::replace(&mut self.shop, self.shops[idx].clone());
+            self.shops[self.shop_index] = current;
+            self.shop_index = idx;
+        }
+    }
+
+    /// All shops with the live one written back (for saving).
+    fn all_shops(&self) -> Vec<GeneralStore> {
+        let mut shops = self.shops.clone();
+        if let Some(s) = shops.get_mut(self.shop_index) {
+            *s = self.shop.clone();
+        }
+        shops
+    }
+
+    /// Clicked a ladder, ship, spirit tree... Travel straight there if the network has
+    /// one other stop, otherwise offer a menu of destinations.
+    fn use_station(&mut self, object_id: usize) {
+        let Some(si) = self.world.stations.iter().position(|s| s.object_id == object_id) else {
+            return;
+        };
+        let network = self.world.stations[si].network;
+        let dests: Vec<usize> = (0..self.world.stations.len())
+            .filter(|&i| i != si && self.world.stations[i].network == network)
+            .collect();
+        self.travel_from = Some(si);
+        match dests.len() {
+            0 => self.log_game("It doesn't lead anywhere right now."),
+            1 => self.execute_action(ContextAction::Travel(dests[0])),
+            _ => {
+                let cost = self.world.stations[si].cost;
+                let options = dests
+                    .iter()
+                    .map(|&d| MenuOption {
+                        label: "Travel to ".to_string(),
+                        target_name: if cost > 0 {
+                            format!("{} ({} gp)", self.world.stations[d].name, cost)
+                        } else {
+                            self.world.stations[d].name.to_string()
+                        },
+                        target_color: Color::from_rgba(120, 220, 255, 255),
+                        action: ContextAction::Travel(d),
+                    })
+                    .collect();
+                self.ui.context_menu = Some(RightClickMenu {
+                    x: frame::VIEW_X + frame::VIEW_W / 2.0 - 125.0,
+                    y: frame::VIEW_Y + 40.0,
+                    options,
+                });
+                self.log_game(format!("{}: choose a destination.", network));
+            }
+        }
+    }
+
+    fn travel(&mut self, dest: usize) {
+        let Some(from) = self.travel_from.take() else {
+            return;
+        };
+        let (Some(src), Some(dst)) = (self.world.stations.get(from).cloned(), self.world.stations.get(dest).cloned()) else {
+            return;
+        };
+        if src.network != dst.network || self.player_pos.chebyshev_distance(src.pos) > 3 {
+            self.log_game("You need to be at the departure point to travel.");
+            return;
+        }
+        if src.cost > 0 {
+            if self.inventory.count(ItemId::Coins) < src.cost {
+                self.log_game(format!("You need {} coins for that trip.", src.cost));
+                return;
+            }
+            self.inventory.remove_amount(ItemId::Coins, src.cost);
+        }
+        self.teleport_player(dst.arrive);
+        self.log_game(format!("You arrive at {}.", dst.name));
     }
 
     fn teleport_player(&mut self, pos: TilePos) {
@@ -981,6 +1086,7 @@ impl GameState {
                                     self.window_anchor = Some(self.player_pos);
                                 }
                                 NpcKind::Shopkeeper => {
+                                    self.select_shop(npc.spawn_pos);
                                     self.ui.shop_open = true;
                                     self.window_anchor = Some(self.player_pos);
                                 }
@@ -1186,7 +1292,7 @@ impl GameState {
             self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
             if self.player_hp == 0 {
                 self.log_game("Oh dear, you are dead! You respawn in Millbrook Castle.");
-                self.player_pos = TilePos::new(25, 107);
+                self.player_pos = legacy(25, 107);
                 self.player_prev_pos = self.player_pos;
                 self.player_path.clear();
                 self.pending_interaction = None;
@@ -1335,7 +1441,11 @@ impl GameState {
                     }
                 }
             }
-            ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock => {
+            ObjectKind::Transport(_) => {
+                self.pending_interaction = None;
+                self.use_station(obj.id);
+            }
+            ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock => {
                 let has_pick = self.inventory.contains(ItemId::BronzePickaxe)
                     || self.inventory.contains(ItemId::StarmetalPickaxe)
                     || matches!(
@@ -1356,6 +1466,7 @@ impl GameState {
                     ObjectKind::CopperRock => (1, ItemId::CopperOre, 18),
                     ObjectKind::TinRock => (1, ItemId::TinOre, 18),
                     ObjectKind::IronRock => (15, ItemId::IronOre, 35),
+                    ObjectKind::CoalRock => (30, ItemId::Coal, 50),
                     _ => unreachable!(),
                 };
                 if self.skills.get_level(Skill::Mining) < req_lvl {
@@ -1926,7 +2037,7 @@ impl GameState {
             }
             ContextAction::SetCombatStyle(style) => self.combat_style = style,
             ContextAction::CastHomeTeleport => {
-                self.teleport_player(TilePos::new(32, 107));
+                self.teleport_player(legacy(32, 107));
                 self.log_game("You cast Home Teleport.");
             }
             ContextAction::CastGustBolt
@@ -2101,6 +2212,7 @@ impl GameState {
                 }
             }
             ContextAction::Logout => self.execute_action(ContextAction::SaveGame),
+            ContextAction::Travel(dest) => self.travel(dest),
             ContextAction::SaveGame => {
                 if self.active_trade.is_some() {
                     self.log_game("Finish or decline your trade before saving.");
@@ -2130,6 +2242,9 @@ impl GameState {
                     pvm: self.pvm.clone(),
                     keep: self.keep.clone(),
                     shop: self.shop.clone(),
+                    version: crate::save::SAVE_VERSION,
+                    shops: self.all_shops(),
+                    shop_index: self.shop_index,
                 };
                 match save_game(&data) {
                     Ok(()) => self.log_game("Game saved."),
@@ -2138,8 +2253,17 @@ impl GameState {
             }
             ContextAction::LoadGame => match load_game() {
                 Ok(data) => {
-                    self.player_pos = data.pos;
-                    self.player_prev_pos = data.pos;
+                    // Saves from the original small map: move the player to the same
+                    // spot in the continent (or home if it no longer exists).
+                    let pos = if data.version < 2 {
+                        crate::legacy::site_of(data.pos.x, data.pos.y)
+                            .map(|s| TilePos::new(data.pos.x + s.dx, data.pos.y + s.dy))
+                            .unwrap_or(legacy(34, 107))
+                    } else {
+                        data.pos
+                    };
+                    self.player_pos = pos;
+                    self.player_prev_pos = pos;
                     self.player_path.clear();
                     self.player_hp = data.current_hp;
                     self.prayer_points = data.prayer_points;
@@ -2161,6 +2285,12 @@ impl GameState {
                     }
                     self.keep = data.keep;
                     self.shop = data.shop;
+                    if data.shops.len() == self.shops.len() {
+                        self.shops = data.shops;
+                        self.shop_index = data.shop_index.min(self.shops.len() - 1);
+                    } else {
+                        self.shop_index = 0;
+                    }
                     // Ground items aren't saved; piles made after the save must go.
                     self.world.ground_items.clear();
                     self.laid_trap = None;
@@ -2511,11 +2641,99 @@ fn draw_creature_3d(
             }
             true
         }
+        NpcKind::Creature(cr) => crate::creature_models::draw_shape(cr.def().shape, body, head, scale),
         _ => false,
     };
     gl.pop_model_matrix();
     handled
 }
+/// Ladders, ships, spirit trees and the rest of the travel objects.
+fn draw_transport(kind: TransportKind, p: Vec3) {
+    let wood = Color::from_rgba(120, 82, 45, 255);
+    let stone = Color::from_rgba(120, 118, 115, 255);
+    match kind {
+        TransportKind::LadderDown | TransportKind::LadderUp => {
+            for z in [0.25, -0.25] {
+                draw_cube(p + vec3(0.0, 1.0, z), vec3(0.08, 2.0, 0.08), None, wood);
+            }
+            for k in 0..6 {
+                draw_cube(p + vec3(0.0, 0.2 + k as f32 * 0.32, 0.0), vec3(0.06, 0.05, 0.5), None, wood);
+            }
+        }
+        TransportKind::Trapdoor => {
+            draw_cube(p + vec3(0.0, 0.04, 0.0), vec3(0.9, 0.08, 0.9), None, wood);
+            draw_cube(p + vec3(0.0, 0.09, 0.0), vec3(0.15, 0.04, 0.15), None, GOLD);
+        }
+        TransportKind::StairsDown | TransportKind::StairsUp => {
+            for k in 0..4 {
+                let h = 0.25 * (k + 1) as f32;
+                draw_cube(p + vec3(-0.35 + k as f32 * 0.23, h / 2.0, 0.0), vec3(0.23, h, 0.9), None, stone);
+            }
+        }
+        TransportKind::CaveEntrance | TransportKind::CaveExit => {
+            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(1.0, 1.8, 1.0), None, Color::from_rgba(90, 84, 76, 255));
+            draw_cube(p + vec3(0.0, 0.6, 0.0), vec3(1.02, 1.2, 0.6), None, Color::from_rgba(10, 8, 8, 255));
+        }
+        TransportKind::Gangplank => {
+            draw_cube(p + vec3(0.0, 0.12, 0.0), vec3(0.6, 0.08, 1.0), None, wood);
+            draw_cylinder(p + vec3(0.0, 0.0, 0.0), 0.06, 0.06, 2.6, None, wood);
+            draw_cube(p + vec3(0.0, 1.9, 0.25), vec3(0.04, 1.2, 0.7), None, Color::from_rgba(235, 230, 215, 255));
+        }
+        TransportKind::SpiritTree => {
+            draw_cylinder(p, 0.35, 0.3, 2.0, None, Color::from_rgba(95, 75, 55, 255));
+            draw_sphere(p + vec3(0.0, 2.4, 0.0), 1.0, None, Color::from_rgba(60, 120, 70, 255));
+            draw_cube(p + vec3(0.32, 1.3, 0.0), vec3(0.05, 0.12, 0.3), None, Color::from_rgba(30, 20, 15, 255));
+            draw_cube(p + vec3(0.32, 1.55, 0.12), vec3(0.05, 0.08, 0.08), None, Color::from_rgba(150, 255, 150, 255));
+            draw_cube(p + vec3(0.32, 1.55, -0.12), vec3(0.05, 0.08, 0.08), None, Color::from_rgba(150, 255, 150, 255));
+        }
+        TransportKind::FairyRing => {
+            for k in 0..10 {
+                let a = k as f32 * std::f32::consts::TAU / 10.0;
+                draw_sphere(p + vec3(a.cos() * 0.45, 0.1, a.sin() * 0.45), 0.1, None, Color::from_rgba(230, 210, 240, 255));
+            }
+            draw_cylinder(p, 0.4, 0.4, 0.02, None, Color::from_rgba(170, 120, 220, 120));
+        }
+        TransportKind::Glider => {
+            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(0.4, 0.2, 0.25), None, wood);
+            draw_cube(p + vec3(0.0, 1.05, 0.0), vec3(0.6, 0.04, 2.2), None, Color::from_rgba(230, 220, 190, 255));
+            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.1, 0.9, 0.1), None, wood);
+        }
+        TransportKind::Canoe => {
+            draw_cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), None, wood);
+            draw_cube(p + vec3(0.0, 0.25, 0.0), vec3(1.4, 0.06, 0.28), None, Color::from_rgba(60, 40, 22, 255));
+        }
+        TransportKind::Carpet => {
+            draw_cube(p + vec3(0.0, 0.05, 0.0), vec3(1.0, 0.04, 0.7), None, Color::from_rgba(170, 40, 50, 255));
+            draw_cube(p + vec3(0.0, 0.07, 0.0), vec3(0.7, 0.04, 0.4), None, GOLD);
+        }
+        TransportKind::Minecart => {
+            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.9, 0.5, 0.6), None, Color::from_rgba(90, 90, 95, 255));
+            for (x, z) in [(0.3, 0.3), (0.3, -0.3), (-0.3, 0.3), (-0.3, -0.3)] {
+                draw_cylinder(p + vec3(x, 0.0, z), 0.12, 0.12, 0.2, None, DARKGRAY);
+            }
+        }
+        TransportKind::Balloon => {
+            draw_cube(p + vec3(0.0, 0.3, 0.0), vec3(0.7, 0.6, 0.7), None, wood);
+            draw_sphere(p + vec3(0.0, 2.4, 0.0), 1.1, None, Color::from_rgba(200, 60, 60, 255));
+            for (x, z) in [(0.3, 0.3), (-0.3, -0.3)] {
+                draw_cube(p + vec3(x, 1.2, z), vec3(0.03, 1.4, 0.03), None, wood);
+            }
+        }
+        TransportKind::Obelisk => {
+            draw_cube(p + vec3(0.0, 1.3, 0.0), vec3(0.45, 2.6, 0.45), None, Color::from_rgba(70, 60, 80, 255));
+            draw_cube(p + vec3(0.0, 2.7, 0.0), vec3(0.25, 0.25, 0.25), None, Color::from_rgba(150, 90, 220, 255));
+        }
+        TransportKind::Lever => {
+            draw_cube(p + vec3(0.0, 0.2, 0.0), vec3(0.4, 0.4, 0.3), None, stone);
+            draw_cube(p + vec3(0.1, 0.6, 0.0), vec3(0.06, 0.6, 0.06), None, DARKGRAY);
+        }
+        TransportKind::Portal => {
+            draw_cube(p + vec3(0.0, 1.1, 0.0), vec3(0.2, 2.2, 1.2), None, stone);
+            draw_cube(p + vec3(0.0, 1.0, 0.0), vec3(0.22, 1.7, 0.85), None, Color::from_rgba(120, 80, 220, 200));
+        }
+    }
+}
+
 fn draw_hitsplats_and_name(
     cam: &Camera3D,
     world_pos: Vec3,
@@ -2711,7 +2929,12 @@ async fn main() {
             )),
             ..Default::default()
         };
-        clear_background(Color::from_rgba(112, 150, 196, 255));
+        // Daylight sky above ground; darkness in the dungeons.
+        if state.player_pos.y >= crate::types::SURFACE_H {
+            clear_background(Color::from_rgba(8, 7, 6, 255));
+        } else {
+            clear_background(Color::from_rgba(112, 150, 196, 255));
+        }
         set_camera(&cam);
         let view_r = 26;
         let min_x = (state.player_pos.x - view_r).max(0);
@@ -2740,9 +2963,23 @@ async fn main() {
                     Terrain::Rock => Color::new(0.42, 0.39, 0.35, 1.0),
                     Terrain::HouseWall => Color::new(0.86, 0.80, 0.66, 1.0),
                     Terrain::Fence => Color::new(0.45, 0.30, 0.16, 1.0),
+                    Terrain::Snow => Color::new(0.88 + checker, 0.90 + checker, 0.93, 1.0),
+                    Terrain::Lava => Color::new(0.95, 0.38 + checker * 3.0, 0.08, 1.0),
+                    Terrain::CaveFloor => Color::new(0.27 + checker, 0.24 + checker, 0.21, 1.0),
+                    Terrain::CaveWall => Color::new(0.20, 0.18, 0.17, 1.0),
                 };
                 let center = vec3(tx as f32 + 0.5, 0.0, ty as f32 + 0.5);
-                if terrain == Terrain::CastleWall {
+                if terrain == Terrain::CaveWall {
+                    // Only draw cave walls that face open floor (the rest is solid rock).
+                    let open = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .any(|(dx, dy)| state.world.get_terrain(TilePos::new(tx + dx, ty + dy)) != Terrain::CaveWall);
+                    if open {
+                        let h = 1.8 + ((tx * 5 + ty * 3) % 4) as f32 * 0.2;
+                        draw_cube(center + vec3(0.0, h / 2.0, 0.0), vec3(1.0, h, 1.0), None, col);
+                        draw_cube_wires(center + vec3(0.0, h / 2.0, 0.0), vec3(1.0, h, 1.0), Color::new(0.12, 0.11, 0.1, 1.0));
+                    }
+                } else if terrain == Terrain::CastleWall {
                     draw_cube(center + vec3(0.0, 1.1, 0.0), vec3(1.0, 2.2, 1.0), None, col);
                     draw_cube_wires(center + vec3(0.0, 1.1, 0.0), vec3(1.0, 2.2, 1.0), DARKGRAY);
                 } else if terrain == Terrain::HouseWall {
@@ -2891,6 +3128,12 @@ async fn main() {
                         Color::from_rgba(90, 58, 50, 255),
                     );
                 }
+                ObjectKind::CoalRock => {
+                    draw_sphere(p + vec3(0.0, 0.35, 0.0), 0.45, None, Color::from_rgba(70, 68, 66, 255));
+                    draw_sphere(p + vec3(0.12, 0.55, 0.1), 0.14, None, Color::from_rgba(25, 25, 28, 255));
+                    draw_sphere(p + vec3(-0.15, 0.45, -0.1), 0.12, None, Color::from_rgba(25, 25, 28, 255));
+                }
+                ObjectKind::Transport(kind) => draw_transport(kind, p),
                 ObjectKind::FishingSpotNet => {
                     draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, SKYBLUE);
                 }
@@ -3025,7 +3268,7 @@ async fn main() {
             models.draw_ground(g.stack.id, gp, g.id);
         }
         for npc in &state.npcs {
-            if !npc.is_alive() {
+            if !npc.is_alive() || npc.pos.chebyshev_distance(state.player_pos) > view_r {
                 continue;
             }
             let stats = npc.kind.stats();
@@ -3035,6 +3278,7 @@ async fn main() {
                 NpcKind::WarlordGrukk => 1.85,
                 NpcKind::Vyrnax => 1.65,
                 NpcKind::LesserDemon => 1.35,
+                NpcKind::Creature(cr) => cr.def().scale,
                 _ => 1.0,
             };
             let dir = tile_to_world_vec3(npc.pos) - tile_to_world_vec3(npc.prev_pos);
@@ -3096,6 +3340,7 @@ async fn main() {
             || state.ui.shop_open
             || state.ui.market_open
             || state.ui.leaderboard_open
+            || state.ui.world_map.is_some()
             || state.active_trade.is_some();
         let in_viewport = in_game_view(mx, my) && !window_open;
         if in_viewport {
@@ -3210,7 +3455,7 @@ async fn main() {
         }
         set_default_camera();
         for npc in &state.npcs {
-            if !npc.is_alive() {
+            if !npc.is_alive() || npc.pos.chebyshev_distance(state.player_pos) > view_r {
                 continue;
             }
             let stats = npc.kind.stats();

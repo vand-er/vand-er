@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests {
     use crate::bots::SimBot;
+    use crate::legacy::legacy;
     use crate::clues::ClueState;
     use crate::combat::calculate_melee_hit;
     use crate::economy::{GeneralStore, TradingPost};
@@ -28,9 +29,9 @@ mod tests {
     fn test_world_bfs_pathfinding_around_river() {
         let world = World::new();
         // Path across Millbrook Bridge from courtyard (35, 107) to Goblin field (53, 107)
-        let path = world.find_path(TilePos::new(35, 107), TilePos::new(53, 107), false);
+        let path = world.find_path(legacy(35, 107), legacy(53, 107), false);
         assert!(!path.is_empty(), "BFS should route across Millbrook bridge");
-        assert_eq!(*path.back().unwrap(), TilePos::new(53, 107));
+        assert_eq!(*path.back().unwrap(), legacy(53, 107));
     }
 
     #[test]
@@ -90,7 +91,7 @@ mod tests {
             current_step_idx: 0,
             steps_remaining: 1,
         };
-        let msg = clues.try_dig(TilePos::new(34, 107), &mut inv);
+        let msg = clues.try_dig(legacy(34, 107), &mut inv);
         assert!(msg.contains("Reward Casket"));
         assert!(inv.contains(ItemId::RewardCasket));
 
@@ -168,7 +169,7 @@ mod tests {
     #[test]
     fn keep_throne_room_is_walled() {
         let world = World::new();
-        let door_side = TilePos::new(110, 16);
+        let door_side = legacy(110, 16);
         assert!(world.is_tile_walkable(door_side));
         let inside = crate::keep::KEEP_THRONE_ROOM;
         assert!(world.is_tile_walkable(inside));
@@ -182,7 +183,7 @@ mod tests {
     fn cow_pen_bots_can_reach_the_bank() {
         let world = World::new();
         let bots = SimBot::spawn_mmo_population();
-        let bank = TilePos::new(14, 125);
+        let bank = legacy(14, 125);
         for bot in &bots {
             if matches!(bot.role, crate::bots::BotRole::MillbrookCowSlayer) {
                 assert!(
@@ -199,6 +200,6 @@ mod tests {
         let world = World::new();
         assert!(!world.is_blightlands(crate::banner_clash::AZURE_BASE_POS));
         assert!(!world.is_blightlands(crate::banner_clash::CRIMSON_BASE_POS));
-        assert!(world.is_blightlands(TilePos::new(60, 10)));
+        assert!(world.is_blightlands(legacy(60, 10)));
     }
 }

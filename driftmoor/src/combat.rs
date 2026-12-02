@@ -45,6 +45,8 @@ pub enum NpcKind {
     Banker,
     Shopkeeper,
     MarketClerk,
+    /// A monster or boss from the creature table (`creatures.rs`).
+    Creature(crate::creatures::Cr),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -69,6 +71,7 @@ pub struct NpcStats {
 impl NpcKind {
     pub fn stats(self) -> NpcStats {
         match self {
+            NpcKind::Creature(cr) => cr.stats(),
             NpcKind::Corwin => NpcStats {
                 name: "Watchman Corwin",
                 combat_level: 0,
@@ -665,6 +668,7 @@ impl NpcKind {
     pub fn roll_drops(self) -> Vec<ItemStack> {
         let mut drops = Vec::new();
         match self {
+            NpcKind::Creature(cr) => return cr.roll_drops(),
             NpcKind::Sheep => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,

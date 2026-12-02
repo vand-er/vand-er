@@ -2,8 +2,22 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub const TICK_DURATION: f32 = 0.600; // Authentic 600ms Driftmoor game tick
-pub const MAP_WIDTH: i32 = 128;
-pub const MAP_HEIGHT: i32 = 160;
+/// The surface spans y 0..SURFACE_H; the band below it holds the dungeons.
+pub const MAP_X0: i32 = 0;
+pub const MAP_Y0: i32 = 0;
+pub const MAP_WIDTH: i32 = 1400;
+pub const MAP_HEIGHT: i32 = 1400;
+pub const SURFACE_H: i32 = 1040;
+
+/// Is (x, y) on the map?
+pub const fn in_map(x: i32, y: i32) -> bool {
+    x >= MAP_X0 && y >= MAP_Y0 && x < MAP_X0 + MAP_WIDTH && y < MAP_Y0 + MAP_HEIGHT
+}
+
+/// Index of an on-map tile in the flat tile arrays.
+pub const fn tile_index(x: i32, y: i32) -> usize {
+    ((y - MAP_Y0) * MAP_WIDTH + (x - MAP_X0)) as usize
+}
 pub const INVENTORY_SIZE: usize = 28;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

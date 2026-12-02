@@ -16,12 +16,19 @@ pub struct MarketOffer {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GeneralStore {
+    #[serde(default = "default_shop_name")]
+    pub name: String,
     pub stock: Vec<ItemStack>,
+}
+
+fn default_shop_name() -> String {
+    "Millbrook General Store".to_string()
 }
 
 impl Default for GeneralStore {
     fn default() -> Self {
         Self {
+            name: default_shop_name(),
             stock: vec![
                 ItemStack {
                     id: ItemId::BronzeAxe,
@@ -169,6 +176,11 @@ impl Default for GeneralStore {
 }
 
 impl GeneralStore {
+    /// A shop with a name and its starting stock.
+    pub fn named(name: &str, stock: &[(ItemId, u32)]) -> Self {
+        Self { name: name.to_string(), stock: stock.iter().map(|&(id, amount)| ItemStack { id, amount }).collect() }
+    }
+
     pub fn buy_from_shop(
         &mut self,
         stock_idx: usize,

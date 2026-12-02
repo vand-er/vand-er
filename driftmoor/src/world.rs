@@ -1,4 +1,4 @@
-use crate::types::{ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos};
+use crate::types::{ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,9 +25,41 @@ pub enum Terrain {
     HouseWall,
     /// Wooden fences around farms and camps.
     Fence,
+    Snow,
+    /// Molten rock: impassable, but you can see over it.
+    Lava,
+    /// Dungeon floor and walls.
+    CaveFloor,
+    CaveWall,
 }
 
 impl Terrain {
+    /// Colour on the minimap and the world map.
+    pub fn map_rgb(self) -> (u8, u8, u8) {
+        match self {
+            Terrain::Grass => (62, 112, 46),
+            Terrain::DirtPath => (128, 105, 72),
+            Terrain::StoneFloor => (125, 125, 130),
+            Terrain::Water => (38, 88, 165),
+            Terrain::Sand => (195, 180, 118),
+            Terrain::Bridge => (110, 72, 38),
+            Terrain::CastleWall => (225, 225, 225),
+            Terrain::BlightAsh => (72, 68, 66),
+            Terrain::BlightDitch => (210, 95, 30),
+            Terrain::DarkGrass => (38, 86, 32),
+            Terrain::Swamp => (66, 80, 48),
+            Terrain::Wheat => (205, 172, 80),
+            Terrain::WoodFloor => (118, 80, 46),
+            Terrain::Rock => (96, 90, 82),
+            Terrain::HouseWall => (235, 228, 210),
+            Terrain::Fence => (120, 80, 42),
+            Terrain::Snow => (232, 236, 242),
+            Terrain::Lava => (235, 95, 20),
+            Terrain::CaveFloor => (82, 72, 62),
+            Terrain::CaveWall => (28, 25, 22),
+        }
+    }
+
     pub fn is_walkable(self) -> bool {
         !matches!(
             self,
@@ -36,14 +68,13 @@ impl Terrain {
                 | Terrain::Rock
                 | Terrain::HouseWall
                 | Terrain::Fence
+                | Terrain::Lava
+                | Terrain::CaveWall
         )
     }
     /// Tall terrain that blocks line of sight (fences and water don't).
     pub fn blocks_sight(self) -> bool {
-        matches!(
-            self,
-            Terrain::CastleWall | Terrain::Rock | Terrain::HouseWall
-        )
+        matches!(self, Terrain::CastleWall | Terrain::Rock | Terrain::HouseWall | Terrain::CaveWall)
     }
 }
 
@@ -72,6 +103,68 @@ pub enum ObjectKind {
     Anvil,
     Furnace,
     MarketBooth,
+    CoalRock,
+    /// A ladder, ship, spirit tree... see `World::stations`.
+    Transport(TransportKind),
+}
+
+/// The different kinds of travel objects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransportKind {
+    LadderDown,
+    LadderUp,
+    Trapdoor,
+    StairsDown,
+    StairsUp,
+    CaveEntrance,
+    CaveExit,
+    Gangplank,
+    SpiritTree,
+    FairyRing,
+    Glider,
+    Canoe,
+    Carpet,
+    Minecart,
+    Balloon,
+    Obelisk,
+    Lever,
+    Portal,
+}
+
+impl TransportKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            TransportKind::LadderDown | TransportKind::LadderUp => "Ladder",
+            TransportKind::Trapdoor => "Trapdoor",
+            TransportKind::StairsDown | TransportKind::StairsUp => "Staircase",
+            TransportKind::CaveEntrance => "Cave entrance",
+            TransportKind::CaveExit => "Cave exit",
+            TransportKind::Gangplank => "Gangplank",
+            TransportKind::SpiritTree => "Spirit tree",
+            TransportKind::FairyRing => "Fairy ring",
+            TransportKind::Glider => "Glider",
+            TransportKind::Canoe => "Canoe station",
+            TransportKind::Carpet => "Carpet",
+            TransportKind::Minecart => "Minecart",
+            TransportKind::Balloon => "Balloon",
+            TransportKind::Obelisk => "Obelisk",
+            TransportKind::Lever => "Lever",
+            TransportKind::Portal => "Portal",
+        }
+    }
+    pub fn action(self) -> &'static str {
+        match self {
+            TransportKind::LadderDown | TransportKind::StairsDown | TransportKind::Trapdoor => "Climb-down",
+            TransportKind::LadderUp | TransportKind::StairsUp => "Climb-up",
+            TransportKind::CaveEntrance | TransportKind::Portal => "Enter",
+            TransportKind::CaveExit => "Exit",
+            TransportKind::Gangplank | TransportKind::Balloon | TransportKind::Glider | TransportKind::Carpet => "Travel",
+            TransportKind::Minecart | TransportKind::Canoe => "Ride",
+            TransportKind::SpiritTree | TransportKind::FairyRing => "Travel",
+            TransportKind::Obelisk => "Activate",
+            TransportKind::Lever => "Pull",
+        }
+    }
 }
 
 impl ObjectKind {
@@ -99,13 +192,15 @@ impl ObjectKind {
             ObjectKind::SilkStall => "Silk stall",
             ObjectKind::AgilityLogBalance => "Log balance",
             ObjectKind::FarmingHerbPatch => "Herb patch",
+            ObjectKind::CoalRock => "Coal rocks",
+            ObjectKind::Transport(t) => t.name(),
         }
     }
 
     pub fn default_action(self) -> &'static str {
         match self {
             ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => "Chop down",
-            ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock => "Mine",
+            ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock => "Mine",
             ObjectKind::FishingSpotNet => "Net",
             ObjectKind::CookingRange | ObjectKind::Fire => "Cook",
             ObjectKind::BankBooth => "Bank",
@@ -122,6 +217,7 @@ impl ObjectKind {
             ObjectKind::SilkStall => "Steal-from",
             ObjectKind::AgilityLogBalance => "Walk-across",
             ObjectKind::FarmingHerbPatch => "Plant",
+            ObjectKind::Transport(t) => t.action(),
         }
     }
 
@@ -133,6 +229,9 @@ impl ObjectKind {
                 | ObjectKind::Fire
                 | ObjectKind::AgilityLogBalance
                 | ObjectKind::FarmingHerbPatch
+                | ObjectKind::Transport(
+                    TransportKind::Trapdoor | TransportKind::FairyRing | TransportKind::Obelisk | TransportKind::Portal | TransportKind::Carpet
+                )
         )
     }
 }
@@ -153,6 +252,7 @@ pub struct GroundItem {
     pub despawn_ticks: u32,
 }
 
+#[derive(Clone)]
 pub struct World {
     pub tiles: Vec<Terrain>,
     pub objects: Vec<WorldObject>,
@@ -164,10 +264,63 @@ pub struct World {
     /// Remaining burn time of lit fires, by object id.
     pub fire_ttl: std::collections::HashMap<usize, u32>,
     pub next_fire_id: usize,
+    /// Transport stops (ships, ladders, spirit trees...).
+    pub stations: Vec<crate::worldgen::Station>,
+    /// Items that lie in fixed spots and come back after being picked up.
+    pub item_spawns: Vec<crate::worldgen::ItemSpawn>,
+    /// Names on the world map.
+    pub labels: Vec<crate::worldgen::MapLabel>,
+    /// NPCs placed by world generation (on top of the original cast).
+    pub npc_spawns: Vec<(crate::combat::NpcKind, TilePos)>,
+    /// Shops placed by world generation.
+    pub shops: Vec<crate::worldgen::ShopDef>,
 }
 
+/// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
+pub const BLIGHT_DITCH_Y: i32 = crate::worldgen::at(0, 3520).y;
+pub const BLIGHT_NORTH: i32 = crate::worldgen::at(0, 3968).y;
+pub const BLIGHT_WEST: i32 = crate::worldgen::at(2946, 0).x;
+pub const BLIGHT_EAST: i32 = crate::worldgen::at(3392, 0).x;
+
+/// The original 128 x 160 map, before it became part of the continent.
+pub const LEGACY_W: i32 = 128;
+pub const LEGACY_H: i32 = 160;
+
+static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
+
 impl World {
+    /// The world, generated once and cloned for each new game.
     pub fn new() -> Self {
+        TEMPLATE
+            .get_or_init(|| {
+                let built = crate::worldgen::generate();
+                let mut world = Self {
+                    tiles: built.tiles,
+                    objects: built.objects,
+                    ground_items: Vec::new(),
+                    next_ground_id: 1,
+                    region_names: built.regions,
+                    blocked: Vec::new(),
+                    fire_ttl: std::collections::HashMap::new(),
+                    next_fire_id: 10_000_000.max(built.next_obj + 1),
+                    stations: built.stations,
+                    item_spawns: built.item_spawns,
+                    labels: built.labels,
+                    npc_spawns: built.spawns,
+                    shops: built.shops,
+                };
+                world.rebuild_blocked();
+                world.tick_item_spawns(true);
+                world
+            })
+            .clone()
+    }
+
+    /// The original map: terrain (LEGACY_W x LEGACY_H), objects and region names, in
+    /// original coordinates. World generation moves its towns into place.
+    pub fn legacy_grid() -> (Vec<Terrain>, Vec<WorldObject>, Vec<(TilePos, &'static str)>) {
+        const MAP_WIDTH: i32 = LEGACY_W;
+        const MAP_HEIGHT: i32 = LEGACY_H;
         let mut tiles = vec![Terrain::Grass; (MAP_WIDTH * MAP_HEIGHT) as usize];
         let mut objects = Vec::new();
         let mut next_obj_id = 1;
@@ -535,46 +688,31 @@ impl World {
         objects.push(WorldObject {
             id: next_obj_id,
             kind: ObjectKind::EmberPitEntrance,
-            pos: crate::pvm::EMBER_PIT_ENTRANCE,
+            pos: TilePos::new(108, 139),
             depleted_ticks: 0,
         });
         next_obj_id += 1;
-        let mut region_names = region_names;
         crate::landscape::paint(&mut tiles, &mut objects, &mut next_obj_id);
-        region_names.extend(
-            crate::landscape::REGIONS
-                .iter()
-                .map(|&((x, y), n)| (TilePos::new(x, y), n)),
-        );
-        let mut world = Self {
-            tiles,
-            objects,
-            ground_items: Vec::new(),
-            next_ground_id: 1,
-            region_names,
-            blocked: Vec::new(),
-            fire_ttl: std::collections::HashMap::new(),
-            next_fire_id: 100_000,
-        };
-        world.rebuild_blocked();
-        world
+        (tiles, objects, region_names)
     }
+
     pub fn is_blightlands(&self, pos: TilePos) -> bool {
         // The Banner Clash arena is fenced off from the Blightlands free-for-all.
-        pos.y < 26 && !crate::banner_clash::in_arena(pos)
+        pos.y < BLIGHT_DITCH_Y && pos.y >= 0 && (BLIGHT_WEST..=BLIGHT_EAST).contains(&pos.x) && !crate::banner_clash::in_arena(pos)
     }
+    /// Blightlands level: 1 just past the ditch, rising to 56 at the far north.
     pub fn blight_level(&self, pos: TilePos) -> u32 {
-        if pos.y >= 26 {
+        if !self.is_blightlands(pos) {
             0
         } else {
-            ((26 - pos.y) as u32 / 2) + 1
+            (((BLIGHT_DITCH_Y - pos.y) as u32 * 56) / (BLIGHT_DITCH_Y - BLIGHT_NORTH) as u32 + 1).min(56)
         }
     }
     pub fn get_terrain(&self, pos: TilePos) -> Terrain {
-        if pos.x < 0 || pos.y < 0 || pos.x >= MAP_WIDTH || pos.y >= MAP_HEIGHT {
+        if !in_map(pos.x, pos.y) {
             return Terrain::Water;
         }
-        self.tiles[(pos.y * MAP_WIDTH + pos.x) as usize]
+        self.tiles[tile_index(pos.x, pos.y)]
     }
     pub fn is_tile_walkable(&self, pos: TilePos) -> bool {
         if !self.get_terrain(pos).is_walkable() {
@@ -586,7 +724,7 @@ impl World {
                 .iter()
                 .any(|o| o.pos == pos && o.kind.blocks_movement());
         }
-        !self.blocked[(pos.y * MAP_WIDTH + pos.x) as usize]
+        !self.blocked[tile_index(pos.x, pos.y)]
     }
     pub fn object_at(&self, pos: TilePos) -> Option<&WorldObject> {
         self.objects.iter().find(|o| o.pos == pos)
@@ -655,15 +793,36 @@ impl World {
         self.next_ground_id += 1;
     }
     pub fn rebuild_blocked(&mut self) {
-        self.blocked = vec![false; (MAP_WIDTH * MAP_HEIGHT) as usize];
+        let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
+        if self.blocked.len() == n {
+            self.blocked.fill(false);
+        } else {
+            self.blocked = vec![false; n];
+        }
         for obj in &self.objects {
-            if obj.kind.blocks_movement()
-                && obj.pos.x >= 0
-                && obj.pos.y >= 0
-                && obj.pos.x < MAP_WIDTH
-                && obj.pos.y < MAP_HEIGHT
-            {
-                self.blocked[(obj.pos.y * MAP_WIDTH + obj.pos.x) as usize] = true;
+            if obj.kind.blocks_movement() && in_map(obj.pos.x, obj.pos.y) {
+                self.blocked[tile_index(obj.pos.x, obj.pos.y)] = true;
+            }
+        }
+    }
+
+    /// Respawn fixed ground items that have been picked up. With `now`, every missing
+    /// item appears immediately (used when the world is created).
+    pub fn tick_item_spawns(&mut self, now: bool) {
+        for i in 0..self.item_spawns.len() {
+            let (pos, stack) = (self.item_spawns[i].pos, self.item_spawns[i].stack);
+            let present = self.ground_items.iter().any(|g| g.pos == pos && g.stack.id == stack.id);
+            if present {
+                self.item_spawns[i].timer = 0;
+                continue;
+            }
+            self.item_spawns[i].timer += 1;
+            if now || self.item_spawns[i].timer >= self.item_spawns[i].respawn_ticks {
+                self.item_spawns[i].timer = 0;
+                let id = self.next_ground_id;
+                self.next_ground_id += 1;
+                // Fixed spawns never despawn on their own.
+                self.ground_items.push(GroundItem { id, stack, pos, despawn_ticks: u32::MAX });
             }
         }
     }
@@ -711,6 +870,7 @@ impl World {
                 false
             }
         });
+        self.tick_item_spawns(false);
     }
     pub fn current_region(&self, pos: TilePos) -> &'static str {
         if self.is_blightlands(pos) {
@@ -744,7 +904,7 @@ impl World {
         let mut visited_count = 0;
         while let Some(curr) = queue.pop_front() {
             visited_count += 1;
-            if visited_count > (MAP_WIDTH * MAP_HEIGHT) as usize {
+            if visited_count > 80_000 {
                 break;
             }
             if curr == goal || (adjacent_ok && curr.is_adjacent(goal)) {

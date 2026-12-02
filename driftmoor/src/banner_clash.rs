@@ -1,3 +1,4 @@
+use crate::legacy::legacy;
 use crate::bots::SimBot;
 use crate::items::Inventory;
 use crate::types::{ItemId, TilePos};
@@ -22,13 +23,14 @@ pub struct BannerClashMatch {
     pub crimson_flag_pos: TilePos,
 }
 
-pub const AZURE_BASE_POS: TilePos = TilePos::new(10, 10);
-pub const CRIMSON_BASE_POS: TilePos = TilePos::new(26, 22);
+pub const AZURE_BASE_POS: TilePos = legacy(10, 10);
+pub const CRIMSON_BASE_POS: TilePos = legacy(26, 22);
 /// Where players go when a match ends.
-pub const LOBBY_POS: TilePos = TilePos::new(31, 106);
+pub const LOBBY_POS: TilePos = legacy(31, 106);
 
 pub fn in_arena(pos: TilePos) -> bool {
-    (8..=28).contains(&pos.x) && (8..=24).contains(&pos.y)
+    let (a, b) = (legacy(8, 8), legacy(28, 24));
+    (a.x..=b.x).contains(&pos.x) && (a.y..=b.y).contains(&pos.y)
 }
 
 impl Default for BannerClashMatch {

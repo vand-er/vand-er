@@ -81,23 +81,9 @@ impl Tour {
         let s = 4.0;
         for y in 0..crate::types::MAP_HEIGHT {
             for x in 0..crate::types::MAP_WIDTH {
-                let c = match world.get_terrain(TilePos::new(x, y)) {
-                    Terrain::Grass => Color::from_rgba(55, 110, 42, 255),
-                    Terrain::DirtPath => Color::from_rgba(128, 105, 72, 255),
-                    Terrain::StoneFloor => Color::from_rgba(125, 125, 130, 255),
-                    Terrain::Water => Color::from_rgba(38, 88, 165, 255),
-                    Terrain::Sand => Color::from_rgba(195, 180, 118, 255),
-                    Terrain::Bridge => Color::from_rgba(110, 72, 38, 255),
-                    Terrain::CastleWall => Color::from_rgba(225, 225, 225, 255),
-                    Terrain::BlightAsh => Color::from_rgba(72, 68, 66, 255),
-                    Terrain::BlightDitch => Color::from_rgba(210, 95, 30, 255),
-                    Terrain::DarkGrass => Color::from_rgba(38, 86, 32, 255),
-                    Terrain::Swamp => Color::from_rgba(66, 80, 48, 255),
-                    Terrain::Wheat => Color::from_rgba(205, 172, 80, 255),
-                    Terrain::WoodFloor => Color::from_rgba(118, 80, 46, 255),
-                    Terrain::Rock => Color::from_rgba(96, 90, 82, 255),
-                    Terrain::HouseWall => Color::from_rgba(235, 228, 210, 255),
-                    Terrain::Fence => Color::from_rgba(120, 80, 42, 255),
+                let c = {
+                    let (r, g, b) = world.get_terrain(TilePos::new(x, y)).map_rgb();
+                    Color::from_rgba(r, g, b, 255)
                 };
                 draw_rectangle(x as f32 * s, y as f32 * s, s, s, c);
             }
@@ -132,7 +118,7 @@ impl Tour {
         if let Some(t) = g.active_trade.take() {
             t.cancel(&mut g.inventory);
         }
-        let home = TilePos::new(34, 107);
+        let home = crate::legacy::legacy(34, 107);
         match STEPS[self.step] {
             "inventory" => g.teleport_player(home),
             "combat" => g.ui.active_tab = SidebarTab::Combat,
@@ -208,7 +194,7 @@ impl Tour {
                 });
             }
             "ground-items" => {
-                let at = TilePos::new(60, 100);
+                let at = crate::legacy::legacy(60, 100);
                 g.teleport_player(at);
                 for (n, id) in item_models::all_items().into_iter().enumerate() {
                     let p = TilePos::new(at.x - 5 + (n % 10) as i32, at.y - 6 + (n / 10) as i32);

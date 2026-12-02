@@ -11,6 +11,8 @@ use std::fs;
 /// Per-user save location, so the game works from a read-only folder (e.g. a macOS app).
 /// Windows: %APPDATA%\\Driftmoor   macOS: ~/Library/Application Support/Driftmoor
 /// Linux: $XDG_DATA_HOME/driftmoor or ~/.local/share/driftmoor
+pub const SAVE_VERSION: u32 = 2;
+
 pub fn save_path() -> std::path::PathBuf {
     use std::env::var_os;
     use std::path::PathBuf;
@@ -29,6 +31,14 @@ pub fn save_path() -> std::path::PathBuf {
 
 #[derive(Serialize, Deserialize)]
 pub struct SaveData {
+    /// 0: the original small map; 2: the full continent.
+    #[serde(default)]
+    pub version: u32,
+    /// Every shop's stock (empty in older saves).
+    #[serde(default)]
+    pub shops: Vec<GeneralStore>,
+    #[serde(default)]
+    pub shop_index: usize,
     pub player_name: String,
     pub pos: TilePos,
     pub current_hp: u32,

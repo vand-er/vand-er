@@ -1,3 +1,4 @@
+use crate::legacy::legacy;
 use crate::combat::{Npc, NpcKind};
 use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, TilePos};
 use crate::world::{ObjectKind, World};
@@ -64,7 +65,7 @@ impl SimBot {
             (
                 "Moorlord_Aldric",
                 BotRole::MillbrookCowSlayer,
-                TilePos::new(64, 90),
+                legacy(64, 90),
                 60,
                 65,
                 55,
@@ -76,7 +77,7 @@ impl SimBot {
             (
                 "aldric_fan99",
                 BotRole::FenwickWoodcutter,
-                TilePos::new(18, 136),
+                legacy(18, 136),
                 15,
                 18,
                 12,
@@ -88,7 +89,7 @@ impl SimBot {
             (
                 "xX_SlayerGod_Xx",
                 BotRole::MillbrookCowSlayer,
-                TilePos::new(62, 86),
+                legacy(62, 86),
                 32,
                 35,
                 30,
@@ -100,7 +101,7 @@ impl SimBot {
             (
                 "wc_lvl_78_plz",
                 BotRole::FenwickWoodcutter,
-                TilePos::new(18, 139),
+                legacy(18, 139),
                 5,
                 5,
                 5,
@@ -112,7 +113,7 @@ impl SimBot {
             (
                 "CowhideKing",
                 BotRole::MillbrookCowSlayer,
-                TilePos::new(69, 92),
+                legacy(69, 92),
                 20,
                 22,
                 20,
@@ -124,7 +125,7 @@ impl SimBot {
             (
                 "GoblinBane",
                 BotRole::GoblinFighter,
-                TilePos::new(54, 108),
+                legacy(54, 108),
                 8,
                 9,
                 7,
@@ -136,7 +137,7 @@ impl SimBot {
             (
                 "noob_pker_42",
                 BotRole::GoblinFighter,
-                TilePos::new(57, 105),
+                legacy(57, 105),
                 4,
                 6,
                 1,
@@ -148,7 +149,7 @@ impl SimBot {
             (
                 "ShrimpCatcher",
                 BotRole::SwampFisher,
-                TilePos::new(28, 145),
+                legacy(28, 145),
                 1,
                 1,
                 1,
@@ -160,7 +161,7 @@ impl SimBot {
             (
                 "FishLvl64",
                 BotRole::SwampFisher,
-                TilePos::new(32, 145),
+                legacy(32, 145),
                 10,
                 10,
                 10,
@@ -172,7 +173,7 @@ impl SimBot {
             (
                 "OreMinerX",
                 BotRole::SwampMiner,
-                TilePos::new(24, 139),
+                legacy(24, 139),
                 15,
                 15,
                 15,
@@ -184,7 +185,7 @@ impl SimBot {
             (
                 "buying_wyrmbones",
                 BotRole::BankStanderMerchant,
-                TilePos::new(35, 107),
+                legacy(35, 107),
                 12,
                 14,
                 10,
@@ -196,7 +197,7 @@ impl SimBot {
             (
                 "MillbrookGuide",
                 BotRole::BankStanderMerchant,
-                TilePos::new(31, 107),
+                legacy(31, 107),
                 30,
                 30,
                 30,
@@ -209,7 +210,7 @@ impl SimBot {
             (
                 "Market_Mercher",
                 BotRole::MarketTrader,
-                TilePos::new(66, 42),
+                legacy(66, 42),
                 55,
                 55,
                 55,
@@ -221,7 +222,7 @@ impl SimBot {
             (
                 "doubling_money",
                 BotRole::MarketTrader,
-                TilePos::new(69, 43),
+                legacy(69, 43),
                 3,
                 3,
                 3,
@@ -233,7 +234,7 @@ impl SimBot {
             (
                 "AshfordKing99",
                 BotRole::MarketTrader,
-                TilePos::new(85, 60),
+                legacy(85, 60),
                 70,
                 72,
                 70,
@@ -245,7 +246,7 @@ impl SimBot {
             (
                 "TrimmingStars",
                 BotRole::MarketTrader,
-                TilePos::new(80, 58),
+                legacy(80, 58),
                 40,
                 40,
                 40,
@@ -258,7 +259,7 @@ impl SimBot {
             (
                 "RaiderSlayer",
                 BotRole::RaiderBrawler,
-                TilePos::new(28, 60),
+                legacy(28, 60),
                 25,
                 28,
                 22,
@@ -270,7 +271,7 @@ impl SimBot {
             (
                 "Str_Pure_99",
                 BotRole::RaiderBrawler,
-                TilePos::new(31, 58),
+                legacy(31, 58),
                 20,
                 42,
                 1,
@@ -283,7 +284,7 @@ impl SimBot {
             (
                 "3x_pure_pk_x3",
                 BotRole::BlightPker,
-                TilePos::new(42, 18),
+                legacy(42, 18),
                 40,
                 58,
                 1,
@@ -295,7 +296,7 @@ impl SimBot {
             (
                 "Gravetide",
                 BotRole::BlightPker,
-                TilePos::new(50, 16),
+                legacy(50, 16),
                 50,
                 55,
                 45,
@@ -307,7 +308,7 @@ impl SimBot {
             (
                 "L00t_4_Me",
                 BotRole::BlightPker,
-                TilePos::new(58, 20),
+                legacy(58, 20),
                 40,
                 48,
                 40,
@@ -319,7 +320,7 @@ impl SimBot {
             (
                 "MarshPker",
                 BotRole::BlightPker,
-                TilePos::new(36, 22),
+                legacy(36, 22),
                 30,
                 45,
                 1,
@@ -331,7 +332,7 @@ impl SimBot {
             (
                 "MageBanker",
                 BotRole::BlightPker,
-                TilePos::new(66, 15),
+                legacy(66, 15),
                 45,
                 50,
                 40,
@@ -343,7 +344,7 @@ impl SimBot {
             (
                 "StarmetalMiner",
                 BotRole::BlightPker,
-                TilePos::new(74, 19),
+                legacy(74, 19),
                 40,
                 40,
                 40,
@@ -526,7 +527,7 @@ impl SimBot {
         }
         // Full inventory -> bank at Fenwick (14, 125)
         if self.inventory_count >= 28 {
-            let bank_tile = TilePos::new(14, 125);
+            let bank_tile = legacy(14, 125);
             if self.pos.chebyshev_distance(bank_tile) <= 2 {
                 self.inventory_count = 0;
                 self.action_cooldown = 3;
@@ -593,8 +594,9 @@ impl SimBot {
                         self.path = world.find_path(self.pos, player_pos, true);
                     }
                 } else if gen_range(0, 12) == 0 && self.path.is_empty() {
-                    let rx = (self.spawn_pos.x + gen_range(-5, 6)).clamp(10, 110);
-                    let ry = (self.spawn_pos.y + gen_range(-4, 5)).clamp(4, 24);
+                    // Roam the fields north of the ditch, never crossing back south.
+                    let rx = self.spawn_pos.x + gen_range(-5, 6);
+                    let ry = (self.spawn_pos.y + gen_range(-4, 5)).min(crate::world::BLIGHT_DITCH_Y - 2);
                     let dest = TilePos::new(rx, ry);
                     if world.is_tile_walkable(dest) {
                         self.path = world.find_path(self.pos, dest, false);

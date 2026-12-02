@@ -1,3 +1,4 @@
+use crate::legacy::legacy;
 use crate::items::Inventory;
 use crate::types::{ItemId, TilePos};
 use macroquad::rand::gen_range;
@@ -12,23 +13,23 @@ pub struct ClueStep {
 pub const CLUE_STEPS: [ClueStep; 5] = [
     ClueStep {
         hint: "Dig in the center of Millbrook Castle courtyard (around 34, 107).",
-        target: TilePos::new(34, 107),
+        target: legacy(34, 107),
     },
     ClueStep {
         hint: "Dig beside the Fenwick Village willow trees (around 20, 136).",
-        target: TilePos::new(20, 136),
+        target: legacy(20, 136),
     },
     ClueStep {
         hint: "Dig near the Ashford Square anvil (around 84, 65).",
-        target: TilePos::new(84, 65),
+        target: legacy(84, 65),
     },
     ClueStep {
         hint: "Dig in the Raiders' Camp longhouse (around 29, 60).",
-        target: TilePos::new(29, 60),
+        target: legacy(29, 60),
     },
     ClueStep {
         hint: "Dig near the Edgemere Bank booths (around 33, 33).",
-        target: TilePos::new(33, 33),
+        target: legacy(33, 33),
     },
 ];
 

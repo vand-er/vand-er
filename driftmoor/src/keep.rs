@@ -1,14 +1,16 @@
+use crate::legacy::legacy;
 use crate::items::Inventory;
 use crate::types::{ItemId, TilePos};
 use serde::{Deserialize, Serialize};
 
-pub const KEEP_THRONE_ROOM: TilePos = TilePos::new(116, 16);
+pub const KEEP_THRONE_ROOM: TilePos = legacy(116, 16);
 /// Where the Keep Door lets players out of the throne room (beside the door).
-pub const KEEP_EXIT: TilePos = TilePos::new(111, 16);
+pub const KEEP_EXIT: TilePos = legacy(111, 16);
 
 /// Inside the walled throne room.
 pub fn in_throne_room(pos: TilePos) -> bool {
-    (114..=122).contains(&pos.x) && (12..=20).contains(&pos.y)
+    let (a, b) = (legacy(114, 12), legacy(122, 20));
+    (a.x..=b.x).contains(&pos.x) && (a.y..=b.y).contains(&pos.y)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

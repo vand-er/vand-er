@@ -1,4 +1,5 @@
-//! The lay of the land: forests, farms, town walls and houses, the swamp, the lake, the
+//! Dressing for the original towns (houses, halls, fences, towers) on the original
+//! 128 x 160 map, before the towns are moved into the continent. Formerly: the lay of the land: forests, farms, town walls and houses, the swamp, the lake, the
 //! desert, the coast and the ruins of the Blightlands. `World::new` lays down the roads,
 //! towns and skilling spots first; this pass dresses the rest of the map around them.
 //!
@@ -7,7 +8,8 @@
 //! clue targets, arena and teleport spots). A test checks that every one of those places can
 //! still be reached on foot from Millbrook.
 
-use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
+use crate::types::TilePos;
+use crate::world::{LEGACY_H as MAP_HEIGHT, LEGACY_W as MAP_WIDTH};
 use crate::world::{ObjectKind, Terrain, WorldObject};
 
 /// Places that must stay open: NPC spawns, bot posts, clue targets and teleport spots.
@@ -363,58 +365,6 @@ pub fn paint(tiles: &mut [Terrain], objects: &mut Vec<WorldObject>, next_id: &mu
         protected,
     };
 
-    // ------------------------------------------------------------ coastline (west and south)
-    for y in 27..MAP_HEIGHT {
-        let wobble = (hash(0, y / 4) % 2) as i32;
-        for x in 0..=1 + wobble {
-            p.water(x, y);
-        }
-        p.ground(2 + wobble, y, Terrain::Sand);
-        p.ground(3 + wobble, y, Terrain::Sand);
-    }
-    for x in 0..MAP_WIDTH {
-        let wobble = (hash(x / 5, 7) % 2) as i32;
-        for y in MAP_HEIGHT - 2 - wobble..MAP_HEIGHT {
-            p.water(x, y);
-        }
-        p.ground(x, MAP_HEIGHT - 3 - wobble, Terrain::Sand);
-        p.ground(x, MAP_HEIGHT - 4 - wobble, Terrain::Sand);
-    }
-
-    // ------------------------------------------------------------ the Blightlands: ruins and rock
-    // A ruined fort: broken walls with wide gaps.
-    p.ring(40, 3, 53, 10, Terrain::CastleWall, &|x, y| {
-        (x + y) % 5 == 0 || x == 46 || x == 47 || y == 6
-    });
-    for (cx, cy, rx, ry) in [
-        (82, 20, 3, 2),
-        (102, 5, 3, 2),
-        (55, 3, 2, 1),
-        (33, 3, 2, 2),
-        (88, 23, 2, 1),
-        (122, 4, 3, 2),
-    ] {
-        p.rocks(cx, cy, rx, ry);
-    }
-    // Lava pools.
-    for (cx, cy) in [(78, 8), (105, 22), (48, 22)] {
-        for y in cy - 1..=cy + 1 {
-            for x in cx - 2..=cx + 2 {
-                if !p.near_protected(x, y, 1) {
-                    p.ground(x, y, Terrain::BlightDitch);
-                }
-            }
-        }
-    }
-    // Ruined pillars along the ditch.
-    for x in (6..124).step_by(9) {
-        p.block(x, 24, Terrain::CastleWall);
-    }
-
-    // ------------------------------------------------------------ Western Woods
-    p.forest(4, 28, 22, 52, 40);
-    p.forest(4, 66, 20, 92, 30);
-
     // ------------------------------------------------------------ Edgemere
     // The bank gets walls and a door; two houses and a small hall stand beside it.
     p.ring(29, 29, 37, 36, Terrain::CastleWall, &|x, y| {
@@ -443,18 +393,6 @@ pub fn paint(tiles: &mut [Terrain], objects: &mut Vec<WorldObject>, next_id: &mu
     }
 
     // ------------------------------------------------------------ Ashford: walls, gates, bank, houses, fountain
-    p.ring(74, 50, 107, 77, Terrain::CastleWall, &|x, y| {
-        (x == 74 && (59..=62).contains(&y))
-            || (y == 77 && (88..=92).contains(&x))
-            || (y == 50 && (88..=91).contains(&x))
-            || (x == 107 && (63..=65).contains(&y))
-    });
-    p.fill(75, 51, 106, 51, Terrain::StoneFloor);
-    p.fill(75, 77, 106, 77, Terrain::StoneFloor);
-    for y in 51..=76 {
-        p.ground(75, y, Terrain::StoneFloor);
-        p.ground(106, y, Terrain::StoneFloor);
-    }
     // Ashford bank hall around the booths.
     p.ring(76, 53, 84, 58, Terrain::HouseWall, &|x, y| {
         y == 58 && (79..=81).contains(&x)
@@ -470,8 +408,6 @@ pub fn paint(tiles: &mut [Terrain], objects: &mut Vec<WorldObject>, next_id: &mu
         }
     }
     p.path(88, 78, 92, 79);
-    p.path(89, 46, 90, 49);
-    p.path(108, 63, 118, 64);
 
     // ------------------------------------------------------------ farms
     // Sheep pen by the cow field.
@@ -524,167 +460,13 @@ pub fn paint(tiles: &mut [Terrain], objects: &mut Vec<WorldObject>, next_id: &mu
     p.path(9, 119, 9, 127);
     p.path(9, 132, 9, 129);
 
-    // ------------------------------------------------------------ swamp south of Millbrook
-    for y in 130..MAP_HEIGHT {
-        for x in 18..=46 {
-            if p.get(x, y) == Some(Terrain::Grass) && hash(x, y) % 100 < 85 {
-                p.ground(x, y, Terrain::Swamp);
-            }
-        }
-    }
-    for (cx, cy) in [(22, 150), (40, 136), (44, 150)] {
-        for y in cy - 1..=cy + 1 {
-            for x in cx - 2..=cx + 2 {
-                p.water(x, y);
-            }
-        }
-    }
-
     // ------------------------------------------------------------ Tidewatch Tower on the coast
     p.tower(10, 150, 4, (14, 150));
     p.path(15, 150, 17, 150);
     p.path(17, 130, 17, 150);
 
-    // ------------------------------------------------------------ Duskwater Lake
-    for y in 128..=144 {
-        for x in 54..=74 {
-            let d = ((x - 64) as f32 / 9.0).powi(2) + ((y - 136) as f32 / 7.0).powi(2);
-            if d < 1.0 {
-                p.water(x, y);
-            } else if d < 1.35 {
-                p.ground(x, y, Terrain::Sand);
-            }
-        }
-    }
-    p.forest(50, 118, 64, 128, 25);
-    p.forest(66, 140, 80, 152, 30);
-
-    // ------------------------------------------------------------ Eastwood (south of Ashford)
-    p.forest(78, 82, 104, 104, 35);
-    p.path(89, 80, 90, 117);
-
-    // ------------------------------------------------------------ Sunscour Desert behind a ridge
-    for y in 104..MAP_HEIGHT {
-        for x in 96..MAP_WIDTH {
-            p.ground(x, y, Terrain::Sand);
-        }
-    }
-    for y in 104..MAP_HEIGHT - 4 {
-        if !(116..=119).contains(&y) {
-            p.block(94, y, Terrain::Rock);
-            p.block(95, y, Terrain::Rock);
-        }
-    }
-    p.path(90, 117, 100, 118);
-    // The crypt yard and the volcanic ground around the Ember Pits.
+    // ------------------------------------------------------------ the crypt yard and Dunerest
     p.fill(101, 119, 115, 130, Terrain::StoneFloor);
-    for y in 134..=150 {
-        for x in 101..=116 {
-            let d = ((x - 108) as f32 / 8.0).powi(2) + ((y - 142) as f32 / 8.0).powi(2);
-            if d < 1.0 {
-                p.ground(x, y, Terrain::BlightAsh);
-            }
-        }
-    }
-    for (cx, cy, rx, ry) in [
-        (120, 113, 2, 2),
-        (100, 152, 2, 1),
-        (122, 141, 2, 2),
-        (116, 106, 3, 1),
-        (124, 128, 2, 3),
-    ] {
-        p.rocks(cx, cy, rx, ry);
-    }
-    // Dunerest, a desert outpost.
     p.house(113, 149, 122, 155, (113, 152));
     p.house(105, 152, 110, 155, (107, 152));
-    p.path(100, 118, 101, 152);
-    p.path(101, 152, 112, 152);
-
-    // ------------------------------------------------------------ eastern hills
-    p.rocks(118, 44, 4, 3);
-    p.rocks(122, 80, 3, 5);
-    p.rocks(112, 92, 2, 2);
-    p.forest(50, 64, 64, 76, 18);
-    p.forest(78, 30, 96, 44, 16);
-
-    // ------------------------------------------------------------ lone trees and boulders on open grass
-    for y in 28..MAP_HEIGHT {
-        for x in 0..MAP_WIDTH {
-            if p.get(x, y) == Some(Terrain::Grass) {
-                match hash(x * 3 + 1, y * 5 + 2) % 1000 {
-                    0..=13 => p.object(x, y, ObjectKind::Tree),
-                    14..=16 => p.object(x, y, ObjectKind::OakTree),
-                    17..=18 => p.block(x, y, Terrain::Rock),
-                    _ => {}
-                }
-            }
-        }
-    }
-    p.forest(108, 30, 126, 40, 30);
-    p.forest(110, 66, 126, 76, 30);
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::GameState;
-    use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
-    use std::collections::VecDeque;
-
-    /// Every NPC, bot, object and protected spot can still be reached on foot from Millbrook
-    /// (the walled throne room is entered by its door, so it is skipped).
-    #[test]
-    fn everything_is_reachable_on_foot() {
-        let g = GameState::new_headless();
-        let w = &g.world;
-        let idx = |p: TilePos| (p.y * MAP_WIDTH + p.x) as usize;
-        let mut seen = vec![false; (MAP_WIDTH * MAP_HEIGHT) as usize];
-        let start = TilePos::new(34, 107);
-        let mut q = VecDeque::from([start]);
-        seen[idx(start)] = true;
-        while let Some(p) = q.pop_front() {
-            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                let n = TilePos::new(p.x + dx, p.y + dy);
-                if n.x < 0 || n.y < 0 || n.x >= MAP_WIDTH || n.y >= MAP_HEIGHT || seen[idx(n)] {
-                    continue;
-                }
-                if w.is_tile_walkable(n) {
-                    seen[idx(n)] = true;
-                    q.push_back(n);
-                }
-            }
-        }
-        let near = |p: TilePos| {
-            (-1..=1).any(|dx| {
-                (-1..=1).any(|dy| {
-                    let n = TilePos::new(p.x + dx, p.y + dy);
-                    n.x >= 0 && n.y >= 0 && n.x < MAP_WIDTH && n.y < MAP_HEIGHT && seen[idx(n)]
-                })
-            })
-        };
-        let mut bad = Vec::new();
-        let skip = |p: TilePos| crate::keep::in_throne_room(p);
-        for n in &g.npcs {
-            if !skip(n.pos) && !near(n.pos) {
-                bad.push(format!("npc {:?} at {:?}", n.kind, n.pos));
-            }
-        }
-        for b in &g.bots {
-            if !near(b.pos) {
-                bad.push(format!("bot {} at {:?}", b.name, b.pos));
-            }
-        }
-        for o in &w.objects {
-            if !skip(o.pos) && !near(o.pos) {
-                bad.push(format!("object {:?} at {:?}", o.kind, o.pos));
-            }
-        }
-        for &(x, y) in super::PROTECTED {
-            let p = TilePos::new(x, y);
-            if !skip(p) && !near(p) {
-                bad.push(format!("protected spot {:?}", p));
-            }
-        }
-        assert!(bad.is_empty(), "unreachable:\n{}", bad.join("\n"));
-    }
 }

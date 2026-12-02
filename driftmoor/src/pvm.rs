@@ -1,3 +1,4 @@
+use crate::legacy::legacy;
 use crate::combat::NpcKind;
 use crate::items::Inventory;
 use crate::types::{ItemId, Skill, SkillSet, TilePos};
@@ -23,8 +24,8 @@ pub struct PvmState {
     pub ember_wave_npcs: Vec<usize>,
 }
 
-pub const EMBER_PIT_ENTRANCE: TilePos = TilePos::new(108, 139);
-pub const EMBER_PIT_ARENA: TilePos = TilePos::new(108, 145);
+pub const EMBER_PIT_ENTRANCE: TilePos = legacy(108, 139);
+pub const EMBER_PIT_ARENA: TilePos = legacy(108, 145);
 
 /// Monsters in each Ember Pit wave; wave 5 is Magmaw.
 pub fn ember_wave(wave: u8) -> &'static [NpcKind] {

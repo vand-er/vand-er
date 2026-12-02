@@ -57,6 +57,8 @@ pub enum ContextAction {
     LoadGame,
     /// Save and close the game.
     Logout,
+    /// Take a transport network to the given stop (index into `World::stations`).
+    Travel(usize),
 }
 
 #[derive(Debug, Clone)]
@@ -98,6 +100,19 @@ pub struct UiState {
     pub hovered_item: Option<String>,
     /// Set when the compass is clicked; the camera turns back to its default heading.
     pub reset_camera: bool,
+    /// The full world map, when open.
+    pub world_map: Option<WorldMapView>,
+    /// The world map picture, built the first time the map is opened.
+    pub world_map_tex: Option<Texture2D>,
+}
+
+/// Pan and zoom of the open world map.
+pub struct WorldMapView {
+    /// Map tiles per screen pixel is 1 / zoom.
+    pub zoom: f32,
+    /// The tile at the centre of the view.
+    pub center: Vec2,
+    pub drag_from: Option<Vec2>,
 }
 
 impl Default for UiState {
@@ -116,6 +131,8 @@ impl Default for UiState {
             chat_filter: ChatFilter::All,
             hovered_item: None,
             reset_camera: false,
+            world_map: None,
+            world_map_tex: None,
         }
     }
 }
@@ -292,23 +309,9 @@ pub fn draw_hud_and_handle_ui(
             if px * px + py * py > (map_r - 2.0) * (map_r - 2.0) {
                 continue;
             }
-            let col = match world.get_terrain(TilePos::new(player_pos.x + dx, player_pos.y + dy)) {
-                Terrain::Grass => Color::from_rgba(62, 112, 46, 255),
-                Terrain::DirtPath => Color::from_rgba(128, 105, 72, 255),
-                Terrain::StoneFloor => Color::from_rgba(125, 125, 130, 255),
-                Terrain::Water => Color::from_rgba(42, 92, 168, 255),
-                Terrain::Sand => Color::from_rgba(195, 180, 118, 255),
-                Terrain::Bridge => Color::from_rgba(110, 72, 38, 255),
-                Terrain::CastleWall => Color::from_rgba(220, 220, 220, 255),
-                Terrain::BlightAsh => Color::from_rgba(72, 68, 66, 255),
-                Terrain::BlightDitch => Color::from_rgba(210, 95, 30, 255),
-                Terrain::DarkGrass => Color::from_rgba(38, 86, 32, 255),
-                Terrain::Swamp => Color::from_rgba(66, 80, 48, 255),
-                Terrain::Wheat => Color::from_rgba(205, 172, 80, 255),
-                Terrain::WoodFloor => Color::from_rgba(118, 80, 46, 255),
-                Terrain::Rock => Color::from_rgba(96, 90, 82, 255),
-                Terrain::HouseWall => Color::from_rgba(235, 228, 210, 255),
-                Terrain::Fence => Color::from_rgba(120, 80, 42, 255),
+            let col = {
+                let (r, g, b) = world.get_terrain(TilePos::new(player_pos.x + dx, player_pos.y + dy)).map_rgb();
+                Color::from_rgba(r, g, b, 255)
             };
             draw_rectangle(
                 map_cx + px - tile_px / 2.0,
@@ -339,6 +342,21 @@ pub fn draw_hud_and_handle_ui(
     }
     draw_rectangle(map_cx - 2.0, map_cy - 2.0, 4.0, 4.0, WHITE);
     frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
+    // World map orb (bottom right of the minimap).
+    let globe = vec2(MAP_CX + 70.0, MAP_CY + 74.0);
+    draw_circle(globe.x, globe.y, 15.0, BRASS_DARK);
+    draw_circle(globe.x, globe.y, 13.0, Color::new(0.2, 0.45, 0.75, 1.0));
+    draw_circle(globe.x - 3.0, globe.y - 2.0, 6.0, Color::new(0.3, 0.6, 0.3, 1.0));
+    draw_circle(globe.x + 5.0, globe.y + 4.0, 3.5, Color::new(0.3, 0.6, 0.3, 1.0));
+    if (mouse - globe).length() < 15.0 {
+        ui.hover_text = "World map".to_string();
+        if left_clicked {
+            ui.world_map = match ui.world_map {
+                Some(_) => None,
+                None => Some(WorldMapView { zoom: 1.0, center: vec2(player_pos.x as f32, player_pos.y as f32), drag_from: None }),
+            };
+        }
+    }
     if (mouse - vec2(COMPASS.0, COMPASS.1)).length() < 20.0 {
         ui.hover_text = "Face north".to_string();
         if left_clicked {
@@ -1093,6 +1111,11 @@ pub fn draw_hud_and_handle_ui(
         },
     );
 
+    // ---------------------------------------------------------------- world map
+    if ui.world_map.is_some() {
+        draw_world_map(ui, world, player_pos, mouse, left_clicked);
+    }
+
     // ---------------------------------------------------------------- modals
     if ui.bank_open {
         let (bw, bh) = (500.0, 380.0);
@@ -1171,7 +1194,7 @@ pub fn draw_hud_and_handle_ui(
         let cell = 54.0;
         let rows = shop.stock.len().div_ceil(cols);
         let (bw, bh) = (500.0, 28.0 + 14.0 + rows as f32 * (cell + 12.0));
-        let (bx, by, close) = modal("Millbrook General Store", bw, bh, mouse, left_clicked);
+        let (bx, by, close) = modal(&shop.name, bw, bh, mouse, left_clicked);
         if close {
             action = Some(ContextAction::CloseShop);
         }
@@ -1505,4 +1528,102 @@ fn draw_frame_around_view() {
         SIDE_W + 6.0,
         TAB_H * 2.0 + PANEL_H + 6.0,
     );
+}
+
+/// Build the world map picture: one pixel per surface tile, objects as darker dots.
+fn build_world_map(world: &World) -> Texture2D {
+    let (w, h) = (crate::types::MAP_WIDTH as u16, crate::types::SURFACE_H as u16);
+    let mut img = Image::gen_image_color(w, h, BLACK);
+    for y in 0..h as i32 {
+        for x in 0..w as i32 {
+            let (r, g, b) = world.get_terrain(TilePos::new(x, y)).map_rgb();
+            img.set_pixel(x as u32, y as u32, Color::from_rgba(r, g, b, 255));
+        }
+    }
+    for o in &world.objects {
+        if o.pos.y >= 0 && o.pos.y < h as i32 && o.pos.x >= 0 && o.pos.x < w as i32 {
+            let c = match o.kind {
+                crate::world::ObjectKind::Transport(_) => Color::from_rgba(120, 220, 255, 255),
+                crate::world::ObjectKind::BankBooth => Color::from_rgba(255, 215, 60, 255),
+                _ => Color::from_rgba(25, 60, 25, 255),
+            };
+            img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);
+        }
+    }
+    let tex = Texture2D::from_image(&img);
+    tex.set_filter(FilterMode::Nearest);
+    tex
+}
+
+/// The full-screen (game view) world map: drag to pan, scroll to zoom.
+fn draw_world_map(ui: &mut UiState, world: &World, player_pos: TilePos, mouse: Vec2, clicked: bool) {
+    if ui.world_map_tex.is_none() {
+        ui.world_map_tex = Some(build_world_map(world));
+    }
+    let tex = ui.world_map_tex.clone().unwrap();
+    let view = Rect::new(VIEW_X, VIEW_Y, VIEW_W, VIEW_H);
+    let map = ui.world_map.as_mut().unwrap();
+    let min_zoom = (VIEW_W / crate::types::MAP_WIDTH as f32).min(VIEW_H / crate::types::SURFACE_H as f32);
+    if view.contains(mouse) {
+        let wheel = mouse_wheel().1;
+        if wheel > 0.0 {
+            map.zoom = (map.zoom * 1.5).min(8.0);
+        } else if wheel < 0.0 {
+            map.zoom = (map.zoom / 1.5).max(min_zoom);
+        }
+        if is_mouse_button_down(MouseButton::Left) {
+            if let Some(from) = map.drag_from {
+                map.center -= (mouse - from) / map.zoom;
+            }
+            map.drag_from = Some(mouse);
+        } else {
+            map.drag_from = None;
+        }
+    }
+    let half = vec2(VIEW_W, VIEW_H) / (2.0 * map.zoom);
+    map.center.x = map.center.x.clamp(half.x.min(700.0), (crate::types::MAP_WIDTH as f32 - half.x).max(700.0));
+    map.center.y = map.center.y.clamp(half.y.min(520.0), (crate::types::SURFACE_H as f32 - half.y).max(520.0));
+    let (zoom, center) = (map.zoom, map.center);
+    let to_screen = |p: Vec2| vec2(VIEW_X + VIEW_W / 2.0 + (p.x - center.x) * zoom, VIEW_Y + VIEW_H / 2.0 + (p.y - center.y) * zoom);
+    draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, VIEW_H, Color::new(0.08, 0.16, 0.3, 1.0));
+    let src = Rect::new(center.x - half.x, center.y - half.y, half.x * 2.0, half.y * 2.0);
+    draw_texture_ex(&tex, VIEW_X, VIEW_Y, WHITE, DrawTextureParams { dest_size: Some(vec2(VIEW_W, VIEW_H)), source: Some(src), ..Default::default() });
+    use crate::worldgen::LabelKind;
+    for l in &world.labels {
+        let show = match l.kind {
+            LabelKind::City => true,
+            LabelKind::Town => zoom >= 0.9,
+            LabelKind::Area | LabelKind::Dungeon => zoom >= 1.4,
+            LabelKind::Boss => zoom >= 2.2,
+        };
+        if !show || l.pos.y >= crate::types::SURFACE_H {
+            continue;
+        }
+        let p = to_screen(vec2(l.pos.x as f32 + 0.5, l.pos.y as f32 + 0.5));
+        if !view.contains(p) {
+            continue;
+        }
+        let (size, col) = match l.kind {
+            LabelKind::City => (18.0, Color::new(1.0, 0.95, 0.7, 1.0)),
+            LabelKind::Town => (15.0, WHITE),
+            LabelKind::Area => (13.0, Color::new(0.85, 0.95, 0.85, 1.0)),
+            LabelKind::Dungeon => (13.0, Color::new(1.0, 0.75, 0.5, 1.0)),
+            LabelKind::Boss => (12.0, Color::new(1.0, 0.45, 0.4, 1.0)),
+        };
+        centered(l.name, p.x, p.y, size, col);
+    }
+    // You are here (or, underground, at the way in).
+    let me = to_screen(vec2(player_pos.x as f32 + 0.5, player_pos.y.min(crate::types::SURFACE_H - 1) as f32 + 0.5));
+    if view.contains(me) {
+        draw_circle(me.x, me.y, 5.0, BLACK);
+        draw_circle(me.x, me.y, 3.5, WHITE);
+    }
+    draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, 26.0, Color::new(0.0, 0.0, 0.0, 0.55));
+    text("World map - drag to move, scroll to zoom", VIEW_X + 8.0, VIEW_Y + 18.0, 16.0, HIGHLIGHT);
+    let close = Rect::new(VIEW_X + VIEW_W - 30.0, VIEW_Y + 2.0, 26.0, 22.0);
+    frame::button(close.x, close.y, close.w, close.h, false, close.contains(mouse));
+    centered("x", close.x + close.w / 2.0, close.y + 16.0, 20.0, INK);
+    if clicked && close.contains(mouse) {
+        ui.world_map = None;
+    }
 }
