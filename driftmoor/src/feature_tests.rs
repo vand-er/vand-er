@@ -530,7 +530,8 @@ fn thieving() -> Outcome {
         ObjectKind::SilkStall,
         |_| {},
         Skill::Thieving,
-        |s| s.count(ItemId::Coins) > 250,
+        // New characters carry 25 coins.
+        |s| s.count(ItemId::Coins) > 25,
         "no coins stolen",
     )
 }
@@ -548,10 +549,12 @@ fn runebinding() -> Outcome {
         ObjectKind::AirRunebindingAltar,
         |s| {
             s.g.quests.the_sealed_letter = QuestStatus::Completed;
+            let air = s.count(ItemId::AirRune);
+            s.g.inventory.remove_amount(ItemId::AirRune, air);
             s.give(ItemId::RawEssence, 10)
         },
         Skill::Runebinding,
-        |s| s.count(ItemId::RawEssence) == 0 && s.count(ItemId::AirRune) >= 50,
+        |s| s.count(ItemId::RawEssence) == 0 && s.count(ItemId::AirRune) >= 10,
         "essence not turned into air runes",
     )
 }
@@ -692,6 +695,7 @@ fn ranged_combat() -> Outcome {
 fn magic_spells() -> Outcome {
     let mut s = Sim::new();
     s.tank();
+    s.give(ItemId::FireRune, 10);
     let (_, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
     let (air, mind, fire) = (
@@ -845,6 +849,10 @@ fn level_up_message() -> Outcome {
 
 fn banking() -> Outcome {
     let mut s = Sim::new();
+    s.g.bank.push(ItemStack {
+        id: ItemId::Coins,
+        amount: 5000,
+    });
     let coins_in_bank =
         s.g.bank
             .iter()
@@ -952,7 +960,7 @@ fn bot_trading() -> Outcome {
     s.act(ContextAction::TradeDecline);
     check!(s.g.active_trade.is_none(), "decline didn't close the trade");
     check!(
-        s.count(ItemId::Coins) == 250,
+        s.count(ItemId::Coins) == 25,
         "declining didn't return the offered coins"
     );
     // A fair offer is accepted.
@@ -1229,6 +1237,8 @@ fn banner_clash() -> Outcome {
 
 fn treasure_trails() -> Outcome {
     let mut s = Sim::new();
+    s.give(ItemId::ClueScroll, 1);
+    s.give(ItemId::Spade, 1);
     let slot = s.slot(ItemId::ClueScroll)?;
     s.act(ContextAction::UseInventorySlot(slot));
     check!(s.log_has("Clue Scroll:"), "reading the clue showed no hint");
@@ -1384,9 +1394,7 @@ fn save_and_load() -> Outcome {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // SAFETY: tests that touch save paths run sequentially inside feature_report.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
     s.give(ItemId::IronOre, 3);
@@ -1442,14 +1450,144 @@ fn save_and_load() -> Outcome {
     Ok(())
 }
 
+/// Points saves at a fresh temporary folder for one scenario.
+fn temp_data_dir(tag: &str) -> Result<std::path::PathBuf, String> {
+    let dir = std::env::temp_dir().join(format!("driftmoor_{}_{}", tag, std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // SAFETY: see save_and_load.
+    unsafe {
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
+    }
+    Ok(dir)
+}
+
+fn profiles_are_separate() -> Outcome {
+    let dir = temp_data_dir("profiles")?;
+    let mut a = Sim::new();
+    a.g.start_session("Alice".to_string(), None);
+    a.give(ItemId::IronOre, 5);
+    a.g.skills.add_xp(Skill::Mining, 2000);
+    a.act(ContextAction::Logout);
+    check!(
+        dir.join("profiles/Alice.json").exists(),
+        "logging out didn't write profiles/Alice.json"
+    );
+    let mut b = Sim::new();
+    b.g.start_session("Bob".to_string(), None);
+    b.give(ItemId::Logs, 2);
+    b.act(ContextAction::SaveGame);
+    let names: Vec<String> = crate::save::list_profiles().into_iter().map(|p| p.name).collect();
+    check!(
+        names.len() == 2 && names.contains(&"Alice".to_string()) && names.contains(&"Bob".to_string()),
+        "profile list is {:?}",
+        names
+    );
+    // Loading Bob's save doesn't bring Alice's ore along.
+    b.act(ContextAction::LoadGame);
+    check!(
+        b.count(ItemId::IronOre) == 0 && b.count(ItemId::Logs) == 2,
+        "profiles share data"
+    );
+    let alice = crate::save::load_profile("Alice")?;
+    let mut c = Sim::new();
+    c.g.start_session("Alice".to_string(), Some(alice));
+    check!(c.count(ItemId::IronOre) == 5, "Alice's inventory not restored");
+    check!(c.xp(Skill::Mining) == 2000, "Alice's skills not restored");
+    check!(c.g.help.guide_page.is_some(), "an unfinished guide should reopen");
+    // Autosave writes the current profile without chat noise.
+    c.give(ItemId::Coins, 100);
+    let lines = c.g.chat_log.len();
+    c.g.autosave();
+    check!(c.g.chat_log.len() == lines, "autosave spammed the chat");
+    check!(
+        crate::save::load_profile("Alice")?.inventory.count(ItemId::Coins) == 125,
+        "autosave didn't write the profile"
+    );
+    check!(
+        crate::save::validate_new_name("alice", &names).is_err(),
+        "duplicate names (ignoring case) must be refused"
+    );
+    crate::save::delete_profile("Bob")?;
+    check!(
+        crate::save::list_profiles().len() == 1,
+        "deleting Bob left {} profiles",
+        crate::save::list_profiles().len()
+    );
+    std::fs::remove_dir_all(&dir).ok();
+    Ok(())
+}
+
+fn legacy_save_migrates() -> Outcome {
+    let dir = temp_data_dir("legacy")?;
+    let mut s = Sim::new();
+    s.give(ItemId::Coal, 7);
+    let mut data = s.g.save_data();
+    data.player_name = "Player".to_string();
+    let json = serde_json::to_string(&data).map_err(|e| e.to_string())?;
+    // The old format had no guide flag.
+    let json = json.replace(",\"guide_seen\":false", "");
+    std::fs::write(dir.join("driftmoor_save.json"), json).map_err(|e| e.to_string())?;
+    let list = crate::save::list_profiles();
+    check!(
+        list.len() == 1 && list[0].name == "Player",
+        "old save not migrated: {:?}",
+        list
+    );
+    check!(
+        !dir.join("driftmoor_save.json").exists(),
+        "old save should be renamed so it migrates once"
+    );
+    let loaded = crate::save::load_profile("Player")?;
+    check!(loaded.inventory.count(ItemId::Coal) == 7, "migrated save lost items");
+    check!(loaded.guide_seen, "veterans shouldn't get the new-player guide");
+    check!(crate::save::list_profiles().len() == 1, "migrated twice");
+    std::fs::remove_dir_all(&dir).ok();
+    Ok(())
+}
+
+fn new_character_starts_fresh() -> Outcome {
+    let s = Sim::new();
+    for skill in crate::types::Skill::ALL {
+        let (lvl, xp) = (s.g.skills.get_level(skill), s.xp(skill));
+        if skill == Skill::Hitpoints {
+            check!(lvl == 10, "Hitpoints starts at {}", lvl);
+        } else {
+            check!(lvl == 1 && xp == 0, "{:?} starts at level {} ({} XP)", skill, lvl, xp);
+        }
+    }
+    check!(s.g.player_hp == 10, "player starts with {} HP", s.g.player_hp);
+    check!(s.g.bank.is_empty(), "the bank should start empty");
+    check!(s.count(ItemId::Coins) == 25, "starting coins: {}", s.count(ItemId::Coins));
+    for tool in [
+        ItemId::BronzeAxe,
+        ItemId::BronzePickaxe,
+        ItemId::SmallFishingNet,
+        ItemId::Tinderbox,
+        ItemId::Shortbow,
+        ItemId::BronzeArrow,
+    ] {
+        check!(s.count(tool) > 0, "starter kit is missing {:?}", tool);
+    }
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(ItemId::BronzeSword),
+        "no bronze sword wielded"
+    );
+    check!(s.g.quests.total_qp() == 0, "quests already done");
+    check!(s.g.keep.keep_kc == 0, "keep killcount isn't zero");
+    check!(
+        s.g.pvm.crypt_kills.iter().all(|k| !k),
+        "crypt bosses already killed"
+    );
+    Ok(())
+}
+
 fn no_trade_dupe_on_load() -> Outcome {
     let dir = std::env::temp_dir().join(format!("driftmoor_dupe_{}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // SAFETY: see save_and_load.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
     s.act(ContextAction::SaveGame);
@@ -1460,7 +1598,7 @@ fn no_trade_dupe_on_load() -> Outcome {
     s.act(ContextAction::LoadGame);
     s.act(ContextAction::TradeDecline);
     check!(
-        s.count(ItemId::Coins) == 250,
+        s.count(ItemId::Coins) == 25,
         "loading mid-trade duplicated coins ({} coins)",
         s.count(ItemId::Coins)
     );
@@ -1728,6 +1866,7 @@ fn whip_special() -> Outcome {
 fn projectiles_fly() -> Outcome {
     let mut s = Sim::new();
     s.tank();
+    s.give(ItemId::FireRune, 3);
     let (_, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
     s.act(ContextAction::CastFlameBolt);
@@ -1863,9 +2002,7 @@ fn ember_pits_survive_save_load() -> Outcome {
     let _ = std::fs::create_dir_all(&dir);
     // SAFETY: see save_and_load.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
     for sk in [
@@ -1904,9 +2041,7 @@ fn ember_pits_resume_after_load() -> Outcome {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // SAFETY: see save_and_load.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
     s.tank();
@@ -1953,9 +2088,7 @@ fn ember_pits_load_doesnt_skip_or_orphan() -> Outcome {
     let _ = std::fs::create_dir_all(&dir);
     // SAFETY: see save_and_load.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     // A: load a pre-pits save while wave 1 is alive.
     let mut s = Sim::new();
@@ -2255,9 +2388,7 @@ fn load_does_not_duplicate_dropped_items() -> Outcome {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // SAFETY: see save_and_load.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
     let before = s.count(ItemId::Coins);
@@ -2447,9 +2578,7 @@ fn shop_stock_persists_and_unique() -> Outcome {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // SAFETY: see save_and_load.
     unsafe {
-        std::env::set_var("XDG_DATA_HOME", &dir);
-        std::env::set_var("APPDATA", &dir);
-        std::env::set_var("HOME", &dir);
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
     let mut seen = std::collections::HashSet::new();
@@ -3184,6 +3313,17 @@ const SCENARIOS: &[Scenario] = &[
         "Save and load (inventory, skills, quests, bank, killcounts)",
         save_and_load,
     ),
+    (
+        "Saves",
+        "Profiles: one file per character, logout saves, delete",
+        profiles_are_separate,
+    ),
+    (
+        "Saves",
+        "An old single-file save becomes a profile",
+        legacy_save_migrates,
+    ),
+    ("Saves", "New characters start from scratch", new_character_starts_fresh),
     ("Core", "600 ms game tick", tick_engine),
     ("Core", "Run energy regenerates", run_energy_regenerates),
     ("Skills", "All 23 skills, levels 1-99", all_23_skills),
