@@ -14,10 +14,18 @@ const SETTLE_FRAMES: u32 = 8;
 
 pub struct Tour {
     dir: std::path::PathBuf,
+    steps: Vec<String>,
     step: usize,
     frame: u32,
     done: Vec<String>,
 }
+
+/// Animation steps take longer so the character has turned to face its target.
+const ANIM_SETTLE_FRAMES: u32 = 24;
+
+/// Poses captured by the animation part of the tour: `action@seconds`
+/// (see anim_tour.rs).
+const ANIM_STEPS: &[&str] = crate::anim_tour::STEPS;
 
 const STEPS: &[&str] = &[
     "inventory",
@@ -77,8 +85,20 @@ impl Tour {
         let dir = std::env::var_os("DRIFTMOOR_TOUR")?;
         let dir = std::path::PathBuf::from(dir);
         std::fs::create_dir_all(&dir).ok()?;
+        // DRIFTMOOR_TOUR_ONLY=<prefix> captures just the matching steps (e.g. "anim:").
+        let only = std::env::var("DRIFTMOOR_TOUR_ONLY").unwrap_or_default();
+        let steps: Vec<String> = STEPS
+            .iter()
+            .map(|s| s.to_string())
+            .chain(ANIM_STEPS.iter().map(|s| format!("anim:{s}")))
+            .filter(|s| s.starts_with(&only))
+            .collect();
+        if steps.is_empty() {
+            return None;
+        }
         Some(Self {
             dir,
+            steps,
             step: 0,
             frame: 0,
             done: Vec::new(),
@@ -87,16 +107,16 @@ impl Tour {
 
     /// Whether the current step replaces the game screen with the icon gallery.
     pub fn showing_gallery(&self) -> bool {
-        STEPS.get(self.step) == Some(&"item-icons")
+        self.steps.get(self.step).map(String::as_str) == Some("item-icons")
     }
 
     pub fn showing_world_map(&self) -> bool {
-        STEPS.get(self.step) == Some(&"world-map")
+        self.steps.get(self.step).map(String::as_str) == Some("world-map")
     }
 
     /// File-name-safe step name.
     fn file_name(step: &str) -> String {
-        step.replace("place:", "").replace([' ', '\''], "-").to_lowercase()
+        step.replace("place:", "").replace([' ', '\'', ':', '@'], "-").to_lowercase()
     }
 
     /// Draws the whole surface, scaled to the window, with the place names.
@@ -117,6 +137,9 @@ impl Tour {
     /// Called at the start of each frame; sets the game up for the current step.
     pub fn before_frame(&mut self, g: &mut GameState) {
         if self.frame != 0 {
+            if let Some(anim_step) = self.steps[self.step].strip_prefix("anim:") {
+                crate::anim_tour::every_frame(g, anim_step, self.frame);
+            }
             return;
         }
         // Reset to a clean slate for each step.
@@ -131,7 +154,13 @@ impl Tour {
             t.cancel(&mut g.inventory);
         }
         let home = crate::legacy::legacy(34, 107);
-        match STEPS[self.step] {
+        crate::anim::freeze_time(None);
+        let step = self.steps[self.step].clone();
+        if let Some(anim_step) = step.strip_prefix("anim:") {
+            crate::anim_tour::setup(g, anim_step);
+            return;
+        }
+        match step.as_str() {
             "inventory" => g.teleport_player(home),
             "combat" => g.ui.active_tab = SidebarTab::Combat,
             "skills" => g.ui.active_tab = SidebarTab::Skills,
@@ -268,17 +297,18 @@ impl Tour {
     /// Called after everything is drawn; captures the screen when the step has settled.
     pub fn after_frame(&mut self) {
         self.frame += 1;
-        if self.frame < SETTLE_FRAMES {
+        let settle = if self.steps[self.step].starts_with("anim:") { ANIM_SETTLE_FRAMES } else { SETTLE_FRAMES };
+        if self.frame < settle {
             return;
         }
-        let name = STEPS[self.step];
+        let name = &self.steps[self.step];
         let file = self.dir.join(format!("{:02}-{}.png", self.step + 1, Self::file_name(name)));
         get_screen_data().export_png(&file.to_string_lossy());
         self.done
             .push(file.file_name().unwrap().to_string_lossy().to_string());
         self.step += 1;
         self.frame = 0;
-        if self.step >= STEPS.len() {
+        if self.step >= self.steps.len() {
             let index = format!(
                 "# Driftmoor visual tour\n\n{} screens captured.\n\n{}\n",
                 self.done.len(),
