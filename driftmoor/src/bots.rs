@@ -525,14 +525,20 @@ impl SimBot {
                 self.path.clear();
             }
         }
-        // Full inventory -> bank at Fenwick (14, 125)
+        // Full inventory -> bank at the nearest bank booth (Fenwick's for the original crew).
         if self.inventory_count >= 28 {
-            let bank_tile = legacy(14, 125);
+            let bank_tile = world
+                .objects
+                .iter()
+                .filter(|o| o.kind == ObjectKind::BankBooth)
+                .map(|o| o.pos)
+                .min_by_key(|p| p.chebyshev_distance(self.pos))
+                .unwrap_or(legacy(14, 125));
             if self.pos.chebyshev_distance(bank_tile) <= 2 {
                 self.inventory_count = 0;
                 self.action_cooldown = 3;
             } else if self.path.is_empty() {
-                self.path = world.find_path(self.pos, bank_tile, false);
+                self.path = world.find_path(self.pos, bank_tile, true);
             }
             return 0;
         }

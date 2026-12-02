@@ -882,29 +882,32 @@ impl World {
             .map(|(_, name)| *name)
             .unwrap_or("Driftmoor")
     }
+    /// A* over 8 directions (no corner cutting). Gives up after exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
         if start == goal || (adjacent_ok && start.is_adjacent(goal)) {
             return VecDeque::new();
         }
-        let mut queue = VecDeque::new();
-        let mut came_from: HashMap<TilePos, TilePos> = HashMap::new();
-        queue.push_back(start);
-        came_from.insert(start, start);
-        const DIRS: [(i32, i32); 8] = [
-            (-1, 0),
-            (1, 0),
-            (0, 1),
-            (0, -1),
-            (-1, 1),
-            (1, 1),
-            (-1, -1),
-            (1, -1),
-        ];
+        // Octile distance in tenths of a tile.
+        let h = |p: TilePos| {
+            let (dx, dy) = ((p.x - goal.x).abs(), (p.y - goal.y).abs());
+            10 * dx.max(dy) + 4 * dx.min(dy)
+        };
+        let mut open = BinaryHeap::new();
+        let mut came_from: HashMap<TilePos, (TilePos, i32)> = HashMap::new();
+        came_from.insert(start, (start, 0));
+        open.push(Reverse((h(start), 0, start.x, start.y)));
+        const DIRS: [(i32, i32); 8] = [(-1, 0), (1, 0), (0, 1), (0, -1), (-1, 1), (1, 1), (-1, -1), (1, -1)];
         let mut found_end = None;
         let mut visited_count = 0;
-        while let Some(curr) = queue.pop_front() {
+        while let Some(Reverse((_, g, x, y))) = open.pop() {
+            let curr = TilePos::new(x, y);
+            if came_from.get(&curr).is_some_and(|&(_, best)| best < g) {
+                continue;
+            }
             visited_count += 1;
-            if visited_count > 80_000 {
+            if visited_count > 60_000 {
                 break;
             }
             if curr == goal || (adjacent_ok && curr.is_adjacent(goal)) {
@@ -913,9 +916,6 @@ impl World {
             }
             for (dx, dy) in DIRS {
                 let next = TilePos::new(curr.x + dx, curr.y + dy);
-                if came_from.contains_key(&next) {
-                    continue;
-                }
                 if next != goal && !self.is_tile_walkable(next) {
                     continue;
                 }
@@ -926,15 +926,18 @@ impl World {
                         continue;
                     }
                 }
-                came_from.insert(next, curr);
-                queue.push_back(next);
+                let ng = g + if dx != 0 && dy != 0 { 14 } else { 10 };
+                if came_from.get(&next).is_none_or(|&(_, best)| ng < best) {
+                    came_from.insert(next, (curr, ng));
+                    open.push(Reverse((ng + h(next), ng, next.x, next.y)));
+                }
             }
         }
         let mut path = VecDeque::new();
         if let Some(mut curr) = found_end {
             while curr != start {
                 path.push_front(curr);
-                curr = came_from[&curr];
+                curr = came_from[&curr].0;
             }
         }
         path

@@ -23,6 +23,7 @@ mod pvm;
 mod quests;
 mod random_events;
 mod save;
+mod spells;
 mod skilling_expanded;
 mod special_combat;
 #[cfg(test)]
@@ -2036,6 +2037,32 @@ impl GameState {
                 }
             }
             ContextAction::SetCombatStyle(style) => self.combat_style = style,
+            ContextAction::CastTeleport(i) => {
+                let Some(spell) = crate::spells::TELEPORTS.get(i) else { return };
+                if self.skills.get_level(Skill::Magic) < spell.level {
+                    self.log_game(format!("You need a Magic level of {} to cast {}.", spell.level, spell.name));
+                    return;
+                }
+                if let Some((id, n)) = spell.runes.iter().find(|(id, n)| self.inventory.count(*id) < *n) {
+                    self.log_game(format!("You need {} {}s to cast {}.", n, id.def().name.to_lowercase(), spell.name));
+                    return;
+                }
+                if self.world.is_blightlands(self.player_pos) && self.world.blight_level(self.player_pos) > 20 {
+                    self.log_game("A magical force stops you from teleporting this deep in the Blightlands.");
+                    return;
+                }
+                for (id, n) in spell.runes {
+                    self.inventory.remove_amount(*id, *n);
+                }
+                let target = spell.target();
+                let dest = (0..12)
+                    .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| TilePos::new(target.x + dx, target.y + dy))))
+                    .find(|p| self.world.is_tile_walkable(*p))
+                    .unwrap_or(legacy(32, 107));
+                self.teleport_player(dest);
+                self.grant_xp(Skill::Magic, spell.xp);
+                self.log_game(format!("You cast {}.", spell.name));
+            }
             ContextAction::CastHomeTeleport => {
                 self.teleport_player(legacy(32, 107));
                 self.log_game("You cast Home Teleport.");

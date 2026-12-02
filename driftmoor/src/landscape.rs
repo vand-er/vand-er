@@ -118,20 +118,6 @@ pub const PROTECTED: &[(i32, i32)] = &[
     (26, 22),
 ];
 
-/// Extra region names for the new areas (nearest name wins, as before).
-pub const REGIONS: &[((i32, i32), &str)] = &[
-    ((10, 42), "Western Woods"),
-    ((63, 136), "Duskwater Lake"),
-    ((74, 117), "Golden Fields"),
-    ((116, 112), "Sunscour Desert"),
-    ((108, 124), "Hollow Crypts"),
-    ((108, 142), "Ember Pits"),
-    ((8, 150), "Tidewatch Tower"),
-    ((92, 94), "Eastwood"),
-    ((40, 122), "Millbrook Chapel"),
-    ((118, 152), "Dunerest"),
-    ((116, 60), "Ashford Hills"),
-];
 
 struct Painter<'a> {
     tiles: &'a mut [Terrain],
@@ -140,12 +126,6 @@ struct Painter<'a> {
     protected: Vec<TilePos>,
 }
 
-/// Cheap deterministic noise for scattering trees and rocks.
-fn hash(x: i32, y: i32) -> u32 {
-    let mut h = (x as u32).wrapping_mul(374761393) ^ (y as u32).wrapping_mul(668265263);
-    h = (h ^ (h >> 13)).wrapping_mul(1274126177);
-    h ^ (h >> 16)
-}
 
 impl Painter<'_> {
     fn idx(x: i32, y: i32) -> Option<usize> {
@@ -180,12 +160,6 @@ impl Painter<'_> {
             if Self::is_soft(self.tiles[i]) {
                 self.tiles[i] = t;
             }
-        }
-    }
-    /// Paint water or sand over natural ground (lakes, coast), keeping objects' tiles dry.
-    fn water(&mut self, x: i32, y: i32) {
-        if !self.occupied(x, y) && !self.near_protected(x, y, 1) {
-            self.ground(x, y, Terrain::Water);
         }
     }
     /// Place blocking terrain unless it would cover a road, an object or a protected spot.
@@ -312,41 +286,6 @@ impl Painter<'_> {
         }
         if let Some(i) = Self::idx(door.0, door.1) {
             self.tiles[i] = Terrain::StoneFloor;
-        }
-    }
-    /// A rough blob of rock (hills, outcrops).
-    fn rocks(&mut self, cx: i32, cy: i32, rx: i32, ry: i32) {
-        for y in cy - ry..=cy + ry {
-            for x in cx - rx..=cx + rx {
-                let n = (hash(x, y) % 100) as f32 / 100.0;
-                let d =
-                    ((x - cx) as f32 / rx as f32).powi(2) + ((y - cy) as f32 / ry as f32).powi(2);
-                if d + n * 0.35 < 1.0 {
-                    self.block(x, y, Terrain::Rock);
-                }
-            }
-        }
-    }
-    /// A loose wood: dark forest floor with trees scattered on it.
-    fn forest(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, density: u32) {
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                if self.get(x, y) == Some(Terrain::Grass) {
-                    self.ground(x, y, Terrain::DarkGrass);
-                }
-            }
-        }
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                let h = hash(x, y);
-                if h % 100 < density {
-                    let kind = match h % 7 {
-                        0 => ObjectKind::OakTree,
-                        _ => ObjectKind::Tree,
-                    };
-                    self.object(x, y, kind);
-                }
-            }
         }
     }
 }

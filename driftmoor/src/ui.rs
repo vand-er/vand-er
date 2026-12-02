@@ -13,7 +13,7 @@ use crate::types::{
     ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer, SidebarTab,
     Skill, SkillSet, TilePos,
 };
-use crate::world::{Terrain, World};
+use crate::world::World;
 use macroquad::prelude::*;
 use std::collections::HashSet;
 
@@ -59,6 +59,8 @@ pub enum ContextAction {
     Logout,
     /// Take a transport network to the given stop (index into `World::stations`).
     Travel(usize),
+    /// Cast a city teleport (index into `spells::TELEPORTS`).
+    CastTeleport(usize),
 }
 
 #[derive(Debug, Clone)]
@@ -823,20 +825,27 @@ pub fn draw_hud_and_handle_ui(
                     ContextAction::CastCrimsonDrain,
                 ),
             ];
-            for (i, (name, cost, col, act)) in spells.into_iter().enumerate() {
-                let y = py + 30.0 + i as f32 * 54.0;
-                let r = frame::button(
-                    px,
-                    y,
-                    pw,
-                    48.0,
-                    false,
-                    Rect::new(px, y, pw, 48.0).contains(mouse),
-                );
-                text(name, px + 10.0, y + 20.0, 18.0, col);
-                text(cost, px + 10.0, y + 39.0, 13.0, HIGHLIGHT);
+            // Combat spells and teleports in a grid of buttons; hover for the rune cost.
+            let teleports = crate::spells::TELEPORTS.iter().enumerate().map(|(i, t)| {
+                (t.name, t.rune_text(), Color::new(0.75, 0.6, 1.0, 1.0), ContextAction::CastTeleport(i))
+            });
+            let all: Vec<(&str, String, Color, ContextAction)> = spells
+                .into_iter()
+                .map(|(n, c, col, a)| (n, c.to_string(), col, a))
+                .chain(teleports)
+                .collect();
+            let (cw, ch) = (pw / 3.0, 74.0);
+            for (i, (name, cost, col, act)) in all.into_iter().enumerate() {
+                let x = px + (i % 3) as f32 * cw;
+                let y = py + 26.0 + (i / 3) as f32 * (ch + 4.0);
+                let hover = Rect::new(x, y, cw - 4.0, ch).contains(mouse);
+                let r = frame::button(x, y, cw - 4.0, ch, false, hover);
+                let words: Vec<&str> = name.split_whitespace().collect();
+                for (k, w) in words.iter().enumerate() {
+                    centered(w, x + cw / 2.0 - 2.0, y + 24.0 + k as f32 * 16.0, 15.0, col);
+                }
                 if r.contains(mouse) {
-                    ui.hover_text = format!("Cast {}", name);
+                    ui.hover_text = format!("Cast {} ({})", name, cost);
                     if left_clicked {
                         action = Some(act);
                     }
@@ -1531,7 +1540,7 @@ fn draw_frame_around_view() {
 }
 
 /// Build the world map picture: one pixel per surface tile, objects as darker dots.
-fn build_world_map(world: &World) -> Texture2D {
+pub fn build_world_map(world: &World) -> Texture2D {
     let (w, h) = (crate::types::MAP_WIDTH as u16, crate::types::SURFACE_H as u16);
     let mut img = Image::gen_image_color(w, h, BLACK);
     for y in 0..h as i32 {

@@ -301,6 +301,11 @@ pub enum ItemId {
     PotOfFlour,
     BucketOfMilk,
     Egg,
+    LawRune,
+    NatureRune,
+    ChaosRune,
+    CosmicRune,
+    BodyRune,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

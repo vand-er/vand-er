@@ -24,7 +24,7 @@ pub fn stamp(b: &mut Builder) {
         for y in site.y0..=site.y1 {
             for x in site.x0..=site.x1 {
                 // Overlapping rectangles: the first site in the list owns the tile.
-                if !std::ptr::eq(site_of(x, y).unwrap(), site) {
+                if site_of(x, y).map(|s| s.name) != Some(site.name) {
                     continue;
                 }
                 let t = tiles[(y * LEGACY_W + x) as usize];

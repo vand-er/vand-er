@@ -41,12 +41,32 @@ const STEPS: &[&str] = &[
     "ground-items",
     "item-icons",
     "world-map",
-    "edgemere",
-    "ashford",
-    "farms",
-    "swamp-tower",
-    "lake",
-    "desert",
+    "world-map-zoomed",
+    "place:Millbrook",
+    "place:Fenwick",
+    "place:Ashford",
+    "place:Trading Post",
+    "place:Edgemere",
+    "place:Whitehold",
+    "place:Saltmouth",
+    "place:Druidmere",
+    "place:Hearthcoast",
+    "place:Seer's Rest",
+    "place:Ardenmoor",
+    "place:Yarrowfort",
+    "place:Grand Treehold",
+    "place:Skjoldvik",
+    "place:Godspire Keep",
+    "place:Ashwatch Refuge",
+    "place:Sandport",
+    "place:Dunerest",
+    "place:Hollowmere",
+    "place:Ghostharbour",
+    "place:Palmreach",
+    "place:Brimharbour",
+    "place:Leafhaven",
+    "place:Crystalspire",
+    "place:Deephammer",
     "blightlands",
     "ember-pits",
     "dragon-lair",
@@ -74,31 +94,23 @@ impl Tour {
         STEPS.get(self.step) == Some(&"world-map")
     }
 
-    /// Draws the whole map, a few pixels per tile, for the "world-map" step.
+    /// File-name-safe step name.
+    fn file_name(step: &str) -> String {
+        step.replace("place:", "").replace([' ', '\''], "-").to_lowercase()
+    }
+
+    /// Draws the whole surface, scaled to the window, with the place names.
     pub fn draw_world_map(world: &crate::world::World) {
-        use crate::world::Terrain;
-        clear_background(BLACK);
-        let s = 4.0;
-        for y in 0..crate::types::MAP_HEIGHT {
-            for x in 0..crate::types::MAP_WIDTH {
-                let c = {
-                    let (r, g, b) = world.get_terrain(TilePos::new(x, y)).map_rgb();
-                    Color::from_rgba(r, g, b, 255)
-                };
-                draw_rectangle(x as f32 * s, y as f32 * s, s, s, c);
+        clear_background(Color::from_rgba(20, 40, 80, 255));
+        let tex = crate::ui::build_world_map(world);
+        let s = (screen_width() / crate::types::MAP_WIDTH as f32).min(screen_height() / crate::types::SURFACE_H as f32);
+        draw_texture_ex(&tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(crate::types::MAP_WIDTH as f32 * s, crate::types::SURFACE_H as f32 * s)), ..Default::default() });
+        for l in &world.labels {
+            if l.pos.y < crate::types::SURFACE_H && matches!(l.kind, crate::worldgen::LabelKind::City | crate::worldgen::LabelKind::Town) {
+                let w = measure_text(l.name, None, 12, 1.0).width;
+                draw_text(l.name, l.pos.x as f32 * s - w / 2.0 + 1.0, l.pos.y as f32 * s + 1.0, 12.0, BLACK);
+                draw_text(l.name, l.pos.x as f32 * s - w / 2.0, l.pos.y as f32 * s, 12.0, WHITE);
             }
-        }
-        for o in &world.objects {
-            draw_rectangle(
-                o.pos.x as f32 * s + 1.0,
-                o.pos.y as f32 * s + 1.0,
-                2.0,
-                2.0,
-                Color::from_rgba(20, 60, 20, 255),
-            );
-        }
-        for (p, name) in &world.region_names {
-            draw_text(name, p.x as f32 * s - 20.0, p.y as f32 * s, 14.0, WHITE);
         }
     }
 
@@ -202,14 +214,30 @@ impl Tour {
                 }
             }
             "item-icons" => {}
-            "world-map" => {}
-            "edgemere" => g.teleport_player(TilePos::new(33, 38)),
-            "ashford" => g.teleport_player(TilePos::new(88, 66)),
-            "farms" => g.teleport_player(TilePos::new(72, 106)),
-            "swamp-tower" => g.teleport_player(TilePos::new(17, 148)),
-            "lake" => g.teleport_player(TilePos::new(64, 126)),
-            "desert" => g.teleport_player(TilePos::new(101, 125)),
-            "blightlands" => g.teleport_player(TilePos::new(60, 14)),
+            "world-map" => {
+                g.ui.world_map = None;
+            }
+            "world-map-zoomed" => {
+                g.teleport_player(home);
+                g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.6, center: vec2(home.x as f32, home.y as f32 - 60.0), drag_from: None });
+            }
+            step if step.starts_with("place:") => {
+                g.ui.world_map = None;
+                let name = &step[6..];
+                if let Some(l) = g.world.labels.iter().find(|l| l.name == name) {
+                    let target = l.pos;
+                    let dest = (0..15)
+                        .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| TilePos::new(target.x + dx, target.y + dy))))
+                        .find(|p| g.world.is_tile_walkable(*p));
+                    if let Some(d) = dest {
+                        g.teleport_player(d);
+                    }
+                }
+            }
+            "blightlands" => {
+                g.ui.world_map = None;
+                g.teleport_player(crate::legacy::legacy(60, 14));
+            }
             "ember-pits" => {
                 g.teleport_player(crate::pvm::EMBER_PIT_ARENA);
                 g.pvm.ember_pit_wave = 4;
@@ -244,7 +272,7 @@ impl Tour {
             return;
         }
         let name = STEPS[self.step];
-        let file = self.dir.join(format!("{:02}-{}.png", self.step + 1, name));
+        let file = self.dir.join(format!("{:02}-{}.png", self.step + 1, Self::file_name(name)));
         get_screen_data().export_png(&file.to_string_lossy());
         self.done
             .push(file.file_name().unwrap().to_string_lossy().to_string());
