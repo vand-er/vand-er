@@ -10,6 +10,7 @@ mod camera;
 mod clues;
 mod combat;
 mod creative;
+mod demo;
 mod creature_models;
 mod creatures;
 mod legacy;
@@ -37,6 +38,7 @@ mod tests;
 #[cfg(test)]
 mod inspect;
 mod tour;
+mod xp_drops;
 mod trade;
 mod types;
 mod ui;
@@ -163,6 +165,8 @@ struct GameState {
     action: anim::ActionState,
     /// Game ticks since start (lets the renderer tell fresh hitsplats from old ones).
     tick_count: u64,
+    /// "+25 Woodcutting XP" drops floating over the game view.
+    xp_drops: xp_drops::XpDrops,
 }
 
 /// What a brand-new character carries: an OSRS-style starter kit and an empty bank.
@@ -360,6 +364,7 @@ impl GameState {
             help: help::HelpState::default(),
             action: anim::ActionState::default(),
             tick_count: 0,
+            xp_drops: xp_drops::XpDrops::default(),
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))
@@ -432,6 +437,7 @@ impl GameState {
         self.prayer_points = data.prayer_points;
         self.run_energy = data.run_energy;
         self.skills = data.skills;
+        self.xp_drops.reset(&self.skills);
         self.inventory = data.inventory;
         self.equipment = data.equipment;
         self.bank = data.bank;
@@ -2942,6 +2948,7 @@ async fn main() {
     state.creative = creative::enabled_by_env();
     state.creative_labels = state.creative;
     let mut tour = tour::Tour::from_env();
+    let mut demo = demo::Demo::from_env();
     let mut tick_accumulator = 0.0f32;
     // Closing the window saves first.
     prevent_quit();
@@ -2968,6 +2975,9 @@ async fn main() {
                     choice = Some(login::LoginChoice::Play { name: "Tourist".to_string(), data: None });
                 }
             }
+            if demo.is_some() && choice.is_none() {
+                choice = Some(login::LoginChoice::Play { name: "Demo".to_string(), data: None });
+            }
             if let Some(login::LoginChoice::Play { name, data }) = choice {
                 state.start_session(name, data);
                 // A fresh character (or the same one, re-logged) starts its animation afresh.
@@ -2988,6 +2998,9 @@ async fn main() {
         if get_time() >= next_autosave {
             next_autosave = get_time() + AUTOSAVE_SECS;
             state.autosave();
+        }
+        if let Some(d) = &mut demo {
+            d.before_frame(&mut state);
         }
         if let Some(t) = &mut tour {
             t.before_frame(&mut state);
@@ -3920,11 +3933,18 @@ async fn main() {
         // The tracker and area banner stay out of the way of the map and the quest journal.
         let view_covered = state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
         state.help.draw(&state.quests, &state.inventory, view_covered);
+        state.xp_drops.check(&state.skills);
+        if !view_covered {
+            state.xp_drops.draw(dt);
+        }
         if std::mem::take(&mut state.ui.reset_camera) {
             state.cam_yaw = 0.78;
         }
         if let Some(t) = &mut tour {
             t.after_frame();
+        }
+        if let Some(d) = &mut demo {
+            d.after_frame();
         }
         next_frame().await;
     }

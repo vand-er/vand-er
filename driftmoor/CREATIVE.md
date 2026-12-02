@@ -97,6 +97,25 @@ DRIFTMOOR_CREATIVE=1 ../target/debug/driftmoor
 
 Creative mode changes nothing unless `DRIFTMOOR_CREATIVE` is set (to anything but `0`).
 
+## 4. Scripted demo scenes (store-page screenshots and video)
+
+```sh
+DISPLAY=:97 DRIFTMOOR_DEMO=combat DRIFTMOOR_DEMO_SECS=7 DRIFTMOOR_DEMO_SHOTS=2,4.75 \
+  DRIFTMOOR_DEMO_OUT=/tmp/demo ../target/release/driftmoor
+```
+
+* Logs in a throwaway character (saved under `DRIFTMOOR_DEMO_OUT/demo-data`), stages
+  the scene, then plays it in real time with a timeline driving the player and camera
+  (`src/demo.rs`). Scenes: `town`, `explore`, `chop`, `fish`, `mine`, `combat`,
+  `quest`, `boss`, `map`.
+* Prints `DEMO-START` when the scene clock starts (after a 1.5 s warm-up) and
+  `DEMO-END` before exiting, so a recorder can start in sync, e.g.
+  `ffmpeg -f x11grab -draw_mouse 0 -framerate 30 -video_size 1020x671 -i :97.0+0,0 -t 7 clip.mkv`.
+* `DRIFTMOOR_DEMO_SHOTS=t1,t2` saves `<scene>-<t>.png` at those scene times.
+* `DRIFTMOOR_DEMO_ZOOM=0.7` scales the camera distances; `DRIFTMOOR_DEMO_AT=x,y` picks
+  the tree for `chop`; `DRIFTMOOR_DEMO_BOSS=<name>` the boss for `boss` (default Vyrnax).
+* The itch media in `itch/media/` were made this way; see `itch/MEDIA.md`.
+
 ## Typical loop for fixing something
 
 1. Run the whole-surface inspector, pick a warning, note its coordinates.
