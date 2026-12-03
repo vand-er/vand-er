@@ -693,6 +693,21 @@ impl World {
         });
         next_obj_id += 1;
         crate::landscape::paint(&mut tiles, &mut objects, &mut next_obj_id);
+        // The Ember Pits arena (the waves spawn around 108,145): a scorched clearing
+        // with lava seeping in at its edge, and nothing growing on it.
+        let (cx, cy, rx, ry) = (108, 144, 7.0f32, 3.6f32);
+        let in_pit = |x: i32, y: i32| ((x - cx) as f32 / rx).powi(2) + ((y - cy) as f32 / ry).powi(2) <= 1.0;
+        for y in cy - 4..=147 {
+            for x in cx - 7..=cx + 7 {
+                if in_pit(x, y) {
+                    set_tile(&mut tiles, x, y, Terrain::CaveFloor);
+                }
+            }
+        }
+        for (x, y) in [(101, 144), (102, 145), (102, 143), (115, 144), (114, 145), (114, 142), (104, 147), (112, 147), (111, 141)] {
+            set_tile(&mut tiles, x, y, Terrain::Lava);
+        }
+        objects.retain(|o| !in_pit(o.pos.x, o.pos.y) || o.kind == ObjectKind::EmberPitEntrance);
         (tiles, objects, region_names)
     }
 

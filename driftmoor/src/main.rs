@@ -2975,8 +2975,8 @@ async fn main() {
                     choice = Some(login::LoginChoice::Play { name: "Tourist".to_string(), data: None });
                 }
             }
-            if demo.is_some() && choice.is_none() {
-                choice = Some(login::LoginChoice::Play { name: "Demo".to_string(), data: None });
+            if let Some(d) = demo.as_ref().filter(|_| choice.is_none()) {
+                choice = Some(login::LoginChoice::Play { name: d.name(), data: None });
             }
             if let Some(login::LoginChoice::Play { name, data }) = choice {
                 state.start_session(name, data);
@@ -3057,6 +3057,13 @@ async fn main() {
                     drag_from: None,
                 }),
             };
+        }
+        if !state.ui.typing_chat && is_key_pressed(KeyCode::F) {
+            // On the world map: the whole continent at once, and back.
+            let home = vec2(state.player_pos.x as f32, state.player_pos.y.min(types::SURFACE_H - 1) as f32);
+            if let Some(map) = &mut state.ui.world_map {
+                map.toggle_whole(home);
+            }
         }
         if !state.ui.typing_chat && is_key_pressed(KeyCode::M) {
             state.execute_action(ContextAction::ToggleMuteMusic);
@@ -3543,6 +3550,24 @@ async fn main() {
                 }
             }
         }
+        // Banner Clash standards: one at each base, or on the back of the player
+        // carrying it home.
+        for (team, base, col) in [
+            (CwTeam::Azure, banner_clash::AZURE_BASE_POS, banner_clash::AZURE_COLOR),
+            (CwTeam::Crimson, banner_clash::CRIMSON_BASE_POS, banner_clash::CRIMSON_COLOR),
+        ] {
+            let carried = state.cw.active && state.cw.player_has_enemy_flag && state.cw.player_team != team;
+            let at = if carried {
+                player_world + vec3(0.0, 0.5, 0.0)
+            } else if base.chebyshev_distance(state.player_pos) <= view_r {
+                tile_to_world_vec3(base)
+            } else {
+                continue;
+            };
+            draw_cube(at + vec3(0.0, 1.2, 0.0), vec3(0.08, 2.4, 0.08), None, Color::from_rgba(90, 62, 35, 255));
+            draw_cube(at + vec3(0.32, 1.95, 0.0), vec3(0.6, 0.75, 0.04), None, col);
+            draw_cube(at + vec3(0.0, 2.43, 0.0), vec3(0.14, 0.1, 0.14), None, GOLD);
+        }
         for g in &state.world.ground_items {
             let gp = tile_to_world_vec3(g.pos);
             models.draw_ground(g.stack.id, gp, g.id);
@@ -3933,6 +3958,9 @@ async fn main() {
         // The tracker and area banner stay out of the way of the map and the quest journal.
         let view_covered = state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
         state.help.draw(&state.quests, &state.inventory, view_covered);
+        if !view_covered {
+            state.cw.draw_hud();
+        }
         state.xp_drops.check(&state.skills);
         if !view_covered {
             state.xp_drops.draw(dt);
@@ -3944,7 +3972,7 @@ async fn main() {
             t.after_frame();
         }
         if let Some(d) = &mut demo {
-            d.after_frame();
+            d.after_frame(&cam);
         }
         next_frame().await;
     }

@@ -1,148 +1,211 @@
 # Driftmoor: itch.io page media
 
-Everything in `itch/media/` is captured from the real game. Nothing is painted over
-except the title text on the cover, banner and video cards, and the captions in the
-video. The scenes are staged with the scripted demo mode (`DRIFTMOOR_DEMO`, see
-`CREATIVE.md` section 4 and `src/demo.rs`): it gives a throwaway character some levels
-and gear, places it, and then the game runs normally in real time. The bots, combat
-rolls, skilling and XP drops are the game's own. Captured under Xvfb from the native
-1020 x 671 frame.
+Everything in `itch/media/` is the real game, captured from its native 1020 x 671 frame
+under Xvfb. There is no paint-over: every word on the screenshots, covers, banner and in
+the trailer is drawn by the game itself (overhead text, chat lines, the area banner) or,
+for the trailer's end card only, set in the game's own font (ProggyClean, the macroquad
+default) in the chat-box colours. Scenes are staged with the scripted demo mode
+(`DRIFTMOOR_DEMO`, see `CREATIVE.md` section 4 and `src/demo.rs`); after staging, the game
+runs normally in real time, so bots, combat rolls, drops and XP are the game's own.
+
+Upscaling is always nearest-neighbour at a whole factor (2x), so pixels stay square.
 
 ## Files
 
 | File | Size | What it is |
 | --- | --- | --- |
-| `01-town.png` | 2040 x 1342, 170 KB | Screenshot 1: Millbrook courtyard full of bots |
-| `02-combat.png` | 2040 x 1342, 118 KB | Screenshot 2: melee fight with a goblin |
-| `03-skilling.png` | 2040 x 1342, 122 KB | Screenshot 3: fishing, with an XP drop |
-| `04-quest-journal.png` | 2040 x 1342, 124 KB | Screenshot 4: quest journal open |
-| `05-explore.png` | 2040 x 1342, 128 KB | Screenshot 5: a river reaching the sea |
-| `cover-630x500.png` | 630 x 500, 224 KB | itch cover image |
-| `banner-1920x1080.png` | 1920 x 1080, 727 KB | Header/banner: title over three gameplay shots |
-| `driftmoor-trailer.mp4` | 1280 x 720, 30 fps, H.264, 53.6 s, 9.5 MB, silent | Gameplay montage |
-| `driftmoor-loop.webm` | 800 x 526, 30 fps, VP9, 6 s, 0.4 MB | Looping combat clip (Reddit, Discord) |
-| `driftmoor-loop.gif` | 600 x 395, 15 fps, 6 s, 1.3 MB | The same loop as a GIF |
-
-The screenshots are the native frame scaled 2x with nearest-neighbour, so every pixel
-stays sharp.
+| `01-town.png` | 2040 x 1342, 168 KB | Millbrook courtyard full of bots |
+| `02-combat.png` | 2040 x 1342, 116 KB | Melee fight with a goblin |
+| `03-skilling.png` | 2040 x 1342, 120 KB | Net fishing with an XP drop |
+| `04-quest-journal.png` | 2040 x 1342, 124 KB | Quest journal open |
+| `05-world-map.png` | 2040 x 1342, 120 KB | The whole continent on the world map (new fit-all mode) |
+| `06-ember-pits.png` | 2040 x 1342, 108 KB | Ember Pits final wave: Magmaw rising |
+| `07-warlord-grukk.png` | 2040 x 1342, 120 KB | Warlord Grukk's throne room, dagger spec |
+| `08-blightlands-pk.png` | 2040 x 1342, 108 KB | PK bots at a Blightlands obelisk |
+| `09-skills-maxed.png` | 2040 x 1342, 140 KB | Maxed Skills tab, bots saying gz |
+| `cover-630x500.png` | 630 x 500, 24 KB | itch cover (copy of `cover-b`) |
+| `cover-a-630x500.png` | 630 x 500, 16 KB | Cover variant: Banner Clash, carrying the standard |
+| `cover-b-630x500.png` | 630 x 500, 24 KB | Cover variant: Blightlands, in-game "driftmoor" area banner |
+| `cover-c-630x500.png` | 630 x 500, 28 KB | Cover variant: town crowd + the real chat box |
+| `banner-1920x1080.png` | 1920 x 1080, 84 KB | Header: a Banner Clash frame with the UI, 2x |
+| `driftmoor-trailer.mp4` | 1280 x 720, 30 fps, H.264 + AAC, 79.0 s, 9.4 MB | Trailer |
+| `driftmoor-loop.webm` | 682 x 444, 30 fps, VP9, 5 s, 0.6 MB | Loop: Blightlands PK (Reddit, Discord) |
+| `driftmoor-loop.gif` | 683 x 445, 15 fps, 5 s, 0.85 MB | The same loop as a GIF (loops forever) |
 
 ## Screenshots
 
-### 01-town.png: a bustling town
+All are the full game frame at 2x, no mouse cursor. 01-04 are unchanged from the first
+round; 05-09 are new. The character in 05-09 is a maxed demo account (`maxed()` in
+`src/demo.rs`: 99s in most skills, total 2231, Voidlash whip, Starmetal (g) helm,
+Warlord chest and tassets, Ember cape).
+
+### 01-town.png
 
 - **Where:** Millbrook Courtyard (tile about 848, 619), the starting town, looking
-  north-west over the courtyard toward the houses, with the river in the top-left corner.
-- **What is happening:** about 20 bots stand and walk around the player, each with a name
-  and combat level (`Moorlord_Aldric (lvl-69)`, `buying_wyrmbones (lvl-13)`,
-  `ShrimpCatcher (lvl-3)`...). Several have overhead chat: "selling cowhides 100gp ea!",
-  "bank sale!", "free armour trimming!!", "almost next lvl!", "str lvls?".
-- **UI visible:** minimap (yellow dots are players), the HP, prayer, run and spec orbs,
-  the Skills tab (a mid-level character: Attack 42, Strength 45, Woodcutting 47, total
-  level 582), the quest tracker (The Harvest Feast), and public chat from the bots.
-- **Caption:** *Millbrook, where you start. The 24 other "players" are bots: they chop,
-  fish, fight, trade and chat in public, and they'll race you up the leaderboard.*
+  north-west toward the houses, river top-left.
+- **What's happening:** about 20 bots stand and walk around with names and combat levels
+  (`Moorlord_Aldric (lvl-69)`, `buying_wyrmbones (lvl-13)`...), several with overhead chat
+  ("selling cowhides 100gp ea!", "bank sale!", "free armour trimming!!").
+- **UI visible:** minimap, orbs, Skills tab (mid-level character, total 582), quest
+  tracker (The Harvest Feast), public chat from the bots.
+- **Caption:** *the starting town. everyone here is a bot except you. they don't know that*
 
-### 02-combat.png: a melee fight
+### 02-combat.png
 
-- **Where:** the Goblin fields east of Millbrook.
-- **What is happening:** the player swings a steel scimitar at a goblin, mid-swing. The
-  goblin has taken a 2 (red hitsplat) and its health bar over its head is part red; the
-  goblin's last hit on the player was a 0 (blue hitsplat). XP drops "+3 Hitpoints XP" and
-  "+8 Strength XP" float up the right of the view.
-- **UI visible:** Combat tab (combat level 52, Aggressive style selected, special attack
-  bar at 100%), minimap, quest tracker, chat with "Keep killcount: 1/10".
-- **Caption:** *Tick-based combat: accuracy and max hits from your levels and gear,
-  four melee styles, bows, spells, prayers and special attacks.*
+- **Where:** the goblin fields east of Millbrook.
+- **What's happening:** mid-swing with a steel scimitar; the goblin took a 2, the goblin's
+  last hit was a 0 (blue). "+3 Hitpoints XP" / "+8 Strength XP" drops on the right.
+- **UI visible:** Combat tab (level 52, Aggressive, spec bar 100%), minimap, chat.
+- **Caption:** *goblins. everyone starts on goblins. it's the law*
 
-### 03-skilling.png: fishing
+### 03-skilling.png
 
-- **Where:** Millbrook Marsh, on the river bank south of town.
-- **What is happening:** the player casts a small net into a fishing spot (the light-blue
-  ripple), mid-animation. A "+10 Fishing XP" drop floats on the right; the chat shows
-  "You catch some raw shrimps." twice.
+- **Where:** Millbrook Marsh, river bank south of town.
+- **What's happening:** small-net fishing at a ripple, "+10 Fishing XP", chat "You catch
+  some raw shrimps." twice.
 - **UI visible:** Skills tab, minimap, orbs, quest tracker, chat.
-- **Caption:** *23 skills, each trained to 99. Every action has its own animation, and
-  each catch, log and ore shows its XP as it happens.*
+- **Caption:** *shrimps. the beginning of every great fishing career*
 
-### 04-quest-journal.png: the quest journal
+### 04-quest-journal.png
 
-- **Where:** Millbrook Courtyard, with the Quests tab open.
-- **What is happening:** the journal for The Harvest Feast is open. Step 1 ("Talk to
-  Baker Hilda in Millbrook Castle's kitchen.") is ticked and struck through. Step 2
-  ("Gather an Egg, a Bucket of milk and a Pot of flour.") is the current step, marked
-  and highlighted, with the hint "Find a Pot of flour, then return to Baker Hilda."
-  because the egg and milk are already in the pack. Step 3 is greyed out.
-- **UI visible:** the journal window over the view, the quest list (Quest Points: 6;
-  finished quests in green, the one in progress highlighted), minimap, chat.
-- **Caption:** *Seven quests, each with a journal that ticks off its steps and tells
-  you exactly what's left.*
+- **Where:** Millbrook Courtyard, Quests tab open.
+- **What's happening:** The Harvest Feast's journal: step 1 struck through, step 2
+  highlighted with "Find a Pot of flour, then return to Baker Hilda.", step 3 greyed.
+- **UI visible:** journal window, quest list (Quest Points: 6), minimap, chat.
+- **Caption:** *quests have a proper journal that ticks stuff off. i got tired of
+  forgetting what the baker wanted*
 
-### 05-explore.png: a river reaching the sea
+### 05-world-map.png
 
-- **Where:** south of Yarrowfort, where the river widens into the sea.
-- **What is happening:** the camera has been turned, tilted up and zoomed out to show
-  the river winding past paths and bridges into the open sea; the player is the small
-  figure on the near bank.
-- **UI visible:** minimap, orbs, inventory, quest tracker, chat.
-- **Caption:** *A 1400 x 1040-tile continent with 43 towns and cities. Drag with the
-  middle mouse button to turn the camera, and zoom smoothly with the wheel.*
+- **Where:** world map opened from the globe by the minimap while standing in Ashford,
+  then the new **"whole map (F)"** button pressed (it now reads "zoom back (F)").
+- **What's happening:** the entire 1400 x 1040-tile continent fits in the view: snowy
+  north-west, the grey Volcanic wastes up top, Crystal Spire / Ardenmoor in the west,
+  Whitefold, Ashford, Nightspire in the east, the Sandport/Sunhollow desert to the south,
+  islands around the coast. The white dot is the player.
+- **UI visible:** map title bar ("World map - drag to move, scroll to zoom") with the
+  zoom back (F) and close buttons, minimap, orbs (99/99), inventory (4812K coins, Twin
+  Fang dagger, kebabs, runes), empty chat.
+- **Caption:** *the whole map. 43 towns, 30+ dungeons. press F on the map to see all of it*
 
-## Cover and banner
+### 06-ember-pits.png
 
-- **cover-630x500.png:** the Millbrook crowd from screenshot 1, darkened toward the
-  bottom, with "Driftmoor" in a gold serif and the tagline "An old-school fantasy MMO
-  you play alone".
-- **banner-1920x1080.png:** "Driftmoor" and the same tagline over a blurred river
-  landscape, with three framed shots underneath: the town, the goblin fight and
-  fishing. It has no other text.
+- **Where:** the Ember Pits arena (scorched floor with lava specks), final wave.
+- **What's happening:** Magmaw is rising out of the floor in front of the player; chat
+  has the wave messages ending in "Final wave". Ward against Magic and Titan's Might are
+  lit.
+- **UI visible:** Prayer tab with active prayers, orbs, minimap, chat.
+- **Caption:** *5 waves of fire guys and then this guy shows up. his name is magmaw*
 
-## Video: driftmoor-trailer.mp4 (53.6 s)
+### 07-warlord-grukk.png
 
-1280 x 720 at 30 fps. The 1020 x 671 game frame is scaled to 1094 x 720 and centred on a
-dark walnut background. Each clip crossfades into the next (0.6 s), and its caption
-fades in at the bottom. Silent.
+- **Where:** Warlord Grukk's Stronghold in Godspire Keep (after 10 kill count).
+- **What's happening:** the player is fighting Grukk in the throne room with the Twin Fang
+  dagger; chat shows the KC lines (7/10 ... 10/10), "You spend 10 Keep killcount..." and
+  the "Special Attack (Twin Fang ...)" message. Ward against Melee + Titan's Might lit.
+- **UI visible:** Prayer tab, spec orb drained, minimap, quest tracker, chat.
+- **Caption:** *10 kc then grukk. yes i made a dagger spec. no i won't nerf it*
 
-| Time | Clip | Caption | What happens |
+### 08-blightlands-pk.png
+
+- **Where:** the Blightlands (PvP), next to a purple obelisk.
+- **What's happening:** several PK bots (`3x_pure_pk_x3`, `MarshPker`, `Gravetide`...)
+  pile on the player shouting "taste vengeance!!"; hitsplats everywhere; chat says "You
+  have defeated 3x_pure_pk_x3!".
+- **UI visible:** "Blightlands level" skull box, XP drops, orbs, minimap, chat.
+- **Caption:** *the pkers are bots too. they never log out and they always have food*
+
+### 09-skills-maxed.png
+
+- **Where:** Ashford Square, by the bank.
+- **What's happening:** the Skills tab of the maxed account (99s, total 2231) while
+  nearby bots say "gz on 99!!" and "nice total" overhead.
+- **UI visible:** Skills tab with the total, orbs, minimap, chat.
+- **Caption:** *not my account btw, i'm not that good. this is a demo char*
+
+## Covers
+
+Each is a raw 315 x 250 crop of a real frame, scaled 2x nearest. No gradients, no added
+type. The title is always text the game itself drew.
+
+- **cover-a:** Banner Clash. The player carries the red enemy standard with "driftmoor"
+  in yellow overhead text, red and blue bots around. Readable, but the title is small
+  and the grass is a lot of flat green.
+- **cover-b (chosen, copied to `cover-630x500.png`):** the Blightlands. The game's own
+  area banner reads "driftmoor" big at the top, a PK bot pile-on with red hitsplats
+  underneath, overhead "the pkers are bots too". Biggest title of the three, the most
+  going on, and it shows the wildy-style PvP that people recognise at a glance.
+- **cover-c:** the Millbrook crowd with "driftmoor" overhead, with a strip of the real
+  chat box spliced under it: "dev: it's just me and 24 bots lol" / "dev: driftmoor".
+  Best joke, but busiest and the title is small.
+
+## Banner: banner-1920x1080.png
+
+Native 960 x 540 crop of a Banner Clash frame (top-left of the game window), 2x nearest.
+The player carries the stolen standard with "driftmoor" overhead; the Banner Clash HUD
+reads "1:34, Azure 1 - 2 Crimson, You have their standard!"; the right third is the real
+side panel (orbs at 99, minimap, Combat tab "Combat level 126 / Voidlash whip", spec bar
+100%); the chat strip at the bottom shows "Banner Clash Match Started!..." and
+"dev: castle wars but it's banner clash". Text at the left edge is cut by the crop.
+
+## Trailer: driftmoor-trailer.mp4 (79.0 s)
+
+1280 x 720, 30 fps, H.264 (CRF 20) + AAC 160k, 9.4 MB. The game frame sits 1:1 (no
+scaling) at (130, 24) on black. Hard cuts throughout; the only fade is 0.35 s into the
+end card. Captions are in-game: the player's yellow overhead text plus the same line as
+a chat message from "dev", so they read like the dev typed them in-game. Audio is the
+game's own: each clip's sound effects (captured live through a PulseAudio null sink)
+over a continuous bed of the game's music, loudness-normalised to -17 LUFS. Mouse
+cursor is the demo's drawn cursor, clicking for real.
+
+| Time | Clip | Caption (overhead + chat) | What happens |
 | --- | --- | --- | --- |
-| 0:00-0:04 | Title card | "Driftmoor" / "A whole old-school fantasy MMO world you play alone" / "23 skills · 24 bots who live in the world · 600 ms ticks" | Fades in from black over a blurred game shot |
-| 0:03-0:10 | Town | Millbrook: a town full of bots who play too | The crowd in Millbrook Courtyard, bots chatting overhead; the player walks across while the camera orbits and pulls back |
-| 0:10-0:17 | Explore | Explore: middle-drag to turn the camera, smooth zoom | The player walks down the river past Yarrowfort; the camera swings round, tilts up and zooms smoothly out to the sea |
-| 0:16-0:22 | Woodcutting | Skilling: 23 skills, all the way to 99 | Chopping a willow in Fenwick beside a woodcutter bot; "+68 Woodcutting XP" drops |
-| 0:22-0:27 | Fishing | Fishing, mining, cooking... every action animated | Net fishing in Millbrook Marsh; "+10 Fishing XP" drops |
-| 0:26-0:33 | Combat | Combat: hitsplats, health bars, combat styles | Side-on melee against goblins: swings, red and blue hitsplats, health bars, a goblin dies and the player moves on to the next |
-| 0:32-0:38 | Quest journal | Quest journal: every step tracked | The Quests tab, then The Harvest Feast's journal, then Wool for the Weaver's (4/10 wool) |
-| 0:38-0:43 | World map | A 1400 x 1040-tile continent | The world map, panning and zooming in toward Millbrook |
-| 0:42-0:49 | Boss | Boss fights: Vyrnax the dragon | Flame Bolts at the dragon Vyrnax in its lair: cast animation, projectile, hitsplats, health bar, "+Magic XP" drops |
-| 0:49-0:54 | End card | "Driftmoor" / "Free on itch.io — play in your browser" / "Tell me what to add!" / "Also for Windows, macOS and Linux" | Fades to black |
+| 0:00-0:06 | Town | area banner "driftmoor", then "the bots think they're real players lol" | Millbrook crowd; camera nudges around, player clicks to walk |
+| 0:06-0:11 | Explore | "600ms ticks like god intended" | Walking down the river by Yarrowfort, camera lagging behind the clicks |
+| 0:11-0:15.5 | Woodcutting | "23 skills, all of them go to 99" | Chopping a willow beside a bot, XP drops |
+| 0:15.5-0:20 | Combat | "everyone starts on goblins" | Goblin fight, hitsplats, health bars |
+| 0:20-0:27.5 | World map | chat: "whole map. 43 towns, 30+ dungeons" | Click globe, wheel out two notches, click "whole map (F)", whole continent, point around |
+| 0:27.5-0:35.5 | Ember Pits | "5 waves of fire guys then magmaw" | Wave fight with whip spec and prayers, then Magmaw surfaces |
+| 0:35.5-0:42 | Crypts | "barrows but it's the crypts" | Last brother dies to a spec, click the chest, loot |
+| 0:42-0:50.5 | Warlord's Keep | "10 kc then warlord grukk. dagger spec go" | KC 10/10, door, prayers on, Grukk, Twin Fang spec |
+| 0:50.5-0:56.5 | Blightlands | "the pkers are bots too. they don't log out" | PK bots pile on at an obelisk, fight back with specs |
+| 0:56.5-1:04.5 | Banner Clash | "castle wars but it's banner clash" | Fight a crimson bot, grab their standard, run it home |
+| 1:04.5-1:09 | Vyrnax | "and a dragon obviously" | Flame Bolts at Vyrnax with anti-dragon shield |
+| 1:09-1:14 | Maxed skills | "not my account btw, i'm not that good" | Skills tab of the 2231-total account, bots saying gz |
+| 1:13.7-1:19 | End card | yellow "driftmoor" / "dev: free on itch, plays in your browser" / "dev: comment what i should add, i'll add basically anything" | Chat-box slate in the game font, 2x |
 
-## Loop: driftmoor-loop.webm and driftmoor-loop.gif (6 s)
+(A Trading Post clip, "grand exchange but it's the trading post", was recorded but cut
+for length; `DRIFTMOOR_DEMO=market` reproduces it.)
 
-The goblin fight from the trailer, side-on: swings, hitsplats, health bar and XP drops,
-with no captions. Both loop forever (the GIF has loop count 0).
+## Loop: driftmoor-loop.webm / .gif (5 s)
+
+The 3D view only (683 x 445, 1:1), Blightlands scene 2.5-7.5 s: PK bots shouting "taste
+vengeance!!" around the obelisk, red hitsplats, XP drops, Blightlands level box. No dev
+captions. The GIF has loop count 0.
 
 ## Recommended itch upload settings (HTML5 build)
 
-- Upload `dist/driftmoor-web.zip` (from `web/build_web.sh`) and tick **This file will
-  be played in the browser**.
-- **Embed options:** "Embed in page" with **viewport 1020 x 671** (the game's fixed
-  frame).
-- **Fullscreen button:** on.
-- **Click to launch in fullscreen:** off.
-- **Mobile friendly:** off (mouse and keyboard only).
-- **Automatically start on page load:** off is fine; the game shows "building the
-  world..." while it starts.
-- Screenshots: upload `01`-`05` in order. Cover: `cover-630x500.png`. Trailer: itch
-  takes a YouTube or Vimeo link, so upload `driftmoor-trailer.mp4` there first.
-  The banner can be the page header image (Edit theme → Banner).
+- Upload `dist/driftmoor-web.zip` (from `web/build_web.sh`), tick **This file will be
+  played in the browser**, embed at **1020 x 671**, fullscreen button on, mobile
+  friendly off.
+- Screenshots: upload `01`-`09` in order (or 05-09 first if you want endgame up top).
+  Cover: `cover-630x500.png`. Trailer: itch takes a YouTube/Vimeo link, upload the mp4
+  there. Banner: Edit theme -> Banner.
 
 ## How the media were made
 
-1. `cargo build --release`, then `Xvfb :97 -screen 0 1280x1024x24`.
-2. Screenshots: `DRIFTMOOR_DEMO=<scene> DRIFTMOOR_DEMO_SHOTS=<times>` at 0.25 s steps,
-   picking the best frame: town at 1.5 s, combat (`DRIFTMOOR_DEMO_ZOOM=0.62`) at 4.75 s,
-   fish (`ZOOM=0.75`) at 2.25 s, quest at 2 s, explore at 7 s. Then
-   `convert -filter point -resize 200%`.
-3. Video clips: each scene recorded with `ffmpeg -f x11grab` from `DEMO-START`
-   (lossless), then joined with `xfade` and captioned with `drawtext` (Inter Bold).
-   Title and end cards were made with ImageMagick (DejaVu Serif Bold and Inter
-   SemiBold).
+1. `cargo build --release`; `Xvfb :97 -screen 0 1280x1024x24`; for audio, a PulseAudio
+   daemon with `module-null-sink sink_name=rec` and an `~/.asoundrc` routing ALSA to
+   pulse (`pcm.!default { type pulse }`), so the game's sound lands on `rec.monitor`.
+2. Screenshots: `DRIFTMOOR_DEMO=<scene> DRIFTMOOR_DEMO_SHOTS=<t,...>
+   DRIFTMOOR_DEMO_CURSOR=0`, picking the best frame (map 8 s, pits 8.5 s, keep 9 s,
+   blight 4.5 s, skills 4 s), then 2x nearest.
+3. Clips: started on `DEMO-START`, `ffmpeg -f x11grab -draw_mouse 0 -framerate 30
+   -video_size 1020x671 -i :97.0+0,0 -f pulse -i rec.monitor` (lossless), captions via
+   `DRIFTMOOR_DEMO_SAY="t:text;..."` and `DRIFTMOOR_DEMO_BANNER=driftmoor`, music muted
+   per clip (`DRIFTMOOR_DEMO_MUSIC=0`) except the music-bed take. Joined with one ffmpeg
+   `concat` filter (hard cuts), `xfade` only into the end card.
+4. The camera is the demo's improvised "hand": bursty uneven turns that overshoot and
+   settle, pauses, small tilts, zoom in wheel notches, click-to-walk with the camera
+   lagging behind, all from a per-scene seed (`DRIFTMOOR_DEMO_SEED`), so takes are
+   reproducible but not smooth orbits.

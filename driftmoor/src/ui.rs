@@ -121,6 +121,41 @@ pub struct WorldMapView {
     pub drag_from: Option<Vec2>,
 }
 
+/// Height of the world map's title bar; the map itself is drawn below it.
+const MAP_BAR_H: f32 = 26.0;
+
+impl WorldMapView {
+    /// The map area of the game view (below the title bar).
+    pub fn area() -> Rect {
+        Rect::new(VIEW_X, VIEW_Y + MAP_BAR_H, VIEW_W, VIEW_H - MAP_BAR_H)
+    }
+
+    /// The zoom at which the whole continent fits the map area.
+    pub fn fit_zoom() -> f32 {
+        let a = Self::area();
+        (a.w / crate::types::MAP_WIDTH as f32).min(a.h / crate::types::SURFACE_H as f32)
+    }
+
+    /// The whole continent at once.
+    pub fn whole() -> Self {
+        Self { zoom: Self::fit_zoom(), center: Self::world_center(), drag_from: None }
+    }
+
+    /// Toggles between the whole continent and a closer look around `home`.
+    pub fn toggle_whole(&mut self, home: Vec2) {
+        if self.zoom <= Self::fit_zoom() + 1e-3 {
+            self.zoom = 1.0;
+            self.center = home;
+        } else {
+            *self = Self::whole();
+        }
+    }
+
+    fn world_center() -> Vec2 {
+        vec2(crate::types::MAP_WIDTH as f32 / 2.0, crate::types::SURFACE_H as f32 / 2.0)
+    }
+}
+
 impl Default for UiState {
     fn default() -> Self {
         Self {
@@ -1696,15 +1731,17 @@ pub fn build_world_map(world: &World) -> Texture2D {
     tex
 }
 
-/// The full-screen (game view) world map: drag to pan, scroll to zoom.
+/// The full-screen (game view) world map: drag to pan, scroll to zoom, and the
+/// "whole map" button (or F) fits the entire continent in view.
 fn draw_world_map(ui: &mut UiState, world: &World, player_pos: TilePos, mouse: Vec2, clicked: bool) {
     if ui.world_map_tex.is_none() {
         ui.world_map_tex = Some(build_world_map(world));
     }
     let tex = ui.world_map_tex.clone().unwrap();
-    let view = Rect::new(VIEW_X, VIEW_Y, VIEW_W, VIEW_H);
+    let view = WorldMapView::area();
+    let home = vec2(player_pos.x as f32, player_pos.y.min(crate::types::SURFACE_H - 1) as f32);
     let map = ui.world_map.as_mut().unwrap();
-    let min_zoom = (VIEW_W / crate::types::MAP_WIDTH as f32).min(VIEW_H / crate::types::SURFACE_H as f32);
+    let min_zoom = WorldMapView::fit_zoom();
     if view.contains(mouse) {
         let wheel = mouse_wheel().1;
         if wheel > 0.0 {
@@ -1721,14 +1758,27 @@ fn draw_world_map(ui: &mut UiState, world: &World, player_pos: TilePos, mouse: V
             map.drag_from = None;
         }
     }
-    let half = vec2(VIEW_W, VIEW_H) / (2.0 * map.zoom);
-    map.center.x = map.center.x.clamp(half.x.min(700.0), (crate::types::MAP_WIDTH as f32 - half.x).max(700.0));
-    map.center.y = map.center.y.clamp(half.y.min(520.0), (crate::types::SURFACE_H as f32 - half.y).max(520.0));
+    map.zoom = map.zoom.max(min_zoom);
+    let (mw, mh) = (crate::types::MAP_WIDTH as f32, crate::types::SURFACE_H as f32);
+    let half = vec2(view.w, view.h) / (2.0 * map.zoom);
+    // Keep the map in view; when it is smaller than the view, centre it.
+    map.center.x = if half.x * 2.0 >= mw { mw / 2.0 } else { map.center.x.clamp(half.x, mw - half.x) };
+    map.center.y = if half.y * 2.0 >= mh { mh / 2.0 } else { map.center.y.clamp(half.y, mh - half.y) };
     let (zoom, center) = (map.zoom, map.center);
-    let to_screen = |p: Vec2| vec2(VIEW_X + VIEW_W / 2.0 + (p.x - center.x) * zoom, VIEW_Y + VIEW_H / 2.0 + (p.y - center.y) * zoom);
+    let to_screen = |p: Vec2| vec2(view.x + view.w / 2.0 + (p.x - center.x) * zoom, view.y + view.h / 2.0 + (p.y - center.y) * zoom);
     draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, VIEW_H, Color::new(0.08, 0.16, 0.3, 1.0));
-    let src = Rect::new(center.x - half.x, center.y - half.y, half.x * 2.0, half.y * 2.0);
-    draw_texture_ex(&tex, VIEW_X, VIEW_Y, WHITE, DrawTextureParams { dest_size: Some(vec2(VIEW_W, VIEW_H)), source: Some(src), ..Default::default() });
+    // Only the part of the map that is on screen (all of it when zoomed right out).
+    let tl = to_screen(vec2(0.0, 0.0)).max(view.point());
+    let br = to_screen(vec2(mw, mh)).min(view.point() + view.size());
+    let src_tl = center + (tl - view.center()) / zoom;
+    let src_br = center + (br - view.center()) / zoom;
+    draw_texture_ex(
+        &tex,
+        tl.x,
+        tl.y,
+        WHITE,
+        DrawTextureParams { dest_size: Some(br - tl), source: Some(Rect::new(src_tl.x, src_tl.y, src_br.x - src_tl.x, src_br.y - src_tl.y)), ..Default::default() },
+    );
     use crate::worldgen::LabelKind;
     for l in &world.labels {
         let show = match l.kind {
@@ -1744,8 +1794,10 @@ fn draw_world_map(ui: &mut UiState, world: &World, player_pos: TilePos, mouse: V
         if !view.contains(p) {
             continue;
         }
+        // Zoomed right out, city names shrink so they don't cover each other.
+        let small = zoom < 0.6;
         let (size, col) = match l.kind {
-            LabelKind::City => (18.0, Color::new(1.0, 0.95, 0.7, 1.0)),
+            LabelKind::City => (if small { 14.0 } else { 18.0 }, Color::new(1.0, 0.95, 0.7, 1.0)),
             LabelKind::Town => (15.0, WHITE),
             LabelKind::Area => (13.0, Color::new(0.85, 0.95, 0.85, 1.0)),
             LabelKind::Dungeon => (13.0, Color::new(1.0, 0.75, 0.5, 1.0)),
@@ -1754,16 +1806,23 @@ fn draw_world_map(ui: &mut UiState, world: &World, player_pos: TilePos, mouse: V
         centered(l.name, p.x, p.y, size, col);
     }
     // You are here (or, underground, at the way in).
-    let me = to_screen(vec2(player_pos.x as f32 + 0.5, player_pos.y.min(crate::types::SURFACE_H - 1) as f32 + 0.5));
+    let me = to_screen(home + vec2(0.5, 0.5));
     if view.contains(me) {
         draw_circle(me.x, me.y, 5.0, BLACK);
         draw_circle(me.x, me.y, 3.5, WHITE);
     }
-    draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, 26.0, Color::new(0.0, 0.0, 0.0, 0.55));
+    draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, MAP_BAR_H, Color::new(0.08, 0.06, 0.04, 1.0));
     text("World map - drag to move, scroll to zoom", VIEW_X + 8.0, VIEW_Y + 18.0, 16.0, HIGHLIGHT);
     let close = Rect::new(VIEW_X + VIEW_W - 30.0, VIEW_Y + 2.0, 26.0, 22.0);
     frame::button(close.x, close.y, close.w, close.h, false, close.contains(mouse));
     centered("x", close.x + close.w / 2.0, close.y + 16.0, 20.0, INK);
+    let whole = Rect::new(close.x - 128.0, close.y, 124.0, 22.0);
+    let showing_all = zoom <= min_zoom + 1e-3;
+    frame::button(whole.x, whole.y, whole.w, whole.h, showing_all, whole.contains(mouse));
+    centered(if showing_all { "zoom back (F)" } else { "whole map (F)" }, whole.x + whole.w / 2.0, whole.y + 16.0, 16.0, INK);
+    if clicked && whole.contains(mouse) {
+        map.toggle_whole(home);
+    }
     if clicked && close.contains(mouse) {
         ui.world_map = None;
     }

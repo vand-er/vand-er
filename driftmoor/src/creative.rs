@@ -52,7 +52,7 @@ pub fn handle_keys(g: &mut GameState, cam: &Camera3D) {
     }
     let (mx, my) = mouse_position();
     let target = if let Some(map) = &g.ui.world_map {
-        let c = map.center + (vec2(mx, my) - vec2(frame::VIEW_X + frame::VIEW_W / 2.0, frame::VIEW_Y + frame::VIEW_H / 2.0)) / map.zoom;
+        let c = map.center + (vec2(mx, my) - crate::ui::WorldMapView::area().center()) / map.zoom;
         Some(TilePos::new(c.x.floor() as i32, c.y.floor() as i32))
     } else if crate::ui::in_game_view(mx, my) {
         screen_ray_to_ground(cam, mx, my)

@@ -88,7 +88,7 @@ const GUIDE: &[GuidePage] = &[
     GuidePage {
         title: "Getting around",
         lines: &[
-            "The globe by the minimap (or W) opens the world map.",
+            "The globe by the minimap (or W) opens the world map (F: all of it).",
             "Boats, carts and other transport stops carry you between towns",
             "for a few coins: click one and choose where to go.",
             "The game saves itself every minute and when you log out. Good luck!",
@@ -107,6 +107,7 @@ const CONTROLS: &[(&str, &str)] = &[
     ("Quests tab", "Click a quest to open its journal"),
     ("R", "Toggle run"),
     ("W", "World map"),
+    ("F (on the map)", "Whole map at once / zoom back"),
     ("H", "Leaderboard"),
     ("M", "Mute / unmute music"),
     ("Enter", "Type in chat / send message"),
@@ -175,6 +176,11 @@ impl HelpState {
     fn finish_guide(&mut self) {
         self.guide_page = None;
         self.guide_seen = true;
+    }
+
+    /// Shows `text` in the area banner (as if entering an area of that name).
+    pub fn announce(&mut self, text: &str) {
+        self.banner = Some((text.to_string(), BANNER_SECS));
     }
 
     /// Notes the area the player is in; a new one gets a banner.

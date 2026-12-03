@@ -107,13 +107,25 @@ DISPLAY=:97 DRIFTMOOR_DEMO=combat DRIFTMOOR_DEMO_SECS=7 DRIFTMOOR_DEMO_SHOTS=2,4
 * Logs in a throwaway character (saved under `DRIFTMOOR_DEMO_OUT/demo-data`), stages
   the scene, then plays it in real time with a timeline driving the player and camera
   (`src/demo.rs`). Scenes: `town`, `explore`, `chop`, `fish`, `mine`, `combat`,
-  `quest`, `boss`, `map`.
+  `quest`, `boss`, `map` (opens the world map and shows all of it), and endgame scenes
+  with a maxed character: `pits` (Ember Pits waves then Magmaw), `crypts` (last brother
+  and the chest), `keep` (10 kc then Warlord Grukk), `blight` (PK bots by an obelisk),
+  `clash` (Banner Clash), `market` (Trading Post offers), `skills` (maxed Skills tab).
+* The camera and mouse are driven by an improvised "hand": uneven bursty turns with
+  overshoot, pauses, tilts, zoom in wheel notches, click-to-walk with a lagging camera
+  and a drawn cursor. Everything random comes from a per-scene seed.
 * Prints `DEMO-START` when the scene clock starts (after a 1.5 s warm-up) and
   `DEMO-END` before exiting, so a recorder can start in sync, e.g.
   `ffmpeg -f x11grab -draw_mouse 0 -framerate 30 -video_size 1020x671 -i :97.0+0,0 -t 7 clip.mkv`.
 * `DRIFTMOOR_DEMO_SHOTS=t1,t2` saves `<scene>-<t>.png` at those scene times.
 * `DRIFTMOOR_DEMO_ZOOM=0.7` scales the camera distances; `DRIFTMOOR_DEMO_AT=x,y` picks
   the tree for `chop`; `DRIFTMOOR_DEMO_BOSS=<name>` the boss for `boss` (default Vyrnax).
+* `DRIFTMOOR_DEMO_SEED=n` varies the take; `DRIFTMOOR_DEMO_CURSOR=0` hides the cursor;
+  `DRIFTMOOR_DEMO_STILL=1` keeps the camera still; `DRIFTMOOR_DEMO_NAME` sets the
+  character name; `DRIFTMOOR_DEMO_SAY="1.5:text;4:more"` makes the player say lines
+  (overhead + a chat line from "dev"); `DRIFTMOOR_DEMO_BANNER=text` shows text in the
+  area banner; `DRIFTMOOR_DEMO_MUSIC=0` mutes music; `DRIFTMOOR_DEMO_WAVE=n` picks the
+  starting Ember Pits wave.
 * The itch media in `itch/media/` were made this way; see `itch/MEDIA.md`.
 
 ## Typical loop for fixing something
