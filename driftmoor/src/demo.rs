@@ -23,6 +23,19 @@
 //! * `DRIFTMOOR_DEMO_AT=x,y` (chop) the tile to look for a tree near.
 //! * `DRIFTMOOR_DEMO_BOSS=<name>` (boss) which boss to fight (default Vyrnax).
 //! * `DRIFTMOOR_DEMO_WAVE=4` (pits) the Ember Pits wave to start on.
+//! * `DRIFTMOOR_DEMO_BARE=1` hides the whole interface (side panel, chat, minimap,
+//!   tracker, banners, XP drops) and draws the 3D view across the full 1020 x 671
+//!   frame, for banner art.
+//! * `DRIFTMOOR_DEMO_FOV=0.5` the camera's vertical field of view (default 0.78).
+//! * `DRIFTMOOR_DEMO_TITLE=driftmoor` the player's overhead text, drawn huge (each
+//!   pixel of the game font a `DRIFTMOOR_DEMO_TITLE_SCALE`-pixel block, default 6, with
+//!   the overhead text's shadow); `DRIFTMOOR_DEMO_SUB=text` a second, smaller line
+//!   under it in cyan (as with a "cyan:" chat effect), `DRIFTMOOR_DEMO_SUB_SCALE` (2).
+//! * `DRIFTMOOR_DEMO_TITLE_LIFT=40` raises both lines this many pixels further.
+//! * `DRIFTMOOR_DEMO_CROP=y,h` saves shots as just the band of rows `y..y+h`, with the
+//!   frame's walnut-and-brass edge drawn round it.
+//! * `DRIFTMOOR_DEMO_YAW=a` / `DRIFTMOOR_DEMO_PITCH=p` / `DRIFTMOOR_DEMO_DIST=d` override
+//!   the scene's camera heading, tilt and distance.
 //!
 //! Nothing here runs unless `DRIFTMOOR_DEMO` is set.
 
@@ -39,8 +52,57 @@ use std::collections::VecDeque;
 /// The scenes `DRIFTMOOR_DEMO` accepts.
 pub const SCENES: &[&str] = &[
     "town", "explore", "chop", "fish", "mine", "combat", "quest", "boss", "map", "pits", "crypts", "keep", "blight",
-    "clash", "market", "skills",
+    "clash", "market", "skills", "lineup", "pkers", "dragon", "teams",
 ];
+
+/// A bot in a staged crowd: its name, where it stands relative to the player in
+/// camera terms (tiles to the right, tiles away from the camera), and its line.
+type Spot = (&'static str, f32, f32, &'static str);
+
+/// The banner crowds. Lines are the bots' own sort of chatter.
+const LINEUP: &[Spot] = &[
+    ("doubling_money", -8.0, 3.0, "doubling money!! trust"),
+    ("aldric_fan99", -6.5, 0.0, "buying gf 10k"),
+    ("ShrimpCatcher", -6.5, 6.0, ""),
+    ("wc_lvl_78_plz", -3.5, 0.0, "wc lvl?"),
+    ("noob_pker_42", 6.5, 6.0, ""),
+    ("CowhideKing", 3.5, 0.0, "selling lobbies 250ea"),
+    ("FishLvl64", 6.5, 0.5, "r u a bot?"),
+    ("xX_SlayerGod_Xx", 8.0, 3.0, "lag"),
+];
+const PKERS: &[Spot] = &[
+    ("Gravetide", -8.0, 3.0, "sit"),
+    ("MarshPker", -6.5, 0.0, "eat up noob"),
+    ("Str_Pure_99", -6.0, 4.5, ""),
+    ("L00t_4_Me", -3.5, 0.0, "1 item pk only pls"),
+    ("3x_pure_pk_x3", 3.5, 0.0, "spec!!"),
+    ("RaiderSlayer", 6.0, 4.5, ""),
+    ("MageBanker", 6.5, 0.0, "safer!!"),
+    ("StarmetalMiner", 8.0, 3.0, "gl"),
+];
+const DRAGON: &[Spot] = &[
+    ("RaiderSlayer", -6.0, 1.0, "anti dragon shield??"),
+    ("Str_Pure_99", -4.0, -1.0, ""),
+    ("AshfordKing99", -2.5, 2.5, "kill it kill it"),
+    ("TrimmingStars", 2.5, -1.0, "gl"),
+    ("GoblinBane", 4.0, 2.0, "i'm only lvl 9 lol"),
+];
+
+const TEAMS: &[Spot] = &[
+    ("Moorlord_Aldric", -9.0, 2.0, "def the flag!!"),
+    ("xX_SlayerGod_Xx", -7.0, -0.5, "crimson ftw"),
+    ("Str_Pure_99", -5.0, -0.5, ""),
+    ("aldric_fan99", 5.0, -0.5, "tickets??"),
+    ("wc_lvl_78_plz", 7.0, -0.5, "wc lvl?"),
+    ("RaiderSlayer", 9.0, 2.0, "get the flag!!"),
+];
+
+/// `DRIFTMOOR_DEMO_AT=x,y`: a banner scene's tile for the player.
+fn banner_at() -> Option<TilePos> {
+    let v = std::env::var("DRIFTMOOR_DEMO_AT").ok()?;
+    let (x, y) = v.split_once(',')?;
+    Some(TilePos::new(x.trim().parse().ok()?, y.trim().parse().ok()?))
+}
 
 /// Seconds the scene runs before its clock starts (the world settles, bots spread out).
 const WARMUP: f64 = 1.5;
@@ -196,7 +258,8 @@ impl Hand {
     }
 
     fn view() -> Rect {
-        Rect::new(crate::frame::VIEW_X + 8.0, crate::frame::VIEW_Y + 30.0, crate::frame::VIEW_W - 16.0, crate::frame::VIEW_H - 40.0)
+        let v = crate::frame::view_rect();
+        Rect::new(v.x + 8.0, v.y + 30.0, v.w - 16.0, v.h - 40.0)
     }
 
     /// Starts a drag that turns by `yaw` (radians) and tilts by `pitch`.
@@ -386,6 +449,21 @@ pub struct Demo {
     says: Vec<(f32, String)>,
     banner: Option<String>,
     name: String,
+    /// `DRIFTMOOR_DEMO_BARE`: world only, across the whole frame.
+    bare: bool,
+    fovy: f32,
+    title: Option<String>,
+    title_scale: f32,
+    sub: Option<String>,
+    sub_scale: f32,
+    title_lift: f32,
+    /// `DRIFTMOOR_DEMO_CROP`: the band of rows the shots keep.
+    crop: Option<(u32, u32)>,
+    /// Staged crowd: bot index, its tile, what it says. Held in place every frame.
+    crowd: Vec<(usize, TilePos, &'static str)>,
+    crowd_spots: Vec<Spot>,
+    /// Where the staged crowd looks (None: at the camera).
+    crowd_look: Option<Vec3>,
 }
 
 impl Demo {
@@ -409,6 +487,11 @@ impl Demo {
         let seed = hash_str(&scene) ^ env("DRIFTMOOR_DEMO_SEED").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).wrapping_mul(0x9E37_79B9);
         let still = env("DRIFTMOOR_DEMO_STILL").is_some_and(|v| v != "0");
         let show_cursor = env("DRIFTMOOR_DEMO_CURSOR").is_none_or(|v| v != "0");
+        let num = |k: &str| env(k).and_then(|v| v.trim().parse::<f32>().ok());
+        let bare = env("DRIFTMOOR_DEMO_BARE").is_some_and(|v| v != "0");
+        if bare {
+            crate::frame::set_full_view(true);
+        }
         let says = env("DRIFTMOOR_DEMO_SAY")
             .unwrap_or_default()
             .split(';')
@@ -435,7 +518,46 @@ impl Demo {
             says,
             banner: env("DRIFTMOOR_DEMO_BANNER"),
             name: env("DRIFTMOOR_DEMO_NAME").unwrap_or_else(|| "Demo".to_string()),
+            bare,
+            fovy: num("DRIFTMOOR_DEMO_FOV").unwrap_or(0.78),
+            title: env("DRIFTMOOR_DEMO_TITLE").filter(|t| !t.is_empty()),
+            title_scale: num("DRIFTMOOR_DEMO_TITLE_SCALE").unwrap_or(6.0).round().max(1.0),
+            sub: env("DRIFTMOOR_DEMO_SUB").filter(|t| !t.is_empty()),
+            sub_scale: num("DRIFTMOOR_DEMO_SUB_SCALE").unwrap_or(2.0).round().max(1.0),
+            title_lift: num("DRIFTMOOR_DEMO_TITLE_LIFT").unwrap_or(0.0),
+            crop: env("DRIFTMOOR_DEMO_CROP").and_then(|v| {
+                let (y, h) = v.split_once(',')?;
+                Some((y.trim().parse().ok()?, h.trim().parse().ok()?))
+            }),
+            crowd: Vec::new(),
+            crowd_look: None,
+            crowd_spots: Vec::new(),
         })
+    }
+
+    /// Vertical field of view for the camera.
+    pub fn fovy(&self) -> f32 {
+        self.fovy
+    }
+
+    /// Where an idle bot looks in a bare (banner) frame: about at the camera, each a
+    /// little off, as if the crowd turned round for a photo.
+    pub fn bot_look(&self, id: usize, at: Vec3, cam: &Camera3D) -> Option<Vec3> {
+        if !self.bare {
+            return None;
+        }
+        if let Some(l) = self.crowd_look {
+            return Some(l);
+        }
+        let to_cam = vec3(cam.position.x - at.x, 0.0, cam.position.z - at.z).normalize_or_zero();
+        let side = vec3(-to_cam.z, 0.0, to_cam.x);
+        let wobble = ((hash_str(&id.to_string()) % 1000) as f32 / 1000.0 - 0.5) * 1.6;
+        Some(at + to_cam * 4.0 + side * wobble * 4.0)
+    }
+
+    /// In a bare frame the player, when idle, faces the camera.
+    pub fn player_look(&self, at: Vec3, cam_yaw: f32) -> Option<Vec3> {
+        self.bare.then(|| at + vec3(cam_yaw.cos(), 0.0, cam_yaw.sin()) * 4.0)
     }
 
     /// The name the demo character logs in with.
@@ -481,19 +603,64 @@ impl Demo {
             let (_, f) = self.later.remove(i);
             f(g);
         }
+        self.hold_crowd(g);
         self.hand.update(t, g);
         self.script(g, t.max(0.0));
     }
 
+    /// Keeps the staged crowd where it was put, saying its lines.
+    fn hold_crowd(&self, g: &mut GameState) {
+        for &(i, p, line) in &self.crowd {
+            let Some(b) = g.bots.get_mut(i) else { continue };
+            b.pos = p;
+            b.prev_pos = p;
+            b.path.clear();
+            b.target_npc_id = None;
+            b.target_obj_id = None;
+            b.chat_cooldown = 1000;
+            b.overhead_text = (!line.is_empty()).then(|| (line.to_string(), 10));
+        }
+    }
+
+    /// The title as the player's own overhead text, only huge: yellow over the head
+    /// with its black shadow, and the cyan line under it.
+    fn draw_title(&self, player: Vec3) {
+        let Some(title) = &self.title else { return };
+        let Some(m) = self.view_proj else { return };
+        let clip = m * vec4(player.x, player.y + 1.85, player.z, 1.0);
+        if clip.w <= 0.01 {
+            return;
+        }
+        let ndc = clip.truncate() / clip.w;
+        let v = crate::frame::view_rect();
+        let head = vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h);
+        // The overhead text's own yellow (macroquad YELLOW, as in draw_hitsplats_and_name).
+        let mut y = head.y - 14.0 - self.title_lift;
+        if let Some(sub) = &self.sub {
+            let cyan = Color::from_rgba(0, 255, 255, 255);
+            pixel_text(sub, head.x, y, self.sub_scale, cyan);
+            y -= 12.0 * self.sub_scale + 2.0 * self.title_scale;
+        }
+        pixel_text(title, head.x, y, self.title_scale, YELLOW);
+    }
+
     /// Called after the frame is drawn: draws the cursor, saves shots and ends the demo.
-    pub fn after_frame(&mut self, cam: &Camera3D) {
+    pub fn after_frame(&mut self, cam: &Camera3D, player: Vec3) {
         self.view_proj = Some(cam.matrix());
         let t = self.clock();
+        self.draw_title(player);
+        if let Some((y, h)) = self.crop {
+            draw_edge(y as f32, h as f32);
+        }
         self.hand.draw(t);
         if let Some(i) = self.shots.iter().position(|&s| t >= s) {
             let at = self.shots.remove(i);
             let file = self.out.join(format!("{}-{at}.png", self.scene));
-            get_screen_data().export_png(&file.to_string_lossy());
+            let shot = get_screen_data();
+            match self.crop {
+                Some((y, h)) => crop_rows(&shot, y, h).export_png(&file.to_string_lossy()),
+                None => shot.export_png(&file.to_string_lossy()),
+            }
         }
         if t >= self.secs && self.shots.is_empty() {
             println!("DEMO-END");
@@ -511,10 +678,8 @@ impl Demo {
             return None;
         }
         let ndc = clip.truncate() / clip.w;
-        let p = vec2(
-            crate::frame::VIEW_X + (ndc.x + 1.0) * 0.5 * crate::frame::VIEW_W,
-            crate::frame::VIEW_Y + (1.0 - ndc.y) * 0.5 * crate::frame::VIEW_H,
-        );
+        let v = crate::frame::view_rect();
+        let p = vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h);
         Hand::view().contains(p).then_some(p)
     }
 
@@ -734,7 +899,7 @@ impl Demo {
     // --------------------------------------------------------------- staging
 
     fn stage(&mut self, g: &mut GameState) {
-        let endgame = matches!(self.scene.as_str(), "boss" | "map" | "pits" | "crypts" | "keep" | "blight" | "clash" | "market" | "skills");
+        let endgame = matches!(self.scene.as_str(), "boss" | "map" | "pits" | "crypts" | "keep" | "blight" | "clash" | "market" | "skills" | "pkers" | "dragon" | "teams");
         if endgame {
             Self::maxed(g);
         } else {
@@ -1061,8 +1226,140 @@ impl Demo {
                 hand.dist = (8.0, 16.0);
                 hand.pace = 0.7;
             }
+            "lineup" => {
+                // Banner: Millbrook's regulars lined up across the courtyard.
+                // On the east bank looking back over the river at the town.
+                let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(877, 592)));
+                g.teleport_player(at);
+                g.cam_yaw = 0.0;
+                g.cam_pitch = 0.6;
+                set_dist(g, 14.0);
+                self.stage_crowd(g, at, LINEUP);
+            }
+            "pkers" => {
+                // Banner: just over the ditch where the road heads north, PKers waiting.
+                let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(746, crate::world::BLIGHT_DITCH_Y - 1)));
+                g.teleport_player(at);
+                g.cam_yaw = std::f32::consts::FRAC_PI_2;
+                g.cam_pitch = 0.6;
+                set_dist(g, 14.0);
+                self.stage_crowd(g, at, PKERS);
+            }
+            "dragon" => {
+                // Banner: everyone turned up for Vyrnax.
+                let wyrm = g.npcs.iter().find(|n| n.kind == NpcKind::Vyrnax).map(|n| (n.id, n.pos));
+                let (id, pos) = wyrm.unwrap_or((0, crate::legacy::legacy(95, 10)));
+                let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)));
+                g.teleport_player(at);
+                self.target = Some(id);
+                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1 });
+                g.cam_yaw = side_on_yaw((at.x - pos.x) as f32, (at.y - pos.y) as f32);
+                g.cam_pitch = 0.5;
+                set_dist(g, 15.0);
+                self.crowd_look = Some(vec3(pos.x as f32 + 0.5, 0.0, pos.y as f32 + 0.5));
+                self.stage_crowd(g, at, DRAGON);
+            }
+            "teams" => {
+                // Banner: Banner Clash, Crimson on one side and Azure on the other.
+                let (_, msg) = g.cw.start_match(CwTeam::Azure);
+                g.log_game(msg);
+                let (a, c) = (banner_clash::AZURE_BASE_POS, banner_clash::CRIMSON_BASE_POS);
+                let mid = TilePos::new((a.x + c.x) / 2, (a.y + c.y) / 2);
+                let at = Self::walkable_near(g, banner_at().unwrap_or(mid));
+                g.teleport_player(at);
+                // Look across the field: Crimson's standard on the left, Azure's on the right.
+                let (dx, dy) = ((c.x - a.x) as f32, (c.y - a.y) as f32);
+                g.cam_yaw = (-dx).atan2(dy);
+                g.cam_pitch = 0.6;
+                set_dist(g, 19.0);
+                self.stage_crowd(g, at, TEAMS);
+                let (azure, crimson) = (Color::from_rgba(60, 110, 225, 255), Color::from_rgba(200, 45, 40, 255));
+                for &(i, _, _) in &self.crowd {
+                    let left = TEAMS.iter().find(|t| t.0 == g.bots[i].name).is_some_and(|t| t.1 < 0.0);
+                    g.bots[i].shirt_color = if left { crimson } else { azure };
+                }
+            }
             _ => {}
         }
+        // Banner framing overrides.
+        let num = |k: &str| std::env::var(k).ok().and_then(|v| v.trim().parse::<f32>().ok());
+        if let Some(y) = num("DRIFTMOOR_DEMO_YAW") {
+            g.cam_yaw = y;
+        }
+        if let Some(p) = num("DRIFTMOOR_DEMO_PITCH") {
+            g.cam_pitch = p;
+        }
+        if let Some(d) = num("DRIFTMOOR_DEMO_DIST") {
+            set_dist(g, d);
+        }
+        if !self.crowd.is_empty() {
+            // The crowd was placed for the default heading: place it again for this one.
+            let spots: Vec<_> = self.crowd_spots.clone();
+            self.crowd.clear();
+            self.stage_crowd(g, g.player_pos, &spots);
+            self.clear_foreground(g);
+            self.hand.still = true;
+            self.hand.show_cursor = false;
+        }
+    }
+
+    /// Sends anyone not in the crowd who stands in front of or among the crowd off to
+    /// the back, so nobody walks into the picture or muddles whose name is whose.
+    fn clear_foreground(&self, g: &mut GameState) {
+        let at = g.player_pos;
+        let (fx, fy) = (-g.cam_yaw.cos(), -g.cam_yaw.sin());
+        let back_of = |p: TilePos| (p.x - at.x) as f32 * fx + (p.y - at.y) as f32 * fy;
+        let push = |g: &GameState, p: TilePos| {
+            let b = back_of(p);
+            Self::walkable_near(g, TilePos::new(p.x + (fx * (16.0 - b)).round() as i32, p.y + (fy * (16.0 - b)).round() as i32))
+        };
+        for i in 0..g.npcs.len() {
+            let n = &g.npcs[i];
+            if Some(n.id) == self.target || n.pos.chebyshev_distance(at) > 18 || back_of(n.pos) > 7.0 {
+                continue;
+            }
+            let p = push(g, n.pos);
+            let n = &mut g.npcs[i];
+            (n.pos, n.prev_pos) = (p, p);
+            n.path.clear();
+        }
+        for i in 0..g.bots.len() {
+            let b = &g.bots[i];
+            if self.crowd.iter().any(|c| c.0 == i) || b.pos.chebyshev_distance(at) > 18 || back_of(b.pos) > 7.0 {
+                continue;
+            }
+            let p = push(g, b.pos);
+            let b = &mut g.bots[i];
+            (b.pos, b.prev_pos) = (p, p);
+            b.path.clear();
+        }
+    }
+
+    /// Puts named bots round the player, given in camera terms: `across` tiles to the
+    /// right of the screen and `back` tiles away from the camera, each with a line.
+    fn stage_crowd(&mut self, g: &mut GameState, at: TilePos, spots: &[Spot]) {
+        self.crowd_spots = spots.to_vec();
+        let (fx, fy) = (-g.cam_yaw.cos(), -g.cam_yaw.sin());
+        let (rx, ry) = (-fy, fx);
+        for &(name, across, back, line) in spots {
+            let Some(i) = g.bots.iter().position(|b| b.name == name) else { continue };
+            let want = TilePos::new(
+                at.x + (rx * across + fx * back).round() as i32,
+                at.y + (ry * across + fy * back).round() as i32,
+            );
+            let mut p = Self::walkable_near(g, want);
+            // Never two on one tile, nor on the player.
+            let mut k = 1;
+            while p == at || self.crowd.iter().any(|c| c.1 == p) {
+                p = Self::walkable_near(g, TilePos::new(want.x + k % 3 - 1, want.y + k / 3 % 3 - 1));
+                k += 1;
+                if k > 20 {
+                    break;
+                }
+            }
+            self.crowd.push((i, p, line));
+        }
+        self.hold_crowd(g);
     }
 
     // --------------------------------------------------------------- scripts
@@ -1464,4 +1761,91 @@ fn npc_scale(kind: NpcKind) -> f32 {
 /// given the offset from the foe to the player in tiles.
 fn side_on_yaw(dx: f32, dy: f32) -> f32 {
     dy.atan2(dx) + std::f32::consts::FRAC_PI_2 + 0.35
+}
+
+/// ProggyClean's pixel grid: at this font size one font pixel is one screen pixel.
+const GRID: f32 = 16.0;
+
+/// Text in the game's font (ProggyClean, a pixel font on a 16 px grid) with each font
+/// pixel drawn as a `scale` x `scale` block, so it stays hard-edged at any size.
+/// Centred on `cx`, baseline at `base`, with the overhead text's black shadow one font
+/// pixel down and right.
+fn pixel_text(text: &str, cx: f32, base: f32, scale: f32, col: Color) {
+    let (w, h, on) = font_bits(text);
+    // Centre on the inked columns.
+    let inked = |x: usize| (0..h).any(|y| on[y * w + x]);
+    let (l, r) = ((0..w).find(|&x| inked(x)).unwrap_or(0), (0..w).rev().find(|&x| inked(x)).unwrap_or(0));
+    let x0 = (cx - (l + r + 1) as f32 * scale / 2.0).round();
+    let y0 = (base - GRID * scale).round();
+    for (d, c) in [(scale, BLACK), (0.0, col)] {
+        for y in 0..h {
+            // Runs of inked pixels in this row, one rectangle each.
+            let mut x = 0;
+            while x < w {
+                if on[y * w + x] {
+                    let start = x;
+                    while x < w && on[y * w + x] {
+                        x += 1;
+                    }
+                    let (rx, ry) = (x0 + start as f32 * scale + d, y0 + y as f32 * scale + d);
+                    draw_rectangle(rx, ry, (x - start) as f32 * scale, scale, c);
+                } else {
+                    x += 1;
+                }
+            }
+        }
+    }
+}
+
+/// The font's own 1-bit pixels for `text` (row by row, top first; the baseline is
+/// `GRID` rows down). The game's text renderer smooths glyph edges, so the line is drawn 8x
+/// over into a texture, read back, and sampled once per font pixel, in the middle of
+/// each cell (the phase whose samples fall least on soft edges).
+fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
+    const K: usize = 8;
+    let px = GRID * K as f32;
+    let dims = measure_text(text, None, px as u16, 1.0);
+    let (cw, ch) = (dims.width.ceil() as usize / K + 3, GRID as usize + 6);
+    let (w, h) = (cw * K, ch * K);
+    let rt = render_target(w as u32, h as u32);
+    rt.texture.set_filter(FilterMode::Nearest);
+    let mut cam = Camera2D::from_display_rect(Rect::new(0.0, 0.0, w as f32, h as f32));
+    cam.render_target = Some(rt.clone());
+    set_camera(&cam);
+    clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
+    draw_text(text, K as f32, px, px, WHITE);
+    set_default_camera();
+    let img = rt.texture.get_texture_data();
+    // Read back bottom row first.
+    let alpha = |x: usize, y: usize| img.bytes[((h - 1 - y) * w + x) * 4 + 3];
+    let soft = |ox: usize, oy: usize| {
+        (0..ch).flat_map(|cy| (0..cw).map(move |cx| (cx, cy))).filter(|&(cx, cy)| (24..232).contains(&alpha(cx * K + ox, cy * K + oy))).count()
+    };
+    let edge_x = (0..K).max_by_key(|&o| soft(o, K / 2)).unwrap_or(0);
+    let edge_y = (0..K).max_by_key(|&o| soft(K / 2, o)).unwrap_or(0);
+    let (ox, oy) = ((edge_x + K / 2) % K, (edge_y + K / 2) % K);
+    let on = (0..ch).flat_map(|cy| (0..cw).map(move |cx| (cx, cy))).map(|(cx, cy)| alpha(cx * K + ox, cy * K + oy) >= 128).collect();
+    (cw, ch, on)
+}
+
+/// The game frame's edge round the banner band: walnut outside, a brass line inside.
+fn draw_edge(y: f32, h: f32) {
+    let w = crate::frame::FRAME_W;
+    draw_rectangle_lines(0.0, y, w, h, 2.0, crate::frame::WALNUT_DARK);
+    draw_rectangle_lines(1.0, y + 1.0, w - 2.0, h - 2.0, 2.0, crate::frame::BRASS_DARK);
+}
+
+/// Rows `y..y+h` of a screenshot (which comes bottom row first).
+fn crop_rows(shot: &Image, y: u32, h: u32) -> Image {
+    let (w, full) = (shot.width as u32, shot.height as u32);
+    let h = h.min(full.saturating_sub(y));
+    let mut out = Image::gen_image_color(w as u16, h as u16, BLACK);
+    for row in 0..h {
+        // get_screen_data is upside down: its first row is the bottom of the screen.
+        let src = (full - 1 - (y + row)) as usize;
+        let s = src * w as usize * 4;
+        let d = (h - 1 - row) as usize * w as usize * 4;
+        out.bytes[d..d + w as usize * 4].copy_from_slice(&shot.bytes[s..s + w as usize * 4]);
+    }
+    out
 }

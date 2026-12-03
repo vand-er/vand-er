@@ -36,6 +36,23 @@ pub const BOTTOM_TABS_Y: f32 = PANEL_Y + PANEL_H;
 pub const PANEL_INNER_X: f32 = 733.0;
 pub const PANEL_INNER_W: f32 = 246.0;
 
+/// Demo-only: when set, the 3D view fills the whole frame and no interface is drawn
+/// (see `demo.rs`, `DRIFTMOOR_DEMO_BARE`). Off in normal play.
+static FULL_VIEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_full_view(on: bool) {
+    FULL_VIEW.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn full_view() -> bool {
+    FULL_VIEW.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Where the 3D view is drawn: the framed view, or the whole frame in a bare demo.
+pub fn view_rect() -> Rect {
+    if full_view() { Rect::new(0.0, 0.0, FRAME_W, FRAME_H) } else { Rect::new(VIEW_X, VIEW_Y, VIEW_W, VIEW_H) }
+}
+
 pub const WALNUT: Color = Color::new(0.33, 0.21, 0.12, 1.0);
 pub const WALNUT_DARK: Color = Color::new(0.2, 0.12, 0.07, 1.0);
 pub const WALNUT_LIGHT: Color = Color::new(0.47, 0.31, 0.18, 1.0);

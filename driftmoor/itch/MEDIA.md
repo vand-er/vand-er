@@ -27,6 +27,10 @@ Upscaling is always nearest-neighbour at a whole factor (2x), so pixels stay squ
 | `cover-a-630x500.png` | 630 x 500, 16 KB | Cover variant: Banner Clash, carrying the standard |
 | `cover-b-630x500.png` | 630 x 500, 24 KB | Cover variant: Blightlands, in-game "driftmoor" area banner |
 | `cover-c-630x500.png` | 630 x 500, 28 KB | Cover variant: town crowd + the real chat box |
+| `itch-banner.png` / `@2x` | 1020 x 312 / 2040 x 624, 32 / 45 KB | itch page banner (copy of `itch-banner-b`) |
+| `itch-banner-a.png` / `@2x` | 1020 x 304 / 2040 x 608 | Banner variant: Millbrook line-up by the river |
+| `itch-banner-b.png` / `@2x` | 1020 x 312 / 2040 x 624 | Banner variant: PKers at the Blightlands ditch |
+| `itch-banner-c.png` / `@2x` | 1020 x 300 / 2040 x 600 | Banner variant: Banner Clash, Crimson vs Azure |
 | `banner-1920x1080.png` | 1920 x 1080, 84 KB | Header: a Banner Clash frame with the UI, 2x |
 | `driftmoor-trailer.mp4` | 1280 x 720, 30 fps, H.264 + AAC, 79.0 s, 9.4 MB | Trailer |
 | `driftmoor-loop.webm` | 682 x 444, 30 fps, VP9, 5 s, 0.6 MB | Loop: Blightlands PK (Reddit, Discord) |
@@ -148,6 +152,46 @@ side panel (orbs at 99, minimap, Combat tab "Combat level 126 / Voidlash whip", 
 100%); the chat strip at the bottom shows "Banner Clash Match Started!..." and
 "dev: castle wars but it's banner clash". Text at the left edge is cut by the crop.
 
+## itch page banner: itch-banner.png (and -a, -b, -c)
+
+For the theme's Banner slot (page column 1020 px wide, background #6b591d). Each is one
+native frame of a purpose-built scene, no UI: `DRIFTMOOR_DEMO_BARE=1` hides the side
+panel, chat, minimap, tracker, area banner and XP drops and draws the 3D view across the
+whole 1020 x 671 frame; `DRIFTMOOR_DEMO_CROP` keeps a band of it and draws the game
+frame's walnut-and-brass edge (2 px) round it. The bots are staged in a line-up that
+fills the width (left and right thirds each get four), held in place and facing the
+camera, with their real names, combat levels and lines.
+
+The title is the player's own overhead text, just huge: "driftmoor" in the overhead
+yellow, every pixel of the game font (ProggyClean) a 7 x 7 block with the overhead
+shadow one font pixel down-right, and a second line in cyan (like osrs's `cyan:` chat
+effect) in the dev's voice at 2x. All of it is drawn by the game; the @2x copies are
+nearest-neighbour.
+
+- **a (lineup):** Millbrook's east bank, the river and town behind; "it's just you and
+  24 bots lol"; doubling_money "doubling money!! trust", aldric_fan99 "buying gf 10k",
+  wc_lvl_78_plz "wc lvl?", CowhideKing "selling lobbies 250ea", FishLvl64 "r u a bot?",
+  noob_pker_42 (lvl-6). Best hook, but the title sits over river and sand: busiest.
+- **b (pkers, chosen):** just north of the Blightlands ditch where the road heads into
+  the wild, eight PKers waiting ("sit", "eat up noob", "1 item pk only pls", "spec!!",
+  "safer!!"), the orange ditch along the bottom; "the pkers are bots too". Yellow on
+  the dark ash reads at a glance, the earthy palette sits on the olive page, and the
+  ditch is recognisable to any osrs player.
+- **c (teams):** Banner Clash, Crimson by their standard on the left, Azure on the
+  right; "castle wars but it's banner clash". Tidy, but a flat green field.
+
+Upload `itch-banner@2x.png` to Edit theme -> Banner (itch shows it at the column width,
+so it stays sharp on high-DPI screens); `itch-banner.png` is the 1x original.
+
+```sh
+DISPLAY=:97 DRIFTMOOR_DEMO=pkers DRIFTMOOR_DEMO_BARE=1 DRIFTMOOR_DEMO_MUSIC=0 \
+  DRIFTMOOR_DEMO_TITLE=driftmoor DRIFTMOOR_DEMO_TITLE_SCALE=7 \
+  DRIFTMOOR_DEMO_SUB="the pkers are bots too" DRIFTMOOR_DEMO_CROP=122,312 \
+  DRIFTMOOR_DEMO_SECS=1.2 DRIFTMOOR_DEMO_SHOTS=1.2 DRIFTMOOR_DEMO_OUT=/tmp/b ../target/release/driftmoor
+# a: DRIFTMOOR_DEMO=lineup CROP=112,304 TITLE_LIFT=24 SUB="it's just you and 24 bots lol"
+# c: DRIFTMOOR_DEMO=teams  CROP=130,300 TITLE_LIFT=34 SUB="castle wars but it's banner clash"
+```
+
 ## Trailer: driftmoor-trailer.mp4 (79.0 s)
 
 1280 x 720, 30 fps, H.264 (CRF 20) + AAC 160k, 9.4 MB. The game frame sits 1:1 (no
@@ -190,7 +234,7 @@ captions. The GIF has loop count 0.
   friendly off.
 - Screenshots: upload `01`-`09` in order (or 05-09 first if you want endgame up top).
   Cover: `cover-630x500.png`. Trailer: itch takes a YouTube/Vimeo link, upload the mp4
-  there. Banner: Edit theme -> Banner.
+  there. Banner: Edit theme -> Banner, upload `itch-banner@2x.png`.
 
 ## How the media were made
 

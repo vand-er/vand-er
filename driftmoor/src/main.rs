@@ -2495,10 +2495,8 @@ fn world_to_screen(cam: &Camera3D, p: Vec3) -> Option<Vec2> {
         return None;
     }
     let ndc = clip.truncate() / clip.w;
-    Some(vec2(
-        frame::VIEW_X + (ndc.x + 1.0) * 0.5 * frame::VIEW_W,
-        frame::VIEW_Y + (1.0 - ndc.y) * 0.5 * frame::VIEW_H,
-    ))
+    let v = frame::view_rect();
+    Some(vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h))
 }
 /// True when the mouse is over an upright shape of `height` standing at `base`.
 fn screen_pick(cam: &Camera3D, base: Vec3, height: f32, mouse: Vec2) -> bool {
@@ -2525,9 +2523,10 @@ fn interp_tile_vec3(prev: TilePos, curr: TilePos, alpha: f32) -> Vec3 {
 }
 fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
     // Mouse position relative to the framed game view.
-    let (sw, sh) = (frame::VIEW_W, frame::VIEW_H);
-    let ndc_x = (2.0 * (mx - frame::VIEW_X)) / sw - 1.0;
-    let ndc_y = 1.0 - (2.0 * (my - frame::VIEW_Y)) / sh;
+    let v = frame::view_rect();
+    let (sw, sh) = (v.w, v.h);
+    let ndc_x = (2.0 * (mx - v.x)) / sw - 1.0;
+    let ndc_y = 1.0 - (2.0 * (my - v.y)) / sh;
     let forward = (cam.target - cam.position).normalize();
     let right = forward.cross(cam.up).normalize();
     let up = right.cross(forward).normalize();
@@ -3194,25 +3193,27 @@ async fn main() {
             .action
             .target
             .filter(|_| !matches!(player_act, Act::None | Act::Death | Act::Firemake))
-            .map(tile_to_world_vec3);
+            .map(tile_to_world_vec3)
+            .or_else(|| demo.as_ref().and_then(|d| d.player_look(player_world, state.cam_yaw)));
         player_anim.update(dt, state.action.seq, player_world, player_face, &state.player_hitsplats, state.tick_count);
         let cam_offset = vec3(
             state.cam_yaw.cos() * state.cam_pitch.cos() * state.cam_dist,
             state.cam_pitch.sin() * state.cam_dist,
             state.cam_yaw.sin() * state.cam_pitch.cos() * state.cam_dist,
         );
+        let view = frame::view_rect();
         let cam = Camera3D {
             position: player_world + cam_offset,
             target: player_world + vec3(0.0, 0.8, 0.0),
             up: Vec3::Y,
-            fovy: 0.78,
-            aspect: Some(frame::VIEW_W / frame::VIEW_H),
+            fovy: demo.as_ref().map_or(0.78, |d| d.fovy()),
+            aspect: Some(view.w / view.h),
             // GL viewports are measured from the bottom-left corner.
             viewport: Some((
-                frame::VIEW_X as i32,
-                (frame::FRAME_H - frame::VIEW_Y - frame::VIEW_H) as i32,
-                frame::VIEW_W as i32,
-                frame::VIEW_H as i32,
+                view.x as i32,
+                (frame::FRAME_H - view.y - view.h) as i32,
+                view.w as i32,
+                view.h as i32,
             )),
             ..Default::default()
         };
@@ -3226,7 +3227,8 @@ async fn main() {
             clear_background(Color::from_rgba(112, 150, 196, 255));
         }
         set_camera(&cam);
-        let view_r = 26;
+        // A bare demo frame is wider and sees further.
+        let view_r = if frame::full_view() { 40 } else { 26 };
         let min_x = (state.player_pos.x - view_r).max(0);
         let max_x = (state.player_pos.x + view_r).min(MAP_WIDTH - 1);
         let min_y = (state.player_pos.y - view_r).max(0);
@@ -3672,7 +3674,8 @@ async fn main() {
             };
             let face = obj
                 .map(|o| tile_to_world_vec3(o.pos))
-                .or(foe.map(|n| tile_to_world_vec3(n.pos)));
+                .or(foe.map(|n| tile_to_world_vec3(n.pos)))
+                .or_else(|| demo.as_ref().and_then(|d| d.bot_look(bot.id, bp, &cam)));
             let seq = obj.map_or(0, |o| o.id as u32 + 1);
             ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
             let attack = foe.map(|_| {
@@ -3923,34 +3926,41 @@ async fn main() {
             creative::draw_overlay(&state, &cam);
         }
         let region = state.world.current_region(state.player_pos);
-        if let Some(ui_action) = draw_hud_and_handle_ui(
-            &mut state.ui,
-            &models,
-            &state.world,
-            state.player_pos,
-            &state.npcs,
-            &state.bots,
-            &state.skills,
-            state.player_hp,
-            state.prayer_points,
-            state.run_energy,
-            &mut state.running,
-            &state.inventory,
-            &state.equipment,
-            &state.bank,
-            &state.shop,
-            &state.market,
-            state.active_trade.as_ref(),
-            &state.active_prayers,
-            state.combat_style,
-            &state.quests,
-            &state.chat_log,
-            region,
-            state.music_muted,
-            state.spec.spec_energy,
-            state.spec.spec_armed,
-            state.cam_yaw,
-        ) {
+        // A bare demo frame (banner art) draws the world only, no interface.
+        let bare = frame::full_view();
+        let ui_action = if bare {
+            None
+        } else {
+            draw_hud_and_handle_ui(
+                &mut state.ui,
+                &models,
+                &state.world,
+                state.player_pos,
+                &state.npcs,
+                &state.bots,
+                &state.skills,
+                state.player_hp,
+                state.prayer_points,
+                state.run_energy,
+                &mut state.running,
+                &state.inventory,
+                &state.equipment,
+                &state.bank,
+                &state.shop,
+                &state.market,
+                state.active_trade.as_ref(),
+                &state.active_prayers,
+                state.combat_style,
+                &state.quests,
+                &state.chat_log,
+                region,
+                state.music_muted,
+                state.spec.spec_energy,
+                state.spec.spec_armed,
+                state.cam_yaw,
+            )
+        };
+        if let Some(ui_action) = ui_action {
             let logout = matches!(ui_action, ContextAction::Logout);
             state.execute_action(ui_action);
             if logout {
@@ -3959,7 +3969,7 @@ async fn main() {
         }
         state.help.update_region(region);
         // The tracker and area banner stay out of the way of the map and the quest journal.
-        let view_covered = state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
+        let view_covered = bare || state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
         state.help.draw(&state.quests, &state.inventory, view_covered);
         if !view_covered {
             state.cw.draw_hud();
@@ -3975,7 +3985,7 @@ async fn main() {
             t.after_frame();
         }
         if let Some(d) = &mut demo {
-            d.after_frame(&cam);
+            d.after_frame(&cam, player_world);
         }
         next_frame().await;
     }

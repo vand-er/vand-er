@@ -181,7 +181,7 @@ impl Default for UiState {
 
 /// Is a point inside the 3D game view?
 pub fn in_game_view(x: f32, y: f32) -> bool {
-    Rect::new(VIEW_X, VIEW_Y, VIEW_W, VIEW_H).contains(vec2(x, y))
+    crate::frame::view_rect().contains(vec2(x, y))
 }
 
 /// Short stack labels: 25000 -> "25K", 3200000 -> "3M".
