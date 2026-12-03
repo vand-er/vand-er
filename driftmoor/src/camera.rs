@@ -38,10 +38,10 @@ pub fn ease_dist(dist: f32, target: f32, dt: f32) -> f32 {
 }
 
 /// Yaw and pitch after dragging the mouse by (dx, dy) pixels with the middle button.
-/// It feels like grabbing the world: dragging right does what the Left arrow does,
-/// dragging up raises the camera like the Up arrow (as in OSRS).
+/// The camera follows the mouse: dragging right does what the Right arrow does,
+/// dragging down raises the camera like the Up arrow.
 pub fn drag_rotate(yaw: f32, pitch: f32, dx: f32, dy: f32) -> (f32, f32) {
-    (yaw - dx * DRAG_YAW_PER_PX, clamp_pitch(pitch - dy * DRAG_PITCH_PER_PX))
+    (yaw + dx * DRAG_YAW_PER_PX, clamp_pitch(pitch + dy * DRAG_PITCH_PER_PX))
 }
 
 #[cfg(test)]
@@ -78,12 +78,12 @@ mod tests {
 
     #[test]
     fn drag_pitch_is_clamped() {
-        let (_, p) = drag_rotate(0.0, 0.7, 0.0, -10_000.0);
-        assert_eq!(p, MAX_PITCH);
         let (_, p) = drag_rotate(0.0, 0.7, 0.0, 10_000.0);
+        assert_eq!(p, MAX_PITCH);
+        let (_, p) = drag_rotate(0.0, 0.7, 0.0, -10_000.0);
         assert_eq!(p, MIN_PITCH);
-        // Dragging right turns the same way as the Left arrow (yaw decreases).
+        // Dragging right turns the same way as the Right arrow (yaw increases).
         let (y, _) = drag_rotate(1.0, 0.7, 100.0, 0.0);
-        assert!(y < 1.0);
+        assert!(y > 1.0);
     }
 }

@@ -3162,7 +3162,10 @@ async fn main() {
             if is_mouse_button_pressed(MouseButton::Middle) && view_free {
                 state.cam_drag_from = Some(mouse);
             }
-            if !is_mouse_button_down(MouseButton::Middle) {
+            // End the drag when the button is up, or when the cursor has left the
+            // window (a release out there may never reach us, which left it stuck).
+            let in_window = mouse.x >= 0.0 && mouse.y >= 0.0 && mouse.x < screen_width() && mouse.y < screen_height();
+            if !is_mouse_button_down(MouseButton::Middle) || !in_window {
                 state.cam_drag_from = None;
             }
             if let Some(from) = state.cam_drag_from {

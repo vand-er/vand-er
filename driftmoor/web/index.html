@@ -55,6 +55,31 @@
             canvas.addEventListener("mousedown", function (e) {
                 canvas.focus();
                 if (e.button === 1) e.preventDefault();
+                held[e.button] = true;
+            });
+            // The loader only hears mouseup on the canvas, so a button released
+            // outside it (or outside the itch iframe, or after alt-tab) stayed
+            // "held" and the camera drag got stuck. Release it ourselves.
+            var held = {};
+            var BIT = { 0: 1, 1: 4, 2: 2 }; // e.button -> e.buttons bit
+            function release(button, e) {
+                if (!held[button]) return;
+                held[button] = false;
+                if (canvas.onmouseup) {
+                    canvas.onmouseup({ clientX: e ? e.clientX : 0, clientY: e ? e.clientY : 0, button: button });
+                }
+            }
+            canvas.addEventListener("mouseup", function (e) { held[e.button] = false; });
+            window.addEventListener("mouseup", function (e) {
+                if (e.target !== canvas) release(e.button, e);
+            });
+            // Back over the canvas with the button no longer pressed: let it go.
+            canvas.addEventListener("mousemove", function (e) {
+                for (var b in BIT) if (held[b] && !(e.buttons & BIT[b])) release(+b, e);
+            });
+            window.addEventListener("blur", function () { for (var b in BIT) release(+b, null); });
+            document.addEventListener("visibilitychange", function () {
+                if (document.hidden) for (var b in BIT) release(+b, null);
             });
             canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
             window.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
