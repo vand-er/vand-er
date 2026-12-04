@@ -33,3 +33,17 @@ MEDIA.md, media/).
   commits. Don't open PRs unless asked.
 - When game facts change (skill/town/boss counts, controls), update `driftmoor/README.md` and
   `driftmoor/itch/DESCRIPTION.md` so the store page stays true.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `vand-er/vand-er` (via `gh`; REST `gh api` in cloud sessions). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `CONTEXT.md` plus `docs/adr/`, created lazily. See `docs/agents/domain.md`.
