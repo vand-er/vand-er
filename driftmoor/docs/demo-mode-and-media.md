@@ -29,7 +29,7 @@ but everything else feels pretty ai"). Rules that came out of that:
 - Screenshots were accepted as they are.
 - Banner: the user **likes the lineup image** but **disliked the subtitle "it's just
   you and 24 bots lol"**. Four re-captioned versions exist (see the inventory below). The
-  user had not picked one when this was written.
+  user picked and uploaded `legally-distinct` ("legally distinct single player osrs").
 
 ### The "ai-slop" guide the user supplied
 
@@ -204,11 +204,11 @@ Embed background: `convert 01-town.png -filter point -resize 50% -fill black -co
 | `01-town` … `09-skills-maxed.png` (9 files) | 2040x1342 each | itch screenshots. **07-warlord-grukk is weak** (white floor) |
 | `cover-630x500.png` | 630x500 | **in use**: the cover (byte copy of `cover-b`, Blightlands) |
 | `cover-a/-b/-c-630x500.png` | 630x500 | variants: Clash / Blightlands / town + chat |
-| `itch-banner@2x.png` | 2040x624 | **in use**: theme Banner (= `itch-banner-b@2x`, pkers) |
+| `itch-banner@2x.png` | 2040x624 | former theme Banner, now an alternate (= `itch-banner-b@2x`, pkers) |
 | `itch-banner.png` | 1020x312 | 1x original of the above |
 | `itch-banner-a/-b/-c.png` | 1020x304 / 1020x312 / 1020x300 | lineup / pkers / teams, 1x |
 | `itch-banner-a/-b/-c@2x.png` | 2040x608 / 2040x624 / 2040x600 | the same at 2x |
-| `itch-banner-lineup-legally-distinct@2x.png` | 2040x608 | sub: "legally distinct single player osrs" |
+| `itch-banner-lineup-legally-distinct@2x.png` | 2040x608 | **in use**: theme Banner; sub: "legally distinct single player osrs" |
 | `itch-banner-lineup-every-player-bot@2x.png` | 2040x608 | sub: "every player here is a bot" |
 | `itch-banner-lineup-nobody-real@2x.png` | 2040x608 | sub: "nobody here is real" (cleanest, no overlap) |
 | `itch-banner-lineup-r-u-a-bot@2x.png` | 2040x608 | sub: "r u a bot?" (a bot already says it) |
