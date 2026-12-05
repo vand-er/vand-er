@@ -33,6 +33,8 @@ pub(crate) enum PendingInteraction {
     AttackNpc(usize),
     AttackBot(usize),
     TradeBot(usize),
+    /// Walk after a bot, onto the tile it just left, every tick.
+    FollowBot(usize),
     TalkNpc(usize),
     TakeGroundItem(usize),
     /// Cast a combat spell at an NPC once in range.

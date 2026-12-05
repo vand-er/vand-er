@@ -8,6 +8,8 @@ use driftmoor_core::settings::ChatFilter;
 #[derive(Debug, Clone)]
 pub enum Command {
     TradeWithBot(usize),
+    /// Keep walking after a bot until another click.
+    FollowBot(usize),
     /// Offer up to this many of the item in an inventory slot.
     TradeOfferInvSlot(usize, u32),
     TradeAccept,
@@ -93,6 +95,7 @@ impl Command {
                 | Command::TalkNpc(_)
                 | Command::TakeGroundItem(_)
                 | Command::TradeWithBot(_)
+                | Command::FollowBot(_)
                 | Command::CastOn(..)
         )
     }

@@ -226,12 +226,14 @@ fn bot_options(
                 right_click,
             );
         }
-        options.push(opt(
+        // Left-click walks; trading and following are on the right-click menu.
+        right_click.push(opt(
             "Trade with ",
-            name,
+            name.clone(),
             WHITE,
             Command::TradeWithBot(bot.id),
         ));
+        right_click.push(opt("Follow ", name, WHITE, Command::FollowBot(bot.id)));
     }
 }
 
@@ -358,6 +360,27 @@ mod tests {
         assert_eq!(menu_on(&g, NpcKind::LesserDemon)[0], "Attack");
         g.settings.npc_attack = AttackOption::Hidden;
         assert!(!menu_on(&g, NpcKind::Goblin).contains(&"Attack".to_string()));
+    }
+
+    #[test]
+    fn left_click_on_a_bot_walks() {
+        let g = GameState::new_headless();
+        let bot = &g.bots[0];
+        let hover = Hover {
+            cam: None,
+            tile: bot.pos,
+            mouse: Vec2::ZERO,
+            tick_alpha: 1.0,
+        };
+        let menu: Vec<String> = menu_options(&g, &hover)
+            .iter()
+            .map(|o| o.label.trim().to_string())
+            .collect();
+        assert!(!g.world.is_blightlands(g.player_pos));
+        let walk = menu.iter().position(|l| l == "Walk here").unwrap();
+        let trade = menu.iter().position(|l| l == "Trade with").unwrap();
+        assert!(walk < trade, "{menu:?}");
+        assert!(menu.contains(&"Follow".to_string()), "{menu:?}");
     }
 
     #[test]

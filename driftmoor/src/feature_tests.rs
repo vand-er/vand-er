@@ -4115,6 +4115,43 @@ fn talk_from_beside() -> Outcome {
     Ok(())
 }
 
+fn follow_a_bot() -> Outcome {
+    let mut s = Sim::new();
+    let (id, bpos) =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::FenwickWoodcutter))
+            .map(|b| (b.id, b.pos))
+            .ok_or("no woodcutter bot")?;
+    s.tp_next_to(bpos)?;
+    s.act(Command::FollowBot(id));
+    let mut far = 0;
+    let mut moved = false;
+    for _ in 0..120 {
+        s.tick(1);
+        let b = s.g.bots.iter().find(|b| b.id == id).ok_or("bot gone")?;
+        moved |= b.pos != bpos;
+        if s.g.player_pos.chebyshev_distance(b.pos) > 3 {
+            far += 1;
+        }
+    }
+    check!(moved, "the bot never moved, so following wasn't tested");
+    check!(far < 10, "fell behind the bot for {far} ticks");
+    check!(
+        matches!(
+            s.g.pending_interaction,
+            Some(PendingInteraction::FollowBot(_))
+        ),
+        "stopped following on its own"
+    );
+    s.act(Command::WalkHere(s.g.player_pos));
+    check!(
+        s.g.pending_interaction.is_none(),
+        "a click didn't stop following"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6722,6 +6759,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
     ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
     ("Movement", "Talk-to walks up beside the NPC (bankers over the counter)", talk_from_beside),
+    ("Movement", "Follow a bot until another click", follow_a_bot),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

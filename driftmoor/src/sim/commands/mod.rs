@@ -32,6 +32,11 @@ impl GameState {
             Command::TakeGroundItem(id) => self.queue_take_ground_item(id),
             // Trading with bots.
             Command::TradeWithBot(id) => self.offer_trade(id),
+            Command::FollowBot(id) => {
+                self.player_path.clear();
+                self.path_goal = None;
+                self.pending_interaction = Some(crate::PendingInteraction::FollowBot(id));
+            }
             Command::TradeOfferInvSlot(idx, n) => self.trade_offer_slot(idx, n),
             Command::Fletch(recipe) => self.fletch(recipe),
             Command::TradeAccept => self.accept_trade(),

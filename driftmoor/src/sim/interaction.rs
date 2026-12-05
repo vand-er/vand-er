@@ -4,7 +4,7 @@
 use crate::assets::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
-use crate::combat::{Npc, NpcKind, calculate_melee_hit};
+use crate::combat::{calculate_melee_hit, Npc, NpcKind};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
 use crate::rules::{hit_delay, multi};
@@ -28,6 +28,7 @@ impl GameState {
             PendingInteraction::CastNpc(spell, npc_id) => self.cast_at_npc(spell, npc_id),
             PendingInteraction::AttackBot(bot_id) => self.attack_bot(bot_id),
             PendingInteraction::TradeBot(bot_id) => self.trade_bot(bot_id),
+            PendingInteraction::FollowBot(bot_id) => self.follow_bot(bot_id),
             PendingInteraction::TalkNpc(npc_id) => self.talk_npc(npc_id),
             PendingInteraction::TakeGroundItem(gid) => self.take_ground_item(gid),
         }
@@ -231,6 +232,34 @@ impl GameState {
         } else {
             self.pending_interaction = None;
         }
+    }
+
+    /// Follows a bot: re-paths each tick toward the tile it just left, so the player trails
+    /// one step behind. https://oldschool.runescape.wiki/w/Follow
+    fn follow_bot(&mut self, bot_id: usize) {
+        let Some(bot) = self.bots.iter().find(|b| b.id == bot_id) else {
+            self.pending_interaction = None;
+            return;
+        };
+        let behind = if bot.prev_pos != bot.pos {
+            bot.prev_pos
+        } else {
+            bot.pos
+        };
+        if self.player_pos == behind
+            || (self.player_pos.is_cardinal_to(bot.pos) && behind == bot.pos)
+        {
+            self.player_path.clear();
+            return;
+        }
+        let bpos = bot.pos;
+        self.chase(behind, |g| {
+            if behind == bpos {
+                g.world.find_path_to_melee(g.player_pos, bpos)
+            } else {
+                g.world.find_path(g.player_pos, behind, false)
+            }
+        });
     }
 
     /// Walks to an NPC and talks to it (quests, banks, shops, minigames).
