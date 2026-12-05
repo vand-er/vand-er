@@ -4,6 +4,7 @@
 pub mod actors;
 pub mod camera;
 pub mod effects;
+pub mod lit;
 pub mod markers;
 pub mod objects;
 pub mod palette;

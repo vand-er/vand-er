@@ -1,7 +1,7 @@
 //! The ground: one mesh coloured by terrain and blended at the corners, fading into fog
 //! at the edge, with walls, rocks, fences and wheat raised.
 
-use crate::render::palette as pal;
+use crate::render::lit::{Faces, LitBatch};
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
 use macroquad::prelude::*;
@@ -23,6 +23,8 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
     let centre = vec2(around.x as f32 + 0.5, around.y as f32 + 0.5);
     let fade = |x: f32, z: f32| fog_amount(vec2(x, z).distance(centre), view_r as f32);
     let mut ground = GroundMesh::default();
+    let mut lit = LitBatch::new();
+    lit.fog = fog;
     for ty in min_y..=max_y {
         for tx in min_x..=max_x {
             let pos = TilePos::new(tx, ty);
@@ -41,11 +43,12 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                 }
                 ground.quad(tx as f32, ty as f32, corners);
             }
-            let f = fade(tx as f32 + 0.5, ty as f32 + 0.5);
-            draw_tile(world, pos, |c| mix(c, fog, f));
+            lit.fog_amount = fade(tx as f32 + 0.5, ty as f32 + 0.5);
+            draw_tile(world, pos, &mut lit);
         }
     }
     ground.flush();
+    lit.flush();
 }
 
 /// How far into the fog a point `dist` tiles from the player is: 0 inside, 1 at the edge.
@@ -181,114 +184,97 @@ pub(crate) fn terrain_color(terrain: Terrain, checker: f32) -> Color {
     }
 }
 
-/// A solid block standing on the tile, with its edges outlined.
-fn block(center: Vec3, size: Vec3, col: Color, edge: Color) {
-    let mid = center + vec3(0.0, size.y / 2.0, 0.0);
-    draw_cube(mid, size, None, col);
-    draw_cube_wires(mid, size, edge);
-}
-
-/// A wall block whose outline is drawn only where the wall ends or turns: the top and
-/// bottom edges of each side that faces open ground, and the upright edges at outer and
-/// inner corners. A straight run of wall reads as one surface instead of a row of posts.
-fn wall_block(world: &World, pos: TilePos, center: Vec3, size: Vec3, col: Color, edge: Color) {
-    let kind = world.get_terrain(pos);
-    let wall = |dx: i32, dy: i32| world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == kind;
-    let mid = center + vec3(0.0, size.y / 2.0, 0.0);
-    draw_cube(mid, size, None, col);
-    let (hx, hz) = (size.x / 2.0, size.z / 2.0);
-    let (lo, hi) = (center.y, center.y + size.y);
-    let at = |x: f32, y: f32, z: f32| vec3(center.x + x, y, center.z + z);
-    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-        if wall(dx, dy) {
-            continue;
-        }
-        // The side facing (dx, dy) is open: outline its top and bottom.
-        let (fx, fz) = (dx as f32 * hx, dy as f32 * hz);
-        let (ax, az) = if dx != 0 { (fx, -hz) } else { (-hx, fz) };
-        let (bx, bz) = if dx != 0 { (fx, hz) } else { (hx, fz) };
-        draw_line_3d(at(ax, hi, az), at(bx, hi, bz), edge);
-        draw_line_3d(at(ax, lo + 0.01, az), at(bx, lo + 0.01, bz), edge);
-    }
-    for (sx, sy) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
-        if upright_edge(wall(sx, 0), wall(0, sy), wall(sx, sy)) {
-            let (x, z) = (sx as f32 * hx, sy as f32 * hz);
-            draw_line_3d(at(x, lo, z), at(x, hi, z), edge);
-        }
-    }
-}
-
-/// Does a wall corner get an upright edge? Yes at an outer corner (wall on neither side)
-/// and an inner one (wall on both sides but not the diagonal); not along a straight run.
-fn upright_edge(side_x: bool, side_y: bool, diag: bool) -> bool {
-    (!side_x && !side_y) || (side_x && side_y && !diag)
-}
-
-/// The raised part of a tile (walls, rocks, fences, wheat), its colours passed through
-/// `fog`. Flat ground is drawn by `draw_terrain`'s mesh.
-fn draw_tile(world: &World, pos: TilePos, fog: impl Fn(Color) -> Color) {
+/// How tall the solid block on a tile is drawn (walls and rock), or None where nothing solid
+/// is drawn. Cave walls deep inside the rock (no open floor beside them) are not drawn.
+fn block_height(world: &World, pos: TilePos) -> Option<f32> {
     let (tx, ty) = (pos.x, pos.y);
-    let terrain = world.get_terrain(pos);
-    let col = fog(terrain_color(terrain, 0.0));
-    let center = vec3(tx as f32 + 0.5, 0.0, ty as f32 + 0.5);
-    match terrain {
+    match world.get_terrain(pos) {
         Terrain::CaveWall => {
-            // Only draw cave walls that face open floor (the rest is solid rock).
             let open = [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dy)| {
                 world.get_terrain(TilePos::new(tx + dx, ty + dy)) != Terrain::CaveWall
             });
-            if open {
-                let h = 1.8 + ((tx * 5 + ty * 3) % 4) as f32 * 0.2;
-                let edge = fog(Color::new(0.12, 0.11, 0.1, 1.0));
-                wall_block(world, pos, center, vec3(1.0, h, 1.0), col, edge);
+            open.then(|| 1.8 + (tx * 5 + ty * 3).rem_euclid(4) as f32 * 0.2)
+        }
+        Terrain::CastleWall => Some(2.2),
+        Terrain::HouseWall => Some(1.9),
+        Terrain::Rock => Some(0.9 + (tx * 7 + ty * 13).rem_euclid(5) as f32 * 0.22),
+        _ => None,
+    }
+}
+
+/// The faces of a block of height `h` on `pos` that can be seen: not its underside, and not
+/// a side pressed against a block at least as tall. A straight run of wall reads as one
+/// solid mass, shaded by the light instead of outlined.
+fn open_faces(world: &World, pos: TilePos, h: f32) -> Faces {
+    let mut faces = Faces::ALL.without(Faces::BOTTOM);
+    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        let next = TilePos::new(pos.x + dx, pos.y + dy);
+        if block_height(world, next).is_some_and(|nh| nh >= h) {
+            faces = faces.without(Faces::side(dx, dy));
+        }
+    }
+    faces
+}
+
+/// A solid block of height `h` on the tile, with its covered faces left out.
+fn solid(lit: &mut LitBatch, world: &World, pos: TilePos, h: f32, col: Color) {
+    let center = vec3(pos.x as f32 + 0.5, h / 2.0, pos.y as f32 + 0.5);
+    let faces = open_faces(world, pos, h);
+    lit.cube_faces_in(&Mat4::IDENTITY, center, vec3(1.0, h, 1.0), col, faces);
+}
+
+/// The raised part of a tile (walls, rocks, fences, wheat), lit and fogged by `lit`. Flat
+/// ground is drawn by `draw_terrain`'s mesh.
+fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
+    let terrain = world.get_terrain(pos);
+    let col = terrain_color(terrain, 0.0);
+    let center = vec3(pos.x as f32 + 0.5, 0.0, pos.y as f32 + 0.5);
+    match terrain {
+        Terrain::CaveWall | Terrain::CastleWall => {
+            if let Some(h) = block_height(world, pos) {
+                solid(lit, world, pos, h, col);
             }
         }
-        Terrain::CastleWall => wall_block(
-            world,
-            pos,
-            center,
-            vec3(1.0, 2.2, 1.0),
-            col,
-            fog(pal::CASTLE_EDGE),
-        ),
         Terrain::HouseWall => {
-            // Plaster panel with a timber frame.
-            let frame = fog(Color::new(0.33, 0.2, 0.1, 1.0));
-            wall_block(world, pos, center, vec3(1.0, 1.9, 1.0), col, frame);
-            let eave = fog(Color::new(0.5, 0.18, 0.12, 1.0));
-            draw_cube(
+            // A plaster wall under a red tiled eave.
+            solid(lit, world, pos, 1.9, col);
+            let eave = Color::new(0.5, 0.18, 0.12, 1.0);
+            let mut faces = Faces::ALL;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                if world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::HouseWall {
+                    faces = faces.without(Faces::side(dx, dy));
+                }
+            }
+            lit.cube_faces_in(
+                &Mat4::IDENTITY,
                 center + vec3(0.0, 1.95, 0.0),
                 vec3(1.08, 0.14, 1.08),
-                None,
                 eave,
+                faces,
             );
         }
         Terrain::Rock => {
-            let h = 0.9 + ((tx * 7 + ty * 13) % 5) as f32 * 0.22;
-            let edge = fog(Color::new(0.28, 0.26, 0.24, 1.0));
-            block(center, vec3(0.96, h, 0.96), col, edge);
+            if let Some(h) = block_height(world, pos) {
+                // Rock outcrops stand a little apart, so each reads as its own boulder.
+                let faces = open_faces(world, pos, h);
+                lit.cube_faces_in(
+                    &Mat4::IDENTITY,
+                    center + vec3(0.0, h / 2.0, 0.0),
+                    vec3(0.96, h, 0.96),
+                    col,
+                    faces,
+                );
+            }
         }
-        Terrain::Fence => draw_fence(world, pos, center, col),
-        Terrain::Wheat => {
-            draw_cube(
-                center + vec3(0.0, 0.3, 0.0),
-                vec3(0.85, 0.6, 0.85),
-                None,
-                col,
-            );
-        }
+        Terrain::Fence => draw_fence(world, pos, center, col, lit),
+        Terrain::Wheat => lit.block(center, vec3(0.85, 0.6, 0.85), col),
         _ => {}
     }
 }
 
 /// A post, with rails to the next fence tile east and south.
-fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color) {
-    draw_cube(
-        center + vec3(0.0, 0.5, 0.0),
-        vec3(0.14, 1.0, 0.14),
-        None,
-        col,
-    );
+fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut LitBatch) {
+    lit.block(center, vec3(0.14, 1.0, 0.14), col);
     for (dx, dy) in [(1, 0), (0, 1)] {
         if world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::Fence {
             let off = vec3(dx as f32 * 0.5, 0.0, dy as f32 * 0.5);
@@ -297,15 +283,18 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color) {
             } else {
                 vec3(0.08, 0.09, 1.0)
             };
-            draw_cube(center + off + vec3(0.0, 0.75, 0.0), size, None, col);
-            draw_cube(center + off + vec3(0.0, 0.4, 0.0), size, None, col);
+            lit.cube(center + off + vec3(0.0, 0.75, 0.0), size, col);
+            lit.cube(center + off + vec3(0.0, 0.4, 0.0), size, col);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{fog_amount, upright_edge};
+    use super::{block_height, fog_amount, open_faces};
+    use crate::render::lit::Faces;
+    use crate::types::{MAP_WIDTH, TilePos};
+    use crate::world::{Terrain, World};
 
     #[test]
     fn the_drawn_edge_fades_into_fog() {
@@ -316,13 +305,34 @@ mod tests {
     }
 
     #[test]
-    fn walls_show_edges_only_at_corners() {
+    fn a_straight_wall_hides_the_faces_between_its_blocks() {
+        let mut world = World::new();
+        let at = |x: i32| TilePos::new(300 + x, 300);
+        let mut set = |p: TilePos, t: Terrain| world.tiles[(p.y * MAP_WIDTH + p.x) as usize] = t;
+        for x in -1..6 {
+            for y in -1..=1 {
+                set(TilePos::new(300 + x, 300 + y), Terrain::Grass);
+            }
+        }
+        for x in 0..3 {
+            set(at(x), Terrain::CastleWall);
+        }
+        set(at(3), Terrain::Rock);
+        let mid = open_faces(&world, at(1), 2.2);
         assert!(
-            !upright_edge(true, false, false),
-            "a straight run has no seams"
+            !mid.has(Faces::POS_X) && !mid.has(Faces::NEG_X),
+            "no seams along the run"
         );
-        assert!(upright_edge(false, false, false), "the end of a wall");
-        assert!(upright_edge(true, true, false), "an inner corner");
-        assert!(!upright_edge(true, true, true), "inside a solid block");
+        assert!(mid.has(Faces::POS_Z) && mid.has(Faces::NEG_Z) && mid.has(Faces::TOP));
+        assert!(!mid.has(Faces::BOTTOM));
+        assert!(
+            open_faces(&world, at(0), 2.2).has(Faces::NEG_X),
+            "the end of the wall is closed"
+        );
+        // A taller block beside a short one hides the short one's side, not the other way.
+        let rock = block_height(&world, at(3)).unwrap();
+        assert!(rock < 2.2);
+        assert!(open_faces(&world, at(2), 2.2).has(Faces::POS_X));
+        assert!(!open_faces(&world, at(3), rock).has(Faces::NEG_X));
     }
 }
