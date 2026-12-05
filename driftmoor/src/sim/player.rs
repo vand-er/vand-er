@@ -5,7 +5,7 @@ use crate::anim::Act;
 use crate::banner_clash::BannerClashMatch;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;
-use crate::types::{HitSplat, Skill};
+use crate::types::{HitSplat, Prayer, Skill};
 
 impl GameState {
     /// Overhead text, level-up fireworks, hitsplats, attack cooldown and prayer drain.
@@ -32,7 +32,7 @@ impl GameState {
             self.attack_cooldown -= 1;
         }
         if !self.active_prayers.is_empty() {
-            let drain: f32 = self.active_prayers.iter().map(|p| p.drain_per_tick()).sum();
+            let drain = Prayer::total_drain(&self.active_prayers);
             self.prayer_points = (self.prayer_points - drain).max(0.0);
             if self.prayer_points <= 0.0 {
                 self.active_prayers.clear();

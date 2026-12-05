@@ -8,9 +8,8 @@ mod tests {
     use crate::items::{EquipmentBonus, Inventory};
     use crate::pvm::PvmState;
     use crate::random_events::RandomEventManager;
-    use crate::types::{CombatStyle, ItemId, Skill, SkillSet};
+    use crate::types::{ActivePrayers, CombatStyle, ItemId, Skill, SkillSet};
     use crate::world::World;
-    use std::collections::HashSet;
 
     /// Everything random goes through `crate::rng`, so the same seed replays the same game.
     #[test]
@@ -62,7 +61,7 @@ mod tests {
             melee_strength: 44,
             ..Default::default()
         };
-        let prayers = HashSet::new();
+        let prayers = ActivePrayers::new();
         for _ in 0..50 {
             let dmg = calculate_melee_hit(
                 &skills,
@@ -219,5 +218,29 @@ mod tests {
         assert!(!world.is_blightlands(crate::banner_clash::AZURE_BASE_POS));
         assert!(!world.is_blightlands(crate::banner_clash::CRIMSON_BASE_POS));
         assert!(world.is_blightlands(legacy(60, 10)));
+    }
+
+    /// The tick has to come out the same every run (architecture rule 4). Summing the f32
+    /// drains in hash order rounds differently from one set to the next.
+    #[test]
+    fn prayer_drain_is_the_same_every_run() {
+        use crate::types::Prayer;
+        let all = [
+            Prayer::HardyHide,
+            Prayer::SurgeOfMight,
+            Prayer::KeenMind,
+            Prayer::StoneHide,
+            Prayer::TitansMight,
+            Prayer::QuickenedMind,
+            Prayer::WardMagic,
+            Prayer::WardMissiles,
+            Prayer::WardMelee,
+        ];
+        let first: ActivePrayers = all.iter().copied().collect();
+        let expected = Prayer::total_drain(&first).to_bits();
+        for _ in 0..200 {
+            let set: ActivePrayers = all.iter().rev().copied().collect();
+            assert_eq!(Prayer::total_drain(&set).to_bits(), expected);
+        }
     }
 }

@@ -1,11 +1,10 @@
 use crate::combat::{Npc, calculate_melee_hit};
 use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::types::{CombatStyle, EquipSlot, HitSplat, ItemId, Prayer, SkillSet, TilePos};
+use crate::types::{ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, SkillSet, TilePos};
 use crate::world::World;
 use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpecialState {
@@ -68,7 +67,7 @@ impl SpecialState {
         skills: &SkillSet,
         equipment: &Equipment,
         style: CombatStyle,
-        prayers: &HashSet<Prayer>,
+        prayers: &ActivePrayers,
         target_def_level: u32,
         target_def_bonus: i32,
         hitsplats_out: &mut Vec<HitSplat>,

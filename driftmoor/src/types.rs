@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 pub const TICK_DURATION: f32 = 0.600; // Authentic 600ms Driftmoor game tick
 /// The surface spans y 0..SURFACE_H; the band below it holds the dungeons.
@@ -150,7 +150,11 @@ pub enum CombatStyle {
     Controlled,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// The prayers the player has switched on. Ordered, so anything summed over them (like the
+/// drain) comes out the same every run.
+pub type ActivePrayers = BTreeSet<Prayer>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Prayer {
     HardyHide,
     SurgeOfMight,
@@ -190,6 +194,11 @@ impl Prayer {
             Prayer::WardMissiles => 40,
             Prayer::WardMelee => 43,
         }
+    }
+
+    /// Prayer points drained this tick by every active prayer together.
+    pub fn total_drain(active: &ActivePrayers) -> f32 {
+        active.iter().map(|p| p.drain_per_tick()).sum()
     }
 
     pub fn drain_per_tick(self) -> f32 {

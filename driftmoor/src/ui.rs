@@ -10,13 +10,12 @@ use crate::item_models::ItemModels;
 use crate::items::{Equipment, Inventory};
 use crate::quests::{QuestId, QuestLog, QuestStatus};
 use crate::types::{
-    ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer, SidebarTab,
+    ActivePrayers, ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer, SidebarTab,
     Skill, SkillSet, TilePos,
 };
 use crate::sim::command::Command;
 use crate::world::World;
 use macroquad::prelude::*;
-use std::collections::HashSet;
 
 #[derive(Debug, Clone)]
 pub struct MenuOption {
@@ -235,7 +234,7 @@ pub fn draw_hud_and_handle_ui(
     shop: &GeneralStore,
     market: &TradingPost,
     active_trade: Option<&crate::trade::TradeSession>,
-    active_prayers: &HashSet<Prayer>,
+    active_prayers: &ActivePrayers,
     combat_style: CombatStyle,
     quests: &QuestLog,
     chat_log: &[ChatMessage],

@@ -63,11 +63,11 @@ use projectiles::{Projectile, ProjectileKind};
 use pvm::PvmState;
 use quests::{QuestLog, QuestStatus};
 use save::SaveData;
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use trade::TradeSession;
 use types::{
-    ChatMessage, CombatStyle, EquipSlot, HitSplat, ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH,
-    Prayer, Skill, SkillSet, TICK_DURATION, TilePos,
+    ActivePrayers, ChatMessage, CombatStyle, EquipSlot, HitSplat, ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH,
+    Skill, SkillSet, TICK_DURATION, TilePos,
 };
 use sim::command::Command;
 use ui::{
@@ -126,7 +126,7 @@ struct GameState {
     /// The transport stop the player last used (for the destination menu).
     travel_from: Option<usize>,
     market: TradingPost,
-    active_prayers: HashSet<Prayer>,
+    active_prayers: ActivePrayers,
     combat_style: CombatStyle,
     quests: QuestLog,
     attack_cooldown: u8,
@@ -341,7 +341,7 @@ impl GameState {
             shop_index: 0,
             travel_from: None,
             market: TradingPost::default(),
-            active_prayers: HashSet::new(),
+            active_prayers: ActivePrayers::new(),
             combat_style: CombatStyle::Aggressive,
             quests: QuestLog::default(),
             attack_cooldown: 0,

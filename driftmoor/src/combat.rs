@@ -1,8 +1,8 @@
 use crate::items::EquipmentBonus;
-use crate::types::{CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
+use crate::types::{ActivePrayers, CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use macroquad::prelude::Color;
 use crate::rng::gen_range;
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum NpcKind {
@@ -987,7 +987,7 @@ pub fn calculate_melee_hit(
     skills: &SkillSet,
     bonus: &EquipmentBonus,
     style: CombatStyle,
-    prayers: &HashSet<Prayer>,
+    prayers: &ActivePrayers,
     target_def_level: u32,
     target_def_bonus: i32,
     target_protect_melee: bool,
@@ -1045,7 +1045,7 @@ pub fn calculate_npc_melee_hit(
     player_skills: &SkillSet,
     player_bonus: &EquipmentBonus,
     player_style: CombatStyle,
-    player_prayers: &HashSet<Prayer>,
+    player_prayers: &ActivePrayers,
 ) -> u32 {
     if player_prayers.contains(&Prayer::WardMelee) {
         return 0;
