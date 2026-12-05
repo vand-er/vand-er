@@ -94,6 +94,7 @@ impl GameState {
                     | Command::ViewDistance(_)
                     | Command::ToggleAlert(_)
                     | Command::ToggleDisplay(_)
+                    | Command::SetClientLayout(_)
                     | Command::LootThreshold(_)
                     | Command::Volume(..)
                     | Command::ToggleInvertDrag

@@ -25,6 +25,9 @@ pub struct Tour {
     step: usize,
     frame: u32,
     done: Vec<String>,
+    /// `DRIFTMOOR_TOUR_LAYOUT=resizable`: every step in the Resizable client layout (with
+    /// `DRIFTMOOR_WINDOW=WxH` for a bigger window).
+    resizable: bool,
 }
 
 /// Animation steps take longer so the character has turned to face its target.
@@ -55,6 +58,7 @@ const STEPS: &[&str] = &[
     "leaderboard",
     "music",
     "settings",
+    "settings-display",
     "friends",
     "logout",
     "loot-tracker",
@@ -98,6 +102,9 @@ const STEPS: &[&str] = &[
     "place:Leafhaven",
     "place:Crystalspire",
     "place:Deephammer",
+    // Close-ups of a well and a fountain (x, y, camera distance, yaw, name).
+    "shot:810,631,5,NaN,well",
+    "shot:842,457,6,NaN,fountain",
     "blightlands",
     "ember-pits",
     "dragon-lair",
@@ -143,6 +150,7 @@ impl Tour {
             step: 0,
             frame: 0,
             done: Vec::new(),
+            resizable: std::env::var("DRIFTMOOR_TOUR_LAYOUT").is_ok_and(|v| v == "resizable"),
         })
     }
 
@@ -243,6 +251,9 @@ impl Tour {
         g.ui.context_menu = None;
         g.settings.chat_filter = ChatFilter::All;
         g.ui.active_tab = SidebarTab::Inventory;
+        if self.resizable {
+            g.settings.display.layout = driftmoor_core::settings::ClientLayout::Resizable;
+        }
         if let Some(t) = g.active_trade.take() {
             t.cancel(&mut g.inventory);
         }
@@ -332,7 +343,14 @@ impl Tour {
                 g.ui.leaderboard_open = true;
             }
             "music" => g.ui.active_tab = SidebarTab::Music,
-            "settings" => g.ui.active_tab = SidebarTab::Settings,
+            "settings" => {
+                g.ui.active_tab = SidebarTab::Settings;
+                g.ui.settings_page = 0;
+            }
+            "settings-display" => {
+                g.ui.active_tab = SidebarTab::Settings;
+                g.ui.settings_page = 1;
+            }
             "friends" => g.ui.active_tab = SidebarTab::Friends,
             "logout" => g.ui.active_tab = SidebarTab::Logout,
             "loot-tracker" => {

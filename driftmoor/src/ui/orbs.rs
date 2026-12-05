@@ -36,9 +36,10 @@ pub(super) fn draw_orbs(
     } else {
         Color::new(0.45, 0.4, 0.3, 1.0)
     };
+    let l = frame::layout();
     let orbs = [
         (
-            vec2(744.0, 78.0),
+            l.orb(0),
             current_hp as f32 / max_hp as f32,
             if poisoned {
                 Color::new(0.2, 0.65, 0.15, 1.0)
@@ -51,7 +52,7 @@ pub(super) fn draw_orbs(
             "Hitpoints",
         ),
         (
-            vec2(744.0, 120.0),
+            l.orb(1),
             prayer_points / max_pray as f32,
             Color::new(0.2, 0.55, 0.9, 1.0),
             OrbGlyph::Star,
@@ -60,7 +61,7 @@ pub(super) fn draw_orbs(
             "Prayer",
         ),
         (
-            vec2(758.0, 162.0),
+            l.orb(2),
             run_energy / 100.0,
             run_col,
             OrbGlyph::Boot,
@@ -69,7 +70,7 @@ pub(super) fn draw_orbs(
             "Toggle run",
         ),
         (
-            vec2(784.0, 200.0),
+            l.orb(3),
             spec_energy as f32 / 100.0,
             if special.is_some() {
                 Color::new(0.2, 0.65, 0.55, 1.0)

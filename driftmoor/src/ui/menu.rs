@@ -10,7 +10,7 @@ pub(super) fn draw_tooltip(ui: &mut UiState, input: &Input) {
         let lines: Vec<&str> = tip.lines().collect();
         let w = lines.iter().map(|l| measure(l, 15.0)).fold(0.0, f32::max) + 12.0;
         let h = 4.0 + 16.0 * lines.len() as f32;
-        let x = (mx + 14.0).min(FRAME_W - w - 2.0);
+        let x = (mx + 14.0).min(frame::layout().screen.w - w - 2.0);
         let y = (my - 6.0 - h).max(2.0);
         draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.05, 0.92));
         draw_rectangle_lines(x, y, w, h, 1.0, BRASS);

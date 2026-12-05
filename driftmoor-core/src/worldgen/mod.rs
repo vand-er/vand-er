@@ -91,6 +91,8 @@ pub struct Station {
     pub network: &'static str,
     /// Coins charged to travel from this network (0 = free).
     pub cost: u32,
+    /// A quest the player must finish before this network takes them.
+    pub requires: Option<crate::quests::QuestId>,
 }
 
 /// An item that lies on the ground and comes back after it is picked up.
@@ -613,6 +615,31 @@ impl Builder {
         self.occupant[tile_index(p.x, p.y)] = id;
         Some(id)
     }
+    /// A well on paving: replaces whatever was there (an old water tile, say).
+    pub fn well(&mut self, p: TilePos) -> Option<usize> {
+        self.set_raw(p, Terrain::StoneFloor);
+        self.object(p, ObjectKind::Well)
+    }
+    /// A fountain whose basin covers `w` by `h` tiles from `nw`, on paving, with a ring of
+    /// paving around it. At most 2 deep one way, so every basin tile can be reached.
+    pub fn fountain(&mut self, nw: TilePos, w: u8, h: u8) {
+        debug_assert!(w.min(h) <= 2, "a fountain's middle tiles must stay reachable");
+        for y in -1..=h as i32 {
+            for x in -1..=w as i32 {
+                let p = TilePos::new(nw.x + x, nw.y + y);
+                let inside = (0..w as i32).contains(&x) && (0..h as i32).contains(&y);
+                if inside || self.get(p) == Some(Terrain::Water) {
+                    self.set_raw(p, Terrain::StoneFloor);
+                }
+            }
+        }
+        for dy in 0..h {
+            for dx in 0..w {
+                let p = TilePos::new(nw.x + dx as i32, nw.y + dy as i32);
+                self.object(p, ObjectKind::Fountain(crate::world::Basin { w, h, dx, dy }));
+            }
+        }
+    }
     /// Place an object only where it can't box anything in: natural ground, nothing
     /// around it, no road or protected spot next to it. Used for scattered scenery.
     pub fn scenery(&mut self, p: TilePos, kind: ObjectKind) -> Option<usize> {
@@ -834,6 +861,7 @@ impl Builder {
                 name,
                 network,
                 cost,
+                requires: crate::rules::transport::unlock(network),
             });
         }
     }

@@ -48,12 +48,13 @@ in the Blightlands.
   six **Crypt Lords**, **Warlord Grukk**, **Magmaw** of the Ember Pits, **Mossheart**,
   **Burrowmaw**, **Ursok the Ancient**, the **Frostwyrm** and the **Spirit Colossus**.
 - **12 ways to cross the map.** Ships, charter ships, spirit trees, fairy rings, gnome
-  gliders, canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
+  gliders (once a quest is done), canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
   a wizards' portal, plus **7 city teleport spells**, a free Home Teleport (on a 30-minute recharge) and a free Minigame Teleport to Banner Clash or the Ember Pits (20 minutes).
 - **Every action is animated.** **38 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
-  screen too.
+  screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
+  on sticks, not a pale man in a shirt.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero.
 
@@ -74,7 +75,8 @@ in the Blightlands.
   arrowtips and armour at an anvil.
 - **Construction**: build furniture from planks and nails on the plots of Millbrook's
   builder's yard.
-- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.
+- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time. Fill
+  your empty vials at a town fountain; the village well only takes a bucket.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
@@ -94,7 +96,7 @@ in the Blightlands.
 - **World map**: a draggable, zoomable map of the whole continent with labels, service and
   quest icons, a Key, a place search and a route guide that dots the way to any spot.
 - **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and
-  bots that will attack you.
+  bots that will attack you once your combat levels are within the Blightlands level.
 - **Overflow protection**: items that don't fit in your inventory drop at your feet
   instead of vanishing.
 - **F1 help**: every control and a short getting-started guide, available at any time.
@@ -133,7 +135,9 @@ in the Blightlands.
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
 equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
-Settings has Display, Media and Keys pages: loot labels coloured by value, loot and respawn timers,
+Settings has Display, Media and Keys pages: a Fixed or Resizable game client layout (Resizable
+fills a window of any size, fullscreen included, with the interface in the corners), loot labels
+coloured by value, loot and respawn timers,
 HP and Prayer bars, XP globes, camera options, music and effects volume, and automatic
 screenshots of level-ups, quests and boss kills.
 

@@ -10,8 +10,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         left_clicked,
         ..
     } = *input;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     text("Spellbook", px, py + 16.0, 19.0, HIGHLIGHT);
     let magic = v.skills.get_level(Skill::Magic);
@@ -74,7 +73,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
     // player's Magic level are dimmed.
     // Rows shrink to keep every spell inside the panel.
     let rows = all.len().div_ceil(3) as f32;
-    let room = PANEL_Y + PANEL_H - (py + 26.0) - 6.0;
+    let room = frame::layout().panel_y() + PANEL_H - (py + 26.0) - 6.0;
     let (cw, ch) = (pw / 3.0, (room / rows - 4.0).min(74.0));
     for (i, (name, cost, col, level, spell, act)) in all.into_iter().enumerate() {
         let x = px + (i % 3) as f32 * cw;

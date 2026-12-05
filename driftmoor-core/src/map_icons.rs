@@ -19,10 +19,12 @@ pub enum IconKind {
     Transport,
     Dungeon,
     Quest,
+    /// A well or fountain. Last, so the hidden-kinds bits saved before it keep their meaning.
+    Water,
 }
 
 impl IconKind {
-    pub const ALL: [IconKind; 9] = [
+    pub const ALL: [IconKind; 10] = [
         IconKind::Bank,
         IconKind::Shop,
         IconKind::Altar,
@@ -32,6 +34,7 @@ impl IconKind {
         IconKind::Transport,
         IconKind::Dungeon,
         IconKind::Quest,
+        IconKind::Water,
     ];
 
     /// Its line in the Key.
@@ -46,6 +49,7 @@ impl IconKind {
             IconKind::Transport => "Transport",
             IconKind::Dungeon => "Dungeon entrance",
             IconKind::Quest => "Quest start",
+            IconKind::Water => "Water source",
         }
     }
 
@@ -96,6 +100,7 @@ fn object_icon(kind: ObjectKind) -> Option<IconKind> {
         ObjectKind::Furnace => IconKind::Furnace,
         ObjectKind::CookingRange => IconKind::Range,
         ObjectKind::EmberPitEntrance => IconKind::Dungeon,
+        ObjectKind::Well | ObjectKind::Fountain(_) => IconKind::Water,
         _ => return None,
     })
 }

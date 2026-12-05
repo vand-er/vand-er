@@ -363,15 +363,7 @@ pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animat
             scale,
         ) {
             let weapon = npc_weapon(npc.kind);
-            let look = assets::anim::Look {
-                shirt: body_color,
-                legs: pal::TROUSERS,
-                skin: head_color,
-                hair: Color::from_rgba(60, 45, 30, 255),
-                weapon,
-                shield: None,
-                scale,
-            };
+            let look = assets::bodies::npc_look(npc.kind, npc.id, body_color, head_color, weapon, scale);
             let swing = weapon.map_or(assets::anim::Swing::Punch, |(shape, _)| swing_for(shape));
             let talk = if talking_to { Act::Talk } else { Act::None };
             let pose = assets::anim::npc_pose(
@@ -444,7 +436,7 @@ pub(crate) fn draw_bots(
             shirt: render::palette::rgb(bot.shirt_color),
             legs: render::palette::rgb(bot.legs_color),
             skin: Color::from_rgba(225, 185, 150, 255),
-            hair: Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255),
+            hair: Some(Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255)),
             weapon: Some((
                 assets::anim::WeaponShape::Sword,
                 render::palette::rgb(bot.weapon_color),
@@ -453,6 +445,8 @@ pub(crate) fn draw_bots(
                 .has_shield
                 .then_some(render::palette::rgb(bot.weapon_color)),
             scale: 1.0,
+            body: assets::bodies::Body::Human,
+            variant: 0,
         };
         let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
         let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
@@ -474,7 +468,7 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
         shirt: Color::from_rgba(45, 95, 50, 255),
         legs: Color::from_rgba(75, 55, 40, 255),
         skin: Color::from_rgba(230, 190, 155, 255),
-        hair: Color::from_rgba(95, 62, 32, 255),
+        hair: Some(Color::from_rgba(95, 62, 32, 255)),
         weapon: weapon_id.map(|id| {
             (
                 assets::anim::weapon_shape(id),
@@ -487,6 +481,8 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
             .get(&EquipSlot::Shield)
             .map(|s| render::palette::item_color(s.id)),
         scale: 1.0,
+        body: assets::bodies::Body::Human,
+        variant: 0,
     };
     let pose_act = if player_act == Act::Death && !showing_death {
         Act::None

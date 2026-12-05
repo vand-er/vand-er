@@ -237,6 +237,8 @@ fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
             boxy(b, p, 1.25, vec3(0.2, 0.12, 1.0), rgb(170, 40, 30));
         }
         ObjectKind::Fire => draw_fire(b, p),
+        ObjectKind::Well => crate::render::water_features::draw_well(p),
+        ObjectKind::Fountain(basin) => crate::render::water_features::draw_fountain(basin, p),
         ObjectKind::AirRunebindingAltar => {
             b.cylinder(p, 0.58, 0.52, 1.1, pal::ALTAR_STONE);
             b.sphere(p + vec3(0.0, 1.25, 0.0), 0.25, pal::AIR_ORB);
@@ -472,8 +474,10 @@ mod tests {
         let world = World::new();
         let mut kinds: Vec<ObjectKind> = Vec::new();
         for o in &world.objects {
-            // Fires flicker by the clock, which needs a window.
-            if o.kind != ObjectKind::Fire && !kinds.contains(&o.kind) {
+            // Fires flicker by the clock, which needs a window; wells and fountains build
+            // their own lit meshes (render::water_features).
+            let own = matches!(o.kind, ObjectKind::Fire | ObjectKind::Well | ObjectKind::Fountain(_));
+            if !own && !kinds.contains(&o.kind) {
                 kinds.push(o.kind);
             }
         }

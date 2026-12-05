@@ -174,6 +174,24 @@ Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at ste
   When `bare` is set, overlays are hidden. See `CREATIVE.md`.
 - `help::HelpState::announce(text)` shows any text in the area banner (used by the demo).
 
+## Client layout: Fixed and Resizable (`src/ui/layout.rs`, issue #201)
+
+- Settings > Display > Fixed | Resizable sets `settings.display.layout` (`ClientLayout`, core
+  `settings.rs`) through `Command::SetClientLayout`. ADR `docs/adr/0003-client-layout.md`.
+- `ui::layout::layout(mode, w, h)` is pure: the game view, the `free` area (where windows,
+  the world map and view overlays go) and an offset for each cluster: minimap with orbs, side
+  panel with tabs, chat with its filter row. `App::place_interface` stores it once a frame;
+  read it with `frame::layout()` (`view_rect()` is its `view`). No position constants are public:
+  use `chat_x()`, `panel_y()`, `map_center()`, `orb(i)`, `globe()` and friends.
+- Fixed at 1020x671 is pixel for pixel the old frame (tour shots compared); in a bigger window
+  the frame is centred on whole pixels with plain margins. The login screen is always Fixed.
+- Resizable: the view is the whole window, each cluster sits on a wooden plate, and
+  `in_game_view` (`Layout::in_view`) refuses points over a cluster so clicks, the wheel and
+  middle-drag never fall through to the world. Windows below 1020x671 are laid out at 1020x671.
+- Screenshots: `DRIFTMOOR_WINDOW=1600x1000` sets the starting window size and
+  `DRIFTMOOR_TOUR_LAYOUT=resizable` runs the tour in Resizable (use an Xvfb screen bigger than
+  the window). The demo assumes Fixed at 1020x671.
+
 ## Text (`src/render/text.rs`, issue #86)
 - All text goes through `render::text` (`text`, `bold`, `shadow_text` (80% shadow, panels),
   `hard_shadow_text` (opaque shadow, over the world and item icons), the `centred*` forms,
