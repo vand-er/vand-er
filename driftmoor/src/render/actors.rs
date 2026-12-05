@@ -288,39 +288,57 @@ pub(crate) fn draw_hitsplats_and_name(
             w: measure_text(chat, None, 16, 1.0).width,
         });
     }
-    for (i, splat) in hitsplats.iter().enumerate() {
-        let hy = sy + 18.0 + i as f32 * 22.0;
-        let col = if splat.kind == SplatKind::Poison {
-            Color::from_rgba(40, 140, 40, 255)
-        } else if splat.damage == 0 {
-            Color::from_rgba(30, 80, 195, 255)
-        } else {
-            Color::from_rgba(195, 25, 25, 255)
-        };
-        // A max hit gets a gold trim: a ring with four points (OSRS wiki: Hitsplat).
-        if trim && splat.kind == SplatKind::MaxHit {
-            let gold = Color::from_rgba(235, 190, 60, 255);
-            for k in 0..4 {
-                let a = std::f32::consts::FRAC_PI_4 + k as f32 * std::f32::consts::FRAC_PI_2;
-                let (dx, dy) = (a.cos(), a.sin());
-                draw_triangle(
-                    vec2(sx + dx * 17.0, hy + dy * 17.0),
-                    vec2(sx + dy * 6.0 + dx * 9.0, hy - dx * 6.0 + dy * 9.0),
-                    vec2(sx - dy * 6.0 + dx * 9.0, hy + dx * 6.0 + dy * 9.0),
-                    gold,
-                );
-            }
-            draw_circle(sx, hy, 13.5, gold);
-        }
-        draw_circle(sx, hy, 11.0, col);
-        draw_text(
-            format!("{}", splat.damage),
-            sx - 4.0,
-            hy + 4.0,
-            15.0,
-            WHITE,
-        );
+    // Splats cluster round mid-body in up to four fixed slots, the newest kept
+    // (OSRS wiki: Hitsplat): centre, above, then lower left and lower right.
+    let Some(mid) = world_to_screen(cam, world_pos + vec3(0.0, 0.95, 0.0)) else {
+        return;
+    };
+    const SLOTS: [(f32, f32); 4] = [(0.0, 0.0), (0.0, -22.0), (-17.0, 13.0), (17.0, 13.0)];
+    let first = hitsplats.len().saturating_sub(SLOTS.len());
+    for (splat, (dx, dy)) in hitsplats[first..].iter().zip(SLOTS) {
+        draw_splat(mid.x.round() + dx, mid.y.round() + dy, splat, trim);
     }
+}
+
+/// One hitsplat: an outlined blot coloured by type (red damage, blue zero, green poison,
+/// purple heal), a gold trim on a max hit, and the number centred with a shadow.
+fn draw_splat(x: f32, y: f32, splat: &HitSplat, trim: bool) {
+    let col = match splat.kind {
+        SplatKind::Poison => Color::from_rgba(40, 140, 40, 255),
+        SplatKind::Heal => Color::from_rgba(150, 50, 170, 255),
+        _ if splat.damage == 0 => Color::from_rgba(30, 80, 195, 255),
+        _ => Color::from_rgba(195, 25, 25, 255),
+    };
+    // A max hit gets a gold trim: a ring with four points (OSRS wiki: Hitsplat).
+    if trim && splat.kind == SplatKind::MaxHit {
+        let gold = Color::from_rgba(235, 190, 60, 255);
+        for k in 0..4 {
+            let a = std::f32::consts::FRAC_PI_4 + k as f32 * std::f32::consts::FRAC_PI_2;
+            let (dx, dy) = (a.cos(), a.sin());
+            draw_triangle(
+                vec2(x + dx * 17.0, y + dy * 17.0),
+                vec2(x + dy * 6.0 + dx * 9.0, y - dx * 6.0 + dy * 9.0),
+                vec2(x - dy * 6.0 + dx * 9.0, y + dx * 6.0 + dy * 9.0),
+                gold,
+            );
+        }
+        draw_circle(x, y, 13.5, gold);
+    }
+    // A blot: a disc with five lobes, drawn dark then coloured for an outline.
+    let lobes = |r: f32, lobe: f32, c: Color| {
+        draw_circle(x, y, r, c);
+        for k in 0..5 {
+            let a = -std::f32::consts::FRAC_PI_2 + k as f32 * std::f32::consts::TAU / 5.0;
+            draw_circle(x + a.cos() * r * 0.78, y + a.sin() * r * 0.78, lobe, c);
+        }
+    };
+    lobes(11.5, 5.0, Color::from_rgba(20, 10, 10, 255));
+    lobes(10.0, 3.8, col);
+    let n = splat.damage.to_string();
+    let w = measure_text(&n, None, 15, 1.0).width;
+    let (tx, ty) = ((x - w / 2.0).round(), (y + 5.0).round());
+    draw_text(&n, tx + 1.0, ty + 1.0, 15.0, BLACK);
+    draw_text(&n, tx, ty, 15.0, WHITE);
 }
 
 /// Animation state for everyone on screen, kept between frames.

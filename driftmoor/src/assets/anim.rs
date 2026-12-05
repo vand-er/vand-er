@@ -1054,14 +1054,14 @@ pub fn pose(act: Act, t: f32, anim: &Animator, armed: bool) -> Pose {
         }
     }
 
-    // A fresh hit: rock back and flash red.
+    // A fresh hit: rock back, with a faint red tint (the splat and bar carry the damage).
     if anim.flinch < 0.35 && act != Act::Death {
         let k = 1.0 - anim.flinch / 0.35;
         p.lean -= 0.22 * k;
         p.x -= 0.08 * k;
         p.head -= 0.25 * k;
         p.l.pitch += 0.4 * k;
-        p.flash = 0.6 * k;
+        p.flash = 0.15 * k;
     }
     p
 }

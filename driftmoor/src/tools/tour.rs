@@ -298,6 +298,13 @@ impl Tour {
                     ticks_remaining: 200,
                     kind: crate::types::SplatKind::MaxHit,
                 });
+                for (damage, kind) in [
+                    (0, crate::types::SplatKind::Damage),
+                    (3, crate::types::SplatKind::Poison),
+                    (12, crate::types::SplatKind::Damage),
+                ] {
+                    g.player_hitsplats.push(crate::types::HitSplat { damage, ticks_remaining: 200, kind });
+                }
                 // The opponent box on the nearest monster, and a Slayer task under it.
                 let me = g.player_pos;
                 if let Some(n) = g.npcs.iter().filter(|n| n.kind.stats().attackable)
