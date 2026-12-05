@@ -59,7 +59,8 @@ in the Blightlands.
   and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
   in starmetal look nothing alike.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
-  can share one computer and each start from zero.
+  can share one computer and each start from zero. You pick each one's build, skin, hair,
+  beard and clothes when you make them, and the tailor in Millbrook changes it later for free.
 
 ### Features
 
@@ -152,6 +153,9 @@ screenshots of level-ups, quests and boss kills.
 
 - Every character is its own profile. The login screen lists your characters, shows each
   one's combat and total level, and lets you create or delete them.
+- A new character gets a look of their own: build, skin, hair style and colour, beard, and
+  tunic, trouser and boot colours, picked on a figure you can turn. Odile the Tailor in
+  Millbrook changes it any time, free.
 - New characters start from zero: every skill at level 1 (Hitpoints 10), a small starter
   kit, an empty bank and a short guide in Millbrook. Several people can share one install
   and each play their own run.

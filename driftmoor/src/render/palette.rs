@@ -3,6 +3,7 @@
 
 use crate::combat::NpcKind;
 use crate::types::{ItemId, Rgb};
+use driftmoor_core::appearance as look;
 use macroquad::color::colors;
 use macroquad::prelude::Color;
 
@@ -185,6 +186,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::Visitor(_) => ((200, 160, 60, 255), (225, 185, 150, 255)),
         NpcKind::Shopkeeper => ((120, 80, 45, 255), (225, 185, 150, 255)),
         NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
+        NpcKind::Tailor => ((150, 50, 70, 255), (200, 150, 115, 255)),
     };
     let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
     (rgba(body), rgba(head))
@@ -289,6 +291,66 @@ pub const EYE_AMBER: Color = rgba8(206, 176, 70, 255);
 pub const EYE_RED: Color = rgba8(168, 40, 34, 255);
 /// The trousers of a named NPC.
 pub const TROUSERS: Color = rgba8(66, 62, 58, 255);
+
+// ---------------------------------------------------------------------------------------
+// A player's chosen look (`driftmoor_core::appearance`). Each table is sized by the core's
+// count, so a choice can never be missing its colour. Index 0 (and skin and hair 2) are
+// the look every character had before looks were chosen.
+
+/// Pale to deep brown.
+pub const SKIN: [Color; look::SKIN_TONES as usize] = [
+    rgba8(250, 215, 185, 255),
+    rgba8(240, 202, 168, 255),
+    PLAYER_SKIN,
+    rgba8(205, 155, 115, 255),
+    rgba8(172, 122, 86, 255),
+    rgba8(132, 88, 60, 255),
+    rgba8(96, 64, 44, 255),
+];
+/// Black, browns, auburn, ginger, straw, ash, grey and white.
+pub const HAIR: [Color; look::HAIR_COLOURS as usize] = [
+    rgba8(32, 27, 24, 255),
+    rgba8(62, 42, 26, 255),
+    PLAYER_HAIR,
+    rgba8(132, 58, 30, 255),
+    rgba8(184, 98, 42, 255),
+    rgba8(204, 172, 98, 255),
+    rgba8(146, 136, 116, 255),
+    rgba8(170, 170, 166, 255),
+    rgba8(226, 222, 212, 255),
+];
+/// Dyed wool: green, blue, red, mustard, purple, teal, brown, grey, undyed and black.
+pub const TOPS: [Color; look::TOP_COLOURS as usize] = [
+    PLAYER_SHIRT,
+    rgba8(50, 74, 138, 255),
+    rgba8(138, 42, 40, 255),
+    rgba8(176, 140, 52, 255),
+    rgba8(94, 56, 118, 255),
+    rgba8(40, 108, 108, 255),
+    rgba8(110, 76, 46, 255),
+    rgba8(96, 96, 100, 255),
+    rgba8(196, 186, 156, 255),
+    rgba8(42, 40, 44, 255),
+];
+/// Brown, slate, navy, olive, tan, maroon, black and moss.
+pub const BOTTOMS: [Color; look::BOTTOM_COLOURS as usize] = [
+    PLAYER_LEGS,
+    rgba8(62, 62, 68, 255),
+    rgba8(40, 46, 76, 255),
+    rgba8(82, 86, 46, 255),
+    rgba8(150, 120, 80, 255),
+    rgba8(96, 36, 40, 255),
+    rgba8(36, 34, 36, 255),
+    rgba8(56, 76, 56, 255),
+];
+/// Dark brown, black, tan, grey and oxblood leather.
+pub const SHOES: [Color; look::SHOE_COLOURS as usize] = [
+    rgba8(41, 30, 22, 255),
+    rgba8(28, 26, 26, 255),
+    rgba8(122, 86, 50, 255),
+    rgba8(86, 86, 86, 255),
+    rgba8(92, 36, 30, 255),
+];
 
 // Trees and plants.
 
@@ -888,6 +950,10 @@ mod tests {
             include_str!("../assets/creature_models.rs"),
         ),
         ("assets/bodies.rs", include_str!("../assets/bodies.rs")),
+        (
+            "assets/appearance.rs",
+            include_str!("../assets/appearance.rs"),
+        ),
     ];
 
     /// A world file's source without its test module, whose made-up colours draw nothing.
@@ -952,6 +1018,7 @@ mod tests {
             ("render/lit.rs", 4),
             ("assets/creature_models.rs", 1),
             ("assets/bodies.rs", 1),
+            ("assets/appearance.rs", 2),
         ];
         /// Whether `code` builds a colour: `Color::new(`, `from_rgba(`, or a bare `rgb(` or
         /// `rgba(` call (`pal::rgb(` turns stored appearance data into a colour, so it is fine).

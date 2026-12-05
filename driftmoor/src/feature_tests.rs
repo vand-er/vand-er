@@ -1488,6 +1488,48 @@ fn worn_gear_shows() -> Outcome {
     Ok(())
 }
 
+/// A new look is taken at the tailor, free, and kept with the save
+/// (https://oldschool.runescape.wiki/w/Makeover).
+fn tailor_makeover_is_saved() -> Outcome {
+    use driftmoor_core::appearance::{Appearance, Build};
+    let mut s = Sim::new();
+    s.g.start_session("Dressed".to_string(), None);
+    let old = s.g.appearance;
+    let new = Appearance { build: Build::Slight, hair_style: 4, beard: 2, top: 3, ..old };
+    // Only the open makeover window can change the look.
+    s.act(Command::SetAppearance(new));
+    check!(s.g.appearance == old, "the look changed without visiting the tailor");
+    let (id, pos) = s.npc(NpcKind::Tailor)?;
+    check!(
+        pos.chebyshev_distance(crate::legacy::legacy(34, 107)) <= 8,
+        "the tailor isn't near Millbrook's start: {pos:?}"
+    );
+    s.tp_next_to(pos)?;
+    let coins = s.count(ItemId::Coins);
+    s.act(Command::TalkNpc(id));
+    check!(s.until(10, |g| g.ui.makeover.is_some()), "talking to the tailor didn't open the makeover");
+    check!(
+        s.g.ui.makeover.as_ref().is_some_and(|c| c.look == old),
+        "the makeover doesn't start from the current look"
+    );
+    s.act(Command::SetAppearance(new));
+    check!(s.g.appearance == new, "the new look wasn't taken");
+    check!(s.g.ui.makeover.is_none(), "the window stayed open after Done");
+    check!(s.count(ItemId::Coins) == coins, "the makeover cost coins");
+    // Closing without Done keeps the look.
+    s.act(Command::TalkNpc(id));
+    check!(s.until(10, |g| g.ui.makeover.is_some()), "the makeover didn't reopen");
+    s.act(Command::CloseMakeover);
+    check!(s.g.appearance == new && s.g.ui.makeover.is_none(), "closing changed the look");
+    // Kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(s.g.appearance == Appearance::default(), "a new character took the old look");
+    s.g.start_session("Dressed".to_string(), Some(data));
+    check!(s.g.appearance == new, "the look wasn't restored on login");
+    Ok(())
+}
+
 fn equipment_and_requirements() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::IronScimitar, 1);
@@ -9636,6 +9678,7 @@ const SCENARIOS: &[Scenario] = &[
         "Worn helm, gloves, boots and amulet show on the player; bots wear gear too",
         worn_gear_shows,
     ),
+    ("World", "The tailor changes your look for free; it is saved", tailor_makeover_is_saved),
     ("Combat", "Eating heals", eating_heals),
     ("Combat", "Death plays out where you fell", death_plays_in_place),
     ("Combat", "Death keeps the 3 most valuable items", death_keeps_three_most_valuable),

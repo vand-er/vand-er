@@ -9,6 +9,7 @@ mod commands;
 mod death;
 pub(crate) mod hits;
 mod interaction;
+mod makeover;
 pub(crate) mod making;
 mod minigames;
 mod npc;
