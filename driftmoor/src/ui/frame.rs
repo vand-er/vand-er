@@ -356,11 +356,11 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &s
     } else {
         Color::new(1.0, 0.3, 0.25, 1.0)
     };
-    let tw = measure_text(value, None, 16, 1.0).width;
-    draw_text(value, cx - 31.0 - tw / 2.0 + 1.0, cy + 6.0, 16.0, BLACK);
-    draw_text(value, cx - 31.0 - tw / 2.0, cy + 5.0, 16.0, vcol);
+    pixel_number(value, cx - 31.0, cy - 5.0, 2.0, vcol);
     draw_circle(cx, cy, 17.0, if lit { HIGHLIGHT } else { BRASS_DARK });
     draw_circle(cx, cy, 15.0, SLATE_DARK);
+    // The drained part is a darker shade of the orb's colour.
+    draw_circle(cx, cy, 14.0, drained(color));
     // Fill from the bottom up with horizontal slices.
     let r = 14.0f32;
     let top = cy + r - 2.0 * r * fill;
@@ -397,12 +397,84 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &s
             }
         }
         OrbGlyph::Boot => {
-            draw_rectangle(cx - 4.0, cy - 7.0, 6.0, 11.0, ink);
-            draw_rectangle(cx - 4.0, cy + 2.0, 11.0, 5.0, ink);
+            // A boot facing right: shaft, heel, foot and a rounded toe, outlined in black.
+            let parts = |grow: f32, c: Color| {
+                draw_rectangle(cx - 5.0 - grow, cy - 8.0 - grow, 6.0 + 2.0 * grow, 12.0 + 2.0 * grow, c);
+                draw_rectangle(cx - 5.0 - grow, cy + 2.0 - grow, 10.0 + 2.0 * grow, 5.0 + 2.0 * grow, c);
+                draw_circle(cx + 5.0, cy + 4.5, 2.5 + grow, c);
+                // The instep slopes from the shaft down to the toe; the heel sticks out back.
+                draw_triangle(
+                    vec2(cx + 1.0 + grow, cy - 2.0 - grow),
+                    vec2(cx + 1.0 + grow, cy + 2.0),
+                    vec2(cx + 6.0 + grow, cy + 2.0),
+                    c,
+                );
+                draw_rectangle(cx - 6.5 - grow, cy + 3.0 - grow, 2.0 + grow, 4.0 + 2.0 * grow, c);
+            };
+            parts(1.0, BLACK);
+            parts(0.0, ink);
+            // The cuff and the sole.
+            draw_line(cx - 5.0, cy - 5.0, cx + 1.0, cy - 5.0, 1.0, BLACK);
+            draw_line(cx - 5.0, cy + 6.0, cx + 7.0, cy + 6.0, 1.0, Color::new(0.4, 0.3, 0.2, 1.0));
         }
         OrbGlyph::Blade => {
-            draw_line(cx - 6.0, cy + 6.0, cx + 6.0, cy - 6.0, 2.5, ink);
-            draw_line(cx - 6.0, cy + 1.0, cx - 1.0, cy + 6.0, 2.0, BRASS);
+            // A sword point-up and to the right: outlined blade, crossguard and grip.
+            let (tip, base) = (vec2(cx + 7.0, cy - 7.0), vec2(cx - 2.0, cy + 2.0));
+            draw_line(base.x, base.y, tip.x, tip.y, 5.0, BLACK);
+            draw_line(base.x, base.y, tip.x, tip.y, 2.5, ink);
+            draw_line(cx - 6.0, cy - 2.0, cx + 2.0, cy + 6.0, 4.0, BLACK);
+            draw_line(cx - 5.0, cy - 1.0, cx + 1.0, cy + 5.0, 2.0, BRASS);
+            draw_line(cx - 2.0, cy + 2.0, cx - 7.0, cy + 7.0, 3.0, Color::new(0.45, 0.28, 0.14, 1.0));
+        }
+    }
+}
+
+/// The orb colour's drained shade: the same hue, much darker.
+pub fn drained(c: Color) -> Color {
+    Color::new(c.r * 0.3, c.g * 0.3, c.b * 0.3, 1.0)
+}
+
+/// 3x5 pixel digits, one row per entry, high bit on the left. Zero is hollow (no dot or
+/// slash), so "100" never reads as "188".
+const DIGITS: [[u8; 5]; 10] = [
+    [0b111, 0b101, 0b101, 0b101, 0b111],
+    [0b010, 0b110, 0b010, 0b010, 0b111],
+    [0b111, 0b001, 0b111, 0b100, 0b111],
+    [0b111, 0b001, 0b111, 0b001, 0b111],
+    [0b101, 0b101, 0b111, 0b001, 0b001],
+    [0b111, 0b100, 0b111, 0b001, 0b111],
+    [0b111, 0b100, 0b111, 0b101, 0b111],
+    [0b111, 0b001, 0b010, 0b010, 0b010],
+    [0b111, 0b101, 0b111, 0b101, 0b111],
+    [0b111, 0b101, 0b111, 0b001, 0b111],
+];
+
+/// Draws the digits of `value` in blocky pixels `px` wide, centred on `cx` with the top
+/// at `top`, over a solid one-pixel shadow. Other characters are skipped.
+pub fn pixel_number(value: &str, cx: f32, top: f32, px: f32, color: Color) {
+    let digits: Vec<usize> = value
+        .chars()
+        .filter_map(|c| c.to_digit(10).map(|d| d as usize))
+        .collect();
+    let w = digits.len() as f32 * 4.0 * px - px;
+    let x0 = (cx - w / 2.0).round();
+    let top = top.round();
+    for (shadow, c) in [(px.max(1.0) / 2.0, BLACK), (0.0, color)] {
+        for (i, &d) in digits.iter().enumerate() {
+            let x = x0 + i as f32 * 4.0 * px;
+            for (row, bits) in DIGITS[d].iter().enumerate() {
+                for col in 0..3 {
+                    if bits & (0b100 >> col) != 0 {
+                        draw_rectangle(
+                            x + col as f32 * px + shadow,
+                            top + row as f32 * px + shadow,
+                            px,
+                            px,
+                            c,
+                        );
+                    }
+                }
+            }
         }
     }
 }
@@ -446,6 +518,26 @@ pub fn spade(x: f32, y: f32, scale: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pixel_zero_is_hollow_and_digits_differ() {
+        assert_eq!(DIGITS[0][2], 0b101, "zero has something in its middle");
+        for a in 0..10 {
+            for b in a + 1..10 {
+                assert_ne!(DIGITS[a], DIGITS[b], "{a} and {b} look the same");
+            }
+        }
+        // 8 differs from 0 by its middle bar, the readability bug this fixes.
+        assert_ne!(DIGITS[8][2], DIGITS[0][2]);
+    }
+
+    #[test]
+    fn drained_shade_is_darker_and_same_hue() {
+        let c = Color::new(0.8, 0.4, 0.2, 1.0);
+        let d = drained(c);
+        assert!(d.r < c.r && d.g < c.g && d.b < c.b);
+        assert!((d.r / d.g - c.r / c.g).abs() < 1e-4);
+    }
 
     #[test]
     fn panels_are_warm_brown() {
