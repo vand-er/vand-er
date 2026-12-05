@@ -78,7 +78,8 @@ pub enum Command {
     /// Sell up to this many of the item in an inventory slot.
     ShopSellSlot(usize, u32),
     CloseShop,
-    MarketPlaceBuy(ItemId, u32),
+    /// Put in a buy offer: the item, how many and the price each in coins.
+    MarketPlaceBuy(ItemId, u32, u32),
     MarketPlaceSell(ItemId),
     MarketCollectSlot(usize),
     /// Collect every offer: into the inventory, or (true) into the bank.

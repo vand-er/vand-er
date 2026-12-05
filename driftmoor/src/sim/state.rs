@@ -592,6 +592,7 @@ impl GameState {
         self.ui.bank_open = false;
         self.ui.shop_open = false;
         self.ui.market_open = false;
+        self.ui.market_buy.close();
         self.ui.quest_journal = None;
         self.ui.skill_guide = None;
         self.ui.lamp_open = false;

@@ -12,7 +12,7 @@ mod journal;
 mod lamp;
 mod make_menu;
 pub(crate) mod map_icons;
-mod market;
+pub mod market;
 mod menu;
 mod minimap;
 mod orbs;
@@ -27,6 +27,7 @@ pub mod world_map;
 pub mod xp_drops;
 pub mod xp_globes;
 
+pub use market::MarketBuy;
 pub use world_map::{WorldMapView, build_world_map};
 
 use crate::assets::item_models::ItemModels;
@@ -139,6 +140,8 @@ pub struct UiState {
     pub bank_loadout: Option<usize>,
     /// Typing a bank search: only items whose name holds this text show.
     pub bank_search: Option<String>,
+    /// The Trading Post's buy screen: the item search and the offer being set up.
+    pub market_buy: MarketBuy,
     /// The friends list: rows scrolled past, and sorted by location instead of name.
     pub friends_scroll: usize,
     pub friends_by_location: bool,
@@ -223,10 +226,12 @@ impl UiState {
     /// True while a window or menu sits over the game view (bank, shop, Trading Post, a
     /// trade, the lamp, the world map, a quest page or a right-click menu). The quest
     /// tracker, area banner and XP drops stay hidden then, so they never cover a close button.
-    /// Keys are going into a text box (chat or the bank search), not to hotkeys.
+    /// Keys are going into a text box (chat, the bank search or the Trading Post's search
+    /// and number boxes), not to hotkeys.
     pub fn typing(&self) -> bool {
         self.typing_chat
             || self.bank_search.is_some()
+            || self.market_buy.typing()
             || (self.world_map.as_ref()).is_some_and(|m| m.search.is_some())
     }
 
@@ -265,6 +270,7 @@ impl Default for UiState {
             bank_tab: 0,
             bank_loadout: None,
             bank_search: None,
+            market_buy: MarketBuy::default(),
             friends_scroll: 0,
             friends_by_location: false,
             world_menu_at: None,

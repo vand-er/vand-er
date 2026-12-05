@@ -19,9 +19,11 @@ impl GameState {
         self.report_deal(deal);
     }
 
-    pub(super) fn market_buy(&mut self, item: ItemId, qty: u32) {
+    pub(super) fn market_buy(&mut self, item: ItemId, qty: u32, price: u32) {
         self.action.keep(Act::Bank, None, 3);
-        let deal = self.market.create_buy_offer(item, qty, &mut self.inventory);
+        let deal = self
+            .market
+            .create_buy_offer(item, qty, price, &mut self.inventory);
         self.report_deal(deal);
     }
 

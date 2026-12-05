@@ -89,8 +89,8 @@ in the Blightlands.
   whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk
   to them for a gift or dismiss them.
 - **Economy**: banks (with tabs, placeholders, loadouts and a Note switch for withdrawing
-  as bank notes), general stores and specialist shops whose prices follow their stock, a **Trading Post** with buy and
-  sell offers that fill over time, and face-to-face trades with bots.
+  as bank notes), general stores and specialist shops whose prices follow their stock, a **Trading Post** where you
+  search for any item and set your own quantity and price, with offers that fill over time, and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels, service and
   quest icons, a Key, a place search and a route guide that dots the way to any spot.
 - **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and
@@ -198,7 +198,7 @@ and hear is generated in code.*
 - Slayer tasks from Master Orrin, with streaks.
 - Treasure trails dug up with a spade and paid out from a reward casket.
 - 3 random events, including a genie with an XP lamp.
-- A Trading Post with buy and sell offers that fill over time.
+- A Trading Post: search for any item, set the quantity and price, and watch offers fill over time.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
 - 38 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
 - No asset files: every model, icon, sound and tune is made in code.
@@ -271,7 +271,7 @@ and hear is generated in code.*
 | 12 transport networks | `src/worldgen/transport.rs` (ships, 10 networks, wizards' portal) |
 | 3 random events | `src/random_events.rs` `enum RandomEventKind` |
 | Treasure trails | `src/clues.rs` |
-| Trading Post offers fill over time; bot trade haggling | `src/economy.rs` `tick_market`; `src/trade.rs` `trade_value` |
+| Trading Post offers fill over time; buy any item by search at your price; bot trade haggling | `driftmoor-core/src/economy.rs` `tick_market`, `fill_odds`; `driftmoor-core/src/buy_offer.rs`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
 | 43 towns/cities, 30+ dungeons, 100+ shops (109), 132 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 132 Bank booth objects |
 | 38 animated actions | `src/anim.rs` `enum Act` (39 variants including `None`) |

@@ -1199,6 +1199,7 @@ impl Demo {
                         quantity_total: total,
                         quantity_filled: filled,
                         coins_or_items_ready: if is_buy { filled } else { filled * price_each },
+                        coins_back: 0,
                     });
                 }
                 g.ui.market_open = true;
