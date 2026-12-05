@@ -90,6 +90,31 @@ pub struct UiState {
     pub lamp_open: bool,
 }
 
+/// The item tooltip: its name, then what it fetches on the Trading Post and its shop
+/// value (RuneLite's Item Prices shows the same two numbers on hover).
+pub(crate) fn price_tip(id: ItemId, amount: u32) -> String {
+    let def = id.def();
+    if id == ItemId::Coins {
+        return format!("{}: {}", def.name, commas(amount as u64));
+    }
+    let each = TradingPost::market_guide_price(id) as u64;
+    let post = if amount > 1 {
+        format!(
+            "Trading Post: {} gp ({} each)",
+            commas(each * amount as u64),
+            commas(each)
+        )
+    } else {
+        format!("Trading Post: {} gp", commas(each))
+    };
+    format!(
+        "{}\n{}\nShop value: {} gp",
+        def.name,
+        post,
+        commas(def.value as u64)
+    )
+}
+
 impl UiState {
     /// True while a window or menu sits over the game view (bank, shop, Trading Post, a
     /// trade, the lamp, the world map, a quest page or a right-click menu). The quest

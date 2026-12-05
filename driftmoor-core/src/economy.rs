@@ -373,6 +373,20 @@ pub struct TradingPost {
 impl TradingPost {
     /// The Trading Post price. Anything a shop stocks trades at its shop value, so buying from
     /// a shop to sell here makes nothing.
+    /// What a pile of items is worth at Trading Post prices (coins count at face value).
+    pub fn value_of(stacks: &[ItemStack]) -> u64 {
+        stacks
+            .iter()
+            .map(|s| {
+                let each = match s.id {
+                    ItemId::Coins => 1,
+                    id => Self::market_guide_price(id),
+                };
+                each as u64 * s.amount as u64
+            })
+            .sum()
+    }
+
     pub fn market_guide_price(item: ItemId) -> u32 {
         match item {
             ItemId::WillowLogs => 35,
@@ -564,5 +578,27 @@ impl TradingPost {
             }
             Ok(format!("Collected {} coins from Trading Post.", ready))
         }
+    }
+}
+
+#[cfg(test)]
+mod value_tests {
+    use super::*;
+
+    #[test]
+    fn a_pile_is_worth_its_trading_post_price() {
+        let pile = [
+            ItemStack {
+                id: ItemId::Coins,
+                amount: 1500,
+            },
+            ItemStack {
+                id: ItemId::WillowLogs,
+                amount: 10,
+            },
+        ];
+        let logs = TradingPost::market_guide_price(ItemId::WillowLogs) as u64;
+        assert_eq!(TradingPost::value_of(&pile), 1500 + 10 * logs);
+        assert_eq!(TradingPost::value_of(&[]), 0);
     }
 }

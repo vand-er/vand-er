@@ -36,7 +36,11 @@ impl GameState {
                     .map(|&d| MenuOption {
                         label: "Travel to ".to_string(),
                         target_name: if cost > 0 {
-                            format!("{} ({} gp)", self.world.stations[d].name, cost)
+                            format!(
+                                "{} ({} gp)",
+                                self.world.stations[d].name,
+                                driftmoor_core::text::commas(cost as u64)
+                            )
                         } else {
                             self.world.stations[d].name.to_string()
                         },
@@ -70,7 +74,10 @@ impl GameState {
         }
         if src.cost > 0 {
             if self.inventory.count(ItemId::Coins) < src.cost {
-                self.log_game(format!("You need {} coins for that trip.", src.cost));
+                self.log_game(format!(
+                    "You need {} coins for that trip.",
+                    driftmoor_core::text::commas(src.cost as u64)
+                ));
                 return;
             }
             self.inventory.remove_amount(ItemId::Coins, src.cost);

@@ -84,7 +84,9 @@ fn draw_offer(models: &ItemModels, offer: &crate::economy::MarketOffer, x: f32, 
     let name: String = offer.item.def().name.chars().take(14).collect();
     text(&name, x + 50.0, y + 34.0, 14.0, INK);
     let pct = offer.quantity_filled as f32 / offer.quantity_total.max(1) as f32;
-    draw_rectangle(x + 4.0, y + 62.0, 164.0, 10.0, BLACK);
+    // The track shows the whole bar even before anything fills.
+    draw_rectangle(x + 4.0, y + 62.0, 164.0, 10.0, SLATE_LIGHT);
+    draw_rectangle_lines(x + 4.0, y + 62.0, 164.0, 10.0, 1.0, BRASS_DARK);
     draw_rectangle(
         x + 4.0,
         y + 62.0,
@@ -99,7 +101,9 @@ fn draw_offer(models: &ItemModels, offer: &crate::economy::MarketOffer, x: f32, 
     text(
         &format!(
             "{}/{} @ {}gp",
-            offer.quantity_filled, offer.quantity_total, offer.price_each
+            offer.quantity_filled,
+            offer.quantity_total,
+            commas(offer.price_each as u64)
         ),
         x + 4.0,
         y + 56.0,
@@ -152,7 +156,7 @@ fn draw_quick_buys(
         text(
             &format!(
                 "{} gp each",
-                driftmoor_core::economy::TradingPost::market_guide_price(*item)
+                commas(driftmoor_core::economy::TradingPost::market_guide_price(*item) as u64)
             ),
             x + 46.0,
             y + 35.0,

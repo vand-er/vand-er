@@ -34,8 +34,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         if !r.contains(mouse) {
             continue;
         }
-        let def = stack.id.def();
-        ui.hovered_item = Some(def.name.to_string());
+        ui.hovered_item = Some(price_tip(stack.id, stack.amount));
         ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
         let fletch = fletch_options(ui, v, trading, stack.id);
         if left_clicked && fletch.len() > 1 {
@@ -85,7 +84,7 @@ fn hover_label(
         format!(
             "Value {} ({} gp) / right-click to sell",
             def.name,
-            shop.sell_price(item)
+            commas(shop.sell_price(item) as u64)
         )
     } else if ui.market_open {
         format!("Sell {} on the Trading Post", def.name)

@@ -18,7 +18,12 @@ pub(super) fn draw_bank(
         ..
     } = *input;
     let (bw, bh) = (500.0, 380.0);
-    let (bx, by, close) = modal("The Bank of Driftmoor", bw, bh, mouse, left_clicked);
+    // The title carries the bank's worth at Trading Post prices (RuneLite's Bank plugin).
+    let title = format!(
+        "The Bank of Driftmoor (Value: {} gp)",
+        commas(TradingPost::value_of(bank))
+    );
+    let (bx, by, close) = modal(&title, bw, bh, mouse, left_clicked);
     if close {
         *action = Some(Command::CloseBank);
     }
@@ -50,7 +55,7 @@ pub(super) fn draw_bank(
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
             let name = stack.id.def().name;
             ui.hover_text = format!("Withdraw {name} / right-click for more options");
-            ui.hovered_item = Some(name.to_string());
+            ui.hovered_item = Some(price_tip(stack.id, stack.amount));
             if left_clicked {
                 *action = Some(Command::WithdrawBankIndex(i, ui.bank_quantity));
             } else if right_clicked && !menu_open {
