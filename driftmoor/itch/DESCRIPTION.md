@@ -116,6 +116,7 @@ in the Blightlands.
 | W or F3 / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions; `!lvl`, `!kc`, `!price` and friends answer too) |
 | Shift + right click | Mark tiles (with colours and labels), objects and monsters (`!tag gob*` highlights by name) |
+| Shift + right click an item | Tag it green, blue, white or red: its inventory slot gets an outline in that colour |
 | Settings > Direct chat | Type straight into chat; the letter hotkeys move to F2-F7 |
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |

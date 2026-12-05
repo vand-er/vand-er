@@ -140,6 +140,7 @@ impl GameState {
             }
             Command::LabelTile(p, text) => self.settings.markers.label_tile(p, &text),
             Command::MarkObject(p) => self.settings.markers.toggle_object(p),
+            Command::TagItem(id, colour) => self.settings.markers.tag_item(id, colour),
             Command::TagNpc(name) => self.settings.markers.toggle_npc(&name),
             Command::TagNpcPattern(p) => {
                 let on = self.settings.markers.toggle_npc_pattern(&p);

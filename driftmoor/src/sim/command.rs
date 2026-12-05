@@ -92,6 +92,8 @@ pub enum Command {
     MarkObject(TilePos),
     /// Highlight a monster by name, or stop highlighting every pattern that matches it.
     TagNpc(String),
+    /// Tag an inventory item with a colour, or untag it with None.
+    TagItem(crate::types::ItemId, Option<u8>),
     /// Add or remove a monster name pattern ("gob*").
     TagNpcPattern(String),
     ToggleMaxHitTrim,

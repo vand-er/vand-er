@@ -30,6 +30,8 @@ pub struct Markers {
     pub objects: Vec<TilePos>,
     /// Monster name patterns, lower case; `*` matches any run of letters.
     pub npcs: Vec<String>,
+    /// Inventory tags: an item and its colour (0..TILE_COLOURS).
+    pub items: Vec<(crate::types::ItemId, u8)>,
 }
 
 impl Markers {
@@ -73,6 +75,19 @@ impl Markers {
             self.objects.retain(|&p| p != pos);
         } else {
             self.objects.push(pos);
+        }
+    }
+
+    /// The colour an item is tagged with, if any.
+    pub fn item_tag(&self, id: crate::types::ItemId) -> Option<u8> {
+        self.items.iter().find(|t| t.0 == id).map(|t| t.1)
+    }
+
+    /// Tags an item with a colour, or untags it with None.
+    pub fn tag_item(&mut self, id: crate::types::ItemId, colour: Option<u8>) {
+        self.items.retain(|t| t.0 != id);
+        if let Some(c) = colour {
+            self.items.push((id, c % TILE_COLOURS));
         }
     }
 

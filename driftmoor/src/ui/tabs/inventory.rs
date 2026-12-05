@@ -78,6 +78,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             continue;
         }
         item_cell(models, stack, x + (cw - 48.0) / 2.0, y, 48.0);
+        if let Some(c) = v.settings.markers.item_tag(stack.id) {
+            let col = crate::render::markers::tile_colour(c);
+            draw_rectangle_lines(x + 4.0, y + 2.0, cw - 8.0, ch - 4.0, 1.5, col);
+        }
         if ui.selected_use.is_some_and(|(i, _)| i == idx) {
             draw_rectangle_lines(x + 2.0, y + 1.0, cw - 4.0, ch - 2.0, 2.0, WHITE);
         }
@@ -264,7 +268,33 @@ fn open_item_menu(
             Command::Examine(crate::ui::help::item_examine(item)),
         ),
     ]);
+    if is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift) {
+        options.extend(tag_options(v, item));
+    }
     quantity::open_menu(ui, input, options);
+}
+
+/// Shift + right-click: tag the item in one of the marker colours, or untag it.
+fn tag_options(v: &HudView, item: ItemId) -> Vec<MenuOption> {
+    use crate::render::markers::{COLOUR_NAMES, tile_colour};
+    let name = item.def().name;
+    let current = v.settings.markers.item_tag(item);
+    let mut options: Vec<MenuOption> = (0..COLOUR_NAMES.len() as u8)
+        .filter(|&c| current != Some(c))
+        .map(|c| {
+            let mut o = item_option(
+                &format!("Tag {} ", COLOUR_NAMES[c as usize]),
+                name,
+                Command::TagItem(item, Some(c)),
+            );
+            o.target_color = tile_colour(c);
+            o
+        })
+        .collect();
+    if current.is_some() {
+        options.push(item_option("Untag ", name, Command::TagItem(item, None)));
+    }
+    options
 }
 
 /// The fletching recipes clicking `item` could make right now (none while a bank, shop,

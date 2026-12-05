@@ -5578,6 +5578,28 @@ fn markers_tag_tiles_objects_and_monsters() -> Outcome {
     Ok(())
 }
 
+fn inventory_items_take_colour_tags() -> Outcome {
+    let mut s = Sim::new();
+    s.g.start_session("Tagger".to_string(), None);
+    s.act(Command::TagItem(ItemId::Shrimps, Some(3)));
+    s.act(Command::TagItem(ItemId::Logs, Some(1)));
+    check!(s.g.settings.markers.item_tag(ItemId::Shrimps) == Some(3), "shrimps not tagged red");
+    // A new colour replaces the old one rather than adding a second tag.
+    s.act(Command::TagItem(ItemId::Shrimps, Some(0)));
+    check!(
+        s.g.settings.markers.item_tag(ItemId::Shrimps) == Some(0)
+            && s.g.settings.markers.items.len() == 2,
+        "retagging didn't replace the colour: {:?}",
+        s.g.settings.markers.items
+    );
+    let data = s.g.save_data();
+    s.g.start_session("Tagger".to_string(), Some(data));
+    check!(s.g.settings.markers.item_tag(ItemId::Logs) == Some(1), "tags not kept on login");
+    s.act(Command::TagItem(ItemId::Logs, None));
+    check!(s.g.settings.markers.item_tag(ItemId::Logs).is_none(), "untag didn't clear");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8222,6 +8244,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
     ("Chat", "Direct chat: Enter sends a typed line without opening the chat first", direct_chat_sends_without_opening),
     ("Interface", "Shift-menu markers: tiles with colour and label, objects, monsters by pattern", markers_tag_tiles_objects_and_monsters),
+    ("Interface", "Inventory tags: Shift + right-click outlines an item in a colour", inventory_items_take_colour_tags),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

@@ -81,6 +81,7 @@ impl GameState {
                     | Command::MarkObject(_)
                     | Command::TagNpc(_)
                     | Command::TagNpcPattern(_)
+                    | Command::TagItem(..)
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops

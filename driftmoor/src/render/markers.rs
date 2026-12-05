@@ -17,6 +17,10 @@ pub(crate) const TILE_COLOURS: [Color; driftmoor_core::markers::TILE_COLOURS as 
 pub(crate) const OBJECT_COLOUR: Color = Color::new(1.0, 0.67, 0.16, 1.0);
 pub(crate) const NPC_COLOUR: Color = Color::new(0.24, 0.9, 1.0, 1.0);
 
+/// The marker colours' names, for the inventory's Tag options.
+pub(crate) const COLOUR_NAMES: [&str; driftmoor_core::markers::TILE_COLOURS as usize] =
+    ["green", "blue", "white", "red"];
+
 pub(crate) fn tile_colour(index: u8) -> Color {
     TILE_COLOURS[index as usize % TILE_COLOURS.len()]
 }
