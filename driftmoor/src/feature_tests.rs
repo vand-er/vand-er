@@ -16,7 +16,7 @@ use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, Ski
 use crate::sim::command::Command;
 use driftmoor_core::settings::{ChatFilter, Settings};
 use driftmoor_core::spells::CombatSpell;
-use crate::world::ObjectKind;
+use crate::world::{ObjectKind, TrapState};
 use driftmoor_core::rules::smithing::Job;
 
 type Outcome = Result<(), String>;
@@ -846,21 +846,56 @@ fn crafting() -> Outcome {
 fn hunter() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::BoxTrap, 1);
-    // The trap is laid, springs a few ticks later and comes back; it may need a few tries.
+    // The trap goes on the ground, prey comes by, and the player checks it.
+    let mut caught = false;
     for _ in 0..20 {
+        let here = s.g.player_pos;
         let slot = s.slot(ItemId::BoxTrap)?;
         s.act(Command::UseInventorySlot(slot));
         check!(s.count(ItemId::BoxTrap) == 0, "box trap wasn't laid");
+        let trap =
+            s.g.world
+                .objects
+                .iter()
+                .find(|o| o.pos == here && matches!(o.kind, ObjectKind::BoxTrap(_)))
+                .map(|o| o.id)
+                .ok_or("no trap object on the ground")?;
         check!(
-            s.until(20, |g| g.inventory.contains(ItemId::BoxTrap)),
-            "box trap never came back"
+            s.until(25, |g| g.world.objects.iter().any(
+                |o| o.id == trap && o.kind != ObjectKind::BoxTrap(TrapState::Set)
+            )),
+            "nothing came by the trap"
         );
-        if s.count(ItemId::Sparkhopper) > 0 {
+        s.tick(10);
+        check!(
+            s.count(ItemId::BoxTrap) == 0,
+            "the trap came back on its own"
+        );
+        let full =
+            s.g.world
+                .objects
+                .iter()
+                .any(|o| o.id == trap && o.kind == ObjectKind::BoxTrap(TrapState::Caught));
+        // Step off the tile, then check or pick up the trap.
+        let off = tile_in_line(&s, here, 1)?;
+        s.tp(off);
+        s.act(Command::InteractObject(trap));
+        check!(
+            s.until(10, |g| g.inventory.contains(ItemId::BoxTrap)),
+            "couldn't pick the trap up"
+        );
+        check!(
+            !s.g.world.objects.iter().any(|o| o.id == trap),
+            "trap object left behind"
+        );
+        if full {
+            caught = true;
             break;
         }
     }
-    check!(s.count(ItemId::Sparkhopper) > 0, "box trap caught nothing");
-    check!(s.xp(Skill::Hunter) > 0, "no Hunter XP");
+    check!(caught, "box trap caught nothing in 20 tries");
+    check!(s.count(ItemId::Sparkhopper) == 1, "no sparkhopper");
+    check!(s.xp(Skill::Hunter) == 95, "no Hunter XP");
     Ok(())
 }
 

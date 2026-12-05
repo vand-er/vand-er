@@ -1,5 +1,4 @@
 use crate::items::Inventory;
-use crate::rng::gen_range;
 use crate::types::{ItemId, Skill, SkillSet};
 
 /// Handles Crafting (Needle + Cowhide) and Construction practice (Hammer + Plank). Herblore
@@ -50,25 +49,5 @@ pub fn try_inventory_skill_use(
             let _ = skills;
             None
         }
-    }
-}
-
-/// HUNTER: a laid box trap springs. The trap comes back to the inventory, maybe
-/// with a Sparkhopper in it.
-pub fn spring_box_trap(inv: &mut Inventory) -> (Skill, u32, String) {
-    inv.add_or_overflow(ItemId::BoxTrap, 1);
-    if gen_range(0, 100) < 70 {
-        inv.add_or_overflow(ItemId::Sparkhopper, 1);
-        (
-            Skill::Hunter,
-            95,
-            "Snap! Your box trap caught a grey Sparkhopper!".to_string(),
-        )
-    } else {
-        (
-            Skill::Hunter,
-            15,
-            "Your box trap snapped shut, but the sparkhopper escaped.".to_string(),
-        )
     }
 }

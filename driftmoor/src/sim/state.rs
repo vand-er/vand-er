@@ -21,8 +21,9 @@ use crate::types::{
     SkillSet, TilePos,
 };
 use crate::ui::UiState;
-use crate::world::World;
-use crate::{assets, ui::help, random_events, skilling_expanded, special_combat, ui::xp_drops};
+use crate::rules::hunter;
+use crate::world::{ObjectKind, TrapState, World};
+use crate::{assets, ui::help, random_events, special_combat, ui::xp_drops};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
@@ -164,8 +165,8 @@ pub(crate) struct GameState {
     pub(crate) visitor: Option<(usize, u64)>,
     /// Where the bank/shop/Trading Post window was opened; walking away closes it.
     pub(crate) window_anchor: Option<TilePos>,
-    /// Ticks until a laid box trap springs (None when no trap is set).
-    pub(crate) laid_trap: Option<u8>,
+    /// The laid box trap's object id, and ticks until prey passes it (0 once it has).
+    pub(crate) laid_trap: Option<(usize, u8)>,
     /// Ticks until the player has finished crossing an agility obstacle.
     pub(crate) agility_ticks: u8,
     /// Creative mode (`DRIFTMOOR_CREATIVE=1`): no-clip, no damage, teleporting.
@@ -553,29 +554,69 @@ impl GameState {
         }
     }
 
-    /// Lays the box trap from inventory slot `idx`; it springs a few ticks later.
+    /// Lays the box trap from inventory slot `idx` on the player's tile, where it waits for
+    /// prey (`tick_box_trap`).
     pub(crate) fn lay_box_trap(&mut self, idx: usize) {
         if self.laid_trap.is_some() {
             self.log_game("You already have a box trap set.");
             return;
         }
+        let here = self.player_pos;
+        if self.world.objects.iter().any(|o| o.pos == here) {
+            self.log_game("You can't lay a trap here.");
+            return;
+        }
         self.inventory.remove_one_at(idx);
-        self.laid_trap = Some(10);
+        let id = self
+            .world
+            .place_object(ObjectKind::BoxTrap(TrapState::Set), here);
+        self.laid_trap = Some((id, hunter::prey_ticks()));
         self.action.play(Act::LayTrap, None, 3);
         self.log_game("You set up your box trap.");
     }
 
+    /// Prey wanders past a set trap after a while and is caught, or escapes, on a roll
+    /// that rises with Hunter level.
     pub(crate) fn tick_box_trap(&mut self) {
-        let Some(t) = self.laid_trap else {
+        let Some((id, t)) = self.laid_trap else {
             return;
         };
+        if t == 0 {
+            return;
+        }
         if t > 1 {
-            self.laid_trap = Some(t - 1);
+            self.laid_trap = Some((id, t - 1));
+            return;
+        }
+        self.laid_trap = Some((id, 0));
+        let caught = hunter::SPARKHOPPER.roll(self.skills.get_level(Skill::Hunter));
+        let state = if caught {
+            TrapState::Caught
+        } else {
+            TrapState::Sprung
+        };
+        if let Some(o) = self.world.objects.iter_mut().find(|o| o.id == id) {
+            o.kind = ObjectKind::BoxTrap(state);
+        }
+    }
+
+    /// Checking a shaking trap takes the catch; any other trap is picked back up.
+    pub(crate) fn take_box_trap(&mut self, obj: &crate::world::WorldObject) {
+        if self.laid_trap.map(|(id, _)| id) != Some(obj.id) {
             return;
         }
         self.laid_trap = None;
-        let (skill, xp, msg) = skilling_expanded::spring_box_trap(&mut self.inventory);
-        self.log_game(msg);
-        self.grant_xp(skill, xp);
+        self.world.remove_object(obj.id);
+        self.inventory.add_or_overflow(ItemId::BoxTrap, 1);
+        self.action.play(Act::LayTrap, Some(obj.pos), 3);
+        if obj.kind == ObjectKind::BoxTrap(TrapState::Caught) {
+            self.inventory.add_or_overflow(ItemId::Sparkhopper, 1);
+            self.log_game("You've caught a sparkhopper.");
+            self.grant_xp(Skill::Hunter, hunter::SPARKHOPPER_XP);
+        } else if obj.kind == ObjectKind::BoxTrap(TrapState::Sprung) {
+            self.log_game("The trap is empty: whatever it was got away. You pick it up.");
+        } else {
+            self.log_game("You dismantle the trap.");
+        }
     }
 }

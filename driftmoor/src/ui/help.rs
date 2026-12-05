@@ -430,6 +430,7 @@ pub fn object_examine(kind: ObjectKind) -> String {
         ObjectKind::Anvil => " Smith bars into equipment here (bring a hammer).",
         ObjectKind::MarketBooth => " Buy and sell with other players.",
         ObjectKind::Transport(_) => " Travel to another town for a fee.",
+        ObjectKind::BoxTrap(_) => " Your box trap.",
         _ => "",
     };
     let req = object_requirement(kind)

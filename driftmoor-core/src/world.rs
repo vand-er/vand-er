@@ -109,6 +109,8 @@ pub enum ObjectKind {
     CoalRock,
     /// Where the player's lost items wait after a death (see `rules::death`).
     Grave,
+    /// A laid box trap: `Set` waits for prey, `Caught` holds it, `Sprung` let it escape.
+    BoxTrap(TrapState),
     /// A ladder, ship, spirit tree... see `World::stations`.
     Transport(TransportKind),
 }
@@ -177,6 +179,13 @@ impl TransportKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrapState {
+    Set,
+    Caught,
+    Sprung,
+}
+
 impl ObjectKind {
     pub fn name(self) -> &'static str {
         match self {
@@ -204,6 +213,8 @@ impl ObjectKind {
             ObjectKind::FarmingHerbPatch => "Herb patch",
             ObjectKind::CoalRock => "Coal rocks",
             ObjectKind::Grave => "Grave",
+            ObjectKind::BoxTrap(TrapState::Caught) => "Shaking box trap",
+            ObjectKind::BoxTrap(_) => "Box trap",
             ObjectKind::Transport(t) => t.name(),
         }
     }
@@ -232,6 +243,8 @@ impl ObjectKind {
             ObjectKind::AgilityLogBalance => "Walk-across",
             ObjectKind::FarmingHerbPatch => "Plant",
             ObjectKind::Grave => "Loot",
+            ObjectKind::BoxTrap(TrapState::Caught) => "Check",
+            ObjectKind::BoxTrap(_) => "Dismantle",
             ObjectKind::Transport(t) => t.action(),
         }
     }
@@ -267,6 +280,7 @@ impl ObjectKind {
                 | ObjectKind::AgilityLogBalance
                 | ObjectKind::FarmingHerbPatch
                 | ObjectKind::Grave
+                | ObjectKind::BoxTrap(_)
                 | ObjectKind::Transport(
                     TransportKind::Trapdoor
                         | TransportKind::FairyRing

@@ -115,7 +115,9 @@ impl GameState {
         // Ground items aren't saved; piles made after the save must go.
         self.world.ground_items.clear();
         self.pending_drops.clear();
-        self.laid_trap = None;
+        if let Some((id, _)) = self.laid_trap.take() {
+            self.world.remove_object(id);
+        }
         self.agility_ticks = 0;
         // The loaded inventory replaces any escrowed trade items.
         self.active_trade = None;

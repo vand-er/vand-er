@@ -75,6 +75,7 @@ impl GameState {
             ObjectKind::Transport(_) => self.use_station(obj.id),
             ObjectKind::CookingRange | ObjectKind::Fire => self.cook(obj.pos),
             ObjectKind::Grave => self.loot_grave(),
+            ObjectKind::BoxTrap(_) => self.take_box_trap(obj),
             ObjectKind::BankBooth => {
                 self.action.play(Act::Bank, Some(obj.pos), 3);
                 self.ui.bank_open = true;

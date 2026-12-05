@@ -4,7 +4,7 @@ use crate::banner_clash::{self, BannerClashMatch, CwTeam};
 use crate::ui::clash_hud;
 use crate::render::camera::tile_to_world_vec3;
 use crate::types::TilePos;
-use crate::world::{ObjectKind, TransportKind, World};
+use crate::world::{ObjectKind, TransportKind, TrapState, World};
 use macroquad::prelude::*;
 
 /// Ladders, ships, spirit trees and the rest of the travel objects.
@@ -302,6 +302,24 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
         ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), BROWN),
         ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
         ObjectKind::Anvil => boxy(p, 0.40, vec3(0.70, 0.80, 0.40), rgb(55, 55, 62)),
+        ObjectKind::BoxTrap(state) => {
+            // A small wooden box; set, its lid is propped open on a stick.
+            boxy(p, 0.12, vec3(0.42, 0.24, 0.30), rgb(122, 86, 50));
+            match state {
+                TrapState::Set => {
+                    boxy(p + vec3(0.0, 0.0, -0.12), 0.38, vec3(0.42, 0.04, 0.26), rgb(140, 100, 60));
+                    boxy(p + vec3(0.0, 0.0, 0.04), 0.30, vec3(0.03, 0.16, 0.03), rgb(84, 55, 30));
+                }
+                TrapState::Caught => {
+                    // Something moves inside: the closed lid sits askew.
+                    boxy(p + vec3(0.03, 0.0, 0.0), 0.26, vec3(0.44, 0.04, 0.32), rgb(150, 110, 66));
+                    boxy(p + vec3(0.0, 0.0, 0.17), 0.18, vec3(0.08, 0.06, 0.04), rgb(165, 145, 130));
+                }
+                TrapState::Sprung => {
+                    boxy(p, 0.26, vec3(0.44, 0.04, 0.32), rgb(140, 100, 60));
+                }
+            }
+        }
         ObjectKind::Grave => {
             // A small headstone on a mound of fresh earth.
             boxy(p, 0.05, vec3(0.55, 0.10, 0.80), rgb(92, 66, 44));
