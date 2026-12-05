@@ -93,8 +93,9 @@ in the Blightlands.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
-  - **Ember Pits**: 5 waves of fire monsters ending with Magmaw.
-  - **The Crypts**: defeat the six brothers, then loot their chest.
+  - **Ember Pits**: 5 waves of fire monsters ending with Magmaw, inside a lava-rimmed crater.
+  - **The Crypts**: defeat the six brothers in their walled burial hall (one sarcophagus
+    each), then loot their chest.
   - **Warlord's Keep**: build up 10 killcount to open the door to Warlord Grukk.
   - **Banner Clash**: a 3-minute capture-the-flag match, Azure vs Crimson, played for tickets
     and decorative armour.
@@ -212,8 +213,9 @@ and hear is generated in code.*
 - 13 spells: Home Teleport, Minigame Teleport, 4 combat spells and 7 city teleports.
 - 9 prayers, from Hardy Hide to the three protective Wards.
 - Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip), Earthsplitter (Warlord greatsword) and Rend (Starmetal scimitar).
-- Ember Pits: 5 waves of fire monsters that end with Magmaw.
-- The Crypts: six brothers to defeat, then a chest to loot.
+- Ember Pits: 5 waves of fire monsters that end with Magmaw, in a crater ringed with rock and lava.
+- The Crypts: six brothers to defeat in a dark burial hall, then a chest to loot.
+- Vyrnax's lair: a ring of crags with lava along the walls, one way in.
 - Warlord's Keep: earn 10 killcount to face Warlord Grukk.
 - Banner Clash: 3-minute capture-the-flag, Azure vs Crimson, played for tickets and decorative armour.
 - 7 quests worth 18 quest points, each with a journal of its steps.

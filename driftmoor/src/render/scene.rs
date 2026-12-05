@@ -131,9 +131,12 @@ pub(crate) fn draw_world(
     demo: Option<&Demo>,
 ) {
     let (cam, view_r) = (&s.cam, s.view_r);
-    // Daylight sky above ground; darkness in the dungeons. The ground fades into it.
+    // Daylight sky above ground; darkness in the dungeons; each boss arena its own mood.
+    // The ground fades into it.
     let fog = if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
         pal::DUNGEON_DARK
+    } else if let Some(arena) = driftmoor_core::arenas::arena_at(state.player_pos) {
+        crate::render::arenas::sky(arena.mood)
     } else {
         pal::SKY
     };

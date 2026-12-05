@@ -214,6 +214,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
+  The big fights are walled in, each with one way in and its own sky: Vyrnax sits in a ring
+  of crags with lava seeping in along the walls; the Crypt Lords guard a dark stone hall with
+  a sarcophagus each, pillars and braziers; the Ember Pits are a lava-rimmed crater.
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, open the casket.
 - **Random events**: every hour or two of play, a visitor appears beside you: a genie
   whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk to

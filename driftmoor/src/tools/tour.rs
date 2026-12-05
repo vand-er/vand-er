@@ -135,6 +135,10 @@ const STEPS: &[&str] = &[
     "shot:1219,832,16,0.5,ship-corsair",
     "shot:928,453,10,2.4,glider",
     "shot:990,435,5,NaN,landing",
+    // Boss arenas (#100): the lair's crags, the walled Crypts, the Ember Pits crater.
+    "shot:683,112,22,0.78,arena-lair",
+    "shot:1124,566,14,2.0,arena-crypts",
+    "shot:558,680,20,0.78,arena-pits",
     "blightlands",
     "ember-pits",
     "dragon-lair",

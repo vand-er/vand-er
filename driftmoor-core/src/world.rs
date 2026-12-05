@@ -136,6 +136,8 @@ pub enum ObjectKind {
     MarketStall(Wares),
     /// A signpost at a road junction (an index into `World::signposts`). See `signposts`.
     Signpost(u16),
+    /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
+    ArenaProp(crate::arenas::Prop),
 }
 
 /// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
@@ -257,6 +259,7 @@ impl ObjectKind {
             ObjectKind::Fountain(_) => "Fountain",
             ObjectKind::MarketStall(w) => w.stall_name(),
             ObjectKind::Signpost(_) => "Signpost",
+            ObjectKind::ArenaProp(p) => p.name(),
         }
     }
 
@@ -293,6 +296,7 @@ impl ObjectKind {
             ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
             ObjectKind::MarketStall(_) => "Browse",
             ObjectKind::Signpost(_) => "Read",
+            ObjectKind::ArenaProp(p) => p.action(),
         }
     }
 
@@ -317,7 +321,7 @@ impl ObjectKind {
                 | ObjectKind::SilkStall
                 | ObjectKind::MarketStall(_)
                 | ObjectKind::Furnace
-        )
+        ) || matches!(self, ObjectKind::ArenaProp(p) if p.blocks_sight())
     }
 
     pub fn blocks_movement(self) -> bool {
@@ -337,7 +341,7 @@ impl ObjectKind {
                         | TransportKind::Portal
                         | TransportKind::Carpet
                 )
-        )
+        ) && !matches!(self, ObjectKind::ArenaProp(p) if !p.blocks_movement())
     }
 }
 
