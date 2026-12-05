@@ -1,0 +1,161 @@
+# Driftmoor architecture: where everything goes
+
+The target structure for Driftmoor once the 260 survey changes (GitHub epics #2-#11) are in, and
+the rules that keep it easy to change. Written December 2026 against the tree at `claude/awesome-cray-a31gad`.
+
+The short version: **a pure, deterministic simulation that knows nothing about the screen, and a
+presentation layer that only reads it**. Input goes in as commands, results come out as events.
+Rules and content live in one place each. Every change is a small, tested vertical slice.
+
+## Why change the shape now
+
+Today:
+
+| Fact | Where | Why it hurts the 260 changes |
+| --- | --- | --- |
+| `main.rs` is 3,992 lines. `GameState` holds every system, and `game_tick` alone is ~660 lines | `src/main.rs:94-2490` | Tick order, death, regen, eat delay, auto-retaliate and NPC chasing all have to be edited in the same function. Conflicts between parallel agents are guaranteed. |
+| Clicks are handled in `execute_action` (~600 lines) and `handle_object_interaction` (~320 lines) | `src/main.rs:1547`, `src/main.rs:1867` | Every skilling, bank and menu change touches one giant match. |
+| Rules modules import macroquad for `Color` and its global `rand::gen_range` | `items.rs`, `combat.rs`, `bots.rs`, `economy.rs`, `trade.rs` ... | The simulation can't be built or tested without the graphics crate, and random rolls aren't seeded per game. Tick-exact tests are luck. |
+| Rendering helpers live in `main.rs` next to rules (`draw_creature_3d`, `draw_transport`, `draw_hitsplats_and_name`) | `src/main.rs:2492-2920` | Terrain height and planes change rendering and pathing together. Today they are tangled. |
+| Content is code: items, recipes and stations are match arms spread across files | `items.rs`, `main.rs:762`, `main.rs:1547` | Adding bars, potions doses or fishing spots means editing logic, not data. |
+
+## Target layout
+
+Two crates in the existing workspace. The split is the point: the compiler then *enforces* that
+rules never depend on the screen (orthogonality you can't accidentally break).
+
+```
+driftmoor-core/                 lib. No macroquad. Deterministic. Everything a test needs.
+  src/lib.rs
+  src/rng.rs                    one seeded RNG owned by the game state (replaces macroquad rand)
+  src/data/                     content as data tables, not logic
+    items.rs                    ItemDef table: id, name, value, slot, bonuses, stackable, noted form
+    creatures.rs                monster/boss stats, attack styles, drop tables, respawn, aggression
+    skills/                     one table per skill: rocks, trees, fishing spots, recipes, bars, potions
+    shops.rs, quests.rs, spells.rs, prayers.rs, transport.rs
+  src/rules/                    OSRS formulas as small pure functions, each citing its wiki page
+    accuracy.rs, max_hit.rs, xp.rs (curve, tenths), run_energy.rs, gather_chance.rs, regen.rs
+  src/world/
+    tiles.rs                    terrain, collision flags per tile edge, heights, planes
+    path.rs                     player BFS (OSRS 128x128 rules) + npc_step (naive chase, safespots)
+    regions.rs, worldgen/       (moved from src/worldgen)
+  src/sim/
+    state.rs                    GameState: small components (player, npcs, bots, ground items, timers)
+    tick.rs                     THE tick order, in one ordered list (see below)
+    command.rs                  Command enum: everything a player can ask for (replaces ContextAction)
+    event.rs                    Event enum: what happened (XpDrop, Hitsplat, Sound, Message, LevelUp...)
+    queue.rs                    OSRS-style action queue: weak/normal/strong, delays, interrupts
+    player.rs, npc.rs, bots.rs, death.rs, ground_items.rs
+    combat/                     melee, ranged, magic, prayer, specials, projectiles/hit delay
+    skills/                     one file per skill: its tick behaviour, using rules/ and data/
+    interfaces/                 bank, shop, trade, equipment, make-x: state and validation only
+  src/settings.rs               one Settings struct for every option and plugin-style toggle, saved
+  src/save/                     versioned SaveData plus migrations (vN -> vN+1), round-trip tested
+  tests/                        feature tests: drive the sim with Commands, assert on state and Events
+
+driftmoor/                      bin. Window, input, drawing, sound, dev tools.
+  src/main.rs                   <= 200 lines: window config, loop: input -> core.tick -> render
+  src/app/                      screens and flow: login, session, autosave, settings screen
+  src/input/                    mouse/keys -> Command; right-click menus; key remapping; menu swaps
+  src/render/
+    scene.rs                    draws the world from core state with tick interpolation
+    terrain.rs                  height mesh, slope shading, water, cliffs, bridges, roof hiding
+    actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
+    camera.rs, minimap.rs, palette.rs (every colour lives here, not in core)
+  src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
+                                skills, quests, combat, prayer, spellbook, settings, chat, orbs, overlays
+  src/assets/                   icons, item_models, creature_models, anim (art only)
+  src/audio/                    plays Events as sounds and music regions
+  src/tools/                    demo, tour, anim_tour, inspect, creative, banner art
+```
+
+### The tick, in one place
+
+OSRS's feel comes from a fixed order inside each 600 ms tick. Today it's implicit in the line order
+of `game_tick`. In the target, `sim/tick.rs` is a short list of phases, each a call into its own
+module, with a doc comment linking the wiki page that defines the order:
+
+1. Apply queued commands (clicks arrive between ticks and are processed in order)
+2. Player: timers and delays (eat, bury, attack cooldown), action queue, movement (walk 1 tile, run 2)
+3. NPCs: aggression checks, `npc_step` movement, attacks
+4. Bots: same rules as players, via the same Command path
+5. Resolve hits whose delay has elapsed (projectile hit delay), deaths, drops
+6. World timers: resource respawns, ground item visibility and despawn, fires, gravestones
+7. Regeneration: HP every 100 ticks, prayer drain, run energy, special attack energy
+8. Emit Events for the presentation layer
+
+### Two doors in and out
+
+- **In:** every way a player or bot changes the world is a `Command`. UI clicks, key presses,
+  the demo mode's scripted hand and bots all produce the same Commands. This is what makes the demo
+  honest (it plays the real game) and bots fair.
+- **Out:** the simulation never draws, plays sound or writes chat. It pushes `Event`s. The UI turns
+  them into XP drops, hitsplats, chat lines and click crosses, and audio turns them into sounds.
+  Tests assert on events ("eating twice in one tick heals once" is one Event, not two).
+
+## Rules that keep it pragmatic
+
+These are the checks for every change, by an agent or a person.
+
+1. **Core never imports macroquad.** Colours, meshes and sounds belong to `driftmoor/`. If core
+   needs to say "this item is red", it stores a palette key, and `render/palette.rs` resolves it.
+2. **DRY: one source of truth.** A rule (max hit, XP curve, run drain) is one function in `rules/`.
+   A fact (an item's value, a rock's respawn) is one row in `data/`. Docs and tests reference these,
+   never copy the number.
+3. **Content is data.** A new item, monster, recipe or fishing spot should be a table row plus a
+   test, not a new match arm.
+4. **Deterministic by default.** All randomness goes through the state's seeded RNG. A test sets
+   the seed and gets the same rolls every run.
+5. **Tracer bullets.** Each issue lands as a thin slice through every layer it touches: rule, data,
+   command, event, UI, render, test. Small enough to review in one sitting. No half-wired systems
+   left behind a flag.
+6. **Test the rule, cite the source.** Every mechanic gets a tick-based test, and its doc comment
+   links the OSRS wiki page (use the local copy in `vand-er/osrs-wiki-local`). Names, art and text
+   stay original.
+7. **No broken windows.** `cargo test` green, zero warnings, before every commit. `cargo fmt`
+   only on files you touched. Fix a broken window you walk past, or file it.
+8. **Size budgets.** `main.rs` at most 200 lines. A module past ~800 lines is a signal to split
+   by responsibility. A function past ~80 lines is a signal to name its steps.
+9. **Settings are one store.** Every option, including each plugin-style feature (ground items,
+   idle notifier, XP tracker...), is a field in `core::settings::Settings`, saved with the profile,
+   shown in one settings screen. No ad-hoc toggles.
+10. **Saves are a contract.** `SaveData` is versioned. A change to it adds a migration and a
+    round-trip test that loads the previous version.
+11. **Decide once, write it down.** Choices that shape the code go in `docs/adr/`. Domain words
+    go in `CONTEXT.md`. Use those words in code, issues and commits.
+
+## Where the survey work lands
+
+| Epic | Area | Lands mostly in |
+| --- | --- | --- |
+| #2 | Movement, pathfinding, clicking and camera | `core/world/path.rs`, `core/sim/queue.rs`, `render/camera.rs`, `render/minimap.rs`, `ui/` |
+| #3 | Interfaces and menus | `core/sim/interfaces/`, `input/menus`, `ui/` (one file per window) |
+| #4 | Skilling | `core/data/skills/`, `core/sim/skills/`, `core/rules/gather_chance.rs`, `assets/` |
+| #5 | Combat, prayer, magic and bosses | `core/sim/combat/`, `core/rules/`, `core/data/creatures.rs`, `render/effects.rs` |
+| #6 | World, towns and terrain | `core/world/`, `core/world/worldgen/`, `render/terrain.rs`, `render/objects.rs` |
+| #7 | Characters, creatures, items and animation | `assets/`, `render/actors.rs` |
+| #8 | Terrain height, bridges and verticality | `core/world/tiles.rs` (heights, planes, edge flags), `core/world/path.rs`, `render/terrain.rs` |
+| #9 | General polish and bugs | wherever each bug is; each gets a regression test first |
+| #10 | OSRS QoL since 2013 | mostly `core/sim/interfaces/`, `input/`, `ui/` |
+| #11 | RuneLite-style options | `core/settings.rs` first (`plg-options-store`), then `ui/overlays/` |
+
+## Getting there without stopping work
+
+Move in small, always-green steps (a strangler, not a rewrite). Each step is its own issue in the
+"Codebase structure" epic and ships before the feature work it unblocks.
+
+1. **Seeded RNG and the Event queue** inside the current crate. Replace `rand::gen_range` with the
+   state's RNG; make `log_game` and sound calls push Events. No behaviour change.
+2. **Split `game_tick` into ordered phases** (`sim/tick.rs` calling per-module functions). Pure
+   moves, tests stay green. This unblocks most P1 combat and movement issues.
+3. **Commands:** rename `ContextAction` to `Command`, and break `execute_action` and
+   `handle_object_interaction` into per-domain handlers.
+4. **Create `driftmoor-core`** and move the pure modules over (`types`, `world`, `worldgen`,
+   `quests`, `economy`, rules out of `combat`/`items`/`bots`), replacing `Color` with palette keys.
+   Compile errors list exactly what was still coupled.
+5. **Presentation split:** `render/`, `ui/` per window, `tools/` for demo, tour and inspector.
+   `main.rs` shrinks to the loop.
+6. **Settings store and versioned saves**, ahead of the plugin and QoL epics.
+
+After step 2, features and restructuring can run in parallel. Each later feature moves the code
+it touches into its new home as part of its own slice.

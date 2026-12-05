@@ -13,6 +13,8 @@ its itch.io release. Human-facing docs: `README.md`, `driftmoor/README.md`,
 | [camera-ui-features.md](driftmoor/docs/camera-ui-features.md) | camera drag/zoom, quest journal steps, XP drops, world map, other recent gameplay/UI changes |
 | [demo-mode-and-media.md](driftmoor/docs/demo-mode-and-media.md) | `DRIFTMOOR_DEMO` capture mode, screenshots, trailer, banners, `driftmoor/itch/media/` |
 | [itch-page-and-marketing.md](driftmoor/docs/itch-page-and-marketing.md) | the live itch page, descriptions, promotion posts, the owner's voice and taste |
+| [architecture.md](driftmoor/docs/architecture.md) | any code change: target structure (core vs presentation), tick order, the 11 rules every change follows |
+| [survey/](driftmoor/docs/survey/README.md) | the Dec 2026 survey findings (GitHub epics #2-#11) and the terrain plan |
 
 `driftmoor/itch/` holds the marketing source files (DESCRIPTION.md, ITCH_PAGE.md, PROMOTION.md,
 MEDIA.md, media/).
@@ -47,3 +49,7 @@ Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: one root `CONTEXT.md` plus `docs/adr/`, created lazily. See `docs/agents/domain.md`.
+
+## OSRS reference
+
+A local Markdown copy of the OSRS wiki lives in the private repo `vand-er/osrs-wiki-local` (see its CLAUDE.md). Use it to check OSRS rules before building a mechanic.
