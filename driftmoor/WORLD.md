@@ -111,3 +111,9 @@ trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, t
 Blightlands obelisks and the levers. Fares are in `driftmoor-core/src/rules/transport.rs`.
 Kingdom passes add their own ladders, staircases and
 cave entrances with `Builder::link`.
+
+Upper floors (OSRS planes 1-3) are listed in `driftmoor-core/src/floors.rs` (`FLOORS`): each
+is a room in the underground band that stands for its building's footprint, drawn over the
+building at its height. `src/worldgen/floors.rs` builds the rooms and the stairs and ladders
+between them (`World::climbs`): Millbrook Castle (planes 1-2) and the Tower of Torment
+(planes 1-3).

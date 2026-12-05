@@ -24,7 +24,7 @@ mod timing {
     }
 }
 
-/// Reachability: starting in Millbrook, walking and using every transport network,
+/// Reachability: starting in Millbrook, walking, climbing and using every transport network,
 /// you can get next to every NPC, shop, object, item spawn and transport stop.
 /// (The walled throne room, entered by its door, is skipped.)
 #[cfg(test)]
@@ -44,6 +44,10 @@ pub(crate) mod reach {
                 .filter(|(j, d)| *j != i && d.network == s.network)
                 .map(|(_, d)| d.arrive);
             by_pos.entry(s.pos).or_default().extend(dests);
+        }
+        // Stairs and ladders between a building's floors.
+        for c in &w.climbs {
+            by_pos.entry(c.pos).or_default().extend(c.up.into_iter().chain(c.down));
         }
         let mut seen = vec![false; (MAP_WIDTH * MAP_HEIGHT) as usize];
         let mut q = VecDeque::from([start]);

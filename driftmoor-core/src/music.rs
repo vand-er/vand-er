@@ -191,6 +191,8 @@ fn realm_track(realm: Realm) -> TrackId {
 /// The track that belongs where `pos` is: a boss arena, the Blightlands, underground, the
 /// smallest named place on the surface that a kingdom named, or else the open moor.
 pub fn track_at(world: &World, pos: TilePos) -> TrackId {
+    // Upstairs plays what the building plays.
+    let pos = crate::floors::ground_of(pos);
     if crate::arenas::arena_at(pos).is_some() {
         return ARENA;
     }

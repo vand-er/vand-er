@@ -15,6 +15,7 @@ pub mod combat;
 pub mod creatures;
 pub mod economy;
 pub mod event;
+pub mod floors;
 pub mod heightfield;
 pub mod items;
 pub mod keep;

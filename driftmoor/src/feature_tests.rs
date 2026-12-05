@@ -7746,6 +7746,129 @@ fn roofs_hide_over_the_player() -> Outcome {
     Ok(())
 }
 
+/// Upper floors (OSRS planes): a staircase moves you one plane up or down, landing beside
+/// it over the same spot of the building; a middle floor's staircase or ladder asks
+/// Climb-up or Climb-down; a save made upstairs loads upstairs, and saves from before the
+/// tower's floors were rebuilt land at its stairs (#40, #192).
+/// https://oldschool.runescape.wiki/w/Staircase
+fn upper_floors_climb_one_plane_at_a_time() -> Outcome {
+    use driftmoor_core::floors::{ground_of, plane};
+    let mut s = Sim::new();
+    let stair = |s: &Sim, at: TilePos, p: u8| {
+        (s.g.world.climbs.iter())
+            .find(|c| ground_of(c.pos) == at && plane(c.pos) == p)
+            .copied()
+    };
+    // Climbs with `cmd`, waiting for the walk and the climb.
+    let climb = |s: &mut Sim, cmd: Command, want: u8| -> Outcome {
+        s.act(cmd);
+        for _ in 0..8 {
+            s.tick(1);
+            if plane(s.g.player_pos) == want {
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "never reached plane {want} (on {})",
+            plane(s.g.player_pos)
+        ))
+    };
+    let castle = TilePos::new(844, 611);
+    let ground = stair(&s, castle, 0).ok_or("no staircase in Millbrook Castle")?;
+    check!(
+        ground.down.is_none(),
+        "the ground-floor staircase goes down"
+    );
+    s.tp(TilePos::new(840, 613));
+    climb(&mut s, Command::InteractObject(ground.object_id), 1)?;
+    check!(s.log_has("You climb up."), "no line for climbing up");
+    check!(
+        ground_of(s.g.player_pos).chebyshev_distance(castle) <= 1,
+        "landed away from the stairs: {:?} is over {:?}",
+        s.g.player_pos,
+        ground_of(s.g.player_pos)
+    );
+    check!(
+        s.g.world.current_region(s.g.player_pos) == "Millbrook Castle, first floor",
+        "the first floor is called {}",
+        s.g.world.current_region(s.g.player_pos)
+    );
+    check!(
+        s.g.world.is_tile_walkable(s.g.player_pos),
+        "landed on a tile you can't stand on"
+    );
+    // The middle staircase asks which way.
+    let mid = stair(&s, castle, 1).ok_or("no staircase on the first floor")?;
+    check!(
+        mid.up.is_some() && mid.down.is_some(),
+        "the middle staircase goes one way"
+    );
+    s.act(Command::InteractObject(mid.object_id));
+    s.tick(2);
+    check!(
+        plane(s.g.player_pos) == 1,
+        "a plain Climb on the middle stairs went somewhere"
+    );
+    let asks = s.g.ui.context_menu.as_ref().is_some_and(|m| {
+        m.options.iter().any(|o| o.label.starts_with("Climb-up"))
+            && m.options.iter().any(|o| o.label.starts_with("Climb-down"))
+    });
+    check!(
+        asks,
+        "the middle staircase didn't ask Climb-up or Climb-down"
+    );
+    s.g.ui.context_menu = None;
+    climb(&mut s, Command::ClimbUp(mid.object_id), 2)?;
+    let top = stair(&s, castle, 2).ok_or("no staircase on the second floor")?;
+    check!(top.up.is_none(), "the top staircase goes up");
+    climb(&mut s, Command::InteractObject(top.object_id), 1)?;
+    // A save made upstairs loads upstairs.
+    let pos = s.g.player_pos;
+    let json = driftmoor_core::save::to_json(&s.g.save_data())?;
+    s.g.start_session(
+        "Tester".to_string(),
+        Some(driftmoor_core::save::from_json(&json)?),
+    );
+    check!(
+        s.g.player_pos == pos,
+        "loaded at {:?}, saved at {:?}",
+        s.g.player_pos,
+        pos
+    );
+    climb(&mut s, Command::ClimbDown(mid.object_id), 0)?;
+    check!(
+        s.g.player_pos.chebyshev_distance(castle) <= 1,
+        "climbed down to {:?}, away from the stairs",
+        s.g.player_pos
+    );
+    // The tower: its staircase to the first floor, then a ladder to the top.
+    let foot = TilePos::new(1016, 353);
+    let stairs = stair(&s, foot, 0).ok_or("no staircase in the tower")?;
+    s.tp(TilePos::new(1016, 355));
+    climb(&mut s, Command::InteractObject(stairs.object_id), 1)?;
+    let ladder = TilePos::new(1016, 368);
+    let l1 = stair(&s, ladder, 1).ok_or("no ladder on the tower's first floor")?;
+    climb(&mut s, Command::InteractObject(l1.object_id), 2)?;
+    let l2 = stair(&s, ladder, 2).ok_or("no ladder on the tower's second floor")?;
+    climb(&mut s, Command::ClimbUp(l2.object_id), 3)?;
+    check!(
+        s.g.world.current_region(s.g.player_pos) == "Tower of Torment, top floor",
+        "the top is called {}",
+        s.g.world.current_region(s.g.player_pos)
+    );
+    // A save from before the rebuild, standing in an old floor hall.
+    let mut old = s.g.save_data();
+    old.version = 15;
+    old.pos = TilePos::new(300, 1250);
+    let data = driftmoor_core::save::from_json(&driftmoor_core::save::to_json(&old)?)?;
+    check!(
+        data.pos == TilePos::new(1016, 354),
+        "an old tower-floor save loaded at {:?}",
+        data.pos
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10907,6 +11030,11 @@ const SCENARIOS: &[Scenario] = &[
         "Regression",
         "Running a single tile doesn't drain energy",
         run_single_tile,
+    ),
+    (
+        "World",
+        "Upper floors: stairs and ladders climb one plane, middle ones ask which way",
+        upper_floors_climb_one_plane_at_a_time,
     ),
 ];
 

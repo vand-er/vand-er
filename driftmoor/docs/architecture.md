@@ -218,6 +218,22 @@ gives its half to the path, so a 45-degree road runs as one straight edge. A cut
 drawn as four triangles round its middle, which lies on the fold, so its surface (and
 `height_at`) is unchanged. Shores are straight through the water's level (above).
 
+### Upper floors (planes)
+
+`TilePos` stays 2D. An upper floor (OSRS planes 1-3) is a rectangle in the underground band
+that stands one-to-one for its building's footprint: `driftmoor_core::floors::FLOORS` lists
+them (building, plane, `ground_min..ground_max`, band corner `at`). `floors::floor_at`,
+`plane(p)` and `ground_of(p)` answer from positions alone; each floor is its own
+`worldgen::area_id`, so nothing from another floor or dungeon is drawn beside it.
+`worldgen::floors` builds the rooms (paving inside, a wall round it, rock outside that the
+renderer skips) and the stairs and ladders as `World::climbs` (`Climb { up, down }`, landing
+beside the stairs over the same spot). Clicking one climbs; a middle one asks, and
+`Command::ClimbUp`/`ClimbDown` pick the way. Upstairs, `render::scene::draw_below` first draws
+the surface around `ground_of(player)` shifted under the floor and `plane * FLOOR_HEIGHT`
+down, greyed with a screen wash; the floor is then drawn on top as usual. Music and place
+names follow `ground_of`. To add a floor: a `FLOORS` row in a free band strip and a
+`column(..)` in `worldgen::floors`.
+
 ### Walls and doors on tile edges
 
 `driftmoor_core::walls` keeps 16 bits per tile in `World::walls`: walls on its N/E/S/W

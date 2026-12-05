@@ -90,6 +90,8 @@ pub(crate) struct GameState {
     pub(crate) last_trip: std::collections::BTreeMap<&'static str, usize>,
     /// Set by Last-destination: the next station used goes straight to the last stop.
     pub(crate) travel_last: bool,
+    /// Set by Climb-up (true) or Climb-down (false): the way the next staircase goes.
+    pub(crate) climb_dir: Option<bool>,
     pub(crate) market: TradingPost,
     pub(crate) active_prayers: ActivePrayers,
     pub(crate) combat_style: CombatStyle,
@@ -404,6 +406,7 @@ impl GameState {
             travel_from: None,
             last_trip: Default::default(),
             travel_last: false,
+            climb_dir: None,
             market: TradingPost::default(),
             active_prayers: ActivePrayers::new(),
             combat_style: CombatStyle::Aggressive,

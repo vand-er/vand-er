@@ -195,7 +195,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   and bank doors stand open for good. Houses wear their region's roofs (tiles, slate,
   thatch, turf or flat), halls and banks flat stone ones behind a parapet, and small towers a spire. The roof over you lifts while
   you're inside (Settings > Display > Hide roofs hides them all), and walls or roofs that
-  would hide you from the camera are cut down. See [WORLD.md](WORLD.md) for the gazetteer.
+  would hide you from the camera are cut down. Millbrook Castle (two floors up) and the
+  Tower of Torment (three) have upper floors: stairs and ladders take you one floor at a
+  time, and one on a middle floor offers Climb-up and Climb-down. Upstairs, the ground
+  around the building shows greyed out below. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).

@@ -30,6 +30,7 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
         let (dx, dy) = (pos.x - around.x, pos.y - around.y);
         dx * dx + dy * dy <= view_r * view_r && crate::worldgen::same_area(pos, around)
     };
+    let upstairs = driftmoor_core::floors::floor_at(around).is_some();
     let centre = vec2(around.x as f32 + 0.5, around.y as f32 + 0.5);
     let fade = |x: f32, z: f32| fog_amount(vec2(x, z).distance(centre), view_r as f32);
     let mut ground = GroundMesh::default();
@@ -48,6 +49,10 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                 continue;
             }
             let terrain = world.get_terrain(pos);
+            // Upstairs, the rock round a floor's room is open air (the ground shows below).
+            if upstairs && terrain == Terrain::CaveWall {
+                continue;
+            }
             let under_water = matches!(terrain, Terrain::Water | Terrain::Bridge)
                 && world.heights.water_level(tx, ty).is_some();
             let trench = ditch_trench(world, pos);

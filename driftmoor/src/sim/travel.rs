@@ -15,6 +15,11 @@ impl GameState {
     /// Clicked a ladder, ship, spirit tree... Travel straight there if the network has
     /// one other stop, otherwise offer a menu of destinations.
     pub(crate) fn use_station(&mut self, object_id: usize) {
+        let climbs = &self.world.climbs;
+        if let Some(ci) = climbs.iter().position(|c| c.object_id == object_id) {
+            self.use_climb(ci);
+            return;
+        }
         let Some(si) = self
             .world
             .stations
@@ -91,6 +96,55 @@ impl GameState {
                 self.log_game(format!("{}: choose a destination.", network));
             }
         }
+    }
+
+    /// Clicked a staircase or ladder between floors: one plane up or down, landing beside
+    /// it. A middle-floor one asks which way (as OSRS's "Climb" does), unless Climb-up or
+    /// Climb-down was chosen.
+    /// https://oldschool.runescape.wiki/w/Staircase
+    fn use_climb(&mut self, ci: usize) {
+        let c = self.world.climbs[ci];
+        let to = match (self.climb_dir.take(), c.up, c.down) {
+            (Some(true), Some(up), _) | (None, Some(up), None) => up,
+            (Some(false), _, Some(down)) | (None, None, Some(down)) => down,
+            (None, Some(_), Some(_)) => {
+                let color = Color::from_rgba(120, 220, 255, 255);
+                let name = self.world.objects.iter().find(|o| o.id == c.object_id);
+                let name = name.map_or("Staircase", |o| o.kind.name());
+                let options = [
+                    ("Climb-up ", Command::ClimbUp(c.object_id)),
+                    ("Climb-down ", Command::ClimbDown(c.object_id)),
+                ]
+                .into_iter()
+                .map(|(label, action)| MenuOption {
+                    label: label.to_string(),
+                    target_name: name.to_string(),
+                    target_color: color,
+                    target_level: None,
+                    action,
+                })
+                .collect();
+                let free = frame::layout().free;
+                self.ui.context_menu = Some(RightClickMenu {
+                    x: free.x + free.w / 2.0 - 125.0,
+                    y: free.y + 40.0,
+                    options,
+                });
+                self.log_game("Climb up or down?");
+                return;
+            }
+            _ => {
+                self.log_game("It doesn't go that way.");
+                return;
+            }
+        };
+        let up = driftmoor_core::floors::plane(to) > driftmoor_core::floors::plane(c.pos);
+        self.teleport_player(to);
+        self.action.play(Act::Climb, None, 3);
+        self.log_game(match up {
+            true => "You climb up.",
+            false => "You climb down.",
+        });
     }
 
     /// Whether the player has unlocked station `si`'s network; says what's missing if not.

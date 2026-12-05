@@ -169,6 +169,14 @@ impl GameState {
                 self.queue_object(obj);
                 self.travel_last = true;
             }
+            Command::ClimbUp(obj) => {
+                self.queue_object(obj);
+                self.climb_dir = Some(true);
+            }
+            Command::ClimbDown(obj) => {
+                self.queue_object(obj);
+                self.climb_dir = Some(false);
+            }
             Command::Examine(text) => self.log_game(text),
             Command::ToggleLeaderboard => self.toggle_leaderboard(),
             Command::ToggleMuteMusic => self.toggle_music(),

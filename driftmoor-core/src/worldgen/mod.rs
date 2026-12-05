@@ -15,6 +15,7 @@
 //! kingdom has its own rectangle there ([`dungeon_area`]).
 
 pub mod base;
+pub mod floors;
 pub mod heights;
 pub mod legacy_stamp;
 pub mod regions;
@@ -44,7 +45,13 @@ pub const DUNGEON_Y: i32 = 1060;
 /// blocks of `dungeon_area`. Only tiles of the player's own area are drawn, so a dungeon
 /// never shows the surface beside it (OSRS keeps dungeons far from the surface).
 /// https://oldschool.runescape.wiki/w/Edgeville_Dungeon
+///
+/// Each upper floor (`crate::floors`) is a part of its own, so a building's floors never
+/// show each other or the dungeon beside them.
 pub fn area_id(pos: TilePos) -> u8 {
+    if let Some((i, _)) = crate::floors::floor_at(pos) {
+        return 100 + i as u8;
+    }
     if pos.y < DUNGEON_Y {
         0
     } else {
@@ -179,6 +186,8 @@ pub struct Builder {
     pub spawns: Vec<(NpcKind, TilePos)>,
     pub shops: Vec<ShopDef>,
     pub stations: Vec<Station>,
+    /// Stairs and ladders between planes (see `crate::floors`).
+    pub climbs: Vec<crate::floors::Climb>,
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
@@ -231,6 +240,7 @@ impl Builder {
             spawns: Vec::new(),
             shops: Vec::new(),
             stations: Vec::new(),
+            climbs: Vec::new(),
             item_spawns: Vec::new(),
             regions: Vec::new(),
             labels: Vec::new(),
@@ -1195,6 +1205,7 @@ impl Builder {
             spawns: self.spawns,
             shops: self.shops,
             stations: self.stations,
+            climbs: self.climbs,
             item_spawns: self.item_spawns,
             regions: self.regions,
             labels: self.labels,
@@ -1221,6 +1232,7 @@ pub struct Built {
     pub spawns: Vec<(NpcKind, TilePos)>,
     pub shops: Vec<ShopDef>,
     pub stations: Vec<Station>,
+    pub climbs: Vec<crate::floors::Climb>,
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
@@ -1304,6 +1316,7 @@ pub fn generate() -> Built {
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
     regions::build_all(&mut b);
+    floors::build(&mut b);
     crate::arenas::build(&mut b);
     transport::build(&mut b);
     place_signposts(&mut b);

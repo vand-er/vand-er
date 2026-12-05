@@ -11,6 +11,7 @@ use crate::render::palette as pal;
 use crate::render::terrain::draw_terrain;
 use crate::tools::demo::Demo;
 use crate::types::TilePos;
+use driftmoor_core::floors::{FLOOR_HEIGHT, UpperFloor};
 use crate::{GameState, ui::frame, render};
 use macroquad::prelude::*;
 
@@ -146,7 +147,11 @@ pub(crate) fn draw_world(
     let (cam, view_r) = (&s.cam, s.view_r);
     // Daylight sky above ground; darkness in the dungeons; each boss arena its own mood.
     // The ground fades into it.
-    let fog = if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
+    // Upstairs is open air: the building's surroundings show below.
+    let upstairs = driftmoor_core::floors::floor_at(state.player_pos).map(|(_, f)| f);
+    let fog = if upstairs.is_some() {
+        pal::SKY
+    } else if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
         pal::DUNGEON_DARK
     } else if let Some(arena) = driftmoor_core::arenas::arena_at(state.player_pos) {
         crate::render::arenas::sky(arena.mood)
@@ -154,6 +159,9 @@ pub(crate) fn draw_world(
         pal::SKY
     };
     clear_background(fog);
+    if let Some(floor) = upstairs {
+        draw_below(state, s, floor, fog);
+    }
     set_camera(cam);
     draw_terrain(&state.world, state.player_pos, view_r, fog, &s.sight);
     draw_tile_indicators(
@@ -189,6 +197,41 @@ pub(crate) fn draw_world(
     for proj in &state.projectiles {
         render::effects::draw_projectile(&state.world, proj);
     }
+}
+
+/// Upstairs (OSRS planes 1-3): the ground around the building, drawn where it would be
+/// below this floor (`FLOOR_HEIGHT` a plane down, under the floor's footprint) and greyed,
+/// so the floor reads as standing above it. The floor itself is drawn after, on top.
+fn draw_below(state: &GameState, s: &Scene, floor: &UpperFloor, fog: Color) {
+    let (ox, oy) = floor.offset();
+    // A surface point P shows at P + shift.
+    let shift = vec3(ox as f32, -(floor.plane as f32) * FLOOR_HEIGHT, oy as f32);
+    let cam = Camera3D {
+        position: s.cam.position - shift,
+        target: s.cam.target - shift,
+        up: s.cam.up,
+        fovy: s.cam.fovy,
+        aspect: s.cam.aspect,
+        viewport: s.cam.viewport,
+        ..Default::default()
+    };
+    set_camera(&cam);
+    let ground = floor.to_ground(state.player_pos);
+    let sight = render::sight::Sight::new(cam.position, s.player_world - shift);
+    draw_terrain(&state.world, ground, s.view_r, fog, &sight);
+    draw_objects(&state.world, ground, s.view_r, fog);
+    render::roofs::draw_roofs(
+        &state.world,
+        ground,
+        state.settings.display.hide_roofs,
+        &sight,
+        s.view_r,
+        fog,
+    );
+    // Grey it over in screen space; the depth it left keeps the floor on top of it.
+    set_default_camera();
+    let v = frame::view_rect();
+    draw_rectangle(v.x, v.y, v.w, v.h, pal::BELOW_FLOOR_WASH);
 }
 
 #[cfg(test)]

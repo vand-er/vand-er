@@ -200,3 +200,15 @@ fn a_version_14_save_loads_with_only_the_starting_track() {
     assert!(back.music.is_unlocked(CAVES));
     assert_eq!(back.music.count(), 2);
 }
+
+#[test]
+fn a_save_on_an_old_tower_floor_loads_at_the_tower_stairs() {
+    let mut value: serde_json::Value = serde_json::from_str(V14).unwrap();
+    value["version"] = 15.into();
+    value["pos"] = serde_json::json!({ "x": 330, "y": 1260 });
+    let data = save::from_json(&value.to_string()).unwrap();
+    assert_eq!(data.pos, TilePos::new(1016, 354));
+    // Anywhere else stays put.
+    let data = save::from_json(V14).unwrap();
+    assert_ne!(data.pos, TilePos::new(1016, 354));
+}

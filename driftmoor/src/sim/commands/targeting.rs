@@ -27,6 +27,7 @@ impl GameState {
         if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
             self.pending_interaction = Some(PendingInteraction::Object(obj_id));
             self.pending_use = None;
+            self.climb_dir = None;
             self.gather_clock = None;
             self.forge_choice = None;
             // A new click always replaces any earlier walk.

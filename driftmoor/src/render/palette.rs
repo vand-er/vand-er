@@ -678,6 +678,8 @@ pub const CAVE_WALL: Color = Color::new(0.20, 0.18, 0.17, 1.0);
 
 /// The daylight sky; the ground fades into it at the edge of the view.
 pub const SKY: Color = rgba8(112, 150, 196, 255);
+/// Laid over the ground seen from an upper floor, so the floor stands out above it.
+pub const BELOW_FLOOR_WASH: Color = rgba8(128, 134, 144, 120);
 /// The darkness below ground, in the dungeons.
 pub const DUNGEON_DARK: Color = rgba8(8, 7, 6, 255);
 

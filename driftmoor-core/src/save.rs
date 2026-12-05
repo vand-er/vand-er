@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 15;
+pub const SAVE_VERSION: u32 = 16;
 
 fn default_true() -> bool {
     true
@@ -166,6 +166,12 @@ const STEPS: &[Step] = &[
         to: 15,
         apply: |_| {},
     },
+    // Version 16 rebuilt the Tower of Torment's floors over the tower (`floors`), where
+    // the old floor halls were: anyone saved up there starts at the foot of its stairs.
+    Step {
+        to: 16,
+        apply: off_the_old_tower_floors,
+    },
 ];
 
 /// Moves the player to the same spot in the continent, or home if it is not there any more.
@@ -174,6 +180,24 @@ fn onto_the_continent(d: &mut SaveData) {
     d.pos = site_of(x, y)
         .map(|s| TilePos::new(x + s.dx, y + s.dy))
         .unwrap_or(legacy(34, 107));
+}
+
+/// The three old Tower of Torment floor halls in Morytania's underground block, from
+/// before upper floors stood over their buildings.
+const OLD_TOWER_FLOORS: (TilePos, TilePos) = (TilePos::new(290, 1240), TilePos::new(460, 1275));
+
+/// Moves a player saved on an old tower floor (or their grave) to the tower's ground floor,
+/// by its staircase.
+fn off_the_old_tower_floors(d: &mut SaveData) {
+    let (a, b) = OLD_TOWER_FLOORS;
+    let old = |p: TilePos| (a.x..=b.x).contains(&p.x) && (a.y..=b.y).contains(&p.y);
+    let foot = TilePos::new(1016, 354);
+    if old(d.pos) {
+        d.pos = foot;
+    }
+    if let Some(g) = d.grave.as_mut().filter(|g| old(g.pos)) {
+        g.pos = foot;
+    }
 }
 
 /// Brings a save from any older version up to `SAVE_VERSION`.

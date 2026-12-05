@@ -521,14 +521,26 @@ fn object_options(
             Color::new(1.0, 0.45, 0.35, 1.0)
         };
         // Plain scenery (an arena's pillars) has nothing to do but examine.
+        // A middle-floor staircase or ladder: Climb asks which way; both ways are listed.
+        let both_ways = (state.world.climbs.iter().find(|c| c.object_id == obj.id))
+            .filter(|c| c.up.is_some() && c.down.is_some());
         if !obj.kind.default_action().is_empty() {
-            let label = format!("{} ", obj.kind.default_action());
+            let action = if both_ways.is_some() {
+                "Climb"
+            } else {
+                obj.kind.default_action()
+            };
             options.push(opt(
-                label,
+                format!("{action} "),
                 format!("{}{}", obj.kind.name(), short),
                 color,
                 Command::InteractObject(obj.id),
             ));
+        }
+        if both_ways.is_some() {
+            let name = obj.kind.name();
+            options.push(opt("Climb-up ", name, color, Command::ClimbUp(obj.id)));
+            options.push(opt("Climb-down ", name, color, Command::ClimbDown(obj.id)));
         }
         forge_options(state, obj, options);
         if obj.kind == crate::world::ObjectKind::BuildingPlot && obj.depleted_ticks == 0 {

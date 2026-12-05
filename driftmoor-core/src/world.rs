@@ -456,6 +456,8 @@ pub struct World {
     pub next_fire_id: usize,
     /// Transport stops (ships, ladders, spirit trees...).
     pub stations: Vec<crate::worldgen::Station>,
+    /// Stairs and ladders between a building's floors (see `crate::floors`).
+    pub climbs: Vec<crate::floors::Climb>,
     /// Items that lie in fixed spots and come back after being picked up.
     pub item_spawns: Vec<crate::worldgen::ItemSpawn>,
     /// Names on the world map.
@@ -538,6 +540,7 @@ impl World {
                     moved_spots: Vec::new(),
                     next_fire_id: 10_000_000.max(built.next_obj + 1),
                     stations: built.stations,
+                    climbs: built.climbs,
                     item_spawns: built.item_spawns,
                     labels: built.labels,
                     npc_spawns: built.spawns,
@@ -1335,6 +1338,9 @@ impl World {
     pub fn current_region(&self, pos: TilePos) -> &'static str {
         if self.is_blightlands(pos) {
             return "Blightlands (PvP Danger!)";
+        }
+        if let Some((_, floor)) = crate::floors::floor_at(pos) {
+            return floor.name;
         }
         let names = self
             .region_names
