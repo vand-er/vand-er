@@ -6417,6 +6417,41 @@ fn pkers_respect_combat_range() -> Outcome {
     Ok(())
 }
 
+/// No random events in boss lairs or minigame areas, and a visitor who follows the player
+/// into one leaves.
+/// https://oldschool.runescape.wiki/w/Random_events#Locations_without_random_events
+fn no_random_events_in_boss_lairs() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let home = s.g.player_pos;
+    let lair =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind.is_boss())
+            .map(|n| n.spawn_pos)
+            .ok_or("no boss")?;
+    let event_since = |g: &GameState, n: usize| {
+        g.chat_log
+            .iter()
+            .skip(n)
+            .any(|m| m.text.starts_with("Random Event"))
+    };
+    s.tp(TilePos::new(lair.x, lair.y + 6));
+    s.g.random_events.ticks_until_next_roll = 1;
+    let n = s.g.chat_log.len();
+    s.tick(5);
+    check!(!event_since(&s.g, n), "a random event turned up in a boss lair");
+    check!(s.g.visitor.is_none(), "a visitor spawned in a boss lair");
+    // A visitor met in town leaves when the player walks into the lair.
+    s.tp(home);
+    s.g.random_events.ticks_until_next_roll = 1;
+    check!(s.until(5, |g| g.visitor.is_some()), "no random event in town");
+    s.tp(TilePos::new(lair.x, lair.y + 6));
+    s.tick(1);
+    check!(s.g.visitor.is_none(), "the visitor followed the player into a boss lair");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9287,6 +9322,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Minigames", "Random events and genie lamp", random_events),
     ("Minigames", "Random events are rare and harmless", random_events_are_rare),
+    ("Minigames", "No random events in boss lairs", no_random_events_in_boss_lairs),
     ("MMO", "Bots move, train, and chat", bots_live_their_lives),
     (
         "MMO",
