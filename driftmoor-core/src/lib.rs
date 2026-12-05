@@ -33,6 +33,7 @@ pub mod rules;
 pub mod rng;
 pub mod save;
 pub mod settings;
+pub mod shortcuts;
 pub mod signposts;
 pub mod skilling_expanded;
 pub mod special_combat;

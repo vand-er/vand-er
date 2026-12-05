@@ -18,6 +18,7 @@ mod objects;
 pub(crate) mod opponent;
 mod player;
 mod session;
+pub(crate) mod shortcuts;
 pub(crate) mod state;
 mod teleport;
 mod tick;

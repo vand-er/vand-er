@@ -164,6 +164,7 @@ pub struct Builder {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
 }
@@ -204,6 +205,7 @@ impl Builder {
             regions: Vec::new(),
             labels: Vec::new(),
             signposts: Vec::new(),
+            shortcuts: Vec::new(),
             protected: vec![false; n],
         }
     }
@@ -1037,6 +1039,7 @@ impl Builder {
             regions: self.regions,
             labels: self.labels,
             signposts: self.signposts,
+            shortcuts: self.shortcuts,
         }
     }
 }
@@ -1060,6 +1063,7 @@ pub struct Built {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
 }
 
 /// Build the whole world, once. `World::new` clones the result.
@@ -1107,6 +1111,29 @@ fn place_signposts(b: &mut Builder) {
     }
 }
 
+/// An object at each end of every agility shortcut (see `shortcuts`). Runs last, so the
+/// ends land clear of trees and the other objects keep their ids.
+fn place_shortcuts(b: &mut Builder) {
+    for spot in crate::shortcuts::SPOTS {
+        let tiles = &b.tiles;
+        let terrain = |p: TilePos| in_map(p.x, p.y).then(|| tiles[tile_index(p.x, p.y)]);
+        let free = |p: TilePos| !b.occupied(p);
+        let Some(ends) = crate::shortcuts::fit(spot, &terrain, &free) else {
+            continue;
+        };
+        let index = b.shortcuts.len() as u16;
+        for end in ends {
+            b.object(end, ObjectKind::Shortcut(spot.kind, index));
+        }
+        b.shortcuts.push(crate::shortcuts::Shortcut {
+            kind: spot.kind,
+            level: spot.level,
+            xp_tenths: spot.xp_tenths,
+            ends,
+        });
+    }
+}
+
 pub fn generate() -> Built {
     let mut b = Builder::new();
     base::paint(&mut b);
@@ -1116,6 +1143,7 @@ pub fn generate() -> Built {
     place_signposts(&mut b);
     base::decorate(&mut b);
     place_waystones(&mut b);
+    place_shortcuts(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);
     let _ = SURFACE_H;
     b.finish()

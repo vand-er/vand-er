@@ -110,6 +110,12 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
                 Some(berth) => crate::render::vessels::draw_ship(&mut b, berth, p),
                 None => crate::render::vessels::draw_landing(&mut b, p),
             }
+        } else if let ObjectKind::Shortcut(kind, i) = obj.kind {
+            let dir = world.shortcuts.get(i as usize).map_or(Vec2::ZERO, |s| {
+                let to = s.other_end(obj.pos);
+                vec2((to.x - obj.pos.x) as f32, (to.y - obj.pos.y) as f32)
+            });
+            crate::render::shortcuts::draw_shortcut(&mut b, kind, dir, p);
         } else if let ObjectKind::Signpost(i) = obj.kind {
             crate::render::signposts::draw_signpost(&mut b, world.signposts.get(i as usize), p);
         } else if let (0, Some(look)) = (
@@ -260,6 +266,8 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
         ObjectKind::SilkStall | ObjectKind::MarketStall(_) => {}
         // Signposts need their arms from the world: `draw_objects` draws them.
         ObjectKind::Signpost(_) => crate::render::signposts::draw_signpost(b, None, p),
+        // `draw_objects` turns them to face across; alone, they face east.
+        ObjectKind::Shortcut(kind, _) => crate::render::shortcuts::draw_shortcut(b, kind, Vec2::X, p),
         ObjectKind::AgilityLogBalance => boxy(b, p, 0.14, vec3(0.35, 0.24, 0.98), pal::WOOD),
         ObjectKind::FarmingHerbPatch => boxy(b, p, 0.06, vec3(0.92, 0.12, 0.92), pal::HERB_PATCH_SOIL),
         ObjectKind::BuildingPlot => draw_building_plot(b, p),
