@@ -140,27 +140,69 @@ impl PvmState {
         inv.add_or_overflow(ItemId::Coins, coins);
         inv.add_or_overflow(ItemId::MindRune, 120);
         inv.add_or_overflow(ItemId::AirRune, 150);
-        // ~1/5 chance per brother slain for a Crypt unique
-        if gen_range(0, 30) < (kc * 5) {
-            let uniques = [
-                ItemId::MorvanesGreataxe,
-                ItemId::MorvanesPlatebody,
-                ItemId::UlrichsFlail,
-                ItemId::KessasWarspear,
-            ];
-            let drop = uniques[gen_range(0, uniques.len())];
+        // One roll per lord slain plus one, each 1 in (450 - 58 x lords): about 1 in 15
+        // chests with all six down. A unique is never given twice from one chest.
+        // https://oldschool.runescape.wiki/w/Chest_(Barrows)
+        let mut uniques = vec![
+            ItemId::MorvanesGreataxe,
+            ItemId::MorvanesPlatebody,
+            ItemId::UlrichsFlail,
+            ItemId::KessasWarspear,
+        ];
+        let mut won = Vec::new();
+        for _ in 0..crypt_rolls(kc) {
+            if !uniques.is_empty() && gen_range(0, crypt_unique_denominator(kc)) == 0 {
+                won.push(uniques.swap_remove(gen_range(0, uniques.len())));
+            }
+        }
+        for &drop in &won {
             inv.add_or_overflow(drop, 1);
-            format!(
-                "Crypt Chest ({} brothers slain): RARE DROP! You received {} and {} coins!",
-                kc,
-                drop.def().name,
-                coins
-            )
-        } else {
+        }
+        if won.is_empty() {
             format!(
                 "Crypt Chest ({} brothers slain): You looted {} coins and runes!",
                 kc, coins
             )
+        } else {
+            let names: Vec<_> = won.iter().map(|d| d.def().name).collect();
+            format!(
+                "Crypt Chest ({} brothers slain): RARE DROP! You received {} and {} coins!",
+                kc,
+                names.join(" and "),
+                coins
+            )
         }
+    }
+}
+
+/// Rolls on the Crypt Chest's unique table: one per lord slain, plus one (at most 7).
+pub fn crypt_rolls(kc: usize) -> u32 {
+    (kc as u32 + 1).min(7)
+}
+
+/// The 1-in-N chance of a unique on each roll.
+pub fn crypt_unique_denominator(kc: usize) -> u32 {
+    450 - 58 * (kc.min(6) as u32)
+}
+
+#[cfg(test)]
+mod crypt_tests {
+    use super::*;
+
+    #[test]
+    fn about_one_chest_in_fifteen_has_a_unique() {
+        crate::rng::seed(7);
+        let mut hits = 0;
+        let n = 6000;
+        for _ in 0..n {
+            let mut pvm = PvmState::default();
+            pvm.crypt_kills = [true; 6];
+            let mut inv = Inventory::default();
+            if pvm.loot_crypt_chest(&mut inv).contains("RARE") {
+                hits += 1;
+            }
+        }
+        // 1 - (101/102)^7 is about 6.7%.
+        assert!((300..520).contains(&hits), "{hits} uniques in {n} chests");
     }
 }
