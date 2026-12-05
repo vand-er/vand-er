@@ -209,6 +209,14 @@ const fn rgba8(r: u8, g: u8, b: u8, a: u8) -> Color {
 pub const BARK: Color = rgba8(96, 70, 46, 255);
 /// A felled tree's stump while it grows back.
 pub const STUMP: Color = rgba8(84, 64, 44, 255);
+/// The pale cut face of a normal tree's stump.
+pub const RING_TREE: Color = rgba8(196, 170, 120, 255);
+/// The cut face of an oak stump: a warmer tan.
+pub const RING_OAK: Color = rgba8(180, 136, 84, 255);
+/// The cut face of a willow stump: pale with a green cast.
+pub const RING_WILLOW: Color = rgba8(186, 180, 128, 255);
+/// A rock with its ore mined out: plain grey stone, lighter than any mine floor.
+pub const EMPTY_ROCK: Color = rgba8(132, 130, 126, 255);
 /// A normal tree's canopy: darker than both grass and dark grass, so trees read in a forest.
 pub const LEAVES: Color = rgba8(30, 58, 28, 255);
 /// An oak's canopy: a touch warmer than a normal tree, still darker than dark grass.
@@ -227,6 +235,26 @@ pub const FLAME_OUTER: Color = rgba8(212, 112, 44, 255);
 pub const FLAME_INNER: Color = rgba8(236, 188, 96, 255);
 /// The warm light a fire throws on the ground.
 pub const FIRE_GLOW: Color = rgba8(230, 130, 50, 56);
+/// The brick body and chimney of a furnace.
+pub const BRICK: Color = rgba8(132, 68, 50, 255);
+/// The mortar courses between a furnace's bricks.
+pub const MORTAR: Color = rgba8(150, 140, 126, 255);
+/// The hob plates on a range.
+pub const HOB: Color = rgba8(40, 40, 44, 255);
+/// An anvil's body: mid-grey worked iron.
+pub const ANVIL_IRON: Color = rgba8(104, 106, 112, 255);
+/// The shaded footing of an anvil.
+pub const ANVIL_SHADE: Color = rgba8(70, 71, 76, 255);
+/// The polished face on top of an anvil.
+pub const ANVIL_FACE: Color = rgba8(146, 148, 152, 255);
+/// A stall's counter top.
+pub const STALL_TOP: Color = rgba8(150, 112, 70, 255);
+/// The silk stall's awning and its darkest bolts.
+pub const SILK_AWNING: Color = rgba8(132, 60, 132, 255);
+/// Rose silk on the stall.
+pub const SILK_ROSE: Color = rgba8(186, 110, 140, 255);
+/// Cream silk on the stall.
+pub const SILK_CREAM: Color = rgba8(214, 200, 170, 255);
 /// Soot-dark stone of a range or furnace.
 pub const HEARTH_STONE: Color = rgba8(78, 74, 70, 255);
 /// Metal trim: chest bands, booth awnings, finials.
@@ -290,6 +318,20 @@ mod tests {
         ("FLAME_INNER", FLAME_INNER, 0.8),
         ("FIRE_GLOW", FIRE_GLOW, 0.8),
         ("HEARTH_STONE", HEARTH_STONE, 0.65),
+        ("RING_TREE", RING_TREE, 0.65),
+        ("RING_OAK", RING_OAK, 0.65),
+        ("RING_WILLOW", RING_WILLOW, 0.65),
+        ("EMPTY_ROCK", EMPTY_ROCK, 0.65),
+        ("BRICK", BRICK, 0.65),
+        ("MORTAR", MORTAR, 0.65),
+        ("HOB", HOB, 0.65),
+        ("ANVIL_IRON", ANVIL_IRON, 0.65),
+        ("ANVIL_SHADE", ANVIL_SHADE, 0.65),
+        ("ANVIL_FACE", ANVIL_FACE, 0.65),
+        ("STALL_TOP", STALL_TOP, 0.65),
+        ("SILK_AWNING", SILK_AWNING, 0.65),
+        ("SILK_ROSE", SILK_ROSE, 0.65),
+        ("SILK_CREAM", SILK_CREAM, 0.65),
         ("BRASS", BRASS, 0.65),
         ("IRON_DARK", IRON_DARK, 0.65),
         ("CASTLE_EDGE", CASTLE_EDGE, 0.65),
@@ -340,6 +382,25 @@ mod tests {
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Swamp);
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Grass);
         assert!(luminance(FISHING_FOAM) > luminance(ground(Terrain::Water)) + 0.3);
+        // An empty rock is grey stone that still shows on every mine floor (issue #48).
+        assert!(saturation(EMPTY_ROCK) < 0.1, "an empty rock is grey");
+        for t in [
+            Terrain::Rock,
+            Terrain::CaveFloor,
+            Terrain::StoneFloor,
+            Terrain::DirtPath,
+        ] {
+            differs("EMPTY_ROCK", EMPTY_ROCK, t);
+        }
+        // A stump's cut face reads against the grass it stands on.
+        for (name, ring) in [
+            ("RING_TREE", RING_TREE),
+            ("RING_OAK", RING_OAK),
+            ("RING_WILLOW", RING_WILLOW),
+        ] {
+            differs(name, ring, Terrain::Grass);
+            differs(name, ring, Terrain::Swamp);
+        }
         assert!(
             luminance(BARK) < luminance(ground(Terrain::Grass)),
             "trunks read darker than grass"

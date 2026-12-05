@@ -5,7 +5,7 @@ use crate::ui::clash_hud;
 use crate::render::camera::tile_to_world_vec3;
 use crate::render::palette as pal;
 use crate::types::TilePos;
-use crate::world::{ObjectKind, TransportKind, TrapState, World};
+use crate::world::{ObjectKind, Terrain, TransportKind, TrapState, World};
 use macroquad::prelude::*;
 
 /// Ladders, ships, spirit trees and the rest of the travel objects.
@@ -195,19 +195,20 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
     }
 }
 
-/// Every world object within `view_r` of `around`, or a stump where one is depleted.
+/// Every world object within `view_r` of `around`, or its empty version where one is
+/// depleted.
 pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
     for obj in &world.objects {
         if !crate::render::scene::within_view(obj.pos, around, view_r) {
             continue;
         }
         let p = tile_to_world_vec3(obj.pos);
-        if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
-            draw_built_piece(p);
-        } else if obj.depleted_ticks > 0 {
-            draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, pal::STUMP);
-        } else {
-            draw_object(obj.kind, p);
+        match obj.kind {
+            _ if obj.depleted_ticks > 0 => draw_depleted(obj.kind, p),
+            ObjectKind::GateClosed | ObjectKind::GateOpen => {
+                draw_gate(world, obj.pos, p, obj.kind == ObjectKind::GateOpen)
+            }
+            kind => draw_object(kind, p),
         }
     }
 }
@@ -298,18 +299,9 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
             draw_sphere(p + vec3(-0.15, 0.45, -0.1), 0.12, None, rgb(25, 25, 28));
         }
         ObjectKind::Transport(kind) => draw_transport(kind, p),
-        ObjectKind::FishingSpotNet => {
-            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, pal::FISHING_FOAM);
-        }
-        ObjectKind::CookingRange | ObjectKind::Furnace => {
-            boxy(p, 0.55, vec3(0.85, 1.1, 0.85), pal::HEARTH_STONE);
-            draw_cube(
-                p + vec3(0.0, 0.45, 0.44),
-                vec3(0.45, 0.45, 0.05),
-                None,
-                pal::FLAME_OUTER,
-            );
-        }
+        ObjectKind::FishingSpotNet => draw_fishing_spot(p),
+        ObjectKind::CookingRange => draw_range(p),
+        ObjectKind::Furnace => draw_furnace(p),
         ObjectKind::BankBooth => boxy(p, 0.65, vec3(0.95, 1.3, 0.65), rgb(130, 90, 45)),
         ObjectKind::MarketBooth => {
             boxy(p, 0.70, vec3(0.95, 1.4, 0.75), rgb(45, 85, 145));
@@ -335,15 +327,8 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
             boxy(p, 0.55, vec3(0.95, 1.1, 0.65), pal::ALTAR_STONE);
             boxy(p, 1.12, vec3(0.75, 0.05, 0.45), pal::BRASS);
         }
-        ObjectKind::GateClosed => boxy(p, 0.65, vec3(0.95, 1.3, 0.16), pal::WOOD),
-        ObjectKind::GateOpen => {
-            draw_cube(
-                p + vec3(-0.42, 0.65, 0.42),
-                vec3(0.16, 1.3, 0.90),
-                None,
-                pal::WOOD,
-            );
-        }
+        ObjectKind::GateClosed => gate_model(p, true, false, [false; 2]),
+        ObjectKind::GateOpen => gate_model(p, true, true, [false; 2]),
         ObjectKind::Waystone(_) => {
             // A tall grey standing stone with a pale blue rune band.
             boxy(p, 0.75, vec3(0.42, 1.5, 0.3), rgb(120, 122, 128));
@@ -360,11 +345,11 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
             draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, pal::ALTAR_STONE);
             draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, pal::AIR_ORB);
         }
-        ObjectKind::SilkStall => boxy(p, 0.55, vec3(0.95, 1.1, 0.75), rgb(145, 55, 145)),
+        ObjectKind::SilkStall => draw_stall(p, true),
         ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), pal::WOOD),
         ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
         ObjectKind::BuildingPlot => draw_building_plot(p),
-        ObjectKind::Anvil => boxy(p, 0.40, vec3(0.70, 0.80, 0.40), rgb(55, 55, 62)),
+        ObjectKind::Anvil => draw_anvil(p),
         ObjectKind::BoxTrap(state) => {
             // A small wooden box; set, its lid is propped open on a stick.
             boxy(p, 0.12, vec3(0.42, 0.24, 0.30), rgb(122, 86, 50));
@@ -393,6 +378,249 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
                 rgb(150, 150, 140),
             );
         }
+    }
+}
+
+/// What a depleted object looks like while it grows back: a felled tree leaves a stump, a
+/// mined rock is the same rock with its ore gone, and a robbed stall is an empty counter
+/// (https://oldschool.runescape.wiki/w/Rocks_(empty), /w/Tree_stump).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Depleted {
+    /// A stump of the given radius with a cut ring of the given colour.
+    Stump(f32, Color),
+    EmptyRock,
+    EmptyStall,
+    /// A building plot shows the furniture built on it.
+    BuiltPiece,
+    /// Anything else keeps its normal model.
+    Unchanged,
+}
+
+fn depleted_look(kind: ObjectKind) -> Depleted {
+    match kind {
+        ObjectKind::Tree => Depleted::Stump(0.2, pal::RING_TREE),
+        ObjectKind::OakTree => Depleted::Stump(0.27, pal::RING_OAK),
+        ObjectKind::WillowTree => Depleted::Stump(0.25, pal::RING_WILLOW),
+        ObjectKind::CopperRock
+        | ObjectKind::TinRock
+        | ObjectKind::IronRock
+        | ObjectKind::CoalRock => Depleted::EmptyRock,
+        ObjectKind::SilkStall => Depleted::EmptyStall,
+        ObjectKind::BuildingPlot => Depleted::BuiltPiece,
+        _ => Depleted::Unchanged,
+    }
+}
+
+fn draw_depleted(kind: ObjectKind, p: Vec3) {
+    match depleted_look(kind) {
+        Depleted::Stump(r, ring) => {
+            draw_cylinder(p, r, r * 1.15, 0.32, None, pal::STUMP);
+            // The pale cut face, with a darker heart.
+            draw_cylinder(p + vec3(0.0, 0.32, 0.0), r * 0.88, r * 0.88, 0.01, None, ring);
+            let heart = r * 0.35;
+            draw_cylinder(p + vec3(0.0, 0.33, 0.0), heart, heart, 0.008, None, pal::STUMP);
+        }
+        Depleted::EmptyRock => {
+            rock(p, pal::EMPTY_ROCK);
+            // A few loose chips where the ore was.
+            for (dx, dz) in [(0.38, 0.22), (-0.3, 0.36), (0.12, -0.42)] {
+                let size = vec3(0.1, 0.08, 0.08);
+                boxy(p + vec3(dx, 0.0, dz), 0.04, size, pal::EMPTY_ROCK);
+            }
+        }
+        Depleted::EmptyStall => draw_stall(p, false),
+        Depleted::BuiltPiece => draw_built_piece(p),
+        Depleted::Unchanged => draw_object(kind, p),
+    }
+}
+
+/// A market stall: a wooden counter under a cloth awning, with bolts of silk on it while
+/// stocked.
+fn draw_stall(p: Vec3, stocked: bool) {
+    boxy(p, 0.36, vec3(0.95, 0.72, 0.55), pal::WOOD);
+    boxy(p, 0.74, vec3(1.0, 0.05, 0.62), pal::STALL_TOP);
+    for (dx, dz) in [(-0.45, -0.3), (0.45, -0.3), (-0.45, 0.3), (0.45, 0.3)] {
+        draw_cube(p + vec3(dx, 0.8, dz), vec3(0.06, 1.6, 0.06), None, pal::WOOD);
+    }
+    boxy(p, 1.62, vec3(1.08, 0.06, 0.78), pal::SILK_AWNING);
+    boxy(p + vec3(0.0, 0.0, 0.39), 1.54, vec3(1.08, 0.14, 0.03), pal::SILK_AWNING);
+    if stocked {
+        let bolts = [pal::SILK_AWNING, pal::SILK_ROSE, pal::SILK_CREAM];
+        for (i, col) in bolts.into_iter().enumerate() {
+            let dx = -0.3 + i as f32 * 0.3;
+            boxy(p + vec3(dx, 0.0, 0.0), 0.83, vec3(0.24, 0.14, 0.42), col);
+        }
+    }
+}
+
+/// A net fishing spot: a patch of pale churned water with rings spreading out and bubbles
+/// rising, each spot out of step with the others.
+fn draw_fishing_spot(p: Vec3) {
+    let t = get_time() as f32 + p.x * 1.3 + p.z * 0.7;
+    let foam = |a: f32| {
+        let c = pal::FISHING_FOAM;
+        Color::new(c.r, c.g, c.b, a)
+    };
+    draw_cylinder(p + vec3(0.0, 0.02, 0.0), 0.3, 0.3, 0.02, None, foam(0.55));
+    // Three staggered rings of foam flecks, each growing and fading.
+    for k in 0..3 {
+        let f = (t * 0.55 + k as f32 / 3.0).fract();
+        let r = 0.12 + 0.36 * f;
+        let size = 0.07 * (1.0 - 0.5 * f);
+        for i in 0..12 {
+            let a = (i as f32 + k as f32 * 0.5) * std::f32::consts::TAU / 12.0;
+            draw_cube(
+                p + vec3(a.cos() * r, 0.04 + k as f32 * 0.004, a.sin() * r),
+                vec3(size, 0.015, size),
+                None,
+                foam(0.9 * (1.0 - f)),
+            );
+        }
+    }
+    // Bubbles that rise a little and pop.
+    for (i, (dx, dz)) in [(0.08, -0.05), (-0.12, 0.06), (0.02, 0.14)].into_iter().enumerate() {
+        let f = (t * 0.9 + i as f32 * 0.37).fract();
+        let at = p + vec3(dx, 0.04 + f * 0.16, dz);
+        draw_sphere(at, 0.035 + 0.02 * f, None, foam(1.0 - f));
+    }
+}
+
+/// A brick furnace: a tall body with mortar courses, a chimney and a glowing mouth that
+/// flickers.
+fn draw_furnace(p: Vec3) {
+    boxy(p, 0.7, vec3(0.9, 1.4, 0.85), pal::BRICK);
+    for y in [0.3, 0.62, 0.94, 1.26] {
+        boxy(p, y, vec3(0.92, 0.025, 0.87), pal::MORTAR);
+    }
+    boxy(p, 1.45, vec3(0.96, 0.1, 0.9), pal::MORTAR);
+    // The chimney at the back.
+    let back = p + vec3(0.18, 0.0, -0.2);
+    boxy(back, 1.95, vec3(0.32, 1.0, 0.32), pal::BRICK);
+    boxy(back, 2.47, vec3(0.38, 0.06, 0.38), pal::MORTAR);
+    // The mouth: a dark arch with the fire glowing inside.
+    let t = get_time() as f32 + p.x * 1.1 + p.z * 1.9;
+    let glow = 0.8 + 0.2 * (t * 7.0).sin() * (t * 3.1).cos();
+    let f = pal::FLAME_OUTER;
+    let fire = Color::new(f.r * glow, f.g * glow, f.b, 1.0);
+    draw_cube(p + vec3(0.0, 0.42, 0.43), vec3(0.5, 0.46, 0.02), None, pal::IRON_DARK);
+    draw_cube(p + vec3(0.0, 0.38, 0.44), vec3(0.4, 0.3, 0.02), None, fire);
+    draw_cube(p + vec3(0.0, 0.3, 0.445), vec3(0.3, 0.12, 0.02), None, pal::FLAME_INNER);
+}
+
+/// A cooking range: a low iron stove with two hobs on top, an oven door and a stove pipe.
+fn draw_range(p: Vec3) {
+    boxy(p, 0.36, vec3(0.92, 0.72, 0.7), pal::HEARTH_STONE);
+    boxy(p, 0.74, vec3(0.96, 0.05, 0.74), pal::IRON_DARK);
+    for dx in [-0.22, 0.22] {
+        draw_cylinder(p + vec3(dx, 0.77, 0.06), 0.15, 0.15, 0.02, None, pal::HOB);
+        draw_cylinder(p + vec3(dx, 0.79, 0.06), 0.07, 0.07, 0.01, None, pal::FLAME_OUTER);
+    }
+    // The oven door, with a slot of firelight and a brass handle.
+    draw_cube(p + vec3(0.0, 0.32, 0.355), vec3(0.6, 0.38, 0.02), None, pal::IRON_DARK);
+    draw_cube(p + vec3(0.0, 0.2, 0.365), vec3(0.4, 0.06, 0.02), None, pal::FLAME_OUTER);
+    boxy(p + vec3(0.0, 0.0, 0.37), 0.45, vec3(0.18, 0.04, 0.04), pal::BRASS);
+    // The stove pipe at the back, with a cap.
+    draw_cylinder(p + vec3(0.3, 0.76, -0.24), 0.07, 0.07, 1.0, None, pal::IRON_DARK);
+    draw_cylinder(p + vec3(0.3, 1.76, -0.24), 0.11, 0.11, 0.06, None, pal::IRON_DARK);
+}
+
+/// An anvil: a dark footing, a narrow waist, a wide face and a horn tapering to a point.
+fn draw_anvil(p: Vec3) {
+    boxy(p, 0.08, vec3(0.62, 0.16, 0.46), pal::ANVIL_SHADE);
+    boxy(p, 0.2, vec3(0.46, 0.08, 0.34), pal::ANVIL_SHADE);
+    boxy(p, 0.34, vec3(0.28, 0.2, 0.22), pal::ANVIL_IRON);
+    let top = p + vec3(-0.04, 0.0, 0.0);
+    boxy(top, 0.5, vec3(0.62, 0.12, 0.32), pal::ANVIL_IRON);
+    boxy(top, 0.565, vec3(0.6, 0.012, 0.3), pal::ANVIL_FACE);
+    // The horn, in steps that narrow and drop towards the tip.
+    let steps = [(0.1, 0.24, 0.1), (0.09, 0.16, 0.08), (0.08, 0.09, 0.06)];
+    for (i, (len, w, h)) in steps.into_iter().enumerate() {
+        let x = 0.32 + i as f32 * 0.09;
+        let y = 0.52 - i as f32 * 0.008;
+        boxy(p + vec3(x, 0.0, 0.0), y, vec3(len, h, w), pal::ANVIL_IRON);
+    }
+}
+
+/// Whether the fence runs east-west through a gate (the default), and whether a fence
+/// tile sits on either side of it along that line (west/north, east/south).
+fn gate_line(world: &World, pos: TilePos) -> (bool, [bool; 2]) {
+    let at = |dx: i32, dy: i32| world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy));
+    let fence = |dx: i32, dy: i32| at(dx, dy) == Terrain::Fence;
+    let solid = |dx: i32, dy: i32| !at(dx, dy).is_walkable();
+    let east_west = solid(-1, 0) || solid(1, 0) || !(solid(0, -1) || solid(0, 1));
+    if east_west {
+        (true, [fence(-1, 0), fence(1, 0)])
+    } else {
+        (false, [fence(0, -1), fence(0, 1)])
+    }
+}
+
+fn draw_gate(world: &World, pos: TilePos, p: Vec3, open: bool) {
+    let (east_west, stubs) = gate_line(world, pos);
+    gate_model(p, east_west, open, stubs);
+}
+
+/// The unit direction a fence line runs in the world, and the direction across it.
+fn fence_axes(east_west: bool) -> (Vec3, Vec3) {
+    if east_west {
+        (Vec3::X, Vec3::Z)
+    } else {
+        (Vec3::Z, Vec3::X)
+    }
+}
+
+/// Where a gate's leaf hangs: its hinge (relative to the tile centre), the unit direction
+/// the leaf runs from the hinge, and the direction across it. Closed, the leaf lies along
+/// the fence line; open, it has swung 90 degrees about the same hinge.
+fn gate_frame(east_west: bool, open: bool) -> (Vec3, Vec3, Vec3) {
+    let (line, side) = fence_axes(east_west);
+    let hinge = line * -0.44;
+    if open {
+        (hinge, side, line)
+    } else {
+        (hinge, line, side)
+    }
+}
+
+/// A wooden field gate in the fence's colour: two posts, and a leaf of two rails, two
+/// stiles and a diagonal brace, hung on iron straps from the hinge post. `stubs` runs rails
+/// out to the fence tile on either side.
+fn gate_model(p: Vec3, east_west: bool, open: bool, stubs: [bool; 2]) {
+    let wood = crate::render::terrain::terrain_color(Terrain::Fence, 0.0);
+    let (line, side) = fence_axes(east_west);
+    // The posts at the tile edges on the fence line, with rails out to the fence.
+    for (k, s) in [-1.0f32, 1.0].into_iter().enumerate() {
+        let post = p + line * (0.44 * s);
+        draw_cube(post + vec3(0.0, 0.65, 0.0), vec3(0.15, 1.3, 0.15), None, wood);
+        if stubs[k] {
+            let rail = line * 0.5 + side * 0.08 + vec3(0.0, 0.09, 0.0);
+            for y in [0.4, 0.75] {
+                draw_cube(p + line * (0.72 * s) + vec3(0.0, y, 0.0), rail, None, wood);
+            }
+        }
+    }
+    let (hinge, along, across) = gate_frame(east_west, open);
+    let (ua, uc) = (along.abs(), across.abs());
+    // One straight piece of the leaf, centred `u` out from the hinge.
+    let piece = |u: f32, y: f32, len: f32, h: f32, col: Color| {
+        let size = ua * len + uc * 0.06 + vec3(0.0, h, 0.0);
+        draw_cube(p + hinge + along * u + vec3(0.0, y, 0.0), size, None, col);
+    };
+    const LEN: f32 = 0.8;
+    let (lo, hi) = (0.3, 1.0);
+    for y in [lo, hi] {
+        piece(0.08 + LEN / 2.0, y, LEN, 0.1, wood);
+    }
+    for u in [0.12, 0.04 + LEN] {
+        piece(u, (lo + hi) / 2.0, 0.08, hi - lo + 0.1, wood);
+    }
+    // The brace, from low by the hinge up to the latch end, in short steps.
+    for i in 0..8 {
+        let f = (i as f32 + 0.5) / 8.0;
+        piece(0.16 + f * (LEN - 0.16), lo + f * (hi - lo), 0.11, 0.1, wood);
+    }
+    for y in [lo, hi] {
+        piece(0.1, y, 0.16, 0.06, pal::IRON_DARK);
     }
 }
 
@@ -579,5 +807,51 @@ fn pie(c: Vec2, r: f32, frac: f32) {
             c + vec2(a1.cos(), a1.sin()) * r,
             fill,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn depleted_objects_look_like_empty_versions_of_themselves() {
+        // Each felled tree leaves its own stump, with a cut face tinted per tree.
+        let trees = [ObjectKind::Tree, ObjectKind::OakTree, ObjectKind::WillowTree];
+        let rings: Vec<Color> = trees
+            .into_iter()
+            .map(|k| match depleted_look(k) {
+                Depleted::Stump(_, ring) => ring,
+                other => panic!("{k:?} left {other:?}, not a stump"),
+            })
+            .collect();
+        for i in 0..rings.len() {
+            for j in i + 1..rings.len() {
+                assert_ne!(rings[i], rings[j], "stump rings differ per tree");
+            }
+        }
+        for k in [
+            ObjectKind::CopperRock,
+            ObjectKind::TinRock,
+            ObjectKind::IronRock,
+            ObjectKind::CoalRock,
+        ] {
+            assert_eq!(depleted_look(k), Depleted::EmptyRock, "{k:?}");
+        }
+        assert_eq!(depleted_look(ObjectKind::SilkStall), Depleted::EmptyStall);
+        assert_eq!(depleted_look(ObjectKind::BuildingPlot), Depleted::BuiltPiece);
+    }
+
+    #[test]
+    fn an_open_gate_has_swung_90_degrees_about_its_hinge() {
+        for east_west in [true, false] {
+            let (hinge, shut, _) = gate_frame(east_west, false);
+            let (open_hinge, open, _) = gate_frame(east_west, true);
+            assert_eq!(hinge, open_hinge, "the leaf turns about the same hinge");
+            assert_eq!(shut.dot(open), 0.0, "open is at right angles to shut");
+            let line = if east_west { Vec3::X } else { Vec3::Z };
+            assert_eq!(shut, line, "shut, the leaf lies along the fence");
+            assert!(hinge.dot(line) < -0.4, "hinged on the post at one end of the gap");
+        }
     }
 }
