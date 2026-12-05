@@ -120,7 +120,7 @@ impl GameState {
                     }
                 }
             } else if self.player_path.is_empty() {
-                self.player_path = self.world.find_path(self.player_pos, npc_pos, true);
+                self.player_path = self.path_into_reach(npc_pos);
             }
         } else {
             self.pending_interaction = None;
@@ -202,7 +202,7 @@ impl GameState {
                     }
                 }
             } else if self.player_path.is_empty() {
-                self.player_path = self.world.find_path(self.player_pos, bpos, true);
+                self.player_path = self.path_into_reach(bpos);
             }
         }
     }

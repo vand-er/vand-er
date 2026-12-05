@@ -46,7 +46,7 @@ impl GameState {
 
     fn walk_into_attack_reach(&mut self, target: TilePos) {
         if !self.in_attack_reach(target) {
-            self.player_path = self.world.find_path(self.player_pos, target, true);
+            self.player_path = self.path_into_reach(target);
         } else {
             self.player_path.clear();
         }

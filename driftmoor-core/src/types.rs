@@ -42,6 +42,11 @@ impl TilePos {
     pub fn is_adjacent(self, other: Self) -> bool {
         self.chebyshev_distance(other) == 1
     }
+
+    /// Directly north, south, east or west of `other`: where melee can reach.
+    pub fn is_cardinal_to(self, other: Self) -> bool {
+        self.manhattan_distance(other) == 1
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

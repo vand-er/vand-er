@@ -3,7 +3,6 @@ use crate::rng::gen_range;
 use crate::types::{
     ActivePrayers, CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos,
 };
-use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum NpcKind {
@@ -867,7 +866,6 @@ pub struct Npc {
     pub attack_cooldown: u8,
     pub target_player: bool,
     pub target_bot_id: Option<usize>,
-    pub path: VecDeque<TilePos>,
     pub hitsplats: Vec<HitSplat>,
     pub overhead_text: Option<(String, u8)>,
     /// Poison damage dealt every 20 ticks, dropping by 1 each time.
@@ -890,7 +888,6 @@ impl Npc {
             attack_cooldown: 0,
             target_player: false,
             target_bot_id: None,
-            path: VecDeque::new(),
             hitsplats: Vec::new(),
             overhead_text: None,
             poison: 0,
@@ -908,7 +905,6 @@ impl Npc {
         self.poison = 0;
         self.poison_timer = 0;
         self.frozen_ticks = 0;
-        self.path.clear();
     }
     pub fn is_alive(&self) -> bool {
         self.respawn_timer == 0 && self.current_hp > 0

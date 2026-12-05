@@ -1321,7 +1321,6 @@ impl Demo {
             let p = push(g, n.pos);
             let n = &mut g.npcs[i];
             (n.pos, n.prev_pos) = (p, p);
-            n.path.clear();
         }
         for i in 0..g.bots.len() {
             let b = &g.bots[i];

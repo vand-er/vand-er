@@ -38,7 +38,6 @@ impl GameState {
                     npc.poison = 0;
                     npc.poison_timer = 0;
                     npc.frozen_ticks = 0;
-                    npc.path.clear();
                 }
                 continue;
             }
@@ -73,7 +72,8 @@ impl GameState {
                 npc.target_player = true;
             }
             if npc.target_player {
-                if npc.pos.chebyshev_distance(player_pos) <= 1 {
+                // Melee reaches only the four tiles beside the NPC (OSRS wiki: Attack range).
+                if npc.pos.is_cardinal_to(player_pos) {
                     if npc.attack_cooldown == 0 {
                         npc.attack_cooldown = stats.attack_speed;
                         let dmg = if npc.kind == NpcKind::Vyrnax && crate::rng::gen_range(0, 3) == 0
@@ -116,14 +116,10 @@ impl GameState {
                 } else if frozen {
                     // Frozen in place: can still fight back, but can't chase.
                 } else if npc.pos.chebyshev_distance(npc.spawn_pos) < 12 {
-                    npc.path = self.world.find_path(npc.pos, player_pos, true);
-                    if let Some(step) = npc.path.pop_front() {
-                        if self.world.is_tile_walkable(step) {
-                            npc.pos = step;
-                        }
-                    } else {
-                        // No route to the player (e.g. across a fence): give up.
-                        npc.target_player = false;
+                    // A straight step at the player, never a detour: an NPC stuck behind an
+                    // obstacle stays stuck (a safespot) until the leash pulls it home.
+                    if let Some(step) = self.world.npc_step(npc.pos, player_pos) {
+                        npc.pos = step;
                     }
                 } else {
                     npc.target_player = false;

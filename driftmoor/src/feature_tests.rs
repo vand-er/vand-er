@@ -1096,24 +1096,34 @@ fn auto_retaliate() -> Outcome {
     Ok(())
 }
 
-/// A player who is walking somewhere keeps walking when hit.
+/// A player who is walking somewhere keeps walking when hit: they pass right beside a
+/// goblin held in place, which swings at them on the way.
 fn no_retaliate_while_busy() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    let (id, pos) = s.npc(NpcKind::Goblin)?;
-    s.tp_next_to(pos)?;
+    s.g.running = false;
+    let (id, home) = s.npc(NpcKind::Goblin)?;
+    let w = |s: &Sim, x: i32, y: i32| s.g.world.is_tile_walkable(TilePos::new(x, y));
+    // A goblin tile with an open row of ground just north of it.
+    let mut spot = None;
+    'search: for r in 0..40 {
+        for y in home.y - r..=home.y + r {
+            for x in home.x - r..=home.x + r {
+                if w(&s, x, y) && (-3..=5).all(|dx| w(&s, x + dx, y + 1)) {
+                    spot = Some(TilePos::new(x, y));
+                    break 'search;
+                }
+            }
+        }
+    }
+    let g = spot.ok_or("no open row next to a goblin")?;
+    stage_npc(&mut s, id, g, TilePos::new(g.x - 3, g.y + 1));
     if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
         n.target_player = true;
         n.attack_cooldown = 0;
+        n.frozen_ticks = 30;
     }
-    s.g.running = false;
-    let start = s.g.player_pos;
-    let far = [(8, 0), (-8, 0), (0, 8), (0, -8)]
-        .into_iter()
-        .map(|(dx, dy)| TilePos::new(start.x + dx, start.y + dy))
-        .find(|t| s.g.world.is_tile_walkable(*t))
-        .ok_or("nowhere to walk")?;
-    s.act(Command::WalkHere(far));
+    s.act(Command::WalkHere(TilePos::new(g.x + 5, g.y + 1)));
     for _ in 0..12 {
         s.tick(1);
         if !s.g.player_hitsplats.is_empty() && !s.g.player_path.is_empty() {
@@ -1181,6 +1191,126 @@ fn hp_bar_fades_after_combat() -> Outcome {
     check!(
         !s.g.shows_hp_bar(),
         "the health bar stayed up after the fight"
+    );
+    Ok(())
+}
+
+/// Puts the NPC on `npc_at` with no leash pull and the player on `player_at`.
+fn stage_npc(s: &mut Sim, id: usize, npc_at: TilePos, player_at: TilePos) {
+    s.tp(player_at);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.pos = npc_at;
+        n.prev_pos = npc_at;
+        n.spawn_pos = npc_at;
+    }
+}
+
+/// A walkable tile diagonal to `p` whose two shared neighbours are also walkable.
+fn open_diagonal(s: &Sim, p: TilePos) -> Result<TilePos, String> {
+    let w = |t: TilePos| s.g.world.is_tile_walkable(t);
+    [(1, 1), (-1, 1), (1, -1), (-1, -1)]
+        .into_iter()
+        .map(|(dx, dy)| TilePos::new(p.x + dx, p.y + dy))
+        .find(|d| w(*d) && w(TilePos::new(d.x, p.y)) && w(TilePos::new(p.x, d.y)))
+        .ok_or_else(|| format!("no open diagonal next to {:?}", p))
+}
+
+/// Melee can't reach diagonally: the player steps beside the target before swinging
+/// (OSRS wiki: Attack range).
+fn no_diagonal_melee_player() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    let diag = open_diagonal(&s, pos)?;
+    stage_npc(&mut s, id, pos, diag);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.frozen_ticks = 50;
+    }
+    check!(!s.g.in_attack_reach(pos), "melee reaches a diagonal tile");
+    s.act(Command::AttackNpc(id));
+    let hit = s.until(10, |g| {
+        g.npcs.iter().any(|n| n.id == id && !n.hitsplats.is_empty())
+    });
+    check!(hit, "the player never got a swing in");
+    check!(
+        s.g.player_pos.manhattan_distance(pos) == 1,
+        "the player swung from {:?}, not beside the cow at {:?}",
+        s.g.player_pos,
+        pos
+    );
+    Ok(())
+}
+
+/// An NPC held on a diagonal tile can't hit the player.
+fn no_diagonal_melee_npc() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.act(Command::ToggleAutoRetaliate);
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    let diag = open_diagonal(&s, pos)?;
+    stage_npc(&mut s, id, pos, diag);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.target_player = true;
+        n.attack_cooldown = 0;
+        n.frozen_ticks = 20;
+    }
+    s.tick(10);
+    check!(
+        s.g.player_hitsplats.is_empty(),
+        "a frozen goblin hit the player diagonally"
+    );
+    Ok(())
+}
+
+/// NPCs step straight at their target and don't walk around obstacles, so a blocked tile
+/// between them is a safespot (OSRS wiki: Safespot).
+fn safespot_blocks_npc() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.act(Command::ToggleAutoRetaliate);
+    let (id, home) = s.npc(NpcKind::Goblin)?;
+    let w = |s: &Sim, x: i32, y: i32| s.g.world.is_tile_walkable(TilePos::new(x, y));
+    // A blocked tile with open ground either side along x, and a way around it (so a
+    // route-finder would get through), away from other NPCs.
+    let mut spot = None;
+    'search: for r in 2..60 {
+        for y in home.y - r..=home.y + r {
+            for x in home.x - r..=home.x + r {
+                if !w(&s, x, y)
+                    && w(&s, x - 1, y)
+                    && w(&s, x + 1, y)
+                    && w(&s, x - 1, y + 1)
+                    && w(&s, x, y + 1)
+                    && w(&s, x + 1, y + 1)
+                    && !s
+                        .g
+                        .npcs
+                        .iter()
+                        .any(|n| n.id != id && n.pos.chebyshev_distance(TilePos::new(x, y)) < 10)
+                {
+                    spot = Some(TilePos::new(x, y));
+                    break 'search;
+                }
+            }
+        }
+    }
+    let rock = spot.ok_or("no blocked tile to safespot behind")?;
+    let npc_at = TilePos::new(rock.x - 1, rock.y);
+    stage_npc(&mut s, id, npc_at, TilePos::new(rock.x + 1, rock.y));
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.target_player = true;
+        n.attack_cooldown = 0;
+    }
+    s.tick(10);
+    let goblin = s.g.npcs.iter().find(|n| n.id == id).ok_or("goblin gone")?;
+    check!(
+        goblin.pos == npc_at,
+        "the goblin walked around the obstacle to {:?}",
+        goblin.pos
+    );
+    check!(
+        s.g.player_hitsplats.is_empty(),
+        "the goblin hit a safespotted player"
     );
     Ok(())
 }
@@ -3647,6 +3777,21 @@ const SCENARIOS: &[Scenario] = &[
         equipment_and_requirements,
     ),
     ("Combat", "Eating heals", eating_heals),
+    (
+        "Combat",
+        "No diagonal melee for the player",
+        no_diagonal_melee_player,
+    ),
+    (
+        "Combat",
+        "No diagonal melee for NPCs",
+        no_diagonal_melee_npc,
+    ),
+    (
+        "Combat",
+        "Blocked tiles make safespots",
+        safespot_blocks_npc,
+    ),
     (
         "Combat",
         "Auto Retaliate fights back when idle",

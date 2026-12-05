@@ -20,10 +20,23 @@ impl GameState {
 
     /// True when the player can hit a target at `target` from where they stand:
     /// in weapon range, and for ranged attacks with no wall in the way.
+    /// Melee reaches the four tiles directly beside the player, not diagonals (OSRS wiki:
+    /// Attack range); ranged reaches 7 tiles with line of sight.
     pub(crate) fn in_attack_reach(&self, target: TilePos) -> bool {
-        let range = if self.is_using_ranged() { 7 } else { 1 };
+        if !self.is_using_ranged() {
+            return self.player_pos.is_cardinal_to(target);
+        }
         let dist = self.player_pos.chebyshev_distance(target);
-        dist <= range && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+        dist <= 7 && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+    }
+
+    /// A route to where the current weapon can reach `target`.
+    pub(crate) fn path_into_reach(&self, target: TilePos) -> std::collections::VecDeque<TilePos> {
+        if self.is_using_ranged() {
+            self.world.find_path(self.player_pos, target, true)
+        } else {
+            self.world.find_path_to_melee(self.player_pos, target)
+        }
     }
 
     /// Looses one arrow at `target`. Returns the damage, or None when the quiver is empty.

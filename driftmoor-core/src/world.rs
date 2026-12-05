@@ -937,9 +937,54 @@ impl World {
     }
     /// A* over 8 directions (no corner cutting). Gives up after exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
+        self.find_path_until(start, goal, |p| {
+            p == goal || (adjacent_ok && p.is_adjacent(goal))
+        })
+    }
+
+    /// A route to a tile directly beside `target` (not diagonal), where melee can reach it.
+    /// https://oldschool.runescape.wiki/w/Attack_range
+    pub fn find_path_to_melee(&self, start: TilePos, target: TilePos) -> VecDeque<TilePos> {
+        self.find_path_until(start, target, |p| p.is_cardinal_to(target))
+    }
+
+    /// Whether a single step from `from` to the neighbouring `to` is allowed: the tile is
+    /// walkable, and a diagonal step doesn't cut a blocked corner.
+    pub fn can_step(&self, from: TilePos, to: TilePos) -> bool {
+        let (dx, dy) = (to.x - from.x, to.y - from.y);
+        self.is_tile_walkable(to)
+            && (dx == 0
+                || dy == 0
+                || (self.is_tile_walkable(TilePos::new(from.x + dx, from.y))
+                    && self.is_tile_walkable(TilePos::new(from.x, from.y + dy))))
+    }
+
+    /// One step of an NPC chasing `target`: diagonally toward it, else along x, else along
+    /// y, never onto the target and never around an obstacle. None when every step is
+    /// blocked, which is what makes safespots work. An NPC diagonal to its target steps
+    /// sideways to get directly beside it, since melee can't reach diagonally.
+    /// https://oldschool.runescape.wiki/w/Safespot, https://oldschool.runescape.wiki/w/Pathfinding
+    pub fn npc_step(&self, from: TilePos, target: TilePos) -> Option<TilePos> {
+        let dx = (target.x - from.x).signum();
+        let dy = (target.y - from.y).signum();
+        let diagonal = TilePos::new(from.x + dx, from.y + dy);
+        let along_x = TilePos::new(from.x + dx, from.y);
+        let along_y = TilePos::new(from.x, from.y + dy);
+        [diagonal, along_x, along_y]
+            .into_iter()
+            .filter(|&t| t != from && t != target)
+            .find(|&t| self.can_step(from, t))
+    }
+
+    fn find_path_until(
+        &self,
+        start: TilePos,
+        goal: TilePos,
+        done: impl Fn(TilePos) -> bool,
+    ) -> VecDeque<TilePos> {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
-        if start == goal || (adjacent_ok && start.is_adjacent(goal)) {
+        if done(start) {
             return VecDeque::new();
         }
         // Octile distance in tenths of a tile.
@@ -972,7 +1017,7 @@ impl World {
             if visited_count > 60_000 {
                 break;
             }
-            if curr == goal || (adjacent_ok && curr.is_adjacent(goal)) {
+            if done(curr) {
                 found_end = Some(curr);
                 break;
             }
