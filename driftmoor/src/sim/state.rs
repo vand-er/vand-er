@@ -704,9 +704,7 @@ impl GameState {
         } else {
             TrapState::Sprung
         };
-        if let Some(o) = self.world.objects.iter_mut().find(|o| o.id == id) {
-            o.kind = ObjectKind::BoxTrap(state);
-        }
+        self.world.set_object_kind(id, ObjectKind::BoxTrap(state));
     }
 
     /// Checking a shaking trap takes the catch; any other trap is picked back up.

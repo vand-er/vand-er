@@ -1,4 +1,5 @@
-//! Walls on tile edges, and the doors in them.
+//! The collision grid: walls on tile edges, the doors in them, and the objects that
+//! block a tile.
 //!
 //! A wall sits on the border between two tiles and blocks movement (and sight) across that
 //! border only: both tiles stay standable, so a building keeps every tile inside its walls.
@@ -6,13 +7,21 @@
 //! the corner of two walls (a pillar) stops anyone cutting it.
 //! https://oldschool.runescape.wiki/w/Pathfinding
 //!
-//! Each tile keeps 16 bits: the low four are walls on its north, east, south and west
-//! edges, the next four closed doors on those edges, and bits 8-9 what its walls are made
-//! of (`Material`, for drawing). Both tiles beside an edge carry the bit, so either side
-//! can be asked. Doors are objects (`ObjectKind::Door`) on the
-//! tile inside the doorway, facing out through one edge; `World::rebuild_blocked` copies
-//! their state into the door bits. Characters never open doors by themselves: the player
-//! clicks a closed door to open it.
+//! `World::collision` keeps 16 bits per tile, after RuneLite's `CollisionDataFlag`: the
+//! low four are walls on its north, east, south and west edges, the next four closed doors
+//! on those edges, bits 8-9 what its walls are made of (`Material`, for drawing), bit 10
+//! (`OBJECT`) an object that blocks movement on the tile and bit 11 (`OBJECT_SIGHT`) one
+//! that blocks line of sight. Both tiles beside an edge carry an edge's bit, so either
+//! side can be asked. Terrain is not in the grid: it is one lookup already.
+//!
+//! The grid is built once with the world (`World::rebuild_collision`) and then kept up as
+//! objects change: `World::refresh_tile` after an object appears, goes, moves or changes
+//! kind (`place_object`, `remove_object`, `set_object_kind`, fires, fishing spots), and
+//! the door bits as a door opens or swings shut. Nothing rebuilds it every tick.
+//!
+//! Doors are objects (`ObjectKind::Door`) on the tile inside the doorway, facing out
+//! through one edge. Characters never open doors by themselves: the player clicks a
+//! closed door to open it.
 //! https://oldschool.runescape.wiki/w/Door
 
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
@@ -93,9 +102,15 @@ pub const DOOR_RESET_TICKS: u32 = 500;
 
 /// Every wall bit (no doors).
 pub const WALLS: u16 = 0x0F;
+/// Every closed-door bit.
+pub const DOORS: u16 = 0xF0;
 /// Walls and closed doors.
 pub const WALLS_AND_DOORS: u16 = 0xFF;
 const MATERIAL_SHIFT: u16 = 8;
+/// An object on the tile blocks movement (a tree, a rock, a closed gate...).
+pub const OBJECT: u16 = 1 << 10;
+/// An object on the tile blocks line of sight.
+pub const OBJECT_SIGHT: u16 = 1 << 11;
 
 /// What a wall is built of: decides only how it is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,13 +191,13 @@ fn edges_open(grid: &[u16], a: TilePos, b: TilePos, mask: u16) -> bool {
 impl World {
     /// Is there a wall or a closed door on the edge between cardinal neighbours `a`, `b`?
     pub fn wall_between(&self, a: TilePos, b: TilePos) -> bool {
-        shut(&self.walls, a, b, WALLS_AND_DOORS)
+        shut(&self.collision, a, b, WALLS_AND_DOORS)
     }
 
     /// The wall and door bits of tile `p`.
     pub fn edges_at(&self, p: TilePos) -> u16 {
-        if in_map(p.x, p.y) && !self.walls.is_empty() {
-            self.walls[tile_index(p.x, p.y)]
+        if in_map(p.x, p.y) && !self.collision.is_empty() {
+            self.collision[tile_index(p.x, p.y)]
         } else {
             0
         }
@@ -191,12 +206,12 @@ impl World {
     /// Can a step from `a` to the neighbouring `b` cross the edges between them (walls and
     /// closed doors)? Diagonals need both ways around the corner open.
     pub fn edges_open(&self, a: TilePos, b: TilePos) -> bool {
-        edges_open(&self.walls, a, b, WALLS_AND_DOORS)
+        edges_open(&self.collision, a, b, WALLS_AND_DOORS)
     }
 
     /// Like `edges_open`, but closed doors count as open.
     pub fn edges_open_but_doors(&self, a: TilePos, b: TilePos) -> bool {
-        edges_open(&self.walls, a, b, WALLS)
+        edges_open(&self.collision, a, b, WALLS)
     }
 
     /// Like `can_step`, but a closed door counts as open (it can be opened): for checking
@@ -204,7 +219,7 @@ impl World {
     pub fn can_step_opening_doors(&self, from: TilePos, to: TilePos) -> bool {
         let (dx, dy) = (to.x - from.x, to.y - from.y);
         self.is_tile_walkable(to)
-            && edges_open(&self.walls, from, to, WALLS)
+            && edges_open(&self.collision, from, to, WALLS)
             && (dx == 0
                 || dy == 0
                 || (self.is_tile_walkable(TilePos::new(from.x + dx, from.y))
@@ -237,10 +252,7 @@ impl World {
     }
 
     /// Copy every door object's state into the door bits.
-    pub(crate) fn rebuild_doors(&mut self) {
-        if self.walls.is_empty() {
-            return;
-        }
+    fn rebuild_doors(&mut self) {
         let doors: Vec<(TilePos, Side, bool)> = self
             .objects
             .iter()
@@ -252,8 +264,51 @@ impl World {
             })
             .collect();
         for (p, side, closed) in doors {
-            set_edge(&mut self.walls, p, side, closed, Side::door_bit);
+            set_edge(&mut self.collision, p, side, closed, Side::door_bit);
         }
+    }
+
+    /// Build the whole collision grid's object and door bits from the objects (once, when
+    /// the world is made; afterwards `refresh_tile` keeps it up).
+    pub fn rebuild_collision(&mut self) {
+        let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
+        if self.collision.len() != n {
+            self.collision = empty_grid();
+        }
+        for cell in self.collision.iter_mut() {
+            *cell &= !(OBJECT | OBJECT_SIGHT | DOORS);
+        }
+        for o in &self.objects {
+            if in_map(o.pos.x, o.pos.y) {
+                let cell = &mut self.collision[tile_index(o.pos.x, o.pos.y)];
+                *cell |= object_bits(o.kind);
+            }
+        }
+        self.rebuild_doors();
+    }
+
+    /// Work out tile `p`'s object bits again from the objects on it. Call it whenever an
+    /// object on `p` appears, goes or changes kind (and for both tiles when one moves).
+    pub fn refresh_tile(&mut self, p: TilePos) {
+        if !in_map(p.x, p.y) || self.collision.is_empty() {
+            return;
+        }
+        let bits = (self.objects.iter())
+            .filter(|o| o.pos == p)
+            .fold(0, |b, o| b | object_bits(o.kind));
+        let cell = &mut self.collision[tile_index(p.x, p.y)];
+        *cell = (*cell & !(OBJECT | OBJECT_SIGHT)) | bits;
+    }
+
+    /// Change object `id` into `kind` (a gate swinging, a trap springing), keeping the
+    /// collision grid right.
+    pub fn set_object_kind(&mut self, id: usize, kind: crate::world::ObjectKind) {
+        let Some(o) = self.objects.iter_mut().find(|o| o.id == id) else {
+            return;
+        };
+        o.kind = kind;
+        let pos = o.pos;
+        self.refresh_tile(pos);
     }
 
     /// Swing shut the opened doors whose time is up (see `DOOR_RESET_TICKS`).
@@ -271,6 +326,8 @@ impl World {
                 && let crate::world::ObjectKind::Door(side, DoorState::Open) = o.kind
             {
                 o.kind = crate::world::ObjectKind::Door(side, DoorState::Closed);
+                let pos = o.pos;
+                set_edge(&mut self.collision, pos, side, true, Side::door_bit);
             }
         }
     }
@@ -295,7 +352,7 @@ impl World {
             self.door_ttl.remove(&id);
         }
         set_edge(
-            &mut self.walls,
+            &mut self.collision,
             pos,
             side,
             next == DoorState::Closed,
@@ -333,6 +390,12 @@ impl World {
         }
         self.touches(from, obj.pos)
     }
+}
+
+/// The collision bits an object of `kind` puts on its tile.
+fn object_bits(kind: crate::world::ObjectKind) -> u16 {
+    (if kind.blocks_movement() { OBJECT } else { 0 })
+        | (if kind.blocks_sight() { OBJECT_SIGHT } else { 0 })
 }
 
 #[cfg(test)]

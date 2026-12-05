@@ -256,18 +256,26 @@ down, greyed with a screen wash; the floor is then drawn on top as usual. Music 
 names follow `ground_of`. To add a floor: a `FLOORS` row in a free band strip and a
 `column(..)` in `worldgen::floors`.
 
-### Walls and doors on tile edges
+### Walls and doors on tile edges: the collision grid
 
-`driftmoor_core::walls` keeps 16 bits per tile in `World::walls`: walls on its N/E/S/W
-edges, closed doors on those edges, and the walls' `Material` (stone, timber, fence; drawing
-only). Both tiles beside an edge carry the bit. `World::can_step` checks it (a diagonal
+`driftmoor_core::walls` keeps 16 bits per tile in `World::collision`, after RuneLite's
+`CollisionDataFlag`: walls on its N/E/S/W edges, closed doors on those edges, the walls'
+`Material` (stone, timber, fence; drawing only), `OBJECT` (an object on the tile blocks
+movement) and `OBJECT_SIGHT` (one blocks line of sight). `is_tile_walkable` and
+`blocks_sight` read the object bits; terrain stays in `World::tiles` (already one lookup).
+The grid is built once with the world (`rebuild_collision`) and then kept up as objects
+change, never rebuilt per tick: `refresh_tile(p)` recomputes one tile's object bits, and
+`place_object`, `remove_object`, `light_fire`, a fire burning out, a fishing spot moving and
+`set_object_kind` (gates, box traps) call it; `toggle_door` and a door swinging shut set
+their door bits. Change an object's kind or position only through these (never
+`object_at_mut(..).kind = ..`). A felled tree or mined rock keeps its kind (a stump still
+blocks), so depletion needs no update. Both tiles beside an edge carry the bit. `World::can_step` checks it (a diagonal
 needs both ways round the corner open, which is how wall corners stop corner cutting), and
 so do the player's BFS, the bots' and NPCs' A*, `npc_step`, `has_line_of_sight`
 (`sight_crosses`), `melee_reach`, `touches` and `can_use_object`. `Builder::building`
 (houses, halls, banks, pens) floors the whole rectangle and puts walls on its outer edges,
 with an `ObjectKind::Door(side, state)` in each doorway: `Closed` for houses, `Fixed` (open
-for good) for stone halls and banks. `World::toggle_door` opens and closes one and
-`rebuild_blocked` copies door states into the bits; an opened door swings shut after
+for good) for stone halls and banks. `World::toggle_door` opens and closes one; an opened door swings shut after
 `DOOR_RESET_TICKS`. The route guide (`long_route`) and the reachability test pass closed
 doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`,
 `HouseWall`, `Fence`) remain for town walls, towers, legacy towns and inner walls.

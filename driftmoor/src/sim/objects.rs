@@ -789,12 +789,11 @@ impl GameState {
             return;
         }
         self.action.play(Act::Push, Some(obj.pos), 2);
-        if let Some(wobj) = self.world.object_at_mut(obj.id) {
-            wobj.kind = match obj.kind {
-                ObjectKind::GateClosed => ObjectKind::GateOpen,
-                _ => ObjectKind::GateClosed,
-            };
-        }
+        let swung = match obj.kind {
+            ObjectKind::GateClosed => ObjectKind::GateOpen,
+            _ => ObjectKind::GateClosed,
+        };
+        self.world.set_object_kind(obj.id, swung);
     }
 
     /// Pays the gate guards and walks through to the far side.

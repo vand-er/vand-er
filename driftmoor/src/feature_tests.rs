@@ -6123,9 +6123,7 @@ fn player_paths_take_fewest_ticks() -> Outcome {
         for (x, c) in row.chars().enumerate() {
             let i = tile_index(o.x + x as i32, o.y + y as i32);
             s.g.world.tiles[i] = if c == '.' { Terrain::Grass } else { Terrain::Water };
-            if !s.g.world.blocked.is_empty() {
-                s.g.world.blocked[i] = false;
-            }
+            s.g.world.collision[i] &= !driftmoor_core::walls::OBJECT;
         }
     }
     let goal = TilePos::new(o.x + 8, o.y + 8);
@@ -7745,6 +7743,70 @@ fn agility_shortcuts() -> Outcome {
         );
         s.tick(CROSSING_TICKS as u32);
     }
+    Ok(())
+}
+
+/// The collision grid is kept up as things change, not rebuilt every tick: after a door
+/// opens and closes, a gate swings and a tree falls, it matches one built from scratch.
+/// https://oldschool.runescape.wiki/w/Pathfinding (#198)
+fn collision_grid_follows_doors_gates_and_trees() -> Outcome {
+    use driftmoor_core::types::MAP_WIDTH;
+    use driftmoor_core::walls::{OBJECT, OBJECT_SIGHT};
+    let mut s = Sim::new();
+    s.tank();
+    let fresh = |s: &Sim, what: &str| -> Outcome {
+        let mut w = s.g.world.clone();
+        w.rebuild_collision();
+        let bad = (0..w.collision.len())
+            .find(|&i| w.collision[i] != s.g.world.collision[i])
+            .map(|i| TilePos::new(i as i32 % MAP_WIDTH, i as i32 / MAP_WIDTH));
+        match bad {
+            Some(p) => Err(format!("after {what} the grid is stale at {p:?}")),
+            None => Ok(()),
+        }
+    };
+    fresh(&s, "a new game")?;
+    // A door: opened, the doorway is open; closed again, shut.
+    let (id, door, side) = find_door(&s, DoorState::Closed)?;
+    let outside = side.beyond(door);
+    s.tp(outside);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.g.world.can_step(outside, door), "the opened door still blocks");
+    fresh(&s, "opening a door")?;
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(!s.g.world.can_step(outside, door), "the closed door lets you through");
+    fresh(&s, "closing a door")?;
+    // A gate: an open one leaves its tile free; swung shut, it fills it.
+    let (gate, at) = s.obj(ObjectKind::GateOpen)?;
+    check!(s.g.world.is_tile_walkable(at), "an open gate blocks");
+    s.tp_next_to(at)?;
+    s.act(Command::InteractObject(gate));
+    s.tick(3);
+    check!(
+        s.g.world.edges_at(at) & (OBJECT | OBJECT_SIGHT) == OBJECT | OBJECT_SIGHT,
+        "the closed gate doesn't block"
+    );
+    fresh(&s, "closing a gate")?;
+    // A tree felled: its stump still stands in the way, and the grid hasn't drifted.
+    s.set_level(Skill::Woodcutting, 99);
+    s.give(ItemId::StarmetalAxe, 1);
+    let (tree, pos) = s.obj(ObjectKind::Tree)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(tree));
+    let felled = |g: &GameState| {
+        (g.world.objects.iter()).any(|o| o.id == tree && o.depleted_ticks > 0)
+    };
+    check!(s.until(60, felled), "the tree never fell");
+    check!(!s.g.world.is_tile_walkable(pos), "a stump can be walked through");
+    fresh(&s, "felling a tree")?;
+    // A fire lit and burnt out leaves the grid as it found it.
+    let here = s.g.player_pos;
+    check!(s.g.world.light_fire(here), "couldn't light a fire");
+    fresh(&s, "lighting a fire")?;
+    s.tick(200);
+    fresh(&s, "a fire burning out")?;
     Ok(())
 }
 
@@ -10763,6 +10825,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
     ("World", "Walls stand on tile edges: their tiles stay floor, nothing walks, sees or hits across", edge_walls_block_but_keep_their_tiles),
     ("World", "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open", doors_open_close_and_block),
+    ("World", "Collision grid: kept up as doors, gates and trees change, never rebuilt every tick", collision_grid_follows_doors_gates_and_trees),
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),

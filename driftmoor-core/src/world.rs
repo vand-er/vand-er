@@ -1,4 +1,4 @@
-use crate::types::{ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
+use crate::types::{ItemId, ItemStack, TilePos, in_map, tile_index};
 use std::collections::{HashMap, VecDeque};
 pub use crate::stalls::Wares;
 
@@ -438,12 +438,9 @@ pub struct World {
     pub ground_items: Vec<GroundItem>,
     pub next_ground_id: usize,
     pub region_names: Vec<crate::worldgen::RegionName>,
-    /// Tiles blocked by objects, rebuilt every tick (pathfinding hot path).
-    pub blocked: Vec<bool>,
-    /// Tiles whose object blocks line of sight, rebuilt with `blocked`.
-    pub sight_blocked: Vec<bool>,
-    /// Walls and closed doors on each tile's edges (see `walls`).
-    pub walls: Vec<u16>,
+    /// The collision grid (see `walls`): per tile, walls and closed doors on its edges and
+    /// whether an object on it blocks movement or sight. Kept up as objects change.
+    pub collision: Vec<u16>,
     /// Ticks until each opened door swings shut again, by object id.
     pub door_ttl: HashMap<usize, u32>,
     /// Remaining burn time of lit fires, by object id.
@@ -531,9 +528,7 @@ impl World {
                     ground_items: Vec::new(),
                     next_ground_id: 1,
                     region_names: built.regions,
-                    blocked: Vec::new(),
-                    sight_blocked: Vec::new(),
-                    walls: built.walls,
+                    collision: built.walls,
                     door_ttl: HashMap::new(),
                     fire_ttl: std::collections::HashMap::new(),
                     spot_timers: Vec::new(),
@@ -551,7 +546,7 @@ impl World {
                     roofs: std::sync::Arc::new(built.roofs),
                 };
                 world.moorings = crate::moorings::moor_all(&world);
-                world.rebuild_blocked();
+                world.rebuild_collision();
                 world.tick_item_spawns(true);
                 world
             })
@@ -1043,17 +1038,19 @@ impl World {
         if !self.get_terrain(pos).is_walkable() {
             return false;
         }
-        if self.blocked.is_empty() {
+        if self.collision.is_empty() {
             return !self
                 .objects
                 .iter()
                 .any(|o| o.pos == pos && o.kind.blocks_movement());
         }
-        !self.blocked[tile_index(pos.x, pos.y)]
+        self.collision[tile_index(pos.x, pos.y)] & crate::walls::OBJECT == 0
     }
     pub fn object_at(&self, pos: TilePos) -> Option<&WorldObject> {
         self.objects.iter().find(|o| o.pos == pos)
     }
+    /// Object `id`, to change its timers. Change its kind with `set_object_kind`, which
+    /// keeps the collision grid right.
     pub fn object_at_mut(&mut self, id: usize) -> Option<&mut WorldObject> {
         self.objects.iter_mut().find(|o| o.id == id)
     }
@@ -1062,13 +1059,14 @@ impl World {
         if self.get_terrain(pos).blocks_sight() {
             return true;
         }
-        if self.sight_blocked.is_empty() {
+        if self.collision.is_empty() {
             return self
                 .objects
                 .iter()
                 .any(|o| o.pos == pos && o.kind.blocks_sight());
         }
-        in_map(pos.x, pos.y) && self.sight_blocked[tile_index(pos.x, pos.y)]
+        in_map(pos.x, pos.y)
+            && self.collision[tile_index(pos.x, pos.y)] & crate::walls::OBJECT_SIGHT != 0
     }
 
     /// True when nothing that blocks sight lies strictly between `a` and `b`. The line is
@@ -1144,29 +1142,6 @@ impl World {
         });
         self.next_ground_id += 1;
     }
-    pub fn rebuild_blocked(&mut self) {
-        let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
-        if self.blocked.len() == n {
-            self.blocked.fill(false);
-        } else {
-            self.blocked = vec![false; n];
-        }
-        if self.sight_blocked.len() == n {
-            self.sight_blocked.fill(false);
-        } else {
-            self.sight_blocked = vec![false; n];
-        }
-        for obj in &self.objects {
-            if !in_map(obj.pos.x, obj.pos.y) {
-                continue;
-            }
-            let i = tile_index(obj.pos.x, obj.pos.y);
-            self.blocked[i] |= obj.kind.blocks_movement();
-            self.sight_blocked[i] |= obj.kind.blocks_sight();
-        }
-        self.rebuild_doors();
-    }
-
     /// Respawn fixed ground items that have been picked up. With `now`, every missing
     /// item appears immediately (used when the world is created).
     pub fn tick_item_spawns(&mut self, now: bool) {
@@ -1209,11 +1184,16 @@ impl World {
             cut_ticks: 0,
             depleted_total: 0,
         });
+        self.refresh_tile(pos);
         id
     }
 
     pub fn remove_object(&mut self, id: usize) {
+        let Some(pos) = self.objects.iter().find(|o| o.id == id).map(|o| o.pos) else {
+            return;
+        };
         self.objects.retain(|o| o.id != id);
+        self.refresh_tile(pos);
     }
 
     /// How long the fire lit at `pos` has left, in ticks.
@@ -1240,6 +1220,7 @@ impl World {
             depleted_total: 0,
         });
         self.fire_ttl.insert(id, fire_lifetime());
+        self.refresh_tile(pos);
         true
     }
 
@@ -1264,10 +1245,9 @@ impl World {
                     pos,
                 );
             }
-            self.objects.retain(|o| o.id != id);
+            self.remove_object(id);
         }
         self.tick_doors();
-        self.rebuild_blocked();
         for obj in &mut self.objects {
             if obj.depleted_ticks > 0 {
                 obj.depleted_ticks -= 1;
@@ -1318,6 +1298,8 @@ impl World {
             }
             let to = spots[crate::rng::gen_range(0, spots.len())];
             self.objects[at].pos = to;
+            self.refresh_tile(here);
+            self.refresh_tile(to);
             self.moved_spots.push(id);
         }
     }
