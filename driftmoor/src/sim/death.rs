@@ -74,6 +74,7 @@ impl GameState {
                     | Command::CycleNpcAttackOption
                     | Command::ToggleShiftDrop
                     | Command::ToggleMaxHitTrim
+                    | Command::ToggleOpponentInfo
                     | Command::CyclePlayerAttackOption
                     | Command::SetChatFilter(_)
                     | Command::CycleGameFilter

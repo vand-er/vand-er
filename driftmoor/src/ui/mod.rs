@@ -314,6 +314,10 @@ pub struct HudView<'a> {
     /// Progress toward the next special attack restore, 0..1, or None when full.
     pub spec_regen: Option<f32>,
     pub cam_yaw: f32,
+    /// Who the player is fighting, for the opponent box.
+    pub opponent: Option<&'a crate::sim::opponent::Opponent>,
+    /// The Slayer task, e.g. "Slayer: 14 Goblins left".
+    pub slayer: Option<&'a str>,
 }
 
 /// The mouse this frame.

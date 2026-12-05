@@ -210,6 +210,15 @@ fn npc_options(
                 YELLOW,
                 Command::TalkNpc(npc.id),
             ));
+            if npc.kind == crate::combat::NpcKind::Orrin {
+                // The master's quick option: straight to a task, or the one you have.
+                options.push(opt(
+                    "Assignment ",
+                    stats.name,
+                    YELLOW,
+                    Command::TalkNpc(npc.id),
+                ));
+            }
             if matches!(npc.kind, crate::combat::NpcKind::Visitor(_)) {
                 options.push(opt(
                     "Dismiss ",

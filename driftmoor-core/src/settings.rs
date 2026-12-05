@@ -127,6 +127,8 @@ pub struct Settings {
     pub game_filter: GameFilter,
     /// Chat lines start with the play time they were said at.
     pub chat_timestamps: bool,
+    /// A box with the opponent's name, level and Hitpoints while fighting.
+    pub opponent_info: bool,
 }
 
 impl Default for Settings {
@@ -141,6 +143,7 @@ impl Default for Settings {
             max_hit_trim: true,
             game_filter: GameFilter::default(),
             chat_timestamps: false,
+            opponent_info: true,
         }
     }
 }

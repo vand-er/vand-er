@@ -81,13 +81,25 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
     if text_button_small(label, r, input) {
         *action = Some(Command::ToggleShiftDrop);
     }
-    let r = Rect::new(px, y + 72.0 + 3.0 * 31.0, pw, 28.0);
-    let label = if v.settings.max_hit_trim {
-        "Max hit trim: on"
-    } else {
-        "Max hit trim: off"
-    };
-    if text_button_small(label, r, input) {
-        *action = Some(Command::ToggleMaxHitTrim);
+    // Two smaller toggles share the last row.
+    let row = y + 72.0 + 3.0 * 31.0;
+    let pairs = [
+        (
+            v.settings.max_hit_trim,
+            "Max hit",
+            Command::ToggleMaxHitTrim,
+        ),
+        (
+            v.settings.opponent_info,
+            "Foe box",
+            Command::ToggleOpponentInfo,
+        ),
+    ];
+    for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (half + 6.0), row, half, 28.0);
+        let label = format!("{name}: {}", if on { "on" } else { "off" });
+        if text_button_small(&label, r, input) {
+            *action = Some(cmd);
+        }
     }
 }

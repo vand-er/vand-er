@@ -82,7 +82,9 @@ prayers and the spellbook. Click a quest to open its journal page: every step in
 done steps ticked and struck through, the current one highlighted with a hint. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
 Left-clicking a monster above your combat level walks instead of attacking; the Settings tab
 changes where Attack goes, for monsters and for players. Max hits of 10 or more show a
-gold-trimmed hitsplat; that can be turned off in Settings too.
+gold-trimmed hitsplat; that can be turned off in Settings too. While fighting, a box under the
+hover text shows the opponent's name, level and Hitpoints (bosses also get a wide bar along the
+top); Settings > Foe box hides it.
 
 ## What's in it
 
@@ -128,7 +130,8 @@ gold-trimmed hitsplat; that can be turned off in Settings too.
 - **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),
   The Night Watch, Wool for the Weaver, Star-Crossed Letters, The Sealed Letter and Goblin
   Truce. Finishing a quest restores your run energy and cures poison. Slayer tasks come from
-  Master Orrin.
+  Master Orrin (Talk-to or Assignment); the task count stays on screen and in the Slayer
+  skill's tooltip.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).

@@ -229,6 +229,8 @@ impl App {
         let ui_action = if bare {
             None
         } else {
+            let opponent = state.opponent();
+            let slayer = state.slayer_line();
             let v = HudView {
                 player_name: &state.profile,
                 models,
@@ -266,6 +268,8 @@ impl App {
                 hp_regen: state.hp_regen_progress(),
                 spec_regen: state.spec_regen_progress(),
                 cam_yaw: state.cam_yaw,
+                opponent: opponent.as_ref(),
+                slayer: slayer.as_deref(),
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };

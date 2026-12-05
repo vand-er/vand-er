@@ -4591,6 +4591,41 @@ fn chat_filter_timestamps_and_commands() -> Outcome {
     Ok(())
 }
 
+fn opponent_box_and_slayer_task() -> Outcome {
+    let mut s = Sim::new();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    s.tp_next_to(pos)?;
+    // A fresh level-3 player can't one-hit it, so the box is up mid-fight.
+    s.act(Command::AttackNpc(id));
+    check!(
+        s.until(20, |g| g.opponent().is_some()),
+        "no opponent box after attacking a goblin"
+    );
+    let foe = s.g.opponent().unwrap();
+    check!(
+        foe.name == "Goblin" && foe.max_hp > 0 && !foe.boss,
+        "opponent box shows {foe:?}"
+    );
+    // Walk off: the box goes about 10 seconds after the last swing.
+    let id_now = id;
+    s.g.npcs.retain(|n| n.id != id_now);
+    s.tick(1);
+    check!(
+        s.g.opponent().is_none(),
+        "box stays for a goblin that's gone"
+    );
+
+    check!(s.g.slayer_line().is_none(), "a Slayer line with no task");
+    let msg = s.g.pvm.assign_slayer_task(&s.g.skills);
+    let line = s.g.slayer_line();
+    check!(
+        line.as_deref()
+            .is_some_and(|l| l.starts_with("Slayer: ") && l.ends_with(" left")),
+        "after \"{msg}\" the task line is {line:?}"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7209,6 +7244,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
+    ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

@@ -11,6 +11,7 @@ mod interaction;
 mod minigames;
 mod npc;
 mod objects;
+pub(crate) mod opponent;
 mod player;
 mod session;
 pub(crate) mod state;

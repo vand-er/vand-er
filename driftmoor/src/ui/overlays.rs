@@ -12,6 +12,18 @@ pub(super) fn draw_overlays(ui: &mut UiState, v: &HudView) {
     } = *v;
     text(&ui.hover_text, VIEW_X + 6.0, VIEW_Y + 20.0, 20.0, INK);
     text(region_name, VIEW_X + 6.0, VIEW_Y + 40.0, 16.0, HIGHLIGHT);
+    let mut y = VIEW_Y + 50.0;
+    if let Some(foe) = v.opponent.filter(|_| v.settings.opponent_info) {
+        draw_opponent(foe, y);
+        y += 52.0;
+    }
+    if let Some(slayer) = v.slayer {
+        // The task count, as an infobox under the opponent box.
+        let w = measure_text(slayer, None, 15, 1.0).width + 16.0;
+        draw_rectangle(VIEW_X + 6.0, y, w, 24.0, Color::new(0.05, 0.05, 0.1, 0.75));
+        draw_rectangle_lines(VIEW_X + 6.0, y, w, 24.0, 1.0, BLACK);
+        text(slayer, VIEW_X + 14.0, y + 17.0, 15.0, INK);
+    }
     if driftmoor_core::rules::multi::is_multi(player_pos) {
         // Any number of monsters can fight here: two overlapping shields mark it.
         let (x, y) = (VIEW_X + VIEW_W - 140.0, VIEW_Y + VIEW_H - 86.0);
@@ -47,5 +59,40 @@ pub(super) fn draw_overlays(ui: &mut UiState, v: &HudView) {
             16.0,
             Color::new(1.0, 0.4, 0.3, 1.0),
         );
+    }
+}
+
+/// A Hitpoints bar with "cur / max" on it.
+fn hp_bar(x: f32, y: f32, w: f32, h: f32, hp: u32, max: u32) {
+    let frac = if max == 0 {
+        0.0
+    } else {
+        (hp as f32 / max as f32).clamp(0.0, 1.0)
+    };
+    draw_rectangle(x, y, w, h, Color::new(0.55, 0.05, 0.05, 1.0));
+    draw_rectangle(x, y, w * frac, h, Color::new(0.1, 0.6, 0.15, 1.0));
+    draw_rectangle_lines(x, y, w, h, 1.0, BLACK);
+    let label = format!("{hp} / {max}");
+    let tw = measure_text(&label, None, 15, 1.0).width;
+    let (tx, ty) = ((x + (w - tw) / 2.0).round(), (y + h / 2.0 + 5.0).round());
+    text(&label, tx + 1.0, ty + 1.0, 15.0, BLACK);
+    text(&label, tx, ty, 15.0, INK);
+}
+
+/// The opponent box: name and level over a Hitpoints bar, under the hover text. A boss
+/// also gets a wide bar across the top of the view.
+fn draw_opponent(foe: &crate::sim::opponent::Opponent, y: f32) {
+    let title = format!("{} (level-{})", foe.name, foe.level);
+    let w = (measure_text(&title, None, 15, 1.0).width + 16.0).max(150.0);
+    let x = VIEW_X + 6.0;
+    draw_rectangle(x, y, w, 46.0, Color::new(0.05, 0.05, 0.1, 0.75));
+    draw_rectangle_lines(x, y, w, 46.0, 1.0, BLACK);
+    text(&title, x + 8.0, y + 17.0, 15.0, HIGHLIGHT);
+    hp_bar(x + 8.0, y + 23.0, w - 16.0, 16.0, foe.hp, foe.max_hp);
+    if foe.boss {
+        let bw = VIEW_W * 0.5;
+        let bx = VIEW_X + (VIEW_W - bw) / 2.0;
+        centered(&foe.name, bx + bw / 2.0, VIEW_Y + 18.0, 17.0, HIGHLIGHT);
+        hp_bar(bx, VIEW_Y + 24.0, bw, 18.0, foe.hp, foe.max_hp);
     }
 }

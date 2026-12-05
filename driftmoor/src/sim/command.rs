@@ -63,6 +63,7 @@ pub enum Command {
     CycleNpcAttackOption,
     ToggleShiftDrop,
     ToggleMaxHitTrim,
+    ToggleOpponentInfo,
     /// Step the player Attack option to its next choice.
     CyclePlayerAttackOption,
     /// Which messages the chat box shows.

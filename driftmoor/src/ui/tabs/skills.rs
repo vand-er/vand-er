@@ -80,7 +80,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         if r.contains(mouse) {
             let xp = skills.get_xp(skill);
             ui.hover_text = skill.name().to_string();
-            ui.hovered_item = Some(if lvl < 99 {
+            let tip = if lvl < 99 {
                 let next = SkillSet::xp_for_level(lvl + 1);
                 format!(
                     "{}\nXP: {}\nNext level at: {}\nRemaining XP: {}",
@@ -91,6 +91,11 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
                 )
             } else {
                 format!("{}\nXP: {}", skill.name(), commas(xp as u64))
+            };
+            // The Slayer skill also names the current task.
+            ui.hovered_item = Some(match v.slayer {
+                Some(task) if skill == Skill::Slayer => format!("{tip}\n{task}"),
+                _ => tip,
             });
         }
     }

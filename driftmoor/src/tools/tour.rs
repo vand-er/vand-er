@@ -286,8 +286,20 @@ impl Tour {
                     ticks_remaining: 200,
                     kind: crate::types::SplatKind::MaxHit,
                 });
+                // The opponent box on the nearest monster, and a Slayer task under it.
+                let me = g.player_pos;
+                if let Some(n) = g.npcs.iter().filter(|n| n.kind.stats().attackable)
+                    .min_by_key(|n| n.pos.chebyshev_distance(me))
+                {
+                    g.fighting = Some((crate::PendingInteraction::AttackNpc(n.id), g.tick_count));
+                }
+                g.pvm.assign_slayer_task(&g.skills);
             }
-            "skills" => g.ui.active_tab = SidebarTab::Skills,
+            "skills" => {
+                g.fighting = None;
+                g.pvm.slayer_task = None;
+                g.ui.active_tab = SidebarTab::Skills;
+            }
             "quests" => g.ui.active_tab = SidebarTab::Quests,
             "equipment" => g.ui.active_tab = SidebarTab::Equipment,
             "prayer" => g.ui.active_tab = SidebarTab::Prayer,
