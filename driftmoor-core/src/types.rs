@@ -371,6 +371,8 @@ pub enum SplatKind {
     Damage,
     Heal,
     Poison,
+    /// A max hit (10 or more): drawn with a gold trim when the setting is on.
+    MaxHit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

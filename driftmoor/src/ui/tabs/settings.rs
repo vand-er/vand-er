@@ -80,12 +80,21 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
     if text_button_small(label, r, input) {
         *action = Some(Command::ToggleShiftDrop);
     }
+    let r = Rect::new(px, y + 72.0 + 3.0 * 34.0, pw, 30.0);
+    let label = if v.settings.max_hit_trim {
+        "Max hit trim: on"
+    } else {
+        "Max hit trim: off"
+    };
+    if text_button_small(label, r, input) {
+        *action = Some(Command::ToggleMaxHitTrim);
+    }
     let help = [
         "Arrow keys / wheel: camera",
         "Enter: chat   H: leaderboard",
         "M: music   F5/F9: save/load",
     ];
     for (i, l) in help.iter().enumerate() {
-        text(l, px, y + 190.0 + i as f32 * 17.0, 14.0, INK);
+        text(l, px, y + 224.0 + i as f32 * 17.0, 14.0, INK);
     }
 }

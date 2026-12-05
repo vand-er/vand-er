@@ -4317,6 +4317,58 @@ fn special_attack_has_its_own_move() -> Outcome {
     Ok(())
 }
 
+fn max_hits_get_a_trimmed_splat() -> Outcome {
+    use crate::types::SplatKind;
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(Skill::Strength, 99);
+    check!(
+        s.g.settings.max_hit_trim,
+        "the max-hit trim should be on by default"
+    );
+    let max = crate::combat::melee_max_hit(
+        &s.g.skills,
+        &s.g.equipment.total_bonuses(),
+        s.g.effective_style(),
+        &s.g.active_prayers,
+    );
+    check!(max >= 10, "max hit {max} is under the trim threshold");
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    let mut seen = Vec::new();
+    for _ in 0..600 {
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+            n.current_hp = 200;
+            seen.extend(n.hitsplats.iter().map(|h| (h.damage, h.kind)));
+            n.hitsplats.clear();
+        }
+        if s.g.pending_interaction.is_none() {
+            s.act(Command::AttackNpc(id));
+        }
+        s.tick(1);
+        if seen.iter().any(|&(_, k)| k == SplatKind::MaxHit) {
+            break;
+        }
+    }
+    check!(
+        seen.iter()
+            .any(|&(d, k)| k == SplatKind::MaxHit && d == max),
+        "no trimmed splat for a max hit of {max}: {seen:?}"
+    );
+    check!(
+        seen.iter()
+            .all(|&(d, k)| (k == SplatKind::MaxHit) == (d == max)),
+        "a trimmed splat on a non-max hit, or a plain one on a max: {seen:?}"
+    );
+    s.act(Command::ToggleMaxHitTrim);
+    check!(
+        !s.g.settings.max_hit_trim,
+        "the toggle didn't turn the trim off"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6930,6 +6982,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
+    ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

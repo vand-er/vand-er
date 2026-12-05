@@ -217,7 +217,14 @@ impl GameState {
         let defence = accuracy::npc_defence_roll(stats.defence, stats.defence_bonus);
         if accuracy::roll_hit(self.magic_attack_roll(), defence) {
             let dmg = crate::rng::gen_range(0, bolt.max_roll);
-            self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
+            // Rolls run 0..max_roll, so the top roll is max_roll - 1.
+            let max = crate::combat::is_trimmed_max_hit(dmg, bolt.max_roll - 1);
+            let target = if max {
+                HitTarget::NpcMax(npc_id)
+            } else {
+                HitTarget::Npc(npc_id)
+            };
+            self.queue_hit(target, dmg, delay);
             self.grant_xp(Skill::Magic, bolt.base_xp + dmg * 2);
         } else {
             self.queue_hit(HitTarget::Splash(npc_id), 0, delay);

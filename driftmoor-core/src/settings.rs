@@ -84,6 +84,8 @@ pub struct Settings {
     pub player_attack: AttackOption,
     /// Shift + left-click drops an inventory item.
     pub shift_drop: bool,
+    /// Max hits get a gold-trimmed hitsplat.
+    pub max_hit_trim: bool,
 }
 
 impl Default for Settings {
@@ -95,6 +97,7 @@ impl Default for Settings {
             npc_attack: AttackOption::default(),
             player_attack: AttackOption::default(),
             shift_drop: true,
+            max_hit_trim: true,
         }
     }
 }

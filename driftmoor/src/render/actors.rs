@@ -250,6 +250,7 @@ pub(crate) fn draw_hitsplats_and_name(
     overhead: Option<&str>,
     hitsplats: &[HitSplat],
     hp_ratio: Option<f32>,
+    trim: bool,
 ) {
     let Some(screen_head) = world_to_screen(cam, world_pos + vec3(0.0, 1.85, 0.0)) else {
         return;
@@ -287,6 +288,21 @@ pub(crate) fn draw_hitsplats_and_name(
         } else {
             Color::from_rgba(195, 25, 25, 255)
         };
+        // A max hit gets a gold trim: a ring with four points (OSRS wiki: Hitsplat).
+        if trim && splat.kind == SplatKind::MaxHit {
+            let gold = Color::from_rgba(235, 190, 60, 255);
+            for k in 0..4 {
+                let a = std::f32::consts::FRAC_PI_4 + k as f32 * std::f32::consts::FRAC_PI_2;
+                let (dx, dy) = (a.cos(), a.sin());
+                draw_triangle(
+                    vec2(sx + dx * 17.0, hy + dy * 17.0),
+                    vec2(sx + dy * 6.0 + dx * 9.0, hy - dx * 6.0 + dy * 9.0),
+                    vec2(sx - dy * 6.0 + dx * 9.0, hy + dx * 6.0 + dy * 9.0),
+                    gold,
+                );
+            }
+            draw_circle(sx, hy, 13.5, gold);
+        }
         draw_circle(sx, hy, 11.0, col);
         draw_text(
             format!("{}", splat.damage),
@@ -534,6 +550,7 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
 /// Names, overhead text, hitsplats and health bars over everyone in view (drawn in screen space).
 pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
     let (cam, tick_alpha, view_r, player_world) = (&s.cam, s.tick_alpha, s.view_r, s.player_world);
+    let trim = state.settings.max_hit_trim;
     for npc in &state.npcs {
         // A monster that just died keeps its killing hitsplat (and an empty bar) until the
         // splat fades.
@@ -555,6 +572,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             npc.overhead_text.as_ref().map(|(s, _)| s.as_str()),
             &npc.hitsplats,
             hp_r,
+            trim,
         );
     }
     for bot in &state.bots {
@@ -572,6 +590,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             bot.overhead_text.as_ref().map(|(s, _)| s.as_str()),
             &bot.hitsplats,
             hp_r,
+            trim,
         );
     }
     let max_hp = state.skills.get_level(Skill::Hitpoints);
@@ -587,6 +606,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         state.player_overhead.as_ref().map(|(s, _)| s.as_str()),
         &state.player_hitsplats,
         player_hp_bar,
+        trim,
     );
     if let Some(ward) = crate::types::Prayer::overhead(&state.active_prayers) {
         let chat = state.player_overhead.is_some();

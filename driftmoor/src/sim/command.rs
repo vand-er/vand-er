@@ -62,6 +62,7 @@ pub enum Command {
     /// Step the monster Attack option to its next choice.
     CycleNpcAttackOption,
     ToggleShiftDrop,
+    ToggleMaxHitTrim,
     /// Step the player Attack option to its next choice.
     CyclePlayerAttackOption,
     /// Which messages the chat box shows.

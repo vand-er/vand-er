@@ -4,7 +4,7 @@
 use crate::assets::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
-use crate::combat::{calculate_melee_hit, Npc, NpcKind};
+use crate::combat::{calculate_melee_hit, is_trimmed_max_hit, melee_max_hit, Npc, NpcKind};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
 use crate::rules::{hit_delay, multi};
@@ -88,14 +88,20 @@ impl GameState {
         self.fighting = Some((me, self.tick_count));
         let stats = self.npcs[idx].kind.stats();
         if self.is_using_ranged() {
-            let Some(dmg) = self.fire_arrow(npc_pos, stats.defence, stats.defence_bonus) else {
+            let Some((dmg, max)) = self.fire_arrow(npc_pos, stats.defence, stats.defence_bonus)
+            else {
                 self.pending_interaction = None;
                 return;
             };
             self.attack_cooldown = self.player_attack_speed();
             self.play_attack(true, npc_pos);
             let delay = hit_delay::bow(self.player_pos.chebyshev_distance(npc_pos) as u32);
-            self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
+            let target = if is_trimmed_max_hit(dmg, max) {
+                HitTarget::NpcMax(npc_id)
+            } else {
+                HitTarget::Npc(npc_id)
+            };
+            self.queue_hit(target, dmg, delay);
             self.grant_combat_xp(dmg, true);
             return;
         }
@@ -106,6 +112,9 @@ impl GameState {
         let def_bonus = self.npcs[idx].kind.melee_defence(attack_type);
         // A special can hit more than once; each hit lands with its own hitsplat.
         let mut spec_hits = Vec::new();
+        let style = self.effective_style();
+        let max_hit = melee_max_hit(&self.skills, &bonus, style, &self.active_prayers);
+        let mut special = false;
         let hits: Vec<u32> = if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
             &self.skills,
             &self.equipment,
@@ -117,6 +126,7 @@ impl GameState {
             &mut spec_hits,
         ) {
             self.log_game(spec_msg);
+            special = true;
             let weapon = self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
             if let Some(spec) = crate::assets::anim::spec_for(weapon) {
                 let ticks = self.attack_cooldown.max(2);
@@ -147,7 +157,9 @@ impl GameState {
         };
         self.grant_combat_xp(hits.iter().sum(), false);
         for dmg in hits {
-            self.land_hit_on_npc(npc_id, dmg);
+            // A special's hits don't follow the normal max, so they stay plain.
+            let max = !special && is_trimmed_max_hit(dmg, max_hit);
+            self.land_hit_on_npc(npc_id, dmg, max);
         }
     }
 
@@ -187,7 +199,7 @@ impl GameState {
         }
         let def_lvl = self.bots[bidx].skills.get_level(Skill::Defence);
         if self.is_using_ranged() {
-            let Some(dmg) = self.fire_arrow(bpos, def_lvl, BOT_DEFENCE_BONUS) else {
+            let Some((dmg, _)) = self.fire_arrow(bpos, def_lvl, BOT_DEFENCE_BONUS) else {
                 self.pending_interaction = None;
                 return;
             };

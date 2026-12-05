@@ -11,6 +11,8 @@ use crate::types::{HitSplat, ItemId, ItemStack, SplatKind};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HitTarget {
     Npc(usize),
+    /// A max hit on an NPC: lands like `Npc` with the trimmed hitsplat.
+    NpcMax(usize),
     /// A spell that missed an NPC: a splash on landing, no hitsplat.
     Splash(usize),
     Bot(usize),
@@ -47,7 +49,8 @@ impl GameState {
         let mut on_player = 0;
         for hit in due {
             match hit.target {
-                HitTarget::Npc(id) => self.land_hit_on_npc(id, hit.damage),
+                HitTarget::Npc(id) => self.land_hit_on_npc(id, hit.damage, false),
+                HitTarget::NpcMax(id) => self.land_hit_on_npc(id, hit.damage, true),
                 HitTarget::Splash(id) => self.land_splash_on_npc(id),
                 HitTarget::Bot(id) => self.land_hit_on_bot(id, hit.damage),
                 HitTarget::Player => {
@@ -65,7 +68,7 @@ impl GameState {
 
     /// The player's hit lands on an NPC: damage, hitsplat, and its death and drops. A hit on
     /// an NPC that died or respawned meanwhile is lost.
-    pub(crate) fn land_hit_on_npc(&mut self, npc_id: usize, dmg: u32) {
+    pub(crate) fn land_hit_on_npc(&mut self, npc_id: usize, dmg: u32, max: bool) {
         let Some(idx) = self
             .npcs
             .iter()
@@ -79,7 +82,11 @@ impl GameState {
         npc.hitsplats.push(HitSplat {
             damage: dmg,
             ticks_remaining: 3,
-            kind: SplatKind::Damage,
+            kind: if max {
+                SplatKind::MaxHit
+            } else {
+                SplatKind::Damage
+            },
         });
         npc.target_player = true;
         if npc.current_hp == 0 {

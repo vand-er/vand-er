@@ -102,13 +102,14 @@ impl GameState {
 
     /// Looses one arrow at a target standing on `target` with the given defence. Rolls
     /// accuracy now; the caller queues the damage to land after the bow's hit delay. Returns
-    /// None, with a message and nothing else, when the quiver is empty.
+    /// None, with a message and nothing else, when the quiver is empty; otherwise the
+    /// damage and the max hit it was rolled against.
     pub(crate) fn fire_arrow(
         &mut self,
         target: TilePos,
         def_level: u32,
         def_bonus: i32,
-    ) -> Option<u32> {
+    ) -> Option<(u32, u32)> {
         let has_arrows = self
             .equipment
             .worn
@@ -146,14 +147,14 @@ impl GameState {
             accuracy::effective_ranged_attack(rng_lvl, self.combat_style == CombatStyle::Accurate);
         let attack = accuracy::max_roll(effective, self.equipment.total_bonuses().attack_ranged);
         if !accuracy::roll_hit(attack, accuracy::npc_defence_roll(def_level, def_bonus)) {
-            return Some(0);
+            return Some((0, 0));
         }
         let max_hit = accuracy::ranged_max_hit(
             rng_lvl,
             self.combat_style == CombatStyle::Accurate,
             self.equipment.total_bonuses().ranged_strength,
         );
-        Some(crate::rng::gen_range(0, max_hit + 1))
+        Some((crate::rng::gen_range(0, max_hit + 1), max_hit))
     }
 
     /// Starts the swing (or bow draw) for an attack on whoever stands at `target`.

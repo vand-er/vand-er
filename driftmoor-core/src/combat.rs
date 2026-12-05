@@ -1067,15 +1067,12 @@ impl Npc {
 /// One melee hit of `attack_type`; `target_def_bonus` is the target's defence against that
 /// type.
 #[allow(clippy::too_many_arguments)]
-pub fn calculate_melee_hit(
+/// The melee max hit from boosted Strength, prayer, stance and strength bonus.
+pub fn melee_max_hit(
     skills: &SkillSet,
     bonus: &EquipmentBonus,
     style: CombatStyle,
-    attack_type: MeleeType,
     prayers: &ActivePrayers,
-    target_def_level: u32,
-    target_def_bonus: i32,
-    target_protect_melee: bool,
 ) -> u32 {
     let mut str_lvl = skills.boosted_level(Skill::Strength) as f32;
     if prayers.contains(&Prayer::TitansMight) {
@@ -1089,8 +1086,29 @@ pub fn calculate_melee_hit(
         _ => 0.0,
     };
     let effective_str = str_lvl + style_str + 8.0;
-    let max_hit =
-        (0.5 + effective_str * ((bonus.melee_strength as f32) + 64.0) / 640.0).floor() as u32;
+    (0.5 + effective_str * ((bonus.melee_strength as f32) + 64.0) / 640.0).floor() as u32
+}
+
+/// Max hits from this much damage up get the trimmed hitsplat (the OSRS default
+/// leaves hits under 10 plain). https://oldschool.runescape.wiki/w/Hitsplat
+pub const MAX_HIT_TRIM_FROM: u32 = 10;
+
+/// Whether a hit gets the trimmed max-hit hitsplat.
+pub fn is_trimmed_max_hit(damage: u32, max_hit: u32) -> bool {
+    damage >= MAX_HIT_TRIM_FROM && damage == max_hit
+}
+
+pub fn calculate_melee_hit(
+    skills: &SkillSet,
+    bonus: &EquipmentBonus,
+    style: CombatStyle,
+    attack_type: MeleeType,
+    prayers: &ActivePrayers,
+    target_def_level: u32,
+    target_def_bonus: i32,
+    target_protect_melee: bool,
+) -> u32 {
+    let max_hit = melee_max_hit(skills, bonus, style, prayers);
     let mut att_lvl = skills.boosted_level(Skill::Attack) as f32;
     if prayers.contains(&Prayer::QuickenedMind) {
         att_lvl = (att_lvl * 1.10).floor();

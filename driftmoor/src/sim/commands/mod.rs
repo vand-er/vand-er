@@ -86,6 +86,7 @@ impl GameState {
                 self.settings.npc_attack = self.settings.npc_attack.next()
             }
             Command::ToggleShiftDrop => self.settings.shift_drop = !self.settings.shift_drop,
+            Command::ToggleMaxHitTrim => self.settings.max_hit_trim = !self.settings.max_hit_trim,
             Command::CyclePlayerAttackOption => {
                 self.settings.player_attack = self.settings.player_attack.next()
             }

@@ -80,7 +80,8 @@ Sidebar tabs: combat styles, Auto Retaliate and special attack, skills, quests, 
 prayers and the spellbook. Click a quest to open its journal page: every step in order,
 done steps ticked and struck through, the current one highlighted with a hint. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
 Left-clicking a monster above your combat level walks instead of attacking; the Settings tab
-changes where Attack goes, for monsters and for players.
+changes where Attack goes, for monsters and for players. Max hits of 10 or more show a
+gold-trimmed hitsplat; that can be turned off in Settings too.
 
 ## What's in it
 
