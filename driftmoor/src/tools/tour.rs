@@ -391,7 +391,17 @@ impl Tour {
                 g.ui.active_tab = SidebarTab::Leaderboard;
                 g.ui.leaderboard_open = true;
             }
-            "music" => g.ui.active_tab = SidebarTab::Music,
+            "music" => {
+                // A few places visited: some tracks green, the rest still red.
+                for t in [3, 5, 10] {
+                    g.music.unlock(t);
+                }
+                g.music_area = Some(driftmoor_core::music::track_at(&g.world, g.player_pos));
+                if let Some(t) = g.music_area {
+                    g.music.unlock(t);
+                }
+                g.ui.active_tab = SidebarTab::Music;
+            }
             "settings" => {
                 g.ui.active_tab = SidebarTab::Settings;
                 g.ui.settings_page = 0;

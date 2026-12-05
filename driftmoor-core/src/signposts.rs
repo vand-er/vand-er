@@ -364,6 +364,7 @@ mod tests {
             pos: TilePos::new(x, y),
             reach: 8,
             name,
+            realm: None,
         }
     }
 
