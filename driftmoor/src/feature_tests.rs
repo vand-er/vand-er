@@ -4867,6 +4867,31 @@ fn fires_burn_out_to_ashes() -> Outcome {
     Ok(())
 }
 
+fn dungeons_hide_the_surface() -> Outcome {
+    let s = Sim::new();
+    let below = TilePos { x: 441, y: 1072 };
+    let above = TilePos { x: 441, y: 1035 };
+    check!(
+        !crate::worldgen::same_area(below, above),
+        "a dungeon and the surface just above it count as one area"
+    );
+    let name = s.g.world.current_region(below);
+    let surface_name =
+        s.g.world
+            .region_names
+            .iter()
+            .any(|(p, n)| *n == name && p.y < crate::worldgen::DUNGEON_Y);
+    check!(
+        !surface_name,
+        "the dungeon is named after the surface place {name}"
+    );
+    check!(
+        s.g.world.current_region(above) != "Underground",
+        "the surface took the dungeon fallback name"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7493,6 +7518,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
     ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
     ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
+    ("World", "A dungeon never shows or takes the name of the surface beside it", dungeons_hide_the_surface),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

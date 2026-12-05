@@ -1137,11 +1137,21 @@ impl World {
         if self.is_blightlands(pos) {
             return "Blightlands (PvP Danger!)";
         }
+        // Only names in the same part of the map: a dungeon never takes a town's name.
+        let fallback = if pos.y >= crate::worldgen::DUNGEON_Y {
+            "Underground"
+        } else {
+            "Driftmoor"
+        };
         self.region_names
             .iter()
+            .filter(|(rpos, _)| crate::worldgen::same_area(*rpos, pos))
             .min_by_key(|(rpos, _)| pos.manhattan_distance(*rpos))
+            .filter(|(rpos, _)| {
+                pos.y < crate::worldgen::DUNGEON_Y || pos.manhattan_distance(*rpos) <= 120
+            })
             .map(|(_, name)| *name)
-            .unwrap_or("Driftmoor")
+            .unwrap_or(fallback)
     }
     /// A* over 8 directions (no corner cutting). Gives up after exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {

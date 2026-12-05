@@ -37,6 +37,25 @@ pub const fn at(ax: i32, ay: i32) -> TilePos {
 pub const DUNGEON_Y: i32 = 1060;
 
 /// Each kingdom's rectangle in the underground band (x0, y0, x1, y1), inclusive.
+/// Which part of the map a tile belongs to: 0 for the surface, otherwise one of the dungeon
+/// blocks of `dungeon_area`. Only tiles of the player's own area are drawn, so a dungeon
+/// never shows the surface beside it (OSRS keeps dungeons far from the surface).
+/// https://oldschool.runescape.wiki/w/Edgeville_Dungeon
+pub fn area_id(pos: TilePos) -> u8 {
+    if pos.y < DUNGEON_Y {
+        0
+    } else {
+        let row = ((pos.y - DUNGEON_Y) / 170).min(1);
+        let col = (pos.x.max(0) / 280).min(4);
+        1 + (row * 5 + col) as u8
+    }
+}
+
+/// Are two tiles in the same part of the map?
+pub fn same_area(a: TilePos, b: TilePos) -> bool {
+    area_id(a) == area_id(b)
+}
+
 pub fn dungeon_area(kingdom: &str) -> (i32, i32, i32, i32) {
     match kingdom {
         "misthalin" => (0, 1060, 279, 1229),
@@ -796,6 +815,13 @@ impl Builder {
     ) {
         self.station(kind_a, a, a_arrive, name_a, network, 0);
         self.station(kind_b, b, b_arrive, name_b, network, 0);
+        // A stop's name is where it leads, so the stair down names the dungeon below.
+        if b.y >= DUNGEON_Y && a.y < DUNGEON_Y {
+            self.regions.push((b_arrive, name_a));
+        }
+        if a.y >= DUNGEON_Y && b.y < DUNGEON_Y {
+            self.regions.push((a_arrive, name_b));
+        }
     }
 
     // ------------------------------------------------------------------ caves

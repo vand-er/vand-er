@@ -28,10 +28,10 @@ pub(crate) struct Scene {
     pub(crate) dt: f32,
 }
 
-/// Is `pos` inside the drawn square around the player? Anything outside it (bots, their
-/// labels, ground items) is skipped, as the terrain under it is not drawn either.
+/// Is `pos` inside the drawn square around the player, and in the same part of the map
+/// (surface or one dungeon)? Anything else is skipped, as the terrain under it is not drawn.
 pub(crate) fn within_view(pos: TilePos, player: TilePos, view_r: i32) -> bool {
-    pos.chebyshev_distance(player) <= view_r
+    pos.chebyshev_distance(player) <= view_r && crate::worldgen::same_area(pos, player)
 }
 
 impl Scene {

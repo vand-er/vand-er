@@ -12,7 +12,11 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32) {
     let max_y = (around.y + view_r).min(MAP_HEIGHT - 1);
     for ty in min_y..=max_y {
         for tx in min_x..=max_x {
-            draw_tile(world, TilePos::new(tx, ty));
+            let pos = TilePos::new(tx, ty);
+            // A dungeon shows only itself, surrounded by darkness.
+            if crate::worldgen::same_area(pos, around) {
+                draw_tile(world, pos);
+            }
         }
     }
 }

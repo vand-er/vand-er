@@ -199,7 +199,7 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
 /// Every world object within `view_r` of `around`, or a stump where one is depleted.
 pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
     for obj in &world.objects {
-        if (obj.pos.x - around.x).abs() > view_r || (obj.pos.y - around.y).abs() > view_r {
+        if !crate::render::scene::within_view(obj.pos, around, view_r) {
             continue;
         }
         let p = tile_to_world_vec3(obj.pos);

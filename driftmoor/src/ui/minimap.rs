@@ -96,11 +96,13 @@ fn draw_disc(v: &HudView) {
             if px * px + py * py > (map_r - 2.0) * (map_r - 2.0) {
                 continue;
             }
-            let col = {
-                let (r, g, b) = world
-                    .get_terrain(TilePos::new(player_pos.x + dx, player_pos.y + dy))
-                    .map_rgb();
+            let at = TilePos::new(player_pos.x + dx, player_pos.y + dy);
+            // Underground, only the dungeon itself shows; the rest is black.
+            let col = if crate::worldgen::same_area(at, player_pos) {
+                let (r, g, b) = world.get_terrain(at).map_rgb();
                 Color::from_rgba(r, g, b, 255)
+            } else {
+                BLACK
             };
             draw_rectangle(
                 map_cx + px - tile_px / 2.0,
@@ -116,7 +118,8 @@ fn draw_disc(v: &HudView) {
             (x - player_pos.x) as f32 * tile_px,
             (y - player_pos.y) as f32 * tile_px,
         );
-        if dx * dx + dy * dy <= (map_r - 4.0).powi(2) {
+        let same = crate::worldgen::same_area(TilePos::new(x, y), player_pos);
+        if same && dx * dx + dy * dy <= (map_r - 4.0).powi(2) {
             draw_circle(map_cx + dx, map_cy + dy, r, c);
         }
     };

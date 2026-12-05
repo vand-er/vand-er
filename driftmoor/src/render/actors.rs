@@ -386,7 +386,7 @@ pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animat
         (s.dt, s.tick_alpha, s.player_world, s.player_act, s.view_r);
     let now = get_time() as f32;
     for npc in &state.npcs {
-        if npc.pos.chebyshev_distance(state.player_pos) > view_r {
+        if !crate::render::scene::within_view(npc.pos, state.player_pos, view_r) {
             continue;
         }
         let alive = npc.is_alive();
@@ -586,7 +586,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         // A monster that just died keeps its killing hitsplat (and an empty bar) until the
         // splat fades.
         let dying = !npc.is_alive() && !npc.hitsplats.is_empty();
-        if (!npc.is_alive() && !dying) || npc.pos.chebyshev_distance(state.player_pos) > view_r {
+        if (!npc.is_alive() && !dying) || !crate::render::scene::within_view(npc.pos, state.player_pos, view_r) {
             continue;
         }
         let stats = npc.kind.stats();
