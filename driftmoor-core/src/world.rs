@@ -330,6 +330,15 @@ impl WorldObject {
     }
 }
 
+/// The pile values (in coins) where loot moves up a colour tier: under the first is
+/// plain, then three richer tiers.
+pub const VALUE_TIERS: [u64; 3] = [1_000, 10_000, 100_000];
+
+/// 0 for plain loot, up to 3 for a pile worth `VALUE_TIERS[2]` or more.
+pub fn value_tier(value: u64) -> u8 {
+    VALUE_TIERS.iter().filter(|&&t| value >= t).count() as u8
+}
+
 /// Ticks a dropped pile lies on the ground before it vanishes (2 minutes).
 /// https://oldschool.runescape.wiki/w/Drop
 pub const GROUND_ITEM_TICKS: u32 = 200;

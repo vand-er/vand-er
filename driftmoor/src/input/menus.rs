@@ -119,25 +119,43 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     // Attacks moved below "Walk here" by the Attack options setting.
     let mut right_click: Vec<MenuOption> = Vec::new();
     let mut examines: Vec<MenuOption> = Vec::new();
-    for g in state
-        .world
-        .ground_items
-        .iter()
+    // One Take per item on the tile, the most valuable first, in its value colour.
+    let mut piles: Vec<_> = (state.world.ground_items.iter())
         .filter(|g| g.pos == hover.tile)
-    {
-        let name = g.stack.id.def().name;
-        let take = opt(
-            "Take ",
-            name,
-            Color::from_rgba(255, 144, 64, 255),
-            Command::TakeGroundItem(g.id),
-        );
-        // Cheap piles hidden by "Hide loot under" go below "Walk here".
-        if g.hidden_under(state.settings.display.hide_loot_under) {
+        .collect();
+    piles.sort_by_key(|g| std::cmp::Reverse(g.value()));
+    let mut seen = Vec::new();
+    let mut loot_marks = Vec::new();
+    for g in piles {
+        let id = g.stack.id;
+        if seen.contains(&id) {
+            continue;
+        }
+        seen.push(id);
+        let amount: u64 = (state.world.ground_items.iter())
+            .filter(|o| o.pos == hover.tile && o.stack.id == id)
+            .map(|o| o.stack.amount as u64)
+            .sum();
+        let name = id.def().name;
+        let target = if amount > 1 {
+            format!("{name} ({})", driftmoor_core::text::commas(amount))
+        } else {
+            name.to_string()
+        };
+        let color = crate::render::objects::pile_color(g, &state.settings);
+        let take = opt("Take ", target, color, Command::TakeGroundItem(g.id));
+        // Hidden piles (the hide list, or cheaper than "Hide loot under") go below "Walk here".
+        if state.settings.hides_pile(g) {
             right_click.push(take);
         } else {
             options.push(take);
         }
+        let lit = state.settings.loot_highlight.contains(&id);
+        let hidden = state.settings.loot_hidden.contains(&id);
+        let label = if lit { "Unhighlight " } else { "Highlight " };
+        loot_marks.push(opt(label, name, color, Command::ToggleLootHighlight(id)));
+        let label = if hidden { "Unhide " } else { "Hide " };
+        loot_marks.push(opt(label, name, color, Command::ToggleLootHidden(id)));
     }
     npc_options(state, hover, &mut options, &mut right_click, &mut examines);
     bot_options(state, hover, &mut options, &mut right_click);
@@ -145,6 +163,7 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
     options.extend(right_click);
     options.extend(examines);
+    options.extend(loot_marks);
     options
 }
 
@@ -437,6 +456,50 @@ mod tests {
         let walk = menu.iter().position(|l| l == "Walk here").unwrap();
         let take = menu.iter().position(|l| l == "Take").unwrap();
         assert!(walk < take, "{menu:?}");
+    }
+
+    #[test]
+    fn takes_are_sorted_by_value_collapsed_and_follow_the_lists() {
+        use crate::types::{ItemId, ItemStack};
+        let mut g = GameState::new_headless();
+        let tile = g.player_pos;
+        for id in [ItemId::Bones, ItemId::DragonBones, ItemId::Bones] {
+            g.world.spawn_ground_item(ItemStack { id, amount: 1 }, tile);
+        }
+        let hover = Hover {
+            cam: None,
+            tile,
+            mouse: Vec2::ZERO,
+            tick_alpha: 1.0,
+        };
+        let menu = |g: &GameState| -> Vec<String> {
+            menu_options(g, &hover)
+                .iter()
+                .map(|o| format!("{}{}", o.label, o.target_name))
+                .collect()
+        };
+        let m = menu(&g);
+        assert_eq!(m[0], "Take Dragon bones", "{m:?}");
+        assert_eq!(m[1], "Take Bones (2)", "two bones share one Take: {m:?}");
+        assert!(m.contains(&"Hide Bones".to_string()), "{m:?}");
+        // Hidden bones are taken below Walk here; highlighted ones beat the threshold.
+        g.apply_command(Command::ToggleLootHidden(ItemId::Bones));
+        let m = menu(&g);
+        let walk = m.iter().position(|l| l == "Walk here").unwrap();
+        let take = m.iter().position(|l| l == "Take Bones (2)").unwrap();
+        assert!(walk < take, "{m:?}");
+        assert!(m.contains(&"Unhide Bones".to_string()), "{m:?}");
+        g.apply_command(Command::ToggleLootHighlight(ItemId::Bones));
+        assert!(
+            g.settings.loot_hidden.is_empty(),
+            "an item is on one list at a time"
+        );
+        g.settings.display.hide_loot_under = 5_000;
+        let m = menu(&g);
+        let walk = m.iter().position(|l| l == "Walk here").unwrap();
+        let bones = m.iter().position(|l| l == "Take Bones (2)").unwrap();
+        let dragon = m.iter().position(|l| l == "Take Dragon bones").unwrap();
+        assert!(bones < walk && walk < dragon, "{m:?}");
     }
 
     #[test]

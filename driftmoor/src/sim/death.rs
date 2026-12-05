@@ -86,6 +86,8 @@ impl GameState {
                     | Command::ToggleInvertDrag
                     | Command::ToggleFarZoom
                     | Command::ZoomSpeed(_)
+                    | Command::ToggleLootHighlight(_)
+                    | Command::ToggleLootHidden(_)
                     | Command::LookDirection(_)
                     | Command::ZoomMinimap(_)
                     | Command::ResetXpTracker

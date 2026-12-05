@@ -87,6 +87,9 @@ pub enum Command {
     ToggleInvertDrag,
     ToggleFarZoom,
     ZoomSpeed(i8),
+    /// Put an item on (or take it off) the loot highlight list or the hide list.
+    ToggleLootHighlight(ItemId),
+    ToggleLootHidden(ItemId),
     /// Turn the camera to face a compass point (0 north, 1 east, 2 south, 3 west).
     LookDirection(u8),
     /// Wheel notches over the minimap (positive zooms in).

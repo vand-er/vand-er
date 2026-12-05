@@ -128,6 +128,8 @@ impl GameState {
                 self.cam_dist_target = self.cam_dist_target.min(max);
             }
             Command::ZoomSpeed(steps) => self.settings.camera.step_zoom_speed(steps),
+            Command::ToggleLootHighlight(id) => self.settings.toggle_loot_list(id, false),
+            Command::ToggleLootHidden(id) => self.settings.toggle_loot_list(id, true),
             Command::ToggleAlert(which) => {
                 let a = &mut self.settings.alerts;
                 match which {

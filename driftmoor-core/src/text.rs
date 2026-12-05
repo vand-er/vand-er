@@ -13,9 +13,28 @@ pub fn commas(n: u64) -> String {
     out
 }
 
+/// A coin amount kept short for labels: 950, 9,500, 95k, 9.5M.
+pub fn short_gp(n: u64) -> String {
+    if n < 10_000 {
+        commas(n)
+    } else if n < 10_000_000 {
+        format!("{}k", n / 1_000)
+    } else {
+        format!("{}M", n / 1_000_000)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_gp_shortens_big_amounts() {
+        assert_eq!(short_gp(950), "950");
+        assert_eq!(short_gp(9_500), "9,500");
+        assert_eq!(short_gp(95_400), "95k");
+        assert_eq!(short_gp(12_000_000), "12M");
+    }
 
     #[test]
     fn groups_thousands() {

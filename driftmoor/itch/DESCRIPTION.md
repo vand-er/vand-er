@@ -121,6 +121,8 @@ in the Blightlands.
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
 equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
+Settings has Display and Sound pages: loot labels coloured by value, loot and respawn timers,
+HP and Prayer bars, XP globes, camera options, and music and effects volume.
 
 ### Saving & profiles
 

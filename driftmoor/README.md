@@ -101,7 +101,10 @@ Settings > Bot names is on; Bot chat hides their overhead chat. Settings > View 
 (20-60 tiles, 26 by default) sets how far the world is drawn before it fades into the sky.
 Settings > Idle alert, Full alert and HP alert chime and flash the game view's edge when you stop
 skilling or fighting, when the inventory fills (on by default) or when Hitpoints fall below a quarter.
-The Settings tab's Display page holds optional overlays. Respawn timers puts a pie over a depleted
+Dropped loot is labelled with its name, amount and value, coloured by worth (white, then blue from
+1,000 gp, green from 10,000 and orange from 100,000), and Take entries list the most valuable pile
+first. Right-click a pile to Highlight it (always shown, in pink) or Hide it (never drawn; its Take
+moves below Walk here). The Settings tab's Display page holds optional overlays. Respawn timers puts a pie over a depleted
 tree, rock or stall that empties as it grows back. Status bars draws Hitpoints and Prayer bars either
 side of the side panel; hovering food shows how much it would heal. XP globes puts a ring for each
 recently trained skill along the top of the view for ten seconds. Loot timers puts a pie over each

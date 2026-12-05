@@ -5219,6 +5219,44 @@ fn camera_options_change_zoom_and_drag() -> Outcome {
     Ok(())
 }
 
+fn loot_lists_hide_and_highlight_piles() -> Outcome {
+    let mut s = Sim::new();
+    let at = s.g.player_pos;
+    let bones = ItemStack {
+        id: ItemId::Bones,
+        amount: 1,
+    };
+    s.g.world.spawn_ground_item(bones, at);
+    let pile = |s: &Sim| {
+        (s.g.world.ground_items.iter())
+            .find(|g| g.stack.id == ItemId::Bones && g.pos == at)
+            .cloned()
+    };
+    let g = pile(&s).ok_or("no bones pile")?;
+    check!(
+        s.g.settings.display.loot_labels,
+        "loot labels are off by default"
+    );
+    check!(!s.g.settings.hides_pile(&g), "bones start hidden");
+    s.act(Command::ToggleLootHidden(ItemId::Bones));
+    check!(s.g.settings.hides_pile(&g), "the hide list didn't hide bones");
+    s.act(Command::ToggleLootHidden(ItemId::Bones));
+    check!(!s.g.settings.hides_pile(&g), "Unhide didn't bring them back");
+    s.act(Command::LootThreshold(1));
+    check!(s.g.settings.hides_pile(&g), "1-coin bones show under 10 gp");
+    s.act(Command::ToggleLootHighlight(ItemId::Bones));
+    check!(
+        !s.g.settings.hides_pile(&g),
+        "highlighted bones are still hidden by the threshold"
+    );
+    check!(
+        driftmoor_core::world::value_tier(2_000) == 1
+            && driftmoor_core::world::value_tier(150_000) == 3,
+        "value tiers are off"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7856,6 +7894,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
+    ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

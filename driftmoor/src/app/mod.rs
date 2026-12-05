@@ -209,7 +209,16 @@ impl App {
                 state.player_pos,
                 scene.view_r,
                 &scene.cam,
-                state.settings.display.hide_loot_under,
+                &state.settings,
+            );
+        }
+        if state.settings.display.loot_labels {
+            crate::render::objects::draw_loot_labels(
+                &state.world,
+                state.player_pos,
+                scene.view_r,
+                &scene.cam,
+                &state.settings,
             );
         }
         draw_labels(state, &scene);

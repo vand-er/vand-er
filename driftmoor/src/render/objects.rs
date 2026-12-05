@@ -427,12 +427,12 @@ pub(crate) fn draw_ground_timers(
     around: TilePos,
     view_r: i32,
     cam: &Camera3D,
-    hide_under: u32,
+    settings: &driftmoor_core::settings::Settings,
 ) {
     for g in &world.ground_items {
         let left = g.despawn_left();
         if left <= 0.0
-            || g.hidden_under(hide_under)
+            || settings.hides_pile(g)
             || !crate::render::scene::within_view(g.pos, around, view_r)
         {
             continue;
@@ -441,6 +441,94 @@ pub(crate) fn draw_ground_timers(
         if let Some(p) = crate::render::camera::world_to_screen(cam, at) {
             pie(p, 6.0, left);
         }
+    }
+}
+
+/// The colour for loot of a value tier (see `world::value_tier`), or the highlight colour.
+pub(crate) fn loot_color(tier: u8, highlighted: bool) -> Color {
+    if highlighted {
+        return Color::from_rgba(255, 110, 200, 255);
+    }
+    match tier {
+        0 => Color::from_rgba(240, 236, 222, 255),
+        1 => Color::from_rgba(110, 185, 255, 255),
+        2 => Color::from_rgba(130, 240, 130, 255),
+        _ => Color::from_rgba(255, 160, 40, 255),
+    }
+}
+
+/// The colour a pile is labelled and listed in.
+pub(crate) fn pile_color(g: &driftmoor_core::world::GroundItem, settings: &driftmoor_core::settings::Settings) -> Color {
+    let lit = settings.loot_highlight.contains(&g.stack.id);
+    loot_color(driftmoor_core::world::value_tier(g.value()), lit)
+}
+
+/// "Name (xN) (N gp)" over each visible pile, stacked per tile with the richest on top.
+pub(crate) fn draw_loot_labels(
+    world: &World,
+    around: TilePos,
+    view_r: i32,
+    cam: &Camera3D,
+    settings: &driftmoor_core::settings::Settings,
+) {
+    let mut tiles: Vec<(TilePos, Vec<&driftmoor_core::world::GroundItem>)> = Vec::new();
+    for g in &world.ground_items {
+        if settings.hides_pile(g) || !crate::render::scene::within_view(g.pos, around, view_r) {
+            continue;
+        }
+        match tiles.iter_mut().find(|t| t.0 == g.pos) {
+            Some(t) => t.1.push(g),
+            None => tiles.push((g.pos, vec![g])),
+        }
+    }
+    // (text, colour) per line, and (centre x, baseline y, width) for the layout.
+    let mut texts: Vec<(String, Color)> = Vec::new();
+    let mut boxes: Vec<(f32, f32, f32)> = Vec::new();
+    for (pos, mut piles) in tiles {
+        let at = tile_to_world_vec3(pos) + vec3(0.0, 0.35, 0.0);
+        let Some(p) = crate::render::camera::world_to_screen(cam, at) else {
+            continue;
+        };
+        piles.sort_by_key(|g| std::cmp::Reverse(g.value()));
+        // Identical piles share a line: "Bones (x3)".
+        let mut lines: Vec<(crate::types::ItemId, u64, Color, u64)> = Vec::new();
+        for g in piles {
+            match lines.iter_mut().find(|l| l.0 == g.stack.id) {
+                Some(l) => {
+                    l.1 += g.stack.amount as u64;
+                    l.3 += g.value();
+                }
+                None => lines.push((
+                    g.stack.id,
+                    g.stack.amount as u64,
+                    pile_color(g, settings),
+                    g.value(),
+                )),
+            }
+        }
+        // The richest line goes on top, so lay the tile's lines out from the bottom.
+        let n = lines.len();
+        for (k, (id, amount, color, value)) in lines.into_iter().enumerate() {
+            let mut text = id.def().name.to_string();
+            if amount > 1 {
+                text += &format!(" (x{})", driftmoor_core::text::commas(amount));
+            }
+            // Coins are their own value.
+            if value > 0 && id != crate::types::ItemId::Coins {
+                text += &format!(" ({} gp)", driftmoor_core::text::short_gp(value));
+            }
+            let w = measure_text(&text, None, 14, 1.0).width;
+            boxes.push((p.x, p.y - 6.0 - (n - 1 - k) as f32 * 0.01, w));
+            texts.push((text, color));
+        }
+    }
+    // Lines that would overlap (on one tile or neighbouring ones) are moved up a line.
+    let view = crate::ui::frame::view_rect();
+    crate::render::actors::layout_overheads(&mut boxes, view.x, view.x + view.w);
+    for ((text, color), (x, y, w)) in texts.iter().zip(boxes) {
+        let (x, y) = ((x - w / 2.0).round(), y.round());
+        draw_text(text, x + 1.0, y + 1.0, 14.0, BLACK);
+        draw_text(text, x, y, 14.0, *color);
     }
 }
 

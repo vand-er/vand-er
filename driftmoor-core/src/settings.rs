@@ -1,6 +1,8 @@
 //! Every player option in one place. It is saved with the character, so each character
 //! keeps its own. New options go here with a default, so older saves still load.
 
+use crate::types::ItemId;
+use crate::world::GroundItem;
 use serde::{Deserialize, Serialize};
 
 /// How many game messages the chat shows: all of them, all but the repetitive skilling
@@ -159,6 +161,30 @@ impl CameraOptions {
 pub const VOLUME_STEPS: u8 = 10;
 
 impl Settings {
+    /// True when this pile is not drawn: its item is on the hide list, or it is worth
+    /// less than "Hide loot under" and not highlighted.
+    pub fn hides_pile(&self, g: &GroundItem) -> bool {
+        self.loot_hidden.contains(&g.stack.id)
+            || (!self.loot_highlight.contains(&g.stack.id)
+                && g.hidden_under(self.display.hide_loot_under))
+    }
+
+    /// Puts the item on the highlight list (`hide` false) or the hide list, or takes it
+    /// off if it was there. An item is on at most one list.
+    pub fn toggle_loot_list(&mut self, id: ItemId, hide: bool) {
+        let (on, other) = if hide {
+            (&mut self.loot_hidden, &mut self.loot_highlight)
+        } else {
+            (&mut self.loot_highlight, &mut self.loot_hidden)
+        };
+        if let Some(i) = on.iter().position(|&x| x == id) {
+            on.remove(i);
+        } else {
+            on.push(id);
+            other.retain(|&x| x != id);
+        }
+    }
+
     /// Turns the music (`music` true) or the sound effects up or down by `steps`.
     pub fn step_volume(&mut self, music: bool, steps: i8) {
         let v = if music {
@@ -228,6 +254,10 @@ pub struct Settings {
     pub sfx_volume: u8,
     /// Drag direction, zoom speed and zoom range.
     pub camera: CameraOptions,
+    /// Items whose piles are always labelled in the highlight colour (never hidden).
+    pub loot_highlight: Vec<ItemId>,
+    /// Items whose piles are never drawn; their Take goes below "Walk here".
+    pub loot_hidden: Vec<ItemId>,
     /// Which alerts chime and flash the game view.
     pub alerts: Alerts,
     /// Display options on the Settings tab's second page.
@@ -246,6 +276,8 @@ pub struct Display {
     pub xp_globes: bool,
     /// A pie over each dropped pile that empties until it vanishes.
     pub ground_timers: bool,
+    /// Each pile's name, amount and value over it, coloured by value.
+    pub loot_labels: bool,
     /// Piles worth less than this many coins are not drawn and their Take goes below
     /// "Walk here" (0 hides nothing). Stepped through `LOOT_THRESHOLDS`.
     pub hide_loot_under: u32,
@@ -261,6 +293,7 @@ impl Default for Display {
             status_bars: false,
             xp_globes: false,
             ground_timers: false,
+            loot_labels: true,
             hide_loot_under: 0,
         }
     }
@@ -273,14 +306,16 @@ pub enum DisplayToggle {
     StatusBars,
     XpGlobes,
     GroundTimers,
+    LootLabels,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 4] = [
+    pub const ALL: [DisplayToggle; 5] = [
         DisplayToggle::RespawnTimers,
         DisplayToggle::StatusBars,
         DisplayToggle::XpGlobes,
         DisplayToggle::GroundTimers,
+        DisplayToggle::LootLabels,
     ];
 
     pub fn label(self) -> &'static str {
@@ -289,6 +324,7 @@ impl DisplayToggle {
             DisplayToggle::StatusBars => "Status bars",
             DisplayToggle::XpGlobes => "XP globes",
             DisplayToggle::GroundTimers => "Loot timers",
+            DisplayToggle::LootLabels => "Loot labels",
         }
     }
 }
@@ -300,6 +336,7 @@ impl Display {
             DisplayToggle::StatusBars => self.status_bars,
             DisplayToggle::XpGlobes => self.xp_globes,
             DisplayToggle::GroundTimers => self.ground_timers,
+            DisplayToggle::LootLabels => self.loot_labels,
         }
     }
 
@@ -319,6 +356,7 @@ impl Display {
             DisplayToggle::StatusBars => self.status_bars = !self.status_bars,
             DisplayToggle::XpGlobes => self.xp_globes = !self.xp_globes,
             DisplayToggle::GroundTimers => self.ground_timers = !self.ground_timers,
+            DisplayToggle::LootLabels => self.loot_labels = !self.loot_labels,
         }
     }
 }
@@ -365,6 +403,8 @@ impl Default for Settings {
             music_volume: VOLUME_STEPS,
             sfx_volume: VOLUME_STEPS,
             camera: CameraOptions::default(),
+            loot_highlight: Vec::new(),
+            loot_hidden: Vec::new(),
             alerts: Alerts::default(),
             display: Display::default(),
         }
