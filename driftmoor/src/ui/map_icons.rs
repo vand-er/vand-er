@@ -29,6 +29,7 @@ fn badge_colour(kind: IconKind, quest: Option<QuestStatus>) -> Color {
         IconKind::Range => Color::new(0.7, 0.25, 0.2, 1.0),
         IconKind::Transport => Color::new(0.2, 0.62, 0.6, 1.0),
         IconKind::Dungeon => Color::new(0.45, 0.33, 0.22, 1.0),
+        IconKind::Water => Color::new(0.62, 0.84, 0.96, 1.0),
         IconKind::Quest => match quest {
             Some(QuestStatus::Completed) => Color::new(0.25, 0.7, 0.25, 1.0),
             Some(QuestStatus::InProgress) => Color::new(0.9, 0.8, 0.2, 1.0),
@@ -111,6 +112,17 @@ pub(crate) fn draw_icon(kind: IconKind, quest: Option<QuestStatus>, c: Vec2, r: 
         IconKind::Dungeon => {
             draw_circle(x, y - 0.4 * s, 2.4 * s, dark);
             draw_rectangle(x - 2.4 * s, y - 0.4 * s, 4.8 * s, 3.2 * s, dark);
+        }
+        // A falling drop.
+        IconKind::Water => {
+            let drop = Color::new(0.1, 0.32, 0.66, 1.0);
+            draw_circle(x, y + 1.0 * s, 2.2 * s, drop);
+            draw_triangle(
+                vec2(x, y - 3.8 * s),
+                vec2(x - 2.1 * s, y + 0.6 * s),
+                vec2(x + 2.1 * s, y + 0.6 * s),
+                drop,
+            );
         }
         // An exclamation mark.
         IconKind::Quest => {

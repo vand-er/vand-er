@@ -102,6 +102,9 @@ const STEPS: &[&str] = &[
     "place:Leafhaven",
     "place:Crystalspire",
     "place:Deephammer",
+    // Close-ups of a well and a fountain (x, y, camera distance, yaw, name).
+    "shot:810,631,5,NaN,well",
+    "shot:842,457,6,NaN,fountain",
     "blightlands",
     "ember-pits",
     "dragon-lair",

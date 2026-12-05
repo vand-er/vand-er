@@ -75,7 +75,8 @@ in the Blightlands.
   arrowtips and armour at an anvil.
 - **Construction**: build furniture from planks and nails on the plots of Millbrook's
   builder's yard.
-- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.
+- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time. Fill
+  your empty vials at a town fountain; the village well only takes a bucket.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:

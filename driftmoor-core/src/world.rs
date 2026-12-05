@@ -127,6 +127,21 @@ pub enum ObjectKind {
     Waystone(u8),
     /// A ladder, ship, spirit tree... see `World::stations`.
     Transport(TransportKind),
+    /// A town well: a stone ring with a winch. Fills buckets (see `rules::water`).
+    Well,
+    /// One tile of a fountain's basin; a fountain is a rectangle of these.
+    Fountain(Basin),
+}
+
+/// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
+/// tile (`dx`, `dy`) from its north-west corner. Kept small (at most 2 deep on one side)
+/// so every tile can be reached from outside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Basin {
+    pub w: u8,
+    pub h: u8,
+    pub dx: u8,
+    pub dy: u8,
 }
 
 /// The different kinds of travel objects.
@@ -233,6 +248,8 @@ impl ObjectKind {
             ObjectKind::BoxTrap(_) => "Box trap",
             ObjectKind::Waystone(_) => "Waystone",
             ObjectKind::Transport(t) => t.name(),
+            ObjectKind::Well => "Well",
+            ObjectKind::Fountain(_) => "Fountain",
         }
     }
 
@@ -266,6 +283,7 @@ impl ObjectKind {
             ObjectKind::BoxTrap(_) => "Dismantle",
             ObjectKind::Waystone(_) => "Attune",
             ObjectKind::Transport(t) => t.action(),
+            ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
         }
     }
 

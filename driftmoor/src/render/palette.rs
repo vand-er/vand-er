@@ -132,6 +132,8 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::PotOfFlour => (240, 235, 225, 255),
         ItemId::BucketOfMilk => (245, 248, 255, 255),
         ItemId::Egg => (235, 215, 195, 255),
+        ItemId::Bucket => (150, 150, 160, 255),
+        ItemId::BucketOfWater => (80, 140, 225, 255),
     };
     Color::from_rgba(r, g, b, a)
 }

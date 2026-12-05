@@ -336,8 +336,8 @@ fn whitehold(b: &mut Builder) {
     b.object(t(638, 491), O::MarketBooth);
     b.object(t(628, 504), O::MarketBooth);
     b.object(t(638, 504), O::MarketBooth);
-    // The fountain basin in the middle of the square.
-    b.fill(t(632, 496), t(635, 498), Terrain::Water);
+    // The fountain in the middle of the square.
+    b.fountain(t(632, 497), 4, 2);
     b.group(NpcKind::Man, t(633, 495), 3, 5);
     b.group(NpcKind::Woman, t(633, 500), 3, 5);
 

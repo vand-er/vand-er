@@ -85,6 +85,7 @@ impl GameState {
             | ObjectKind::CoalRock => self.mine_rock(&obj),
             ObjectKind::FishingSpotNet => self.net_fish(&obj),
             ObjectKind::FarmingHerbPatch => self.farm_herbs(obj.pos),
+            ObjectKind::Well | ObjectKind::Fountain(_) => self.fill_at_water(&obj, None),
             // Everything else acts once.
             kind => {
                 self.pending_interaction = None;
@@ -154,7 +155,9 @@ impl GameState {
             | ObjectKind::IronRock
             | ObjectKind::CoalRock
             | ObjectKind::FishingSpotNet
-            | ObjectKind::FarmingHerbPatch => unreachable!("gathering is handled by the caller"),
+            | ObjectKind::FarmingHerbPatch
+            | ObjectKind::Well
+            | ObjectKind::Fountain(_) => unreachable!("repeating work is handled by the caller"),
         }
     }
 
@@ -431,6 +434,7 @@ impl GameState {
             ObjectKind::Anvil if smithing::bar(item).is_some() => {
                 self.start_forging(ObjectKind::Anvil, obj.pos)
             }
+            ObjectKind::Well | ObjectKind::Fountain(_) => self.fill_at_water(obj, Some(item)),
             _ => self.log_game("You can't see a way to use that there."),
         }
     }

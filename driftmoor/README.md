@@ -147,7 +147,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   table, each with its own level. The piece stands for a minute until a buyer carts it off.
 - **Herblore**: clean sagewort, mix it into a vial of water and finish it with a marsh beetle
   for a 3-dose Attack potion. Each dose boosts Attack by 3 + 10% (green in the Skills tab),
-  wearing off a level a minute.
+  wearing off a level a minute. Empty vials fill at a fountain (Ashford, Wellspring and a few
+  other town squares have one), one a tick; Millbrook's well fills buckets but is too deep for
+  a vial. Millbrook's general store sells buckets.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
   the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain: pick one in the spellbook, then click a target; each needs its Magic level and a miss splashes), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip, Warlord greatsword and Starmetal
@@ -182,8 +184,8 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Minimap**: turns with the camera (the compass shows north), with walls and fences as white
   lines, gates and doors as red ones, and a red flag where you are walking.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels and
-  icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances and
-  quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
+  icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances, wells
+  and fountains, and quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
   kind and flashes it on hover; the search box finds places, shops and stations. Right-click the
   map and pick Set route here to plan a walk there: dots mark the way on the ground, the minimap
   and the map until you arrive (Clear route removes it).

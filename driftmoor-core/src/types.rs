@@ -434,11 +434,15 @@ pub enum ItemId {
     BodyRune,
     /// Left where a fire burns out.
     WoodAsh,
+    // New items go last, and the last one is named in `every_item_is_listed_once`.
+    /// An empty bucket: fill it at a well or a fountain (see `rules::water`).
+    Bucket,
+    BucketOfWater,
 }
 
 impl ItemId {
     /// Every item in the game, once each (the icon atlas, item search and tests use it).
-    pub const ALL: [ItemId; 125] = {
+    pub const ALL: [ItemId; 127] = {
         use ItemId as I;
         [
             I::Wool,
@@ -566,6 +570,8 @@ impl ItemId {
             I::BucketOfMilk,
             I::Egg,
             I::WoodAsh,
+            I::Bucket,
+            I::BucketOfWater,
         ]
     };
 }
@@ -894,7 +900,7 @@ mod prayer_tests {
     fn every_item_is_listed_once() {
         let mut seen: Vec<usize> = ItemId::ALL.iter().map(|&id| id as usize).collect();
         seen.sort_unstable();
-        let last = ItemId::WoodAsh as usize;
+        let last = ItemId::BucketOfWater as usize;
         assert_eq!(
             seen,
             (0..=last).collect::<Vec<_>>(),
