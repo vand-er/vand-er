@@ -1,0 +1,137 @@
+//! Combat helpers the player's attacks share: reach, ranged shots, attack animation, combat XP
+//! and what happens when an NPC dies.
+
+use crate::assets;
+use crate::assets::anim::Act;
+use crate::combat::NpcKind;
+use crate::projectiles::{Projectile, ProjectileKind};
+use crate::quests::QuestStatus;
+use crate::sim::state::GameState;
+use crate::types::{CombatStyle, EquipSlot, ItemId, Skill, TilePos};
+use macroquad::prelude::*;
+
+impl GameState {
+    pub(crate) fn is_using_ranged(&self) -> bool {
+        matches!(
+            self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+            Some(ItemId::Shortbow)
+        )
+    }
+
+    /// True when the player can hit a target at `target` from where they stand:
+    /// in weapon range, and for ranged attacks with no wall in the way.
+    pub(crate) fn in_attack_reach(&self, target: TilePos) -> bool {
+        let range = if self.is_using_ranged() { 7 } else { 1 };
+        let dist = self.player_pos.chebyshev_distance(target);
+        dist <= range && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+    }
+
+    /// Looses one arrow at `target`. Returns the damage, or None when the quiver is empty.
+    pub(crate) fn fire_arrow(&mut self, target: TilePos) -> Option<u32> {
+        let has_arrows = self
+            .equipment
+            .worn
+            .get_mut(&EquipSlot::Ammo)
+            .map(|a| {
+                if a.amount >= 1 {
+                    a.amount -= 1;
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap_or(false);
+        if self
+            .equipment
+            .worn
+            .get(&EquipSlot::Ammo)
+            .is_some_and(|a| a.amount == 0)
+        {
+            self.equipment.worn.remove(&EquipSlot::Ammo);
+        }
+        if !has_arrows {
+            self.log_game("There is no ammo left in your quiver.");
+            return None;
+        }
+        self.projectiles.push(Projectile::new(
+            ProjectileKind::Arrow,
+            self.player_pos,
+            target,
+        ));
+        let rng_lvl = self.skills.get_level(Skill::Ranged);
+        let max_hit = (rng_lvl / 6 + 2).max(2);
+        Some(crate::rng::gen_range(0, max_hit + 1))
+    }
+
+    /// Starts the swing (or bow draw) for an attack on whoever stands at `target`.
+    pub(crate) fn play_attack(&mut self, ranged: bool, target: TilePos) {
+        let act = if ranged {
+            Act::Ranged
+        } else {
+            Act::Melee(assets::anim::swing_for(
+                self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+            ))
+        };
+        self.action
+            .play(act, Some(target), self.attack_cooldown.max(2));
+    }
+
+    /// Combat XP for a player hit: Ranged, or the melee skill the combat style trains.
+    pub(crate) fn grant_combat_xp(&mut self, dmg: u32, ranged: bool) {
+        if dmg == 0 {
+            return;
+        }
+        if ranged {
+            self.grant_xp(Skill::Ranged, dmg * 4);
+        } else {
+            match self.combat_style {
+                CombatStyle::Accurate => self.grant_xp(Skill::Attack, dmg * 4),
+                CombatStyle::Aggressive => self.grant_xp(Skill::Strength, dmg * 4),
+                CombatStyle::Defensive => self.grant_xp(Skill::Defence, dmg * 4),
+                CombatStyle::Controlled => {
+                    self.grant_xp(Skill::Attack, dmg + 1);
+                    self.grant_xp(Skill::Strength, dmg + 1);
+                    self.grant_xp(Skill::Defence, dmg + 1);
+                }
+            }
+        }
+        self.grant_xp(Skill::Hitpoints, ((dmg as f32) * 1.33).ceil() as u32);
+    }
+
+    pub(crate) fn handle_npc_death(&mut self, kind: NpcKind, drop_pos: TilePos) {
+        if kind == NpcKind::NightStalker {
+            let (slain, msg) = self
+                .quests
+                .night_stalker_slain(&mut self.inventory, &mut self.skills);
+            self.log_game(msg);
+            if !slain {
+                if let Some(n) = self
+                    .npcs
+                    .iter_mut()
+                    .find(|n| n.kind == NpcKind::NightStalker && !n.is_alive())
+                {
+                    n.current_hp = n.kind.stats().max_hp / 2;
+                    n.respawn_timer = 0;
+                }
+                return;
+            }
+        }
+        let drops = kind.roll_drops();
+        for d in drops {
+            self.world.spawn_ground_item(d, drop_pos);
+        }
+        if matches!(kind, NpcKind::Goblin | NpcKind::Raider) {
+            let kc_msg = self.keep.add_keep_kc();
+            self.log_game(kc_msg);
+        }
+        if let Some(slayer_msg) = self.pvm.on_npc_killed(kind, &mut self.skills) {
+            self.log_game(slayer_msg);
+        }
+        if kind == NpcKind::Vyrnax && self.quests.wyrmbane == QuestStatus::InProgress {
+            self.quests.wyrmbane = QuestStatus::Completed;
+            self.grant_xp(Skill::Strength, 18650);
+            self.grant_xp(Skill::Defence, 18650);
+            self.log_game("Quest Complete: Wyrmbane! You earned 2 Quest Points and unlocked Starmetal Platebodies!");
+        }
+    }
+}

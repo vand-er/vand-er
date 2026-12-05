@@ -1,0 +1,449 @@
+//! The game state: everything one running game holds, and the helpers its systems share.
+
+use crate::assets::anim::Act;
+use crate::audio::SoundBank;
+use crate::banner_clash::BannerClashMatch;
+use crate::bots::SimBot;
+use crate::clues::ClueState;
+use crate::combat::{Npc, NpcKind};
+use crate::economy::{GeneralStore, TradingPost};
+use crate::event::{Event, Sfx};
+use crate::items::{Equipment, Inventory};
+use crate::keep::KeepState;
+use crate::legacy::legacy;
+use crate::projectiles::Projectile;
+use crate::pvm::PvmState;
+use crate::quests::QuestLog;
+use crate::trade::TradeSession;
+use crate::types::{
+    ActivePrayers, ChatMessage, CombatStyle, EquipSlot, HitSplat, ItemId, ItemStack, Skill,
+    SkillSet, TilePos,
+};
+use crate::ui::UiState;
+use crate::world::World;
+use crate::{assets, help, random_events, skilling_expanded, special_combat, xp_drops};
+use macroquad::prelude::*;
+use std::collections::VecDeque;
+
+#[derive(Debug, Clone)]
+pub(crate) enum PendingInteraction {
+    Object(usize),
+    AttackNpc(usize),
+    AttackBot(usize),
+    TradeBot(usize),
+    TalkNpc(usize),
+    TakeGroundItem(usize),
+}
+
+pub(crate) struct GameState {
+    pub(crate) world: World,
+    pub(crate) npcs: Vec<Npc>,
+    pub(crate) bots: Vec<SimBot>,
+    pub(crate) projectiles: Vec<Projectile>,
+    pub(crate) clues: ClueState,
+    pub(crate) pvm: PvmState,
+    pub(crate) cw: BannerClashMatch,
+    pub(crate) keep: KeepState,
+    pub(crate) active_trade: Option<TradeSession>,
+    pub(crate) player_pos: TilePos,
+    pub(crate) player_prev_pos: TilePos,
+    pub(crate) player_path: VecDeque<TilePos>,
+    pub(crate) player_hp: u32,
+    pub(crate) prayer_points: f32,
+    pub(crate) run_energy: f32,
+    pub(crate) running: bool,
+    pub(crate) skills: SkillSet,
+    pub(crate) inventory: Inventory,
+    pub(crate) equipment: Equipment,
+    pub(crate) bank: Vec<ItemStack>,
+    /// The shop currently being browsed (a copy of `shops[shop_index]`, kept live).
+    pub(crate) shop: GeneralStore,
+    /// Every shop in the world; index 0 is Millbrook's general store.
+    pub(crate) shops: Vec<GeneralStore>,
+    pub(crate) shop_keepers: Vec<TilePos>,
+    pub(crate) shop_index: usize,
+    /// The transport stop the player last used (for the destination menu).
+    pub(crate) travel_from: Option<usize>,
+    pub(crate) market: TradingPost,
+    pub(crate) active_prayers: ActivePrayers,
+    pub(crate) combat_style: CombatStyle,
+    pub(crate) quests: QuestLog,
+    pub(crate) attack_cooldown: u8,
+    pub(crate) pending_interaction: Option<PendingInteraction>,
+    pub(crate) player_hitsplats: Vec<HitSplat>,
+    pub(crate) player_overhead: Option<(String, u8)>,
+    pub(crate) player_firework_ticks: u8,
+    pub(crate) chat_log: Vec<ChatMessage>,
+    pub(crate) ui: UiState,
+    pub(crate) cam_yaw: f32,
+    pub(crate) cam_pitch: f32,
+    pub(crate) cam_dist: f32,
+    /// The distance the camera is easing toward (the wheel and +/- change this).
+    pub(crate) cam_dist_target: f32,
+    /// Where the mouse was last frame while the middle button drags the camera.
+    pub(crate) cam_drag_from: Option<Vec2>,
+    pub(crate) sfx: SoundBank,
+    /// What happened since the frame loop last looked (sounds, music). See `event.rs`.
+    pub(crate) events: Vec<Event>,
+    pub(crate) music_muted: bool,
+    pub(crate) spec: special_combat::SpecialState,
+    pub(crate) random_events: random_events::RandomEventManager,
+    pub(crate) known_levels: std::collections::HashMap<Skill, u32>,
+    /// NPC ids are never reused, so stale references can't retarget a new NPC.
+    pub(crate) next_npc_id: usize,
+    /// Where the bank/shop/Trading Post window was opened; walking away closes it.
+    pub(crate) window_anchor: Option<TilePos>,
+    /// Ticks until a laid box trap springs (None when no trap is set).
+    pub(crate) laid_trap: Option<u8>,
+    /// Ticks until the player has finished crossing an agility obstacle.
+    pub(crate) agility_ticks: u8,
+    /// Creative mode (`DRIFTMOOR_CREATIVE=1`): no-clip, no damage, teleporting.
+    pub(crate) creative: bool,
+    /// Creative mode: coordinates and names drawn over the world.
+    pub(crate) creative_labels: bool,
+    /// The character (save profile) being played.
+    pub(crate) profile: String,
+    /// False until a character has been picked, so the first login can reuse the world.
+    pub(crate) session_started: bool,
+    /// Getting-started guide, controls panel and area banner.
+    pub(crate) help: help::HelpState,
+    /// What the player is visibly doing (drives the animation).
+    pub(crate) action: assets::anim::ActionState,
+    /// Game ticks since start (lets the renderer tell fresh hitsplats from old ones).
+    pub(crate) tick_count: u64,
+    /// "+25 Woodcutting XP" drops floating over the game view.
+    pub(crate) xp_drops: xp_drops::XpDrops,
+}
+
+/// What a brand-new character carries: an OSRS-style starter kit and an empty bank.
+pub(crate) fn starter_kit() -> (Inventory, Equipment, Vec<ItemStack>) {
+    let mut inventory = Inventory::default();
+    for (id, n) in [
+        (ItemId::BronzeAxe, 1),
+        (ItemId::BronzePickaxe, 1),
+        (ItemId::SmallFishingNet, 1),
+        (ItemId::Tinderbox, 1),
+        (ItemId::Shortbow, 1),
+        (ItemId::BronzeArrow, 30),
+        (ItemId::AirRune, 30),
+        (ItemId::MindRune, 15),
+        (ItemId::WaterRune, 6),
+        (ItemId::EarthRune, 4),
+        (ItemId::Baguette, 2),
+        (ItemId::Shrimps, 3),
+        (ItemId::Coins, 25),
+    ] {
+        inventory.add_or_overflow(id, n);
+    }
+    let mut equipment = Equipment::default();
+    for (slot, id) in [
+        (EquipSlot::Weapon, ItemId::BronzeSword),
+        (EquipSlot::Shield, ItemId::WoodenShield),
+    ] {
+        equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+    }
+    (inventory, equipment, Vec::new())
+}
+
+impl GameState {
+    pub(crate) async fn new() -> Self {
+        let sfx = SoundBank::load().await;
+        sfx.start_music();
+        Self::with_sound(sfx)
+    }
+
+    /// A game with no window or audio, driven entirely through `apply_command` and
+    /// `game_tick` (used by the feature tests).
+    #[cfg(test)]
+    pub(crate) fn new_headless() -> Self {
+        Self::with_sound(SoundBank::silent())
+    }
+
+    pub(crate) fn with_sound(sfx: SoundBank) -> Self {
+        let world = World::new();
+        let world_shops = world.shops.clone();
+        let mut npcs = Vec::new();
+        let mut next_npc_id = 1;
+
+        let spawns = [
+            // Millbrook & Fenwick
+            (NpcKind::Cook, legacy(21, 112)),
+            (NpcKind::Guildmaster, legacy(33, 104)),
+            (NpcKind::Pell, legacy(31, 105)),
+            (NpcKind::Shopkeeper, legacy(36, 104)),
+            (NpcKind::Banker, legacy(12, 122)),
+            (NpcKind::Banker, legacy(16, 122)),
+            (NpcKind::Man, legacy(34, 105)),
+            (NpcKind::Woman, legacy(36, 109)),
+            (NpcKind::Man, legacy(38, 103)),
+            (NpcKind::Goblin, legacy(53, 105)),
+            (NpcKind::Goblin, legacy(55, 109)),
+            (NpcKind::Goblin, legacy(58, 106)),
+            (NpcKind::Goblin, legacy(54, 112)),
+            (NpcKind::Cow, legacy(62, 86)),
+            (NpcKind::Cow, legacy(66, 88)),
+            (NpcKind::Cow, legacy(71, 87)),
+            (NpcKind::Cow, legacy(68, 93)),
+            (NpcKind::Cow, legacy(61, 94)),
+            (NpcKind::Chicken, legacy(51, 95)),
+            (NpcKind::Chicken, legacy(53, 97)),
+            (NpcKind::GiantFrog, legacy(31, 140)),
+            (NpcKind::GiantFrog, legacy(35, 141)),
+            // Raiders' Camp, Edgemere, Ashford Square & Trading Post
+            (NpcKind::Orrin, legacy(35, 33)),
+            (NpcKind::Raider, legacy(26, 58)),
+            (NpcKind::Raider, legacy(30, 62)),
+            (NpcKind::Raider, legacy(28, 63)),
+            (NpcKind::Guard, legacy(82, 60)),
+            (NpcKind::Guard, legacy(92, 62)),
+            (NpcKind::Guard, legacy(96, 58)),
+            (NpcKind::Banker, legacy(78, 55)),
+            (NpcKind::Banker, legacy(82, 55)),
+            (NpcKind::Banker, legacy(33, 30)),
+            (NpcKind::MarketClerk, legacy(64, 39)),
+            (NpcKind::MarketClerk, legacy(70, 39)),
+            (NpcKind::DarkWizard, legacy(85, 74)),
+            // Blightlands, Cinder Isle Lair, & Warlord's Keep
+            (NpcKind::LesserDemon, legacy(62, 10)),
+            (NpcKind::LesserDemon, legacy(72, 12)),
+            (NpcKind::Vyrnax, legacy(95, 10)),
+            (NpcKind::WarlordGrukk, legacy(118, 16)),
+            // Crypt Lords Crypts & Ember Pits
+            (NpcKind::Morvane, legacy(104, 122)),
+            (NpcKind::Ulrich, legacy(108, 122)),
+            (NpcKind::Kessa, legacy(112, 122)),
+            (NpcKind::Brannoc, legacy(104, 127)),
+            (NpcKind::Sylas, legacy(108, 127)),
+            (NpcKind::Ezrin, legacy(112, 127)),
+            (NpcKind::Corwin, legacy(16, 128)),
+            (NpcKind::NightStalker, legacy(26, 140)),
+            (NpcKind::Ada, legacy(55, 98)),
+            (NpcKind::Sheep, legacy(57, 100)),
+            (NpcKind::Sheep, legacy(59, 99)),
+            (NpcKind::Sheep, legacy(58, 102)),
+            (NpcKind::Sheep, legacy(55, 101)),
+            (NpcKind::Tomas, legacy(88, 60)),
+            (NpcKind::Elsie, legacy(36, 110)),
+            (NpcKind::Aldwin, legacy(30, 104)),
+            (NpcKind::Mirela, legacy(92, 64)),
+            (NpcKind::Grubfoot, legacy(56, 108)),
+        ];
+        // Everyone the world generator placed: townsfolk, shopkeepers, monsters, bosses.
+        let spawns = spawns.into_iter().chain(world.npc_spawns.iter().copied());
+        for (kind, pos) in spawns {
+            npcs.push(Npc::new(next_npc_id, kind, pos));
+            next_npc_id += 1;
+        }
+
+        let (inventory, equipment, bank) = starter_kit();
+
+        let chat_log = vec![
+            ChatMessage {
+                sender: None,
+                text: "Welcome to Driftmoor.".to_string(),
+                is_trade: false,
+                is_game: true,
+            },
+            ChatMessage {
+                sender: None,
+                text: "Press F1 for help and controls. Right-click anything to see your options."
+                    .to_string(),
+                is_trade: false,
+                is_game: true,
+            },
+        ];
+
+        Self {
+            world,
+            npcs,
+            bots: SimBot::spawn_mmo_population(),
+            projectiles: Vec::new(),
+            clues: ClueState::default(),
+            pvm: PvmState::default(),
+            cw: BannerClashMatch::default(),
+            keep: KeepState::default(),
+            active_trade: None,
+            player_pos: legacy(34, 107),
+            player_prev_pos: legacy(34, 107),
+            player_path: VecDeque::new(),
+            player_hp: 10,
+            prayer_points: 1.0,
+            run_energy: 100.0,
+            running: true,
+            skills: SkillSet::default(),
+            inventory,
+            equipment,
+            bank,
+            shop: GeneralStore::default(),
+            shops: std::iter::once(GeneralStore::default())
+                .chain(world_shops.iter().map(|s| s.store.clone()))
+                .collect(),
+            shop_keepers: std::iter::once(legacy(36, 104))
+                .chain(world_shops.iter().map(|s| s.keeper))
+                .collect(),
+            shop_index: 0,
+            travel_from: None,
+            market: TradingPost::default(),
+            active_prayers: ActivePrayers::new(),
+            combat_style: CombatStyle::Aggressive,
+            quests: QuestLog::default(),
+            attack_cooldown: 0,
+            pending_interaction: None,
+            player_hitsplats: Vec::new(),
+            player_overhead: None,
+            player_firework_ticks: 0,
+            chat_log,
+            ui: UiState::default(),
+            cam_yaw: 0.78,
+            cam_pitch: 0.72,
+            cam_dist: 20.0,
+            cam_dist_target: 20.0,
+            cam_drag_from: None,
+            sfx,
+            events: Vec::new(),
+            music_muted: false,
+            spec: special_combat::SpecialState::default(),
+            random_events: random_events::RandomEventManager::default(),
+            next_npc_id: 1_000_000,
+            window_anchor: None,
+            laid_trap: None,
+            agility_ticks: 0,
+            creative: false,
+            creative_labels: false,
+            profile: "Player".to_string(),
+            session_started: false,
+            help: help::HelpState::default(),
+            action: assets::anim::ActionState::default(),
+            tick_count: 0,
+            xp_drops: xp_drops::XpDrops::default(),
+            known_levels: Skill::ALL
+                .iter()
+                .map(|&s| (s, SkillSet::default().get_level(s)))
+                .collect(),
+        }
+    }
+
+    pub(crate) fn emit(&mut self, e: Event) {
+        self.events.push(e);
+    }
+
+    /// Presentation side: plays the sounds the simulation asked for since the last frame.
+    pub(crate) fn play_events(&mut self) {
+        for e in std::mem::take(&mut self.events) {
+            match e {
+                Event::Sound(s) => self.sfx.play(s),
+                Event::Music(true) => self.sfx.start_music(),
+                Event::Music(false) => self.sfx.stop_music(),
+            }
+        }
+    }
+
+    pub(crate) fn log_game(&mut self, msg: impl Into<String>) {
+        self.chat_log.push(ChatMessage {
+            sender: None,
+            text: msg.into(),
+            is_trade: false,
+            is_game: true,
+        });
+    }
+
+    pub(crate) fn grant_xp(&mut self, skill: Skill, xp: u32) {
+        self.skills.add_xp(skill, xp);
+        self.announce_level_ups();
+    }
+
+    /// Announces any level gained since the last check, whatever granted the XP
+    /// (combat, skilling modules, quests, slayer, lamps).
+    pub(crate) fn announce_level_ups(&mut self) {
+        for skill in Skill::ALL {
+            let lvl = self.skills.get_level(skill);
+            let known = self.known_levels.get(&skill).copied().unwrap_or(lvl);
+            if lvl > known {
+                self.player_firework_ticks = 6;
+                self.emit(Event::Sound(Sfx::LevelUp));
+                if skill == Skill::Hitpoints {
+                    self.player_hp = (self.player_hp + (lvl - known)).min(lvl);
+                }
+                if skill == Skill::Prayer {
+                    self.prayer_points = lvl as f32;
+                }
+                self.log_game(format!(
+                    "Congratulations, you just advanced a {} level. Your {} level is now {}.",
+                    skill.name(),
+                    skill.name(),
+                    lvl
+                ));
+            }
+            self.known_levels.insert(skill, lvl);
+        }
+    }
+
+    pub(crate) fn close_windows(&mut self) {
+        self.ui.bank_open = false;
+        self.ui.shop_open = false;
+        self.ui.market_open = false;
+        self.ui.quest_journal = None;
+        self.window_anchor = None;
+    }
+
+    /// Make the shop whose keeper stands nearest `keeper` the one being browsed.
+    pub(crate) fn select_shop(&mut self, keeper: TilePos) {
+        let idx = self
+            .shop_keepers
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, k)| k.chebyshev_distance(keeper))
+            .map(|(i, _)| i)
+            .unwrap_or(0);
+        if idx != self.shop_index {
+            let current = std::mem::replace(&mut self.shop, self.shops[idx].clone());
+            self.shops[self.shop_index] = current;
+            self.shop_index = idx;
+        }
+    }
+
+    /// All shops with the live one written back (for saving).
+    pub(crate) fn all_shops(&self) -> Vec<GeneralStore> {
+        let mut shops = self.shops.clone();
+        if let Some(s) = shops.get_mut(self.shop_index) {
+            *s = self.shop.clone();
+        }
+        shops
+    }
+
+    pub(crate) fn drop_overflow(&mut self) {
+        let spilled: Vec<ItemStack> = self.inventory.overflow.drain(..).collect();
+        if !spilled.is_empty() {
+            self.log_game("Your inventory is full, so some items fall to the ground.");
+        }
+        for st in spilled {
+            self.world.spawn_ground_item(st, self.player_pos);
+        }
+    }
+
+    /// Lays the box trap from inventory slot `idx`; it springs a few ticks later.
+    pub(crate) fn lay_box_trap(&mut self, idx: usize) {
+        if self.laid_trap.is_some() {
+            self.log_game("You already have a box trap set.");
+            return;
+        }
+        self.inventory.remove_one_at(idx);
+        self.laid_trap = Some(10);
+        self.action.play(Act::LayTrap, None, 3);
+        self.log_game("You set up your box trap.");
+    }
+
+    pub(crate) fn tick_box_trap(&mut self) {
+        let Some(t) = self.laid_trap else {
+            return;
+        };
+        if t > 1 {
+            self.laid_trap = Some(t - 1);
+            return;
+        }
+        self.laid_trap = None;
+        let (skill, xp, msg) = skilling_expanded::spring_box_trap(&mut self.inventory);
+        self.log_game(msg);
+        self.grant_xp(skill, xp);
+    }
+}

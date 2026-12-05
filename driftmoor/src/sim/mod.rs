@@ -2,10 +2,14 @@
 //! `main.rs` step by step (see docs/architecture.md, "Getting there without stopping work").
 
 pub(crate) mod command;
+mod combat;
 mod commands;
 mod interaction;
 mod minigames;
 mod npc;
 mod objects;
 mod player;
+mod session;
+pub(crate) mod state;
 mod tick;
+mod travel;
