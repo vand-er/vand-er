@@ -30,7 +30,7 @@ pub(super) fn draw_market(
     );
     draw_quick_buys(models, bx, by, input, action);
     text(
-        "Your offers (click to collect, right-click to abort) - 6 slots",
+        "Your offers (click to collect, right-click for Abort) - 6 slots",
         bx + 10.0,
         by + 144.0,
         15.0,
@@ -45,14 +45,24 @@ pub(super) fn draw_market(
         if let Some(offer) = market.offers.get(i) {
             draw_offer(models, offer, x, y);
             if r.contains(mouse) {
-                ui.hover_text = format!(
-                    "Collect from {} offer / right-click: Abort",
-                    offer.item.def().name
-                );
+                let name = offer.item.def().name;
+                ui.hover_text = format!("Collect {name} / right-click for more options");
                 if left_clicked {
                     *action = Some(Command::MarketCollectSlot(i));
-                } else if right_clicked {
-                    *action = Some(Command::MarketAbortSlot(i));
+                } else if right_clicked && !input.menu_open {
+                    // Aborting is never one click away (OSRS: Abort offer on the menu).
+                    let option = |label: &str, action| MenuOption {
+                        label: label.to_string(),
+                        target_name: name.to_string(),
+                        target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+                        target_level: None,
+                        action,
+                    };
+                    let options = vec![
+                        option("Collect ", Command::MarketCollectSlot(i)),
+                        option("Abort offer ", Command::MarketAbortSlot(i)),
+                    ];
+                    quantity::open_menu(ui, input, options);
                 }
             }
         } else {
