@@ -845,6 +845,36 @@ fn paint(k: &mut Canvas, id: ItemId) {
         I::ChaosRune => rune(k, c(235, 150, 40)),
         I::CosmicRune => rune(k, c(215, 215, 70)),
         I::BodyRune => rune(k, c(120, 90, 170)),
+        I::LeatherGloves => {
+            // A pair of mitts, thumbs out, with darker cuffs.
+            for (x, flip) in [(7.5f32, -1.0f32), (16.5, 1.0)] {
+                k.ellipse(x, 11.0, 3.6, 4.8, c(118, 76, 42));
+                k.ellipse(x + 3.2 * flip, 12.5, 1.4, 2.4, c(118, 76, 42));
+                k.rect(x as i32 - 3, 15, x as i32 + 3, 19, c(80, 50, 28));
+            }
+        }
+        I::LeatherBoots => {
+            for x in [5.0f32, 13.0] {
+                k.rect(x as i32, 6, x as i32 + 4, 17, c(104, 66, 36));
+                k.rect(x as i32, 15, x as i32 + 7, 19, c(104, 66, 36));
+                k.rect(x as i32, 18, x as i32 + 7, 19, c(58, 38, 22));
+                k.rect(x as i32, 6, x as i32 + 4, 7, c(140, 96, 56));
+            }
+        }
+        I::AmberAmulet => {
+            // A cord hanging in a V to a brass clasp and the stone.
+            for (a, b) in [
+                ((6.0, 3.0), (7.5, 10.0)),
+                ((7.5, 10.0), (11.0, 14.0)),
+                ((18.0, 3.0), (16.5, 10.0)),
+                ((16.5, 10.0), (13.0, 14.0)),
+            ] {
+                k.line(a.0, a.1, b.0, b.1, 0.6, c(120, 95, 50));
+            }
+            k.rect(11, 13, 13, 14, c(200, 160, 60));
+            k.disc(12.0, 17.0, 3.2, c(205, 120, 30));
+            k.disc(11.0, 16.0, 1.1, c(250, 200, 110));
+        }
         I::WoodAsh => {
             k.disc(12.0, 15.0, 7.5, c(110, 106, 100));
             k.disc(10.0, 13.0, 4.5, c(150, 146, 140));

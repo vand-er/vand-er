@@ -169,7 +169,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
-  dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
+  dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
+  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. See
+  [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
@@ -210,6 +212,12 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   giants have their own bodies on the same rig: goblins are short and hunched with big heads
   and long ears, skeletons are bare bones you can see the spine through, and giants are broad
   with small heads and hide loincloths. No two goblins in a pack wear quite the same rags.
+- **Worn gear shows**: helms, platebodies, platelegs, capes, gloves, boots and amulets are
+  drawn on you and on the bots, so you can tell a bronze-clad beginner from a gilded fighter
+  in an Ember cape at a glance. A helm hides your hair. Bots dress for their job and level:
+  fighters in the best metal their Defence allows, woodcutters and miners in leather with
+  their axe or pickaxe, traders with an amber amulet. Leather gloves and boots are sold in
+  Ashford and Hrimstead, and amber amulets in Dunerest.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.

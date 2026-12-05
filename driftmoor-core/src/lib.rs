@@ -4,6 +4,7 @@
 
 pub mod bank_tabs;
 pub mod banner_clash;
+pub mod bot_gear;
 pub mod bots;
 pub mod buy_offer;
 pub mod chat_effects;
@@ -32,6 +33,7 @@ pub mod settings;
 pub mod skilling_expanded;
 pub mod special_combat;
 pub mod spells;
+pub mod stalls;
 pub mod text;
 pub mod trackers;
 pub mod trade;

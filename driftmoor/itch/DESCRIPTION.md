@@ -55,6 +55,9 @@ in the Blightlands.
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
   screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
   on sticks, not a pale man in a shirt.
+- **You can see what people wear.** Helms, platebodies, platelegs, capes, gloves, boots
+  and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
+  in starmetal look nothing alike.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero.
 
@@ -77,6 +80,8 @@ in the Blightlands.
   builder's yard.
 - **Herblore**: clean herbs and brew Attack potions whose boost wears off over time. Fill
   your empty vials at a town fountain; the village well only takes a bucket.
+- **Thieving**: lift silk from the market stalls when the guards aren't looking. The
+  squares are a mix of stalls (bread, fruit, fish, pots, spice, furs) you can browse.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:

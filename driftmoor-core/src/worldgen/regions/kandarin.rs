@@ -5,6 +5,7 @@
 
 use crate::combat::NpcKind as N;
 use crate::creatures::Cr;
+use crate::stalls::Wares;
 use crate::types::{ItemId as I, TilePos};
 use crate::world::{ObjectKind as O, Terrain as T, TransportKind as K};
 use crate::worldgen::{Builder, LabelKind as L, is_soft};
@@ -602,17 +603,17 @@ fn ardenmoor_east(b: &mut Builder) {
     b.road(&[p(386, y1), p(388, 600)], 3);
     b.road(&[p(x1, 552), p(420, 556), p(432, 561), p(446, 564)], 3);
 
-    // The market square and its silk stalls.
+    // The market square: a loose ring of mixed stalls facing in, two of them silk.
     b.plaza(p(370, 542), p(402, 562));
-    let mut stalls = Vec::new();
-    for x in (373i32..=399).step_by(4) {
-        if (x - 386).abs() > 2 {
-            stalls.push((x, 544));
-            stalls.push((x, 560));
-        }
+    for (x, y, wares) in [
+        (374, 543, Wares::Bread),
+        (393, 543, Wares::Fruit),
+        (372, 558, Wares::Pottery),
+        (397, 560, Wares::Fish),
+    ] {
+        b.object(p(x, y), O::MarketStall(wares));
     }
-    stalls.extend([(372, 548), (372, 556), (400, 548), (400, 556)]);
-    objects(b, &stalls, O::SilkStall);
+    objects(b, &[(380, 543), (381, 561)], O::SilkStall);
     b.group(N::Guard, p(386, 552), 4, 9);
     b.group(N::Man, p(380, 550), 3, 8);
     b.group(N::Woman, p(394, 554), 3, 8);
