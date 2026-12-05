@@ -213,6 +213,13 @@ fn ore(speck: Color) -> Vec<Part> {
     ]
 }
 
+fn anchovies(col: Color) -> Vec<Part> {
+    [-0.06, 0.0, 0.06]
+        .into_iter()
+        .map(|z| bx(vec3(z * 0.5, 0.015, z), vec3(0.2, 0.025, 0.035), col))
+        .collect()
+}
+
 fn shrimps(col: Color) -> Vec<Part> {
     let mut v = Vec::new();
     for (i, (x, z)) in [(0.0, 0.0), (0.09, 0.07), (-0.08, 0.06)].iter().enumerate() {
@@ -767,6 +774,9 @@ fn item_model(id: ItemId) -> Vec<Part> {
         I::RawShrimps => shrimps(rgb(205, 150, 150)),
         I::Shrimps => shrimps(rgb(235, 120, 90)),
         I::BurntShrimps => shrimps(rgb(45, 35, 30)),
+        I::RawAnchovies => anchovies(rgb(150, 160, 175)),
+        I::Anchovies => anchovies(rgb(190, 140, 95)),
+        I::BurntAnchovies => anchovies(rgb(45, 35, 30)),
         I::RawBeef => vec![
             bx(
                 vec3(0.0, 0.03, 0.0),
@@ -1276,6 +1286,9 @@ pub fn all_items() -> Vec<ItemId> {
         I::Vial,
         I::SagewortPotionUnf,
         I::MarshBeetle,
+        I::RawAnchovies,
+        I::Anchovies,
+        I::BurntAnchovies,
         I::PotOfFlour,
         I::BucketOfMilk,
         I::Egg,

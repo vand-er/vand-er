@@ -25,9 +25,13 @@ const MINE_INTERVAL_STARMETAL: u8 = 3;
 /// Starmetal axes and pickaxes (the rune tier) need level 41 in their skill.
 const STARMETAL_TOOL_LEVEL: u32 = 41;
 /// Small-net shrimps: one roll every 6 ticks. https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
-const NET_INTERVAL: u8 = 6;
+const NET_INTERVAL: u8 = 5;
 /// Shrimps at a small net. https://oldschool.runescape.wiki/w/Raw_shrimps
 const SHRIMP_CATCH: SuccessCurve = SuccessCurve::new(48, 256);
+/// Anchovies at the same net, from Fishing 15 (40 XP); tried before shrimps on each roll.
+/// https://oldschool.runescape.wiki/w/Raw_anchovies
+const ANCHOVY_CATCH: SuccessCurve = SuccessCurve::new(24, 128);
+const ANCHOVY_LEVEL: u32 = 15;
 /// Not burning shrimps on a fire or range; certain from level 34.
 /// https://oldschool.runescape.wiki/w/Shrimps
 const COOK_SHRIMPS: SuccessCurve = SuccessCurve::new(128, 512);
@@ -317,7 +321,14 @@ impl GameState {
         }
         self.action.keep(Act::Fish, Some(obj.pos), 5);
         let level = self.skills.get_level(Skill::Fishing);
-        if self.gather_roll_due(NET_INTERVAL) && SHRIMP_CATCH.roll(level) {
+        if !self.gather_roll_due(NET_INTERVAL) {
+            return;
+        }
+        if level >= ANCHOVY_LEVEL && ANCHOVY_CATCH.roll(level) {
+            self.inventory.add_or_overflow(ItemId::RawAnchovies, 1);
+            self.log_game("You catch some anchovies.");
+            self.grant_xp(Skill::Fishing, 40);
+        } else if SHRIMP_CATCH.roll(level) {
             self.inventory.add_or_overflow(ItemId::RawShrimps, 1);
             self.log_game("You catch some raw shrimps.");
             self.grant_xp(Skill::Fishing, 10);
@@ -325,7 +336,10 @@ impl GameState {
     }
 
     fn cook(&mut self, at: TilePos) {
-        if self.inventory.contains(ItemId::RawShrimps) || self.inventory.contains(ItemId::RawBeef) {
+        if self.inventory.contains(ItemId::RawShrimps)
+            || self.inventory.contains(ItemId::RawAnchovies)
+            || self.inventory.contains(ItemId::RawBeef)
+        {
             self.action.play(Act::Cook, Some(at), 4);
         }
         let level = self.skills.get_level(Skill::Cooking);
@@ -337,6 +351,17 @@ impl GameState {
             } else {
                 self.inventory.add_or_overflow(ItemId::BurntShrimps, 1);
                 self.log_game("You accidentally burn the shrimps.");
+            }
+        } else if self.inventory.remove_amount(ItemId::RawAnchovies, 1) {
+            // Anchovies burn like shrimps, certain from level 34.
+            // https://oldschool.runescape.wiki/w/Anchovies
+            if COOK_SHRIMPS.roll(level) {
+                self.inventory.add_or_overflow(ItemId::Anchovies, 1);
+                self.log_game("You successfully cook some anchovies.");
+                self.grant_xp(Skill::Cooking, 30);
+            } else {
+                self.inventory.add_or_overflow(ItemId::BurntAnchovies, 1);
+                self.log_game("You accidentally burn the anchovies.");
             }
         } else if self.inventory.remove_amount(ItemId::RawBeef, 1) {
             // Meat burns on the same curve as shrimps (OSRS wiki: Cooked meat).

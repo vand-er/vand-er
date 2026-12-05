@@ -427,7 +427,9 @@ fn first_success_tick(
     s.act(Command::InteractObject(id));
     for t in 1..=20 {
         s.tick(1);
-        if s.count(product) > 0 {
+        // A net at 99 catches anchovies or, failing that, shrimps: either is a success.
+        let anchovies = product == ItemId::RawShrimps && s.count(ItemId::RawAnchovies) > 0;
+        if s.count(product) > 0 || anchovies {
             return Ok(t);
         }
     }
@@ -462,7 +464,7 @@ fn gathering_roll_intervals() -> Outcome {
             ItemId::RawShrimps,
             Skill::Fishing,
             None,
-            6,
+            5,
         ),
     ];
     for (kind, product, skill, tool, want) in cases {
@@ -4178,6 +4180,43 @@ fn millbrook_has_a_bank() -> Outcome {
     Ok(())
 }
 
+fn net_fishing_anchovies() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::SmallFishingNet, 1);
+    s.set_level(Skill::Fishing, 40);
+    let (id, pos) = s.obj(ObjectKind::FishingSpotNet)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(400, |g| g.inventory.count(ItemId::RawAnchovies) > 0
+            && g.inventory.count(ItemId::RawShrimps) > 0),
+        "a level-40 net never caught both anchovies and shrimps"
+    );
+    // Below 15, never anchovies.
+    let mut s = Sim::new();
+    s.give(ItemId::SmallFishingNet, 1);
+    let (id, pos) = s.obj(ObjectKind::FishingSpotNet)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    s.tick(200);
+    check!(s.count(ItemId::RawShrimps) > 0, "caught nothing at level 1");
+    check!(
+        s.count(ItemId::RawAnchovies) == 0,
+        "anchovies below level 15"
+    );
+    // They cook like shrimps.
+    let shrimps = s.count(ItemId::RawShrimps);
+    s.g.inventory.remove_amount(ItemId::RawShrimps, shrimps);
+    s.give(ItemId::RawAnchovies, 1);
+    s.set_level(Skill::Cooking, 40);
+    let (fire, fpos) = s.obj(ObjectKind::CookingRange)?;
+    s.tp_next_to(fpos)?;
+    s.act(Command::InteractObject(fire));
+    s.tick(3);
+    check!(s.count(ItemId::Anchovies) == 1, "anchovies didn't cook");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6787,6 +6826,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Talk-to walks up beside the NPC (bankers over the counter)", talk_from_beside),
     ("Movement", "Follow a bot until another click", follow_a_bot),
     ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
+    ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

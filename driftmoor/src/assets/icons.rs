@@ -387,6 +387,15 @@ fn letter(k: &mut Canvas, seal: [f32; 3]) {
     k.disc(12.0, 12.5, 2.4, seal);
 }
 
+/// Three slim fish side by side.
+fn anchovies(k: &mut Canvas, col: [f32; 3]) {
+    for (i, y) in [7.0f32, 12.0, 17.0].into_iter().enumerate() {
+        let x = 5.0 + i as f32 * 1.5;
+        k.ellipse(x + 6.0, y, 6.0, 1.6, col);
+        k.poly(&[(x, y), (x - 3.0, y - 2.0), (x - 3.0, y + 2.0)], col);
+    }
+}
+
 fn shrimps(k: &mut Canvas, col: [f32; 3]) {
     for (cx, cy) in [(8.0, 14.0), (15.0, 10.0)] {
         for i in 0..7 {
@@ -770,6 +779,9 @@ fn paint(k: &mut Canvas, id: ItemId) {
         I::RawShrimps => shrimps(k, c(210, 152, 152)),
         I::Shrimps => shrimps(k, c(238, 122, 90)),
         I::BurntShrimps => shrimps(k, c(48, 38, 32)),
+        I::RawAnchovies => anchovies(k, c(150, 160, 175)),
+        I::Anchovies => anchovies(k, c(190, 140, 95)),
+        I::BurntAnchovies => anchovies(k, c(48, 38, 32)),
         I::RawBeef => meat(k, c(195, 70, 70)),
         I::CookedMeat => meat(k, c(124, 66, 35)),
         I::BurntMeat => meat(k, c(46, 36, 30)),
