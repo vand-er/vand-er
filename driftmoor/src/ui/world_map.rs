@@ -100,6 +100,7 @@ pub(super) fn draw_world_map(
     world: &World,
     player_pos: TilePos,
     clue: Option<TilePos>,
+    quest: Option<TilePos>,
     mouse: Vec2,
     clicked: bool,
 ) {
@@ -160,6 +161,13 @@ pub(super) fn draw_world_map(
         let at = to_screen(vec2(clue.x as f32 + 0.5, clue.y as f32 + 0.5));
         if view.contains(at) {
             frame::spade(at.x, at.y, 1.4);
+        }
+    }
+    // Quest guidance: an arrow over the step's target (surface only).
+    if let Some(q) = quest.filter(|q| q.y < crate::types::SURFACE_H) {
+        let at = to_screen(vec2(q.x as f32 + 0.5, q.y as f32 + 0.5));
+        if view.contains(at) {
+            crate::render::markers::down_arrow(at, crate::render::markers::QUEST_COLOUR);
         }
     }
     // You are here (or, underground, at the way in).

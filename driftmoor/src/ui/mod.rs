@@ -457,6 +457,8 @@ pub struct HudView<'a> {
     pub destination: Option<TilePos>,
     /// Where the carried clue scroll says to dig, marked on the minimap and world map.
     pub clue_target: Option<TilePos>,
+    /// Where the tracked quest step's target stands (Quest guidance).
+    pub quest_target: Option<TilePos>,
 }
 
 /// The mouse this frame.
@@ -540,6 +542,7 @@ pub fn draw_hud_and_handle_ui(
             v.world,
             v.player_pos,
             v.clue_target,
+            v.quest_target,
             mouse,
             left_clicked,
         );

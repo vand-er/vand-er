@@ -75,8 +75,8 @@ in the Blightlands.
 - **Construction**: build furniture from planks and nails on the plots of Millbrook's
   builder's yard.
 - **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.
-- **7 quests** (18 quest points) with a quest journal that lists each quest's steps, plus
-  Slayer tasks from Master Orrin.
+- **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
+  items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
   - **Ember Pits**: 5 waves of fire monsters ending with Magmaw.
   - **The Crypts**: defeat the six brothers, then loot their chest.

@@ -341,6 +341,9 @@ pub struct Display {
     pub ground_timers: bool,
     /// Each pile's name, amount and value over it, coloured by value.
     pub loot_labels: bool,
+    /// Point the tracked quest step at its target: an outline and arrow in the world, a
+    /// minimap arrow and a world-map marker.
+    pub quest_guidance: bool,
     /// Piles worth less than this many coins are not drawn and their Take goes below
     /// "Walk here" (0 hides nothing). Stepped through `LOOT_THRESHOLDS`.
     pub hide_loot_under: u32,
@@ -357,6 +360,7 @@ impl Default for Display {
             xp_globes: false,
             ground_timers: false,
             loot_labels: true,
+            quest_guidance: true,
             hide_loot_under: 0,
         }
     }
@@ -370,15 +374,17 @@ pub enum DisplayToggle {
     XpGlobes,
     GroundTimers,
     LootLabels,
+    QuestGuidance,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 5] = [
+    pub const ALL: [DisplayToggle; 6] = [
         DisplayToggle::RespawnTimers,
         DisplayToggle::StatusBars,
         DisplayToggle::XpGlobes,
         DisplayToggle::GroundTimers,
         DisplayToggle::LootLabels,
+        DisplayToggle::QuestGuidance,
     ];
 
     pub fn label(self) -> &'static str {
@@ -388,6 +394,7 @@ impl DisplayToggle {
             DisplayToggle::XpGlobes => "XP globes",
             DisplayToggle::GroundTimers => "Loot timers",
             DisplayToggle::LootLabels => "Loot labels",
+            DisplayToggle::QuestGuidance => "Quest guidance",
         }
     }
 }
@@ -400,6 +407,7 @@ impl Display {
             DisplayToggle::XpGlobes => self.xp_globes,
             DisplayToggle::GroundTimers => self.ground_timers,
             DisplayToggle::LootLabels => self.loot_labels,
+            DisplayToggle::QuestGuidance => self.quest_guidance,
         }
     }
 
@@ -420,6 +428,7 @@ impl Display {
             DisplayToggle::XpGlobes => self.xp_globes = !self.xp_globes,
             DisplayToggle::GroundTimers => self.ground_timers = !self.ground_timers,
             DisplayToggle::LootLabels => self.loot_labels = !self.loot_labels,
+            DisplayToggle::QuestGuidance => self.quest_guidance = !self.quest_guidance,
         }
     }
 }

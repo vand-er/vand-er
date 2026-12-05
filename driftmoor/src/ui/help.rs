@@ -397,6 +397,59 @@ pub fn next_step(quests: &QuestLog, q: QuestId, inv: &Inventory) -> Option<Strin
     })
 }
 
+/// Who the next step of a quest in progress is about (for the guidance markers), or
+/// `None` while the step is to gather items.
+pub fn quest_target(quests: &QuestLog, q: QuestId, inv: &Inventory) -> Option<NpcKind> {
+    if quests.status(q) != QuestStatus::InProgress {
+        return None;
+    }
+    let has = |id| inv.contains(id);
+    match q {
+        QuestId::HarvestFeast => quest_items(q)
+            .iter()
+            .all(|&(id, n)| inv.count(id) >= n)
+            .then_some(NpcKind::Cook),
+        QuestId::Wyrmbane => Some(NpcKind::Vyrnax),
+        QuestId::NightWatch => match (has(ItemId::Hammer), has(ItemId::Stake)) {
+            (true, true) => Some(NpcKind::NightStalker),
+            (false, true) => None,
+            _ => Some(NpcKind::Corwin),
+        },
+        QuestId::WoolForTheWeaver => Some(if inv.count(ItemId::Wool) >= 10 {
+            NpcKind::Ada
+        } else {
+            NpcKind::Sheep
+        }),
+        QuestId::StarCrossedLetters => Some(if has(ItemId::LoveLetter) && !has(ItemId::ReplyLetter) {
+            NpcKind::Elsie
+        } else {
+            NpcKind::Tomas
+        }),
+        QuestId::TheSealedLetter => Some(if has(ItemId::StrangeTalisman) && !has(ItemId::ResearchNotes) {
+            NpcKind::Mirela
+        } else {
+            NpcKind::Aldwin
+        }),
+        QuestId::GoblinTruce => Some(if inv.count(ItemId::GoblinMail) >= 3 {
+            NpcKind::Grubfoot
+        } else {
+            NpcKind::Goblin
+        }),
+    }
+}
+
+/// The items a quest asks you to bring, with how many (the journal's checklist).
+pub fn quest_items(q: QuestId) -> &'static [(ItemId, u32)] {
+    match q {
+        QuestId::HarvestFeast => &[(ItemId::Egg, 1), (ItemId::BucketOfMilk, 1), (ItemId::PotOfFlour, 1)],
+        QuestId::Wyrmbane => &[(ItemId::AntiDragonShield, 1)],
+        QuestId::NightWatch => &[(ItemId::Stake, 1), (ItemId::Hammer, 1)],
+        QuestId::WoolForTheWeaver => &[(ItemId::Wool, 10)],
+        QuestId::GoblinTruce => &[(ItemId::GoblinMail, 3)],
+        _ => &[],
+    }
+}
+
 fn join_and(items: &[&str]) -> String {
     match items {
         [] => String::new(),

@@ -37,6 +37,17 @@ pub(super) fn draw_quest_journal(
     let hint = step_hint(q, quests, inv, status, body_w);
     let steps_h: f32 = wrapped.iter().map(|l| l.len() as f32 * LINE_H + 8.0).sum();
     let hint_h = hint.len() as f32 * 16.0;
+    // What to bring, ticked off from the pack (until the quest is done).
+    let items: &[(crate::types::ItemId, u32)] = if status == QuestStatus::Completed {
+        &[]
+    } else {
+        crate::ui::help::quest_items(q)
+    };
+    let items_h = if items.is_empty() {
+        0.0
+    } else {
+        22.0 + items.len() as f32 * 17.0
+    };
     let recommended = q
         .recommended_combat()
         .filter(|_| status != QuestStatus::Completed);
@@ -47,7 +58,7 @@ pub(super) fn draw_quest_journal(
     } else {
         12.0
     };
-    let h = (78.0 + steps_h + hint_h + footer_h).max(200.0);
+    let h = (78.0 + steps_h + hint_h + items_h + footer_h).max(200.0);
     let x = VIEW_X + (VIEW_W - w) / 2.0;
     let y = VIEW_Y + (VIEW_H - h) / 2.0;
     wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
@@ -72,7 +83,17 @@ pub(super) fn draw_quest_journal(
     );
     centered("x", close.x + close.w / 2.0, close.y + 15.0, 18.0, INK);
 
-    let ty = draw_steps(&wrapped, current, &hint, x, y);
+    let mut ty = draw_steps(&wrapped, current, &hint, x, y);
+    if !items.is_empty() {
+        sharp("Items needed:", x + 32.0, ty + 14.0, 15.0, PARCHMENT_INK);
+        for (i, &(id, need)) in items.iter().enumerate() {
+            let have = inv.count(id).min(need);
+            let col = if have >= need { DONE_GREEN } else { RED };
+            let line = format!("{} ({have}/{need})", id.def().name);
+            sharp(&line, x + 44.0, ty + 31.0 + i as f32 * 17.0, 15.0, col);
+        }
+        ty += items_h;
+    }
     // The recommended combat level, in red while the player is below it.
     if let Some(lvl) = recommended {
         let msg = format!("Recommended combat level: {lvl}");
@@ -86,6 +107,9 @@ pub(super) fn draw_quest_journal(
     }
     clicked && close.contains(mouse)
 }
+
+/// A ticked-off line in the item checklist.
+const DONE_GREEN: Color = Color::new(0.1, 0.45, 0.1, 1.0);
 
 /// Under the current step: how to start the quest, or what to do next.
 fn step_hint(

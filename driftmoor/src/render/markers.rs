@@ -16,6 +16,15 @@ pub(crate) const TILE_COLOURS: [Color; driftmoor_core::markers::TILE_COLOURS as 
 ];
 pub(crate) const OBJECT_COLOUR: Color = Color::new(1.0, 0.67, 0.16, 1.0);
 pub(crate) const NPC_COLOUR: Color = Color::new(0.24, 0.9, 1.0, 1.0);
+/// The quest guidance colour: the outline and arrow over a quest step's target.
+pub(crate) const QUEST_COLOUR: Color = Color::new(0.85, 0.5, 1.0, 1.0);
+
+/// The NPC the tracked quest step points at, while it is in view.
+fn quest_npc(state: &GameState, view_r: i32) -> Option<&crate::combat::Npc> {
+    let (_, id) = state.quest_target()?;
+    let n = state.npcs.iter().find(|n| n.id == id)?;
+    within_view(n.pos, state.player_pos, view_r).then_some(n)
+}
 
 /// The marker colours' names, for the inventory's Tag options.
 pub(crate) const COLOUR_NAMES: [&str; driftmoor_core::markers::TILE_COLOURS as usize] =
@@ -60,6 +69,12 @@ pub(crate) fn draw_markers(state: &GameState, view_r: i32, tick_alpha: f32) {
         );
         ground_square(c, 0.48, OBJECT_COLOUR);
     }
+    if let Some(n) = quest_npc(state, view_r) {
+        let half = n.kind.size() as f32 / 2.0 - 0.03;
+        let at = crate::render::actors::npc_world(n, tick_alpha);
+        ground_square(at, half + 0.04, QUEST_COLOUR);
+        ground_square(at, half - 0.04, QUEST_COLOUR);
+    }
     if m.npcs.is_empty() {
         return;
     }
@@ -95,6 +110,15 @@ pub(crate) fn draw_marker_text(state: &GameState, cam: &Camera3D, view_r: i32, t
             label(&t.label, p + vec2(0.0, 5.0), tile_colour(t.colour));
         }
     }
+    // Quest guidance: a bobbing arrow over the step's target.
+    if let Some(n) = quest_npc(state, view_r) {
+        let head = n.kind.size() as f32 * 1.7 + 0.5;
+        let at = crate::render::actors::npc_world(n, tick_alpha) + vec3(0.0, head, 0.0);
+        if let Some(p) = world_to_screen(cam, at) {
+            let bob = (get_time() * 4.0).sin() as f32 * 3.0;
+            down_arrow(p + vec2(0.0, bob - 10.0), QUEST_COLOUR);
+        }
+    }
     for n in &state.npcs {
         let name = n.kind.stats().name;
         if !n.is_alive() || !near(n.pos) || !m.npc_tagged(name) {
@@ -105,4 +129,21 @@ pub(crate) fn draw_marker_text(state: &GameState, cam: &Camera3D, view_r: i32, t
             label(name, p + vec2(0.0, 18.0), NPC_COLOUR);
         }
     }
+}
+
+/// A thick arrow pointing down at `tip`, with a dark edge.
+pub(crate) fn down_arrow(tip: Vec2, col: Color) {
+    let (w, h, stem_w, stem_h) = (11.0, 12.0, 4.0, 10.0);
+    let head = [tip, tip + vec2(-w, -h), tip + vec2(w, -h)];
+    let stem = Rect::new(
+        tip.x - stem_w,
+        tip.y - h - stem_h,
+        stem_w * 2.0,
+        stem_h + 1.0,
+    );
+    let dark = Color::new(0.0, 0.0, 0.0, 0.8);
+    draw_rectangle(stem.x - 1.5, stem.y - 1.5, stem.w + 3.0, stem.h, dark);
+    draw_triangle_lines(head[0], head[1], head[2], 3.0, dark);
+    draw_rectangle(stem.x, stem.y, stem.w, stem.h, col);
+    draw_triangle(head[0], head[1], head[2], col);
 }

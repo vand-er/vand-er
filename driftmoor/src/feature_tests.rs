@@ -6053,6 +6053,41 @@ fn left_click_swaps_persist() -> Outcome {
     Ok(())
 }
 
+fn quest_guidance_points_at_the_next_step() -> Outcome {
+    let mut s = Sim::new();
+    check!(s.g.quest_target().is_none(), "a target with no quest started");
+    let kind_of = |s: &Sim| {
+        let (pos, id) = s.g.quest_target()?;
+        let n = s.g.npcs.iter().find(|n| n.id == id)?;
+        (n.pos == pos).then_some(n.kind)
+    };
+    talk_to(&mut s, NpcKind::Tomas)?;
+    check!(
+        kind_of(&s) == Some(NpcKind::Elsie),
+        "with the letter, guidance should point at Elsie: {:?}",
+        kind_of(&s)
+    );
+    talk_to(&mut s, NpcKind::Elsie)?;
+    check!(
+        kind_of(&s) == Some(NpcKind::Tomas),
+        "with the reply, guidance should point back at Tomas: {:?}",
+        kind_of(&s)
+    );
+    s.g.settings.display.quest_guidance = false;
+    check!(s.g.quest_target().is_none(), "Quest guidance off still points");
+    s.g.settings.display.quest_guidance = true;
+    talk_to(&mut s, NpcKind::Tomas)?;
+    check!(s.g.quest_target().is_none(), "a finished quest still points");
+    // Gathering steps point at what drops the items, then at who wants them.
+    s.g.quests.goblin_truce = QuestStatus::InProgress;
+    check!(kind_of(&s) == Some(NpcKind::Goblin), "not pointing at goblins");
+    s.give(ItemId::GoblinMail, 3);
+    check!(kind_of(&s) == Some(NpcKind::Grubfoot), "not pointing at Grubfoot");
+    let items = crate::ui::help::quest_items(crate::quests::QuestId::GoblinTruce);
+    check!(items == [(ItemId::GoblinMail, 3)], "checklist wrong: {items:?}");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8596,6 +8631,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Left-click swaps reorder menus and survive a reload",
         left_click_swaps_persist,
+    ),
+    (
+        "Interface",
+        "Quest guidance points at the next step's target",
+        quest_guidance_points_at_the_next_step,
     ),
     (
         "Core",

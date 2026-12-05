@@ -25,6 +25,22 @@ impl GameState {
             .then(|| self.clues.current_target())
     }
 
+    /// The tracked quest step's target: the nearest living NPC it is about, for the
+    /// guidance markers (`None` with Quest guidance off).
+    pub(crate) fn quest_target(&self) -> Option<(crate::types::TilePos, usize)> {
+        if !self.settings.display.quest_guidance {
+            return None;
+        }
+        let me = self.player_pos;
+        crate::quests::QuestId::ALL.iter().find_map(|&q| {
+            let kind = crate::ui::help::quest_target(&self.quests, q, &self.inventory)?;
+            (self.npcs.iter())
+                .filter(|n| n.kind == kind && n.is_alive())
+                .min_by_key(|n| (n.pos.x - me.x).abs().max((n.pos.y - me.y).abs()))
+                .map(|n| (n.pos, n.id))
+        })
+    }
+
     /// Who the player is fighting, while the fight is recent and the target is alive.
     pub(crate) fn opponent(&self) -> Option<Opponent> {
         let (target, tick) = self.fighting.as_ref()?;

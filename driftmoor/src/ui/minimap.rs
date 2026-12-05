@@ -70,7 +70,17 @@ pub(super) fn draw_minimap(
         if d.length() < map_r - 6.0 {
             frame::spade(map_cx + d.x, map_cy + d.y, 1.0);
         } else if d.length() > 0.0 {
-            rim_arrow(map_cx, map_cy, map_r, d.normalize());
+            rim_arrow(map_cx, map_cy, map_r, d.normalize(), CLUE_ARROW);
+        }
+    }
+    // Quest guidance: an arrow over the target, or on the rim pointing to it.
+    if let Some(q) = v.quest_target {
+        let d = at(q);
+        let col = crate::render::markers::QUEST_COLOUR;
+        if d.length() < map_r - 6.0 {
+            crate::render::markers::down_arrow(vec2(map_cx + d.x, map_cy + d.y - 2.0), col);
+        } else if d.length() > 0.0 {
+            rim_arrow(map_cx, map_cy, map_r, d.normalize(), col);
         }
     }
     frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
@@ -294,13 +304,15 @@ fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {
 
 /// The red flag on the minimap where the player is walking to: a pole with its foot on the
 /// tile and a pennant to the right.
-/// A yellow arrow just inside the minimap's rim, pointing along `dir`.
-fn rim_arrow(cx: f32, cy: f32, r: f32, dir: Vec2) {
+const CLUE_ARROW: Color = Color::new(1.0, 0.85, 0.2, 1.0);
+
+/// An arrow just inside the minimap's rim, pointing along `dir`.
+fn rim_arrow(cx: f32, cy: f32, r: f32, dir: Vec2, col: Color) {
     let tip = vec2(cx, cy) + dir * (r - 3.0);
     let back = tip - dir * 11.0;
     let side = vec2(-dir.y, dir.x) * 6.0;
     let (a, b) = (back + side, back - side);
-    draw_triangle(tip, a, b, Color::new(1.0, 0.85, 0.2, 1.0));
+    draw_triangle(tip, a, b, col);
     draw_triangle_lines(tip, a, b, 1.0, BLACK);
 }
 

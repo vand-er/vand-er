@@ -101,6 +101,11 @@ Also update the help text in `src/ui/help.rs`: guide page "Moving around" (~:48)
   the subtitle.
 - The in-progress hint line comes from `help::next_step(quests, q, inv)` (`src/help.rs:330`). That
   function also feeds the on-screen quest tracker.
+- Quest guidance: `help::quest_target` names the NPC kind the step is about (`None` while
+  gathering items for Harvest Feast or a hammer for Night Watch); `GameState::quest_target`
+  (`sim/opponent.rs`) picks the nearest living one. `render/markers.rs` draws the outline and
+  arrow, `ui/minimap.rs` the rim arrow, `ui/world_map.rs` the map arrow. Off via
+  `Display.quest_guidance`. `help::quest_items` is the journal's item checklist.
 - UI: in the Quests sidebar tab (`ui/tabs/quests.rs`) a click on a row toggles
   `ui.quest_journal: Option<QuestId>` (`ui.rs:112`). The row hover says "Read journal: ...".
   The modal is drawn by `draw_quest_journal` (`ui/journal.rs`), called from `draw_hud_and_handle_ui` (`ui/mod.rs`). It shows a
