@@ -6403,6 +6403,35 @@ fn bank_x_amounts() -> Outcome {
     Ok(())
 }
 
+/// The Display page's "Game client layout": Fixed (the default) or Resizable, saved with
+/// the character. https://oldschool.runescape.wiki/w/Update:Resizable_Mode
+fn client_layout_switches_and_is_saved() -> Outcome {
+    use driftmoor_core::settings::ClientLayout;
+    let mut s = Sim::new();
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "a new character doesn't start in Fixed"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Resizable));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "choosing Resizable didn't change the layout"
+    );
+    let json = driftmoor_core::save::to_json(&s.g.save_data())?;
+    let data = driftmoor_core::save::from_json(&json)?;
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "the layout was lost on load"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Fixed));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "choosing Fixed didn't put the fixed frame back"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9134,6 +9163,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
+    ("Interface", "The client layout switches between Fixed and Resizable and is saved", client_layout_switches_and_is_saved),
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),

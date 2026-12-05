@@ -14,7 +14,7 @@ pub(super) fn small_button(label: &str, r: Rect, input: &Input) -> bool {
 
 /// Drops by monster, the most recent first; hover a monster for everything it dropped.
 pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     let gold = Color::new(1.0, 0.82, 0.3, 1.0);
     text("Loot Tracker", px, py + 16.0, 19.0, HIGHLIGHT);
     if small_button("Reset", Rect::new(px + pw - 60.0, py, 58.0, 22.0), input) {

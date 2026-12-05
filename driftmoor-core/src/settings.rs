@@ -354,6 +354,27 @@ pub struct Display {
     /// Piles worth less than this many coins are not drawn and their Take goes below
     /// "Walk here" (0 hides nothing). Stepped through `LOOT_THRESHOLDS`.
     pub hide_loot_under: u32,
+    /// The game client layout: the fixed frame, or a game view that fills the window.
+    pub layout: ClientLayout,
+}
+
+/// The game client layout. Fixed keeps the classic frame at its design size (centred in a
+/// bigger window); Resizable fills the window with the game view and pins the interface to
+/// its corners, without scaling it. https://oldschool.runescape.wiki/w/Update:Resizable_Mode
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum ClientLayout {
+    #[default]
+    Fixed,
+    Resizable,
+}
+
+impl ClientLayout {
+    pub fn label(self) -> &'static str {
+        match self {
+            ClientLayout::Fixed => "Fixed",
+            ClientLayout::Resizable => "Resizable",
+        }
+    }
 }
 
 /// The choices for "Hide loot under", in coins.
@@ -369,6 +390,7 @@ impl Default for Display {
             loot_labels: true,
             quest_guidance: true,
             hide_loot_under: 0,
+            layout: ClientLayout::Fixed,
         }
     }
 }

@@ -33,9 +33,11 @@ pub(super) fn draw_chat(
         Some((ChatFilter::Trade, "Trade")),
         None,
     ];
-    let slot_w = (VIEW_X * 2.0 + VIEW_W) / filters.len() as f32;
+    let l = frame::layout();
+    let row = l.filter_row();
+    let slot_w = l.filter_row_w() / filters.len() as f32;
     for (i, f) in filters.iter().enumerate() {
-        let r = Rect::new(2.0 + i as f32 * slot_w, FILTER_Y, slot_w - 4.0, FILTER_H);
+        let r = Rect::new(row.x + i as f32 * slot_w, row.y, slot_w - 4.0, FILTER_H);
         let Some((f, name)) = f else {
             continue;
         };
@@ -66,7 +68,7 @@ pub(super) fn draw_chat(
         }
     }
     // A clock button turns chat timestamps on and off.
-    let r = Rect::new(2.0 + 5.0 * slot_w, FILTER_Y, slot_w - 4.0, FILTER_H);
+    let r = Rect::new(row.x + 5.0 * slot_w, row.y, slot_w - 4.0, FILTER_H);
     frame::button(
         r.x,
         r.y,
@@ -82,7 +84,8 @@ pub(super) fn draw_chat(
             *action = Some(Command::ToggleChatTimestamps);
         }
     }
-    let fy = CHAT_Y + CHAT_H - 22.0;
+    let (chat_x, chat_y) = (l.chat_x(), l.chat_y());
+    let fy = chat_y + CHAT_H - 22.0;
     let visible: Vec<&ChatMessage> = chat_log
         .iter()
         .filter(|m| match shown {
@@ -94,7 +97,7 @@ pub(super) fn draw_chat(
         .collect();
     let lines = 7;
     // The wheel scrolls back through the log while the mouse is over the chat box.
-    if Rect::new(CHAT_X, CHAT_Y, CHAT_W, CHAT_H).contains(mouse) {
+    if l.chat().contains(mouse) {
         let wheel = mouse_wheel().1;
         if wheel > 0.0 {
             ui.chat_scroll += 1;
@@ -123,8 +126,8 @@ pub(super) fn draw_chat(
     ui.chat_scroll = ui.chat_scroll.min(max_scroll);
     let shown_lines: Vec<&ChatLine> = wrapped.iter().skip(ui.chat_scroll).take(lines).collect();
     for (i, line) in shown_lines.iter().rev().enumerate() {
-        let y = CHAT_Y + 18.0 + (i + lines - shown_lines.len()) as f32 * 19.0;
-        let mut x = CHAT_X + 8.0;
+        let y = chat_y + 18.0 + (i + lines - shown_lines.len()) as f32 * 19.0;
+        let mut x = chat_x + 8.0;
         if let Some(head) = &line.head {
             text(head, x, y, 16.0, INK);
             x += measure(head, 16.0);
@@ -137,14 +140,14 @@ pub(super) fn draw_chat(
             ui.chat_scroll
         );
         let w = measure(&note, 14.0);
-        let (nx, ny) = (CHAT_X + CHAT_W - w - 12.0, CHAT_Y + 4.0);
+        let (nx, ny) = (chat_x + CHAT_W - w - 12.0, chat_y + 4.0);
         draw_rectangle(nx - 4.0, ny, w + 8.0, 18.0, Color::new(0.0, 0.0, 0.0, 0.55));
         text(&note, nx, ny + 13.0, 14.0, HIGHLIGHT);
     }
     draw_line(
-        CHAT_X + 4.0,
+        chat_x + 4.0,
         fy - 6.0,
-        CHAT_X + CHAT_W - 4.0,
+        chat_x + CHAT_W - 4.0,
         fy - 6.0,
         1.0,
         BRASS_DARK,
@@ -156,7 +159,7 @@ pub(super) fn draw_chat(
     };
     text(
         &prompt,
-        CHAT_X + 8.0,
+        chat_x + 8.0,
         fy + 16.0,
         16.0,
         if ui.typing_chat || direct_chat {
@@ -260,7 +263,8 @@ fn wrap_message(msg: &ChatMessage, width: f32, stamp: bool) -> Vec<ChatLine> {
 /// The level-up message over the chat box, until the next click.
 /// https://oldschool.runescape.wiki/w/Level_up
 pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
-    let (x, y, w, h) = (CHAT_X + 4.0, CHAT_Y + 4.0, CHAT_W - 8.0, CHAT_H - 8.0);
+    let chat = frame::layout().chat();
+    let (x, y, w, h) = (chat.x + 4.0, chat.y + 4.0, CHAT_W - 8.0, CHAT_H - 8.0);
     draw_rectangle(x, y, w, h, Color::new(0.87, 0.80, 0.62, 1.0));
     let blue = Color::new(0.05, 0.10, 0.55, 1.0);
     let ink = Color::new(0.10, 0.07, 0.03, 1.0);

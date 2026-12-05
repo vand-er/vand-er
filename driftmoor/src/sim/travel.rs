@@ -79,9 +79,10 @@ impl GameState {
                         },
                     );
                 }
+                let free = frame::layout().free;
                 self.ui.context_menu = Some(RightClickMenu {
-                    x: frame::VIEW_X + frame::VIEW_W / 2.0 - 125.0,
-                    y: frame::VIEW_Y + 40.0,
+                    x: free.x + free.w / 2.0 - 125.0,
+                    y: free.y + 40.0,
                     options,
                 });
                 self.log_game(format!("{}: choose a destination.", network));

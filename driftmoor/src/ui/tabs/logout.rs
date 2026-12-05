@@ -9,8 +9,7 @@ pub(super) fn draw(ui: &mut UiState, input: &Input, action: &mut Option<Command>
         left_clicked,
         ..
     } = *input;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     centered(
         "When you have finished playing",

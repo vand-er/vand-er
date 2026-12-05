@@ -15,7 +15,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         left_clicked,
         ..
     } = *input;
-    let (x, y, w, h) = (CHAT_X, CHAT_Y, CHAT_W, CHAT_H);
+    let Rect { x, y, w, h } = frame::layout().chat();
     draw_rectangle(x, y, w, h, SLATE_DARK);
     draw_rectangle_lines(x, y, w, h, 2.0, BRASS_DARK);
     let amount = v.settings.make_amount;

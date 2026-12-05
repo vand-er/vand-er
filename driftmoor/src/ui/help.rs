@@ -2,7 +2,7 @@
 //! banner shown when entering an area, the active-quest tracker, and examine texts.
 
 use crate::combat::NpcKind;
-use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK, VIEW_H, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK};
 use crate::items::Inventory;
 use crate::quests::{QuestId, QuestLog, QuestStatus};
 use crate::types::{ItemId, Skill};
@@ -126,13 +126,15 @@ fn button(label: &str, r: Rect, mouse: Vec2, clicked: bool) -> bool {
 }
 
 fn guide_rect() -> Rect {
+    let free = frame::layout().free;
     let (w, h) = (540.0, 176.0);
-    Rect::new(VIEW_X + (VIEW_W - w) / 2.0, VIEW_Y + VIEW_H - h - 12.0, w, h)
+    Rect::new(free.x + (free.w - w) / 2.0, free.y + free.h - h - 12.0, w, h)
 }
 
 fn controls_rect() -> Rect {
+    let free = frame::layout().free;
     let (w, h) = (440.0, 424.0);
-    Rect::new(VIEW_X + (VIEW_W - w) / 2.0, VIEW_Y + (VIEW_H - h) / 2.0, w, h)
+    Rect::new(free.x + (free.w - w) / 2.0, free.y + (free.h - h) / 2.0, w, h)
 }
 
 impl HelpState {
@@ -180,6 +182,7 @@ impl HelpState {
     /// Draws the area banner, quest tracker, guide and controls panel. Call after the
     /// HUD so they sit on top.
     pub fn draw(&mut self, quests: &QuestLog, inv: &Inventory, view_covered: bool) {
+        let free = frame::layout().free;
         let mouse = Vec2::from(mouse_position());
         let clicked = is_mouse_button_pressed(MouseButton::Left);
         let dt = get_frame_time();
@@ -193,11 +196,11 @@ impl HelpState {
                 let alpha = (*t / 0.6).min(1.0).max(0.0);
                 let size = 30.0;
                 let w = measure(name, size);
-                let cx = VIEW_X + VIEW_W / 2.0;
-                let y = if cx + w / 2.0 > VIEW_X + VIEW_W - 262.0 {
-                    (VIEW_Y + 70.0).max(tracker_bottom + 36.0)
+                let cx = free.x + free.w / 2.0;
+                let y = if cx + w / 2.0 > free.x + free.w - 262.0 {
+                    (free.y + 70.0).max(tracker_bottom + 36.0)
                 } else {
-                    VIEW_Y + 70.0
+                    free.y + 70.0
                 };
                 draw_rectangle(cx - w / 2.0 - 16.0, y - 30.0, w + 32.0, 44.0, Color::new(0.0, 0.0, 0.0, 0.35 * alpha));
                 plain_text(name, cx - w / 2.0 + 2.0, y + 2.0, size, Color::new(0.0, 0.0, 0.0, 0.8 * alpha));
@@ -241,7 +244,7 @@ impl HelpState {
 
         if self.controls_open {
             let r = controls_rect();
-            draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, VIEW_H, Color::new(0.0, 0.0, 0.0, 0.35));
+            draw_rectangle(free.x, free.y, free.w, free.h, Color::new(0.0, 0.0, 0.0, 0.35));
             frame::wood(r.x - 6.0, r.y - 6.0, r.w + 12.0, r.h + 12.0);
             frame::brass_border(r.x - 6.0, r.y - 6.0, r.w + 12.0, r.h + 12.0);
             frame::slate(r.x, r.y + 28.0, r.w, r.h - 28.0);
@@ -265,6 +268,7 @@ impl HelpState {
 /// The in-progress quests and what to do next, at the top-right of the game view.
 /// Returns the bottom edge of the box (the view's top when there is nothing to show).
 fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
+    let free = frame::layout().free;
     let active: Vec<(QuestId, String)> = QuestId::ALL
         .iter()
         .filter(|&&q| quests.status(q) == QuestStatus::InProgress)
@@ -272,11 +276,11 @@ fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
         .take(3)
         .collect();
     if active.is_empty() {
-        return VIEW_Y;
+        return free.y;
     }
     let w = 250.0;
-    let x = VIEW_X + VIEW_W - w - 8.0;
-    let mut y = VIEW_Y + 8.0;
+    let x = free.x + free.w - w - 8.0;
+    let mut y = free.y + 8.0;
     let wrapped: Vec<(QuestId, Vec<String>)> = active.into_iter().map(|(q, s)| (q, wrap(&s, 14.0, w - 12.0))).collect();
     let h = 8.0 + wrapped.iter().map(|(_, l)| 18.0 + l.len() as f32 * 15.0 + 4.0).sum::<f32>();
     draw_rectangle(x, y, w, h, Color::new(0.06, 0.05, 0.04, 0.62));
@@ -291,7 +295,7 @@ fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
         }
         y += 4.0;
     }
-    VIEW_Y + 8.0 + h
+    free.y + 8.0 + h
 }
 
 /// Splits text into lines no wider than `max_w` at the given font size.
