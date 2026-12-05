@@ -123,8 +123,9 @@ pub fn build(b: &mut Builder) {
 // ---------------------------------------------------------------- Sandport
 fn sandport(b: &mut Builder) {
     // The toll gate in the border fence, and its guardhouse.
-    b.object(t(886, 609), ObjectKind::GateOpen);
-    b.object(t(886, 611), ObjectKind::GateOpen);
+    for y in 609..=611 {
+        b.object(t(886, y), ObjectKind::TollGate);
+    }
     b.npc(NpcKind::Guard, t(888, 608));
     b.npc(NpcKind::Guard, t(888, 613));
     stone(b, 888, 598, 895, 605, &[t(891, 605)]);

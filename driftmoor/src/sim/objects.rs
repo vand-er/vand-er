@@ -47,6 +47,9 @@ const SILK_RESTOCK: u32 = 9;
 /// How far a guard sees a thief (with a clear line of sight).
 const GUARD_SIGHT: i32 = 5;
 
+/// Coins to pass a toll gate.
+const TOLL: u32 = 10;
+
 impl GameState {
     pub(super) fn handle_object_interaction(&mut self, obj_id: usize) {
         let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() else {
@@ -105,6 +108,7 @@ impl GameState {
                 self.log_game("You recharge your Prayer points.");
             }
             ObjectKind::GateClosed | ObjectKind::GateOpen => self.swing_gate(obj),
+            ObjectKind::TollGate => self.pay_toll(obj.pos),
             ObjectKind::Furnace | ObjectKind::Anvil => self.start_forging(kind, obj.pos),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
             ObjectKind::SilkStall => self.steal_silk(obj),
@@ -610,6 +614,25 @@ impl GameState {
                 _ => ObjectKind::GateClosed,
             };
         }
+    }
+
+    /// Pays the gate guards and walks through to the far side.
+    /// https://oldschool.runescape.wiki/w/Al_Kharid#Toll_gate
+    fn pay_toll(&mut self, gate: TilePos) {
+        let dest = TilePos::new(2 * gate.x - self.player_pos.x, gate.y);
+        if self.player_pos.y != gate.y || !self.world.is_tile_walkable(dest) {
+            self.log_game("Stand in front of the gate to go through.");
+            return;
+        }
+        if !self.inventory.remove_amount(ItemId::Coins, TOLL) {
+            self.log_game("You need 10 coins to pay the toll.");
+            return;
+        }
+        let start = self.player_pos;
+        self.teleport_player(dest);
+        self.action.play(Act::Push, Some(gate), 2);
+        self.action.from = Some(start);
+        self.log_game("You pay the guards 10 coins and pass through the gate.");
     }
 
     /// Crosses to the tile on the far side of the log.

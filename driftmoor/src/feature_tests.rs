@@ -4980,6 +4980,46 @@ fn clue_target_is_marked() -> Outcome {
     Ok(())
 }
 
+fn toll_gate_charges_ten_coins() -> Outcome {
+    let mut s = Sim::new();
+    let gates: Vec<_> = (s.g.world.objects.iter())
+        .filter(|o| o.kind == ObjectKind::TollGate)
+        .map(|o| (o.id, o.pos))
+        .collect();
+    check!(gates.len() == 3, "{} toll gate tiles, not 3", gates.len());
+    let (id, gate) = gates[1];
+    for g in &gates {
+        check!(
+            !s.g.world.is_tile_walkable(g.1),
+            "a toll gate tile can be walked through"
+        );
+    }
+    for y in [gates[0].1.y - 1, gates[2].1.y + 1] {
+        let t = s.g.world.get_terrain(TilePos::new(gate.x, y));
+        check!(t == crate::world::Terrain::Fence, "the fence doesn't meet the gate: {t:?} at y {y}");
+    }
+    let west = TilePos::new(gate.x - 1, gate.y);
+    s.tp(west);
+    let coins = s.count(ItemId::Coins);
+    s.g.inventory.remove_amount(ItemId::Coins, coins);
+    s.act(Command::InteractObject(id));
+    s.tick(3);
+    check!(
+        s.log_has("You need 10 coins"),
+        "went through without paying"
+    );
+    check!(s.g.player_pos == west, "moved without paying");
+    s.give(ItemId::Coins, 25);
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(5, |g| g.player_pos == TilePos::new(gate.x + 1, gate.y)),
+        "didn't pass to the far side, at {:?}",
+        s.g.player_pos
+    );
+    check!(s.count(ItemId::Coins) == 15, "the toll wasn't 10 coins");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7610,6 +7650,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "The Settings tab's view distance steps between 20 and 60 tiles", view_distance_setting),
     ("Interface", "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low", alerts_chime_once),
     ("Interface", "A carried clue's dig spot is marked on the minimap and world map", clue_target_is_marked),
+    ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

@@ -12,7 +12,7 @@ hand finds their way by instinct:
 - the bay towns, the knights' castle and the big western city past the white wolf range
 - the elven lands beyond the Arandar range in the far west
 - the fjord people and the troll highlands in the north-west
-- the desert past the toll gate to the south-east
+- the desert past the toll gate (10 coins) to the south-east
 - the haunted lands across the holy river to the east
 - a jungle island and a monkey atoll in the southern sea
 

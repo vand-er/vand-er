@@ -102,6 +102,8 @@ pub enum ObjectKind {
     Altar,
     GateClosed,
     GateOpen,
+    /// A gate that lets you through for a fee (Sandport's border gate).
+    TollGate,
     Fire,
     Anvil,
     Furnace,
@@ -200,6 +202,7 @@ impl ObjectKind {
             ObjectKind::BankBooth => "Bank booth",
             ObjectKind::Altar => "Altar",
             ObjectKind::GateClosed | ObjectKind::GateOpen => "Gate",
+            ObjectKind::TollGate => "Toll gate",
             ObjectKind::Fire => "Fire",
             ObjectKind::Anvil => "Anvil",
             ObjectKind::Furnace => "Furnace",
@@ -232,6 +235,7 @@ impl ObjectKind {
             ObjectKind::Altar => "Pray-at",
             ObjectKind::GateClosed => "Open",
             ObjectKind::GateOpen => "Close",
+            ObjectKind::TollGate => "Pay-toll (10gp)",
             ObjectKind::Anvil => "Smith",
             ObjectKind::Furnace => "Smelt",
             ObjectKind::MarketBooth => "Exchange",
@@ -263,6 +267,7 @@ impl ObjectKind {
                 | ObjectKind::IronRock
                 | ObjectKind::CoalRock
                 | ObjectKind::GateClosed
+                | ObjectKind::TollGate
                 | ObjectKind::KeepDoor
                 | ObjectKind::BankBooth
                 | ObjectKind::MarketBooth

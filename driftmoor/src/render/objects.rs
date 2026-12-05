@@ -315,6 +315,11 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
                 BROWN,
             );
         }
+        ObjectKind::TollGate => {
+            // A barred gate across the north-south fence, with a red-painted top rail.
+            boxy(p, 0.6, vec3(0.14, 1.2, 0.96), rgb(150, 112, 70));
+            boxy(p, 1.25, vec3(0.2, 0.12, 1.0), rgb(170, 40, 30));
+        }
         ObjectKind::Fire => draw_fire(p),
         ObjectKind::AirRunebindingAltar => {
             draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, LIGHTGRAY);
