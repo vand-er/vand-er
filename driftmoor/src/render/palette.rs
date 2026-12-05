@@ -1278,8 +1278,21 @@ mod tests {
     ];
 
     /// A world file's source without its test module, whose made-up colours draw nothing.
+    /// Matches `\n` and `\r\n` line ends, since Windows checkouts may use either.
     fn drawing_code(src: &str) -> &str {
-        src.split("\n#[cfg(test)]\nmod tests").next().unwrap_or(src)
+        let cut = src.match_indices("#[cfg(test)]").find(|&(i, m)| {
+            let rest = src[i + m.len()..].trim_start_matches('\r');
+            rest.starts_with("\nmod tests")
+        });
+        cut.map_or(src, |(i, _)| &src[..i])
+    }
+
+    #[test]
+    fn drawing_code_cuts_the_tests_with_either_line_end() {
+        for nl in ["\n", "\r\n"] {
+            let src = format!("fn a() {{}}{nl}#[cfg(test)]{nl}mod tests {{}}{nl}");
+            assert_eq!(drawing_code(&src).trim_end(), "fn a() {}");
+        }
     }
 
     /// Raw macroquad colour constants are placeholders; world drawing uses this palette.
