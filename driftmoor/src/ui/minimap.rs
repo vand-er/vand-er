@@ -38,6 +38,18 @@ pub(super) fn draw_minimap(
             draw_flag(map_cx + d.x, map_cy + d.y);
         }
     }
+    // The clue's dig spot: a spade on the map, or an arrow on the rim pointing to it.
+    if let Some(clue) = v.clue_target {
+        let d = vec2(
+            (clue.x - player_pos.x) as f32,
+            (clue.y - player_pos.y) as f32,
+        ) * tile_px(v);
+        if d.length() < map_r - 6.0 {
+            frame::spade(map_cx + d.x, map_cy + d.y, 1.0);
+        } else if d.length() > 0.0 {
+            rim_arrow(map_cx, map_cy, map_r, d.normalize());
+        }
+    }
     frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
     world_map_orb(ui, player_pos, input);
     if (mouse - vec2(COMPASS.0, COMPASS.1)).length() < 20.0 {
@@ -166,6 +178,16 @@ fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {
 
 /// The red flag on the minimap where the player is walking to: a pole with its foot on the
 /// tile and a pennant to the right.
+/// A yellow arrow just inside the minimap's rim, pointing along `dir`.
+fn rim_arrow(cx: f32, cy: f32, r: f32, dir: Vec2) {
+    let tip = vec2(cx, cy) + dir * (r - 3.0);
+    let back = tip - dir * 11.0;
+    let side = vec2(-dir.y, dir.x) * 6.0;
+    let (a, b) = (back + side, back - side);
+    draw_triangle(tip, a, b, Color::new(1.0, 0.85, 0.2, 1.0));
+    draw_triangle_lines(tip, a, b, 1.0, BLACK);
+}
+
 fn draw_flag(x: f32, y: f32) {
     let (x, y) = (x.round(), y.round());
     draw_line(x, y + 1.0, x, y - 11.0, 3.0, BLACK);

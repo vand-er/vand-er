@@ -49,6 +49,11 @@ impl Default for ClueState {
 }
 
 impl ClueState {
+    /// Where the current clue says to dig.
+    pub fn current_target(&self) -> TilePos {
+        CLUE_STEPS[self.current_step_idx % CLUE_STEPS.len()].target
+    }
+
     pub fn current_hint(&self) -> &'static str {
         CLUE_STEPS[self.current_step_idx % CLUE_STEPS.len()].hint
     }

@@ -4961,6 +4961,25 @@ fn alerts_chime_once() -> Outcome {
     Ok(())
 }
 
+fn clue_target_is_marked() -> Outcome {
+    let mut s = Sim::new();
+    check!(
+        s.g.clue_target().is_none(),
+        "a dig spot is marked without a clue"
+    );
+    s.give(ItemId::ClueScroll, 1);
+    let want = crate::clues::CLUE_STEPS[0].target;
+    check!(
+        s.g.clue_target() == Some(want),
+        "the marker isn't on the clue's dig spot"
+    );
+    check!(
+        !s.g.clues.current_hint().chars().any(|c| c.is_ascii_digit()),
+        "the clue hint gives coordinates"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7590,6 +7609,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "A dungeon never shows or takes the name of the surface beside it", dungeons_hide_the_surface),
     ("Interface", "The Settings tab's view distance steps between 20 and 60 tiles", view_distance_setting),
     ("Interface", "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low", alerts_chime_once),
+    ("Interface", "A carried clue's dig spot is marked on the minimap and world map", clue_target_is_marked),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

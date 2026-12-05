@@ -19,6 +19,12 @@ pub(crate) struct Opponent {
 }
 
 impl GameState {
+    /// Where to dig for the clue scroll the player carries, for the map markers.
+    pub(crate) fn clue_target(&self) -> Option<crate::types::TilePos> {
+        (self.inventory.contains(crate::types::ItemId::ClueScroll))
+            .then(|| self.clues.current_target())
+    }
+
     /// Who the player is fighting, while the fight is recent and the target is alive.
     pub(crate) fn opponent(&self) -> Option<Opponent> {
         let (target, tick) = self.fighting.as_ref()?;

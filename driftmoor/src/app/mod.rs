@@ -284,6 +284,7 @@ impl App {
                 xp_tracker: &state.xp_tracker,
                 tick: state.tick_count,
                 destination: state.player_path.back().copied(),
+                clue_target: state.clue_target(),
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };

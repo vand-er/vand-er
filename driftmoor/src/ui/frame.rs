@@ -427,3 +427,17 @@ pub fn compass(cx: f32, cy: f32, cam_yaw: f32) {
     let n = vec2(cx + c * 7.0, cy + s * 7.0);
     draw_text("N", n.x - 4.0, n.y + 4.0, 13.0, WHITE);
 }
+
+/// A small spade (the clue dig marker), its blade's tip at (x, y).
+pub fn spade(x: f32, y: f32, scale: f32) {
+    let (x, y, k) = (x.round(), y.round(), scale);
+    let wood = Color::new(0.55, 0.36, 0.18, 1.0);
+    let steel = Color::new(0.78, 0.8, 0.84, 1.0);
+    draw_line(x, y - 5.0 * k, x, y - 15.0 * k, 4.0 * k, BLACK);
+    draw_line(x, y - 5.0 * k, x, y - 15.0 * k, 2.0 * k, wood);
+    draw_line(x - 3.0 * k, y - 15.0 * k, x + 3.0 * k, y - 15.0 * k, 2.0 * k, wood);
+    let (l, r, t) = (vec2(x - 4.0 * k, y - 6.0 * k), vec2(x + 4.0 * k, y - 6.0 * k), vec2(x, y));
+    draw_triangle(l, r, t, steel);
+    draw_rectangle(x - 4.0 * k, y - 8.0 * k, 8.0 * k, 2.5 * k, steel);
+    draw_triangle_lines(l, r, t, 1.0, BLACK);
+}

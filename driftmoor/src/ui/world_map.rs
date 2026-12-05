@@ -99,6 +99,7 @@ pub(super) fn draw_world_map(
     ui: &mut UiState,
     world: &World,
     player_pos: TilePos,
+    clue: Option<TilePos>,
     mouse: Vec2,
     clicked: bool,
 ) {
@@ -154,6 +155,13 @@ pub(super) fn draw_world_map(
         },
     );
     draw_labels(world, view, zoom, &to_screen);
+    // The carried clue's dig spot.
+    if let Some(clue) = clue {
+        let at = to_screen(vec2(clue.x as f32 + 0.5, clue.y as f32 + 0.5));
+        if view.contains(at) {
+            frame::spade(at.x, at.y, 1.4);
+        }
+    }
     // You are here (or, underground, at the way in).
     let me = to_screen(home + vec2(0.5, 0.5));
     if view.contains(me) {

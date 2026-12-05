@@ -413,6 +413,8 @@ pub struct HudView<'a> {
     pub tick: u64,
     /// Where the player is walking to, for the minimap flag.
     pub destination: Option<TilePos>,
+    /// Where the carried clue scroll says to dig, marked on the minimap and world map.
+    pub clue_target: Option<TilePos>,
 }
 
 /// The mouse this frame.
@@ -486,7 +488,14 @@ pub fn draw_hud_and_handle_ui(
     tabs::draw_panel(ui, v, &input, &mut action, running);
     chat::draw_chat(ui, v, &input, &mut action);
     if ui.world_map.is_some() {
-        world_map::draw_world_map(ui, v.world, v.player_pos, mouse, left_clicked);
+        world_map::draw_world_map(
+            ui,
+            v.world,
+            v.player_pos,
+            v.clue_target,
+            mouse,
+            left_clicked,
+        );
     }
     if let Some(q) = ui.quest_journal
         && journal::draw_quest_journal(
