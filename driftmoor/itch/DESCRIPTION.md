@@ -57,7 +57,9 @@ in the Blightlands.
   on sticks, not a pale man in a shirt.
 - **You can see what people wear.** Helms, platebodies, platelegs, capes, gloves, boots
   and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
-  in starmetal look nothing alike.
+  in starmetal look nothing alike. The bots aren't one face recoloured either: each has
+  its own build, skin, hair and beard, the pures wear no metal, and the brawlers fight
+  with their fists.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero. You pick each one's build, skin, hair,
   beard and clothes when you make them, and the tailor in Millbrook changes it later for free.
