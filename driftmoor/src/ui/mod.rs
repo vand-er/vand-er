@@ -159,6 +159,10 @@ pub struct UiState {
     /// The world's default option under the mouse and how many more there are, drawn in
     /// colours while `hover_text` still holds its plain text.
     pub hover_option: Option<(MenuOption, usize)>,
+    /// The bot under the mouse in the game view: it gets a name label.
+    pub hovered_bot: Option<usize>,
+    /// The tile under the mouse in the game view, for the Hovered tile outline.
+    pub hovered_tile: Option<TilePos>,
     /// How many wrapped chat lines back from the newest the chat box shows.
     pub chat_scroll: usize,
     /// How many items a left-click in the bank moves (`u32::MAX` for all, `BANK_LAST_X`
@@ -301,6 +305,8 @@ impl Default for UiState {
             world_menu_at: None,
             click_mark: None,
             hover_option: None,
+            hovered_bot: None,
+            hovered_tile: None,
             chat_scroll: 0,
             bank_quantity: 1,
             bank_x: None,

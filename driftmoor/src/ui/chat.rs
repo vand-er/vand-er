@@ -1,8 +1,87 @@
 //! The chat box.
 
 use super::*;
+use driftmoor_core::settings::{PublicFilter, TradeFilter};
 
-/// The chat box: filter buttons, the last lines of the log and the typing prompt.
+/// Lines of chat in view at once.
+const LINES: usize = 7;
+/// The scrollbar's width, down the chat box's right edge.
+const BAR_W: f32 = 10.0;
+
+/// A filter tab's mode line: its text and colour (green on, yellow part, red off, blue
+/// hide), or None for a tab without modes.
+fn tab_mode(f: ChatFilter, s: &Settings) -> Option<(&'static str, Color)> {
+    let (on, part, off, hide) = (
+        Color::new(0.35, 0.95, 0.35, 1.0),
+        Color::new(1.0, 0.9, 0.3, 1.0),
+        Color::new(1.0, 0.35, 0.3, 1.0),
+        Color::new(0.45, 0.8, 1.0, 1.0),
+    );
+    Some(match f {
+        ChatFilter::All => return None,
+        ChatFilter::Game => (
+            s.game_filter.label(),
+            match s.game_filter {
+                GameFilter::On => on,
+                GameFilter::Filtered => part,
+                GameFilter::Off => off,
+            },
+        ),
+        ChatFilter::Public => (
+            s.public_filter.label(),
+            match s.public_filter {
+                PublicFilter::On => on,
+                PublicFilter::Friends => part,
+                PublicFilter::Off => off,
+                PublicFilter::Hide => hide,
+            },
+        ),
+        ChatFilter::Trade => (
+            s.trade_filter.label(),
+            match s.trade_filter {
+                TradeFilter::On => on,
+                TradeFilter::Friends => part,
+                TradeFilter::Off => off,
+            },
+        ),
+    })
+}
+
+/// The command that steps a tab's mode, for tabs that have one.
+fn cycle_mode(f: ChatFilter) -> Option<Command> {
+    match f {
+        ChatFilter::All => None,
+        ChatFilter::Game => Some(Command::CycleGameFilter),
+        ChatFilter::Public => Some(Command::CyclePublicFilter),
+        ChatFilter::Trade => Some(Command::CycleTradeFilter),
+    }
+}
+
+/// Where the scrollbar's thumb sits on a track `track` long: (offset from the top, length).
+/// `scroll` lines are scrolled back from the newest, out of `total` with `lines` in view.
+fn thumb(total: usize, lines: usize, scroll: usize, track: f32) -> (f32, f32) {
+    if total <= lines {
+        return (0.0, track);
+    }
+    let len = (track * lines as f32 / total as f32).max(12.0).min(track);
+    let max = (total - lines) as f32;
+    // Scrolled all the way back puts the thumb at the top; the newest lines at the bottom.
+    let at = (track - len) * (1.0 - scroll.min(total - lines) as f32 / max);
+    (at, len)
+}
+
+/// The scroll that puts the thumb's middle at `y` down a track `track` long.
+fn scroll_for(y: f32, total: usize, lines: usize, track: f32) -> usize {
+    if total <= lines {
+        return 0;
+    }
+    let (_, len) = thumb(total, lines, 0, track);
+    let k = ((y - len / 2.0) / (track - len).max(1.0)).clamp(0.0, 1.0);
+    ((1.0 - k) * (total - lines) as f32).round() as usize
+}
+
+/// The chat box: filter buttons, the lines of the log in view with a scrollbar, and the
+/// typing prompt.
 pub(super) fn draw_chat(
     ui: &mut UiState,
     v: &HudView,
@@ -20,55 +99,53 @@ pub(super) fn draw_chat(
     let Input {
         mouse,
         left_clicked,
+        right_clicked,
         ..
     } = *input;
-    // Filter buttons in a row of eight slots under the chat; unused slots stay plain wood.
-    let filters: [Option<(ChatFilter, &str)>; 8] = [
-        Some((ChatFilter::All, "All")),
-        Some((ChatFilter::Game, "Game")),
-        Some((ChatFilter::Public, "Public")),
-        None,
-        None,
-        None,
-        Some((ChatFilter::Trade, "Trade")),
-        None,
+    // The filter tabs and the timestamp switch, spread evenly along the row under the chat.
+    let filters = [
+        (ChatFilter::All, "All"),
+        (ChatFilter::Game, "Game"),
+        (ChatFilter::Public, "Public"),
+        (ChatFilter::Trade, "Trade"),
     ];
     let l = frame::layout();
     let row = l.filter_row();
-    let slot_w = l.filter_row_w() / filters.len() as f32;
-    for (i, f) in filters.iter().enumerate() {
+    let slot_w = l.filter_row_w() / (filters.len() + 1) as f32;
+    for (i, (f, label)) in filters.into_iter().enumerate() {
         let r = Rect::new(row.x + i as f32 * slot_w, row.y, slot_w - 4.0, FILTER_H);
-        let Some((f, name)) = f else {
-            continue;
-        };
-        frame::button(r.x, r.y, r.w, r.h, shown == *f, r.contains(mouse));
-        if *f == ChatFilter::Game {
-            // The game filter's mode sits under the name: green on, yellow filtered, red off.
-            let mode = settings.game_filter;
-            let col = match mode {
-                GameFilter::On => Color::new(0.35, 0.95, 0.35, 1.0),
-                GameFilter::Filtered => Color::new(1.0, 0.9, 0.3, 1.0),
-                GameFilter::Off => Color::new(1.0, 0.35, 0.3, 1.0),
-            };
-            centered(name, r.x + r.w / 2.0, r.y + 13.0, 14.0, INK);
-            centered(mode.label(), r.x + r.w / 2.0, r.y + 25.0, 12.0, col);
-            if r.contains(mouse) {
-                ui.hover_text = "Game: click again to cycle on / filtered / off".to_string();
+        let hover = r.contains(mouse);
+        frame::button(r.x, r.y, r.w, r.h, shown == f, hover);
+        match tab_mode(f, settings) {
+            // The mode sits under the name.
+            Some((mode, col)) => {
+                centered(label, r.x + r.w / 2.0, r.y + 13.0, 14.0, INK);
+                centered(mode, r.x + r.w / 2.0, r.y + 25.0, 12.0, col);
+                if hover {
+                    ui.hover_text = format!("{label}: right-click to change what shows");
+                }
             }
-        } else {
-            centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+            None => centered(label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK),
         }
-        if left_clicked && r.contains(mouse) {
-            // Clicking the shown Game tab again steps its filter.
-            *action = Some(if *f == ChatFilter::Game && shown == ChatFilter::Game {
-                Command::CycleGameFilter
-            } else {
-                Command::SetChatFilter(*f)
-            });
+        if !hover {
+            continue;
+        }
+        // Right-click steps the mode; so does clicking the tab already shown.
+        if right_clicked || (left_clicked && shown == f) {
+            if let Some(c) = cycle_mode(f) {
+                *action = Some(c);
+            }
+        } else if left_clicked {
+            *action = Some(Command::SetChatFilter(f));
         }
     }
     // A clock button turns chat timestamps on and off.
-    let r = Rect::new(row.x + 5.0 * slot_w, row.y, slot_w - 4.0, FILTER_H);
+    let r = Rect::new(
+        row.x + filters.len() as f32 * slot_w,
+        row.y,
+        slot_w - 4.0,
+        FILTER_H,
+    );
     frame::button(
         r.x,
         r.y,
@@ -86,16 +163,9 @@ pub(super) fn draw_chat(
     }
     let (chat_x, chat_y) = (l.chat_x(), l.chat_y());
     let fy = chat_y + CHAT_H - 22.0;
-    let visible: Vec<&ChatMessage> = chat_log
+    let visible = chat_log
         .iter()
-        .filter(|m| match shown {
-            ChatFilter::All => m.sender.is_some() || settings.game_filter.shows(m.spam),
-            ChatFilter::Game => m.sender.is_none() && settings.game_filter.shows(m.spam),
-            ChatFilter::Public => m.sender.is_some() && !m.is_trade,
-            ChatFilter::Trade => m.is_trade,
-        })
-        .collect();
-    let lines = 7;
+        .filter(|m| settings.chat_shows(shown, m, name));
     // The wheel scrolls back through the log while the mouse is over the chat box.
     if l.chat().contains(mouse) {
         let wheel = mouse_wheel().1;
@@ -105,28 +175,38 @@ pub(super) fn draw_chat(
             ui.chat_scroll = ui.chat_scroll.saturating_sub(1);
         }
     }
-    // Wrap from the newest message back, only as far as the view needs.
-    let width = CHAT_W - 20.0;
+    // Every shown message wrapped, newest line first, so the scrollbar knows the length.
+    let width = CHAT_W - 24.0 - BAR_W;
     let mut wrapped: Vec<ChatLine> = Vec::new();
-    let mut all_wrapped = true;
-    for msg in visible.iter().rev() {
-        if wrapped.len() >= lines + ui.chat_scroll {
-            all_wrapped = false;
-            break;
-        }
+    for msg in visible.rev() {
         let mut msg_lines = wrap_message(msg, width, settings.chat_timestamps);
         msg_lines.reverse();
         wrapped.extend(msg_lines);
     }
-    let max_scroll = if all_wrapped {
-        wrapped.len().saturating_sub(lines)
-    } else {
-        usize::MAX
-    };
-    ui.chat_scroll = ui.chat_scroll.min(max_scroll);
-    let shown_lines: Vec<&ChatLine> = wrapped.iter().skip(ui.chat_scroll).take(lines).collect();
+    let total = wrapped.len();
+    // The scrollbar: drag or click the track to jump through the log.
+    let track = Rect::new(
+        chat_x + CHAT_W - BAR_W - 6.0,
+        chat_y + 4.0,
+        BAR_W,
+        fy - 10.0 - chat_y - 4.0,
+    );
+    if track.contains(mouse) && is_mouse_button_down(MouseButton::Left) && !input.menu_open {
+        ui.chat_scroll = scroll_for(mouse.y - track.y, total, LINES, track.h);
+    }
+    ui.chat_scroll = ui.chat_scroll.min(total.saturating_sub(LINES));
+    draw_rectangle(
+        track.x,
+        track.y,
+        track.w,
+        track.h,
+        Color::new(0.0, 0.0, 0.0, 0.3),
+    );
+    let (at, len) = thumb(total, LINES, ui.chat_scroll, track.h);
+    draw_rectangle(track.x + 1.0, track.y + at, track.w - 2.0, len, BRASS_DARK);
+    let shown_lines: Vec<&ChatLine> = wrapped.iter().skip(ui.chat_scroll).take(LINES).collect();
     for (i, line) in shown_lines.iter().rev().enumerate() {
-        let y = chat_y + 18.0 + (i + lines - shown_lines.len()) as f32 * 19.0;
+        let y = chat_y + 18.0 + (i + LINES - shown_lines.len()) as f32 * 19.0;
         let mut x = chat_x + 8.0;
         if let Some(head) = &line.head {
             text(head, x, y, 16.0, INK);
@@ -140,7 +220,7 @@ pub(super) fn draw_chat(
             ui.chat_scroll
         );
         let w = measure(&note, 14.0);
-        let (nx, ny) = (chat_x + CHAT_W - w - 12.0, chat_y + 4.0);
+        let (nx, ny) = (track.x - w - 8.0, chat_y + 4.0);
         draw_rectangle(nx - 4.0, ny, w + 8.0, 18.0, Color::new(0.0, 0.0, 0.0, 0.55));
         text(&note, nx, ny + 13.0, 14.0, HIGHLIGHT);
     }
@@ -288,7 +368,26 @@ pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Skill, chat_prompt, level_up_headline};
+    use super::{Skill, chat_prompt, level_up_headline, scroll_for, thumb};
+
+    #[test]
+    fn the_scrollbar_thumb_follows_the_scroll() {
+        // Everything fits: the thumb fills the track.
+        assert_eq!(thumb(5, 7, 0, 100.0), (0.0, 100.0));
+        // 70 lines, 7 in view: a tenth of the track (12 at least), at the bottom while at
+        // the newest.
+        let (at, len) = thumb(70, 7, 0, 100.0);
+        assert_eq!((at, len), (88.0, 12.0));
+        assert_eq!(
+            thumb(70, 7, 63, 100.0).0,
+            0.0,
+            "all the way back is the top"
+        );
+        // Dragging to the top scrolls all the way back; to the bottom, to the newest.
+        assert_eq!(scroll_for(0.0, 70, 7, 100.0), 63);
+        assert_eq!(scroll_for(100.0, 70, 7, 100.0), 0);
+        assert_eq!(scroll_for(50.0, 3, 7, 100.0), 0);
+    }
 
     #[test]
     fn the_level_up_headline_is_our_own() {

@@ -162,15 +162,15 @@ fn a_version_11_save_keeps_its_look() {
 }
 
 #[test]
-fn whole_xp_from_before_version_12_becomes_tenths() {
+fn whole_xp_from_before_version_13_becomes_tenths() {
     // The fixture has 2,000 Woodcutting XP and 1,154 Hitpoints XP (level 10).
     let data = save::from_json(V2).unwrap();
     assert_eq!(data.skills.get_xp(Skill::Woodcutting), 2000);
     assert_eq!(data.skills.get_xp_tenths(Skill::Woodcutting), 20_000);
     assert_eq!(data.skills.get_level(Skill::Hitpoints), 10);
-    // A version 11 save is scaled too, up to the 200M cap.
+    // A version 12 save is scaled too, up to the 200M cap.
     let raw = v2_with(|v| {
-        v["version"] = 11.into();
+        v["version"] = 12.into();
         v["skills"]["xp"]["Attack"] = 200_000_000.into();
     });
     let ten = save::from_json(&raw).unwrap();
