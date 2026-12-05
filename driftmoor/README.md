@@ -237,6 +237,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   their axe or pickaxe, traders with an amber amulet. Pures (Defence 1) skip the metal and
   the shield, and the raider brawlers fight bare-fisted in gloves. Leather gloves and boots
   are sold in Ashford and Hrimstead, and amber amulets in Dunerest.
+- **Icons match the ground**: every inventory, bank and shop icon is drawn at start-up from
+  the same little 3D model you see when the item lies on the floor, lit from the top-left
+  with a dark outline, so a dropped bronze sword looks like the one in your pack. Potions
+  show their colour on the ground too.
 - **Bots have their own faces**: each bot has its own build, skin, hair style and colour,
   and beard, from the same choices you get, fixed by its name so it looks the same every
   time you play. About half are clean-shaven and only a few have gone grey.

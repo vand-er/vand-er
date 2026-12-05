@@ -8,3 +8,4 @@ pub mod creature_models;
 pub mod glyphs;
 pub mod icons;
 pub mod item_models;
+mod model_icons;

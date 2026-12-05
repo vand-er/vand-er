@@ -41,7 +41,8 @@ in the Blightlands.
   separate underground band of dungeons. **43 towns and cities**, **30+ named dungeons**,
   **100+ shops** and **132 bank booths**.
 - **No asset files at all.** Every model, icon, texture, tune and sound effect is drawn
-  or synthesized in code. The music is procedural.
+  or synthesized in code. The music is procedural. Inventory icons are rendered from the
+  same models the items have when they lie on the ground.
 - **23 skills, each trained to 99.** Combat, gathering, production and support skills,
   including Runebinding, Construction, Hunter, Farming and Slayer.
 - **92 kinds of creature and 25+ bosses**, from rats to the dragon **Vyrnax**, the
@@ -227,7 +228,7 @@ and hear is generated in code.*
 - A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
 - 38 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
-- No asset files: every model, icon, sound and tune is made in code.
+- No asset files: every model, icon, sound and tune is made in code. Item icons are rendered from the items' own ground models.
 - Per-character profiles, so several people can each start from zero.
 - Autosaves every minute, on logout and when you close the window.
 
