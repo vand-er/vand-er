@@ -101,7 +101,8 @@ Settings > Bot names is on; Bot chat hides their overhead chat. Settings > View 
 Settings > Idle alert, Full alert and HP alert chime and flash the game view's edge when you stop
 skilling or fighting, when the inventory fills (on by default) or when Hitpoints fall below a quarter.
 The Settings tab's Display page holds optional overlays: Respawn timers puts a pie over a depleted
-tree, rock or stall that empties as it grows back. Poison and potion boosts show as small timer boxes
+tree, rock or stall that empties as it grows back, and Status bars draws Hitpoints and Prayer
+bars either side of the side panel (hovering food shows how much it would heal). Poison and potion boosts show as small timer boxes
 under it.
 
 ## What's in it

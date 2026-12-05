@@ -72,6 +72,8 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             continue;
         }
         ui.hovered_item = Some(price_tip(stack.id, stack.amount));
+        let heal = stack.id.def().heal_amount;
+        ui.hovered_heal = (heal > 0).then_some(heal);
         ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
         let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
         let window = trading || ui.shop_open || ui.market_open || ui.bank_open;

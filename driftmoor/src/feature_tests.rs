@@ -5092,6 +5092,29 @@ fn respawn_timer_counts_down() -> Outcome {
     Ok(())
 }
 
+fn status_bars_toggle() -> Outcome {
+    let mut s = Sim::new();
+    use driftmoor_core::settings::DisplayToggle;
+    check!(
+        !s.g.settings.display.status_bars,
+        "status bars are on by default"
+    );
+    for t in DisplayToggle::ALL {
+        let before = s.g.settings.display.get(t);
+        s.act(Command::ToggleDisplay(t));
+        check!(
+            s.g.settings.display.get(t) != before,
+            "{} didn't flip",
+            t.label()
+        );
+    }
+    check!(
+        s.g.settings.display.status_bars,
+        "the Display switch didn't turn status bars on"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7725,6 +7748,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
+    ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

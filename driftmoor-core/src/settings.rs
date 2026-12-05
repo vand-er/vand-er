@@ -177,12 +177,15 @@ pub struct Settings {
 pub struct Display {
     /// A shrinking pie over a depleted tree or rock until it grows back.
     pub respawn_timers: bool,
+    /// Hitpoints and Prayer bars down the sides of the side panel.
+    pub status_bars: bool,
 }
 
 impl Default for Display {
     fn default() -> Self {
         Self {
             respawn_timers: true,
+            status_bars: false,
         }
     }
 }
@@ -191,14 +194,16 @@ impl Default for Display {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DisplayToggle {
     RespawnTimers,
+    StatusBars,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 1] = [DisplayToggle::RespawnTimers];
+    pub const ALL: [DisplayToggle; 2] = [DisplayToggle::RespawnTimers, DisplayToggle::StatusBars];
 
     pub fn label(self) -> &'static str {
         match self {
             DisplayToggle::RespawnTimers => "Respawn timers",
+            DisplayToggle::StatusBars => "Status bars",
         }
     }
 }
@@ -207,12 +212,14 @@ impl Display {
     pub fn get(&self, t: DisplayToggle) -> bool {
         match t {
             DisplayToggle::RespawnTimers => self.respawn_timers,
+            DisplayToggle::StatusBars => self.status_bars,
         }
     }
 
     pub fn toggle(&mut self, t: DisplayToggle) {
         match t {
             DisplayToggle::RespawnTimers => self.respawn_timers = !self.respawn_timers,
+            DisplayToggle::StatusBars => self.status_bars = !self.status_bars,
         }
     }
 }

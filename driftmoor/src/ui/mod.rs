@@ -165,6 +165,8 @@ pub struct UiState {
     pub alert_flash: Option<f64>,
     /// The Settings tab's page: 0 Game, 1 Display.
     pub settings_page: u8,
+    /// Hitpoints the hovered inventory food would heal, for the status bar preview.
+    pub hovered_heal: Option<u32>,
 }
 
 /// The item tooltip: its name, then what it fetches on the Trading Post and its shop
@@ -249,6 +251,7 @@ impl Default for UiState {
             inv_press: None,
             alert_flash: None,
             settings_page: 0,
+            hovered_heal: None,
         }
     }
 }
@@ -461,6 +464,7 @@ pub fn draw_hud_and_handle_ui(
     let input = Input::read(ui);
     let (mouse, left_clicked) = (input.mouse, input.left_clicked);
     ui.hovered_item = None;
+    ui.hovered_heal = None;
 
     if ui.leaderboard_open && ui.active_tab != SidebarTab::Leaderboard {
         ui.active_tab = SidebarTab::Leaderboard;
@@ -490,6 +494,9 @@ pub fn draw_hud_and_handle_ui(
     tabs::draw_tabs(ui, &input, &mut action);
     tabs::draw_panel(ui, v, &input, &mut action, running);
     chat::draw_chat(ui, v, &input, &mut action);
+    if v.settings.display.status_bars {
+        status_bars(v, ui.hovered_heal);
+    }
     if ui.world_map.is_some() {
         world_map::draw_world_map(
             ui,
@@ -543,6 +550,35 @@ pub fn draw_hud_and_handle_ui(
 
     ui.leaderboard_open = ui.active_tab == SidebarTab::Leaderboard;
     action
+}
+
+/// Hitpoints (left) and Prayer (right) bars down the side panel's margins; hovering food
+/// shows what it would heal as a lighter segment.
+/// https://github.com/runelite/runelite/wiki/Status-Bars
+fn status_bars(v: &HudView, heal: Option<u32>) {
+    let (top, h, w) = (PANEL_Y + 8.0, PANEL_H - 16.0, 10.0);
+    let max_hp = v.skills.get_level(Skill::Hitpoints).max(1) as f32;
+    let max_pp = v.skills.get_level(Skill::Prayer).max(1) as f32;
+    let hp = v.current_hp as f32 / max_hp;
+    let healed = heal.map(|n| ((v.current_hp + n) as f32 / max_hp).min(1.0));
+    let pp = v.prayer_points / max_pp;
+    let bar = |x: f32, frac: f32, extra: Option<f32>, col: Color| {
+        draw_rectangle(x - 1.0, top - 1.0, w + 2.0, h + 2.0, BLACK);
+        draw_rectangle(x, top, w, h, Color::new(0.12, 0.1, 0.09, 1.0));
+        if let Some(e) = extra {
+            let light = Color::new(col.r * 0.6 + 0.4, col.g * 0.6 + 0.4, col.b * 0.6 + 0.4, 1.0);
+            draw_rectangle(x, top + h * (1.0 - e), w, h * e, light);
+        }
+        let f = frac.clamp(0.0, 1.0);
+        draw_rectangle(x, top + h * (1.0 - f), w, h * f, col);
+    };
+    bar(SIDE_X + 14.0, hp, healed, Color::new(0.75, 0.12, 0.1, 1.0));
+    bar(
+        SIDE_X + SIDE_W - 24.0,
+        pp,
+        None,
+        Color::new(0.25, 0.75, 0.85, 1.0),
+    );
 }
 
 /// Seconds the game view's edge flashes after an alert.
