@@ -12,7 +12,7 @@
 ///
 /// Besides the ground it holds two flat surfaces that stand above the ground in places:
 /// the level of the water on and beside water tiles (the ground under it is the bed and
-/// the banks, which slope down into it), and the decks of bridges.
+/// the banks, which slope down into it), and the decks of bridges and piers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Heightfield {
     w: i32,
@@ -21,8 +21,40 @@ pub struct Heightfield {
     max: f32,
     /// The water level over each tile, or `NO_WATER` where there is none.
     water: Vec<f32>,
-    /// The deck height of each bridge tile over water.
-    decks: std::collections::BTreeMap<(i32, i32), f32>,
+    /// The deck over each bridge tile over water.
+    decks: std::collections::BTreeMap<(i32, i32), Deck>,
+}
+
+/// The walkable deck of a bridge or a pier over one tile. Its top is a quad through the
+/// heights at the tile's corners, so a bridge climbs from its banks on ramps to a raised
+/// span (OSRS bridges are a plane above the water: RuneLite `Tile.getBridge`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Deck {
+    /// The top's height at the tile's corners: north-west, north-east, south-east,
+    /// south-west, as in `Heightfield::tile_corners`.
+    pub corners: [f32; 4],
+    /// Whether the deck runs east-west (along x) rather than north-south: a bridge spans
+    /// from bank to bank along it, a pier reaches out from its shore along it.
+    pub along_x: bool,
+    /// A bridge, which joins two banks and is raised and railed, rather than a pier,
+    /// which reaches out from one shore and lies low on its posts.
+    pub bridge: bool,
+}
+
+impl Deck {
+    /// The top's height at (tx, tz) inside the tile (each 0..1 from its north-west corner),
+    /// bilinear between the corners.
+    pub fn height_at(&self, tx: f32, tz: f32) -> f32 {
+        let [a, b, c, d] = self.corners;
+        let north = a + (b - a) * tx;
+        let south = d + (c - d) * tx;
+        north + (south - north) * tz
+    }
+
+    /// The top's height at the tile's centre.
+    pub fn center(&self) -> f32 {
+        self.height_at(0.5, 0.5)
+    }
 }
 
 /// The `water` entry of a tile without water.
@@ -60,12 +92,12 @@ impl Heightfield {
         }
     }
 
-    /// Sets the water level over each tile (None where there is no water) and the deck
-    /// height of each bridge tile (None for every other tile).
+    /// Sets the water level over each tile (None where there is no water) and the deck of
+    /// each bridge tile (None for every other tile).
     pub fn with_surfaces(
         mut self,
         mut water: impl FnMut(i32, i32) -> Option<f32>,
-        mut deck: impl FnMut(i32, i32) -> Option<f32>,
+        mut deck: impl FnMut(i32, i32) -> Option<Deck>,
     ) -> Self {
         for y in 0..self.h {
             for x in 0..self.w {
@@ -73,7 +105,7 @@ impl Heightfield {
                 self.water[i] = water(x, y).unwrap_or(NO_WATER);
                 if let Some(d) = deck(x, y) {
                     self.decks.insert((x, y), d);
-                    self.max = self.max.max(d);
+                    self.max = d.corners.iter().copied().fold(self.max, f32::max);
                 }
                 self.max = self.max.max(self.water[i]);
             }
@@ -91,8 +123,8 @@ impl Heightfield {
         (l != NO_WATER).then_some(l)
     }
 
-    /// The deck height of bridge tile (x, y), if it is a bridge over water.
-    pub fn deck(&self, x: i32, y: i32) -> Option<f32> {
+    /// The deck over bridge tile (x, y), if it is a bridge or pier over water.
+    pub fn deck(&self, x: i32, y: i32) -> Option<Deck> {
         self.decks.get(&(x, y)).copied()
     }
 
@@ -101,7 +133,7 @@ impl Heightfield {
     pub fn surface_at(&self, x: f32, z: f32) -> f32 {
         let (tx, ty) = (x.floor() as i32, z.floor() as i32);
         if let Some(d) = self.deck(tx, ty) {
-            return d;
+            return d.height_at(x - tx as f32, z - ty as f32);
         }
         let ground = self.height_at(x, z);
         self.water_level(tx, ty).map_or(ground, |l| ground.max(l))
@@ -214,7 +246,7 @@ impl Heightfield {
 
 #[cfg(test)]
 mod tests {
-    use super::Heightfield;
+    use super::{Deck, Heightfield};
 
     fn sample() -> Heightfield {
         // A 4 x 4 map whose corner (cx, cy) stands at cx + 2 * cy, with one spike.
@@ -282,10 +314,16 @@ mod tests {
     #[test]
     fn water_and_decks_stand_above_the_ground_under_them() {
         // A 4 x 1 strip sloping down to a bed at -0.6 at its east end, with water at -0.3
-        // over the two eastern tiles and a deck at 0 over the last one.
+        // over the two eastern tiles and a deck over the last one that ramps up from 0 at
+        // its west edge to 0.4 at its east edge.
+        let ramp = Deck {
+            corners: [0.0, 0.4, 0.4, 0.0],
+            along_x: true,
+            bridge: true,
+        };
         let f = Heightfield::from_fn(4, 1, |cx, _| -0.2 * cx as f32 + 0.2).with_surfaces(
             |x, _| (x >= 2).then_some(-0.3),
-            |x, _| (x == 3).then_some(0.0),
+            |x, _| (x == 3).then_some(ramp),
         );
         assert_eq!(f.water_level(1, 0), None);
         assert_eq!(f.water_level(2, 0), Some(-0.3));
@@ -294,9 +332,12 @@ mod tests {
         assert_eq!(f.surface_at(1.5, 0.5), f.height_at(1.5, 0.5));
         assert!((f.surface_at(2.2, 0.5) - (-0.24)).abs() < 1e-5);
         assert_eq!(f.surface_at(2.8, 0.5), -0.3);
-        // The deck is stood on, high above the water.
-        assert_eq!(f.deck(3, 0), Some(0.0));
-        assert_eq!(f.surface_at(3.5, 0.5), 0.0);
+        // The deck is stood on, high above the water, and climbs along its ramp.
+        assert_eq!(f.deck(3, 0), Some(ramp));
+        assert!((f.surface_at(3.5, 0.5) - 0.2).abs() < 1e-5);
+        assert!((f.surface_at(3.75, 0.1) - 0.3).abs() < 1e-5);
+        assert_eq!(ramp.center(), 0.2);
+        assert_eq!(f.max(), 0.4);
         // A click from above lands on the water, not on the bed under it.
         let hit = f.ray_hit([2.8, 5.0, 0.5], [0.0, -1.0, 0.0], 100.0).unwrap();
         assert!((hit[1] + 0.3).abs() < 1e-3, "{hit:?}");

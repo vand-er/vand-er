@@ -282,6 +282,72 @@ fn walking_and_running() -> Outcome {
     Ok(())
 }
 
+/// Bridges are raised decks over their rivers (#75): walking across one, the player
+/// climbs its end ramp onto the span, stands high above the water there, and comes down
+/// to the far bank's ground.
+fn walking_over_a_raised_bridge() -> Outcome {
+    use driftmoor_core::worldgen::heights::BRIDGE_RISE;
+    let mut s = Sim::new();
+    let me = s.g.player_pos;
+    // The nearest bridge tile at its full rise on a bridge that runs east-west.
+    let heights = s.g.world.heights.clone();
+    let span = (0..crate::types::MAP_HEIGHT)
+        .flat_map(|y| (0..crate::types::MAP_WIDTH).map(move |x| TilePos::new(x, y)))
+        .filter(|p| {
+            heights
+                .deck(p.x, p.y)
+                .is_some_and(|d| d.bridge && d.along_x && d.center() >= BRIDGE_RISE - 0.01)
+        })
+        .min_by_key(|p| p.chebyshev_distance(me))
+        .ok_or("no raised bridge on the map")?;
+    let end = |dx: i32| {
+        let mut x = span.x;
+        while heights.deck(x, span.y).is_some() {
+            x += dx;
+        }
+        TilePos::new(x, span.y)
+    };
+    let (west, east) = (end(-1), end(1));
+    check!(
+        s.g.world.is_tile_walkable(west) && s.g.world.is_tile_walkable(east),
+        "the bridge at {span:?} has no banks"
+    );
+    s.tp(west);
+    s.g.running = false;
+    s.act(Command::WalkHere(east));
+    let ground = |g: &GameState| {
+        let p = crate::render::camera::interp_run_vec3(
+            g.player_prev_pos,
+            g.player_mid_pos,
+            g.player_pos,
+            1.0,
+        );
+        (g.player_pos, crate::render::camera::on_ground(&g.world, p).y)
+    };
+    let mut walk = vec![ground(&s.g)];
+    for _ in 0..(east.x - west.x + 6) {
+        s.tick(1);
+        walk.push(ground(&s.g));
+    }
+    check!(s.g.player_pos == east, "never crossed: {walk:?}");
+    let bank = |p: TilePos| s.g.world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+    let top = walk.iter().map(|w| w.1).fold(f32::MIN, f32::max);
+    check!(
+        top >= bank(west).min(bank(east)) + BRIDGE_RISE - 0.01,
+        "the span is not raised: {walk:?}"
+    );
+    check!(
+        (walk.last().unwrap().1 - bank(east)).abs() < 1e-4,
+        "not back on the ground: {walk:?}"
+    );
+    for (p, y) in &walk {
+        if let Some(level) = s.g.world.heights.water_level(p.x, p.y) {
+            check!(*y > level, "in the water at {p:?}: {walk:?}");
+        }
+    }
+    Ok(())
+}
+
 fn pathfinding_long_distance() -> Outcome {
     let s = Sim::new();
     let (_, booth) = s.obj(ObjectKind::MarketBooth)?;
@@ -10191,6 +10257,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Walking (1 tile/tick) and running (2 tiles/tick, drains energy)",
         walking_and_running,
+    ),
+    (
+        "Core",
+        "Walking over a bridge climbs its raised deck",
+        walking_over_a_raised_bridge,
     ),
     (
         "Core",

@@ -509,6 +509,12 @@ pub const WATER_BED: Color = Color::new(0.17, 0.22, 0.22, 1.0);
 pub const WATER_SHALLOW: Color = Color::new(0.30, 0.50, 0.62, 1.0);
 pub const SAND: Color = Color::new(0.76, 0.70, 0.46, 1.0);
 pub const BRIDGE: Color = Color::new(0.42, 0.27, 0.15, 1.0);
+/// Every other plank of a deck, older and greyer than the rest.
+pub const BRIDGE_PLANK: Color = Color::new(0.36, 0.25, 0.16, 1.0);
+/// The beams along a deck's edges, dark with wet.
+pub const BRIDGE_BEAM: Color = Color::new(0.27, 0.17, 0.10, 1.0);
+/// The posts a deck stands on, darkest where the water keeps them.
+pub const BRIDGE_POST: Color = Color::new(0.22, 0.16, 0.11, 1.0);
 pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
 pub const BLIGHT_ASH: Color = Color::new(0.22, 0.20, 0.19, 1.0);
 /// The floor of the Blightlands ditch: dark, damp dug earth.
@@ -940,6 +946,9 @@ mod tests {
         ("STONE_FLOOR", STONE_FLOOR, 0.65),
         ("SAND", SAND, 0.65),
         ("BRIDGE", BRIDGE, 0.65),
+        ("BRIDGE_PLANK", BRIDGE_PLANK, 0.65),
+        ("BRIDGE_BEAM", BRIDGE_BEAM, 0.65),
+        ("BRIDGE_POST", BRIDGE_POST, 0.65),
         ("WATER_BED", WATER_BED, 0.65),
         ("WATER_SHALLOW", WATER_SHALLOW, 0.65),
         ("CASTLE_WALL", CASTLE_WALL, 0.65),
