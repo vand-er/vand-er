@@ -775,31 +775,6 @@ fn smithing() -> Outcome {
     Ok(())
 }
 
-fn use_item_skill(
-    tool: ItemId,
-    material: Option<(ItemId, u32)>,
-    product: ItemId,
-    skill: Skill,
-) -> Outcome {
-    let mut s = Sim::new();
-    s.give(tool, 1);
-    if let Some((m, n)) = material {
-        s.give(m, n);
-    }
-    let before = s.xp(skill);
-    // Chance-based skills (Hunter) may need a few tries.
-    for _ in 0..20 {
-        let slot = s.slot(tool)?;
-        s.act(Command::UseInventorySlot(slot));
-        if s.count(product) > 0 {
-            break;
-        }
-    }
-    check!(s.count(product) > 0, "{:?} produced no {:?}", tool, product);
-    check!(s.xp(skill) > before, "no {:?} XP", skill);
-    Ok(())
-}
-
 /// Logs -> arrow shafts -> headless arrows -> bronze arrows, and an unstrung bow strung,
 /// each step with its level and XP. The knife asks when there is more than one thing it
 /// could make (#162, #91).
@@ -871,13 +846,97 @@ fn fletching() -> Outcome {
     );
     Ok(())
 }
+/// Cowhide -> leather at the tanner for a coin each -> gloves, boots or a body with a needle
+/// and thread, each at its Crafting level; a spool of thread lasts five items (#91).
 fn crafting() -> Outcome {
-    use_item_skill(
-        ItemId::Needle,
-        Some((ItemId::Cowhide, 1)),
-        ItemId::LeatherBody,
-        Skill::Crafting,
-    )
+    use crate::sim::making::MakeJob;
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Needle, 1);
+    s.give(ItemId::Cowhide, 6);
+    s.give(ItemId::Coins, 10);
+    // A raw hide can't be sewn.
+    s.act(Command::UseItemOn(
+        s.slot(ItemId::Needle)?,
+        s.slot(ItemId::Cowhide)?,
+    ));
+    check!(
+        s.log_has("tanned") && s.count(ItemId::Cowhide) == 6 && s.xp(Skill::Crafting) == 0,
+        "a needle on a raw hide should say to tan it first"
+    );
+    let (id, pos) = s.npc(NpcKind::Tanner)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::TalkNpc(id));
+    check!(
+        s.until(10, |g| g.inventory.count(ItemId::Leather) == 6),
+        "the tanner didn't tan the hides"
+    );
+    check!(
+        s.count(ItemId::Cowhide) == 0 && s.count(ItemId::Coins) == 4,
+        "tanning six hides should cost six coins, left {}",
+        s.count(ItemId::Coins)
+    );
+    // No thread, no sewing.
+    s.act(Command::UseInventorySlot(s.slot(ItemId::Needle)?));
+    check!(
+        s.log_has("thread") && s.g.ui.make_menu.is_none(),
+        "sewing without thread should say so"
+    );
+    s.give(ItemId::Thread, 1);
+    s.act(Command::UseItemOn(
+        s.slot(ItemId::Leather)?,
+        s.slot(ItemId::Thread)?,
+    ));
+    let menu =
+        s.g.ui
+            .make_menu
+            .clone()
+            .ok_or("leather and thread opened no menu")?;
+    let products: Vec<_> = menu.iter().map(|c| (c.product, c.can)).collect();
+    check!(
+        products
+            == vec![
+                (ItemId::LeatherGloves, true),
+                (ItemId::LeatherBoots, false),
+                (ItemId::LeatherBody, false),
+            ],
+        "at Crafting 1 the menu is {products:?}"
+    );
+    // Make All gloves: the one spool runs out after five.
+    s.act(Command::Make(menu[0].job, 0));
+    s.tick(20);
+    check!(
+        s.count(ItemId::LeatherGloves) == 5
+            && s.count(ItemId::Thread) == 0
+            && s.count(ItemId::Leather) == 1,
+        "one spool should sew five gloves, made {}",
+        s.count(ItemId::LeatherGloves)
+    );
+    check!(
+        s.xp(Skill::Crafting) == 69,
+        "five gloves should give 69 XP, got {}",
+        s.xp(Skill::Crafting)
+    );
+    // A body needs Crafting 14.
+    s.give(ItemId::Thread, 1);
+    let body = MakeJob::Sew(2);
+    s.act(Command::Make(body, 1));
+    check!(
+        s.log_has("Crafting level of 14") && s.count(ItemId::LeatherBody) == 0,
+        "a leather body was sewn below level 14"
+    );
+    s.set_level(Skill::Crafting, 14);
+    let xp = s.xp(Skill::Crafting);
+    s.act(Command::Make(body, 1));
+    check!(
+        s.count(ItemId::LeatherBody) == 1 && s.xp(Skill::Crafting) == xp + 25,
+        "a leather body should give 25 XP"
+    );
+    check!(
+        s.g.save_data().thread_used == 1 && s.count(ItemId::Needle) == 1,
+        "the spool's use should be saved and the needle kept"
+    );
+    Ok(())
 }
 fn hunter() -> Outcome {
     let mut s = Sim::new();
@@ -5593,6 +5652,56 @@ fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
     Ok(())
 }
 
+/// Ships lie alongside the gangplanks that have water beside them, as ship routes leave
+/// from a dock with a moored ship in OSRS (https://oldschool.runescape.wiki/w/Charter_ship).
+/// Each hull floats, covers nothing you could click, and keeps clear of the other hulls.
+fn ships_moor_at_the_gangplanks() -> Outcome {
+    use crate::world::{Terrain, TransportKind};
+    use driftmoor_core::moorings::berth;
+    let s = Sim::new();
+    let world = &s.g.world;
+    let planks: Vec<_> = world
+        .stations
+        .iter()
+        .filter(|st| world.object_at(st.pos).map(|o| o.kind) == Some(ObjectKind::Transport(TransportKind::Gangplank)))
+        .collect();
+    check!(planks.len() >= 20, "only {} gangplanks", planks.len());
+    let mut hulls: Vec<(TilePos, Vec<TilePos>)> = Vec::new();
+    for st in &planks {
+        let Some(b) = berth(world, st.pos) else { continue };
+        let tiles: Vec<TilePos> = b.hull_tiles(st.pos).collect();
+        let wet = tiles.iter().filter(|&&p| world.get_terrain(p) == Terrain::Water).count();
+        check!(wet * 7 >= tiles.len() * 6, "{} ship at {:?} is aground", st.name, st.pos);
+        for &p in &tiles {
+            check!(world.object_at(p).is_none(), "{} ship covers {:?} at {p:?}", st.name, world.object_at(p).map(|o| o.kind));
+        }
+        // The ramp crosses only quay to reach the hull: nothing is in the way.
+        let (dx, dy) = b.side.offset();
+        for g in 1..=b.gap {
+            let p = TilePos::new(st.pos.x + dx * g, st.pos.y + dy * g);
+            check!(world.get_terrain(p) != Terrain::Water && world.object_at(p).is_none(), "{} ramp blocked at {p:?}", st.name);
+        }
+        for (other, theirs) in &hulls {
+            check!(!tiles.iter().any(|p| theirs.contains(p)), "ships at {:?} and {other:?} overlap", st.pos);
+        }
+        hulls.push((st.pos, tiles));
+    }
+    check!(hulls.len() >= 15, "only {} of {} gangplanks have a ship", hulls.len(), planks.len());
+    for port in ["Hearthcoast", "Palmreach", "Brimharbour", "Corsair Isle", "Saltmouth ferry"] {
+        let st = planks.iter().find(|st| st.name == port);
+        check!(st.is_some_and(|st| berth(world, st.pos).is_some()), "no ship at {port}");
+    }
+    // Fishing spots roam the shore water, but never in under a moored hull.
+    let mut world = world.clone();
+    for _ in 0..2_000 {
+        world.tick();
+        for o in world.objects.iter().filter(|o| o.kind == ObjectKind::FishingSpotNet) {
+            check!(!driftmoor_core::moorings::under_hull(&world, o.pos), "fishing spot under a ship at {:?}", o.pos);
+        }
+    }
+    Ok(())
+}
+
 /// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
 /// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
 fn wells_and_fountains_fill_containers() -> Outcome {
@@ -7143,6 +7252,53 @@ fn xp_keeps_tenths() -> Outcome {
         "the tenths were lost on reload: {}",
         s.g.skills.get_xp_tenths(Skill::Prayer)
     );
+    Ok(())
+}
+
+/// The spellbook darkens spells the player lacks the level or runes for, a cast uses the
+/// runes the book lists, and the filter that hides uncastable spells is kept with the save
+/// (https://oldschool.runescape.wiki/w/Standard_spellbook).
+fn spellbook_shows_what_you_can_cast() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.start_session("Caster".to_string(), None);
+    for id in [ItemId::AirRune, ItemId::MindRune, ItemId::FireRune] {
+        let n = s.count(id);
+        s.g.inventory.remove_amount(id, n);
+    }
+    let can = |s: &Sim, spell: CombatSpell| {
+        spell.castable(s.g.skills.get_level(Skill::Magic), &s.g.inventory)
+    };
+    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable with no runes");
+    s.give(ItemId::AirRune, 1);
+    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable without a Mind rune");
+    s.give(ItemId::MindRune, 1);
+    check!(can(&s, CombatSpell::GustBolt), "Gust Bolt not castable with its runes");
+    for &(id, n) in CombatSpell::FlameBolt.runes() {
+        s.give(id, n);
+    }
+    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt castable below its level");
+    s.set_level(Skill::Magic, CombatSpell::FlameBolt.level());
+    check!(can(&s, CombatSpell::FlameBolt), "Flame Bolt not castable with level and runes");
+    // A cast takes exactly the runes the book shows.
+    s.act(Command::ToggleAutoRetaliate);
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    let before: Vec<u32> = CombatSpell::FlameBolt.runes().iter().map(|&(id, _)| s.count(id)).collect();
+    s.cast(CombatSpell::FlameBolt, cow);
+    for (&(id, n), had) in CombatSpell::FlameBolt.runes().iter().zip(before) {
+        check!(s.count(id) + n == had, "Flame Bolt took {} of {id:?}, not {n}", had - s.count(id));
+    }
+    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt still castable after using its runes");
+    // The filter is a saved setting.
+    check!(!s.g.settings.spell_filter, "the spell filter starts on");
+    s.act(Command::ToggleSpellFilter);
+    check!(s.g.settings.spell_filter, "the filter didn't turn on");
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(!s.g.settings.spell_filter, "a new character has the filter on");
+    s.g.start_session("Caster".to_string(), Some(data));
+    check!(s.g.settings.spell_filter, "the filter wasn't kept with the save");
     Ok(())
 }
 
@@ -9763,7 +9919,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Skills", "Smithing at the furnace", smithing),
     ("Skills", "Fletching in stages: shafts, headless arrows, arrows, bows", fletching),
-    ("Skills", "Crafting (needle + cowhide)", crafting),
+    ("Skills", "Crafting: tan cowhide, sew leather with needle and thread by level", crafting),
     (
         "Skills",
         "Herblore (clean herb, mix and drink a potion)",
@@ -9799,6 +9955,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Gust Bolt and Flame Bolt", magic_spells),
     ("Combat", "Frost Storm and Crimson Drain", elder_spells),
+    ("Combat", "The spellbook dims and filters spells you can't cast", spellbook_shows_what_you_can_cast),
     (
         "Combat",
         "Special attack (Venomfang dagger)",
@@ -9905,6 +10062,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
     ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
     ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
+    ("World", "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots", ships_moor_at_the_gangplanks),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),

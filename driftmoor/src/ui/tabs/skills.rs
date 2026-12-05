@@ -1,7 +1,9 @@
-//! The skills tab: every level with a progress bar, the total level in the last cell,
-//! the XP to the next level in a tooltip, and a click opens the skill's guide.
+//! The skills tab: every skill's icon and level with a progress bar, the total level in
+//! the last cell, the full name and XP to the next level in a tooltip, and a click opens
+//! the skill's guide.
 
 use super::*;
+use crate::assets::glyphs::Glyph;
 
 /// The skills tab: every level, and the XP to the next one on hover.
 /// https://oldschool.runescape.wiki/w/Skills_tab
@@ -50,18 +52,21 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         } else {
             INK
         };
-        // The name, cut short when it would not fit (the tooltip has it whole).
-        text(
-            &fit(skill.name(), 13.0, r.w - 5.0),
-            x + 2.0,
-            y + 14.0,
-            13.0,
-            HIGHLIGHT,
-        );
+        // The skill's icon, then its level over its base level, as in OSRS; the name is in
+        // the tooltip.
+        v.models
+            .draw_glyph(Glyph::Skill(skill), x + 3.0, y + 5.0, 26.0, WHITE);
         let cur_text = format!("{cur}");
-        text(&cur_text, x + 2.0, y + 32.0, 17.0, cur_color);
-        let w = measure(&cur_text, 17.0);
-        text(&format!("/{lvl}"), x + 2.0 + w, y + 32.0, 17.0, INK);
+        let lx = x + 32.0;
+        text(&cur_text, lx, y + 17.0, 17.0, cur_color);
+        let base = format!("/{lvl}");
+        text(
+            &base,
+            r.x + r.w - 3.0 - measure(&base, 15.0),
+            y + 31.0,
+            15.0,
+            INK,
+        );
         // Progress to the next level along the bottom edge; full and gold at 99.
         let p = skills.level_progress(skill);
         let bar = if lvl >= 99 {

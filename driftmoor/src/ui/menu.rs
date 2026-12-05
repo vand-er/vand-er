@@ -8,15 +8,36 @@ pub(super) fn draw_tooltip(ui: &mut UiState, input: &Input) {
     let Input { mx, my, .. } = *input;
     if let Some(tip) = &ui.hovered_item {
         let lines: Vec<&str> = tip.lines().collect();
-        let w = lines.iter().map(|l| measure(l, 15.0)).fold(0.0, f32::max) + 12.0;
+        let w = lines
+            .iter()
+            .map(|l| measure(tip_colour(l).0, 15.0))
+            .fold(0.0, f32::max)
+            + 12.0;
         let h = 4.0 + 16.0 * lines.len() as f32;
         let x = (mx + 14.0).min(frame::layout().screen.w - w - 2.0);
         let y = (my - 6.0 - h).max(2.0);
         draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.05, 0.92));
         draw_rectangle_lines(x, y, w, h, 1.0, BRASS);
         for (i, l) in lines.iter().enumerate() {
-            crate::render::text::text(l, x + 6.0, y + 15.0 + 16.0 * i as f32, 15.0, HIGHLIGHT);
+            let (l, col) = tip_colour(l);
+            crate::render::text::text(l, x + 6.0, y + 15.0 + 16.0 * i as f32, 15.0, col);
         }
+    }
+}
+
+/// A tooltip line starting with this is drawn green (something the player has).
+pub(crate) const TIP_GOOD: char = '\u{1}';
+/// A tooltip line starting with this is drawn red (something the player lacks).
+pub(crate) const TIP_BAD: char = '\u{2}';
+
+/// A tooltip line's text without its colour mark, and its colour.
+fn tip_colour(line: &str) -> (&str, Color) {
+    if let Some(rest) = line.strip_prefix(TIP_GOOD) {
+        (rest, Color::new(0.35, 0.9, 0.35, 1.0))
+    } else if let Some(rest) = line.strip_prefix(TIP_BAD) {
+        (rest, Color::new(1.0, 0.4, 0.3, 1.0))
+    } else {
+        (line, HIGHLIGHT)
     }
 }
 

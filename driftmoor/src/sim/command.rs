@@ -152,6 +152,8 @@ pub enum Command {
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
     ToggleXpDrops,
+    /// Hide or show the spells the player can't cast yet.
+    ToggleSpellFilter,
     /// Step the bot name labels: off, friends, all.
     CycleBotNames,
     ToggleBotChatter,

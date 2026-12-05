@@ -5,5 +5,6 @@ pub mod appearance;
 pub mod armour;
 pub mod bodies;
 pub mod creature_models;
+pub mod glyphs;
 pub mod icons;
 pub mod item_models;

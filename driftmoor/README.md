@@ -101,8 +101,11 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
-Sidebar tabs: combat styles, Auto Retaliate and special attack, skills, quests, inventory, equipment,
-prayers and the spellbook; the bottom row adds the leaderboard, friends, a loot tracker (drops
+Sidebar tabs: combat styles, Auto Retaliate and special attack, skills (an icon and level per
+skill; hover for the XP to the next level), quests, inventory, equipment, prayers (a glyph each,
+faded until unlocked, glowing while on) and the spellbook (spell icons by level, darkened when you
+lack the level or runes; the tooltip shows each rune held and needed and the max hit, and a Filter
+button hides spells you can't cast); the bottom row adds the leaderboard, friends, a loot tracker (drops
 and kill counts by monster, with their value), logout, settings, an XP tracker (XP an hour,
 actions and time to the next level, and the XP drops switch) and music. Click a quest to open its journal page: every step in order,
 done steps ticked and struck through, the current one highlighted with a hint, and the items it
@@ -148,6 +151,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Smithing**: smelt bronze, iron (half the ore is too impure) and steel (2 coal) bars at a
   furnace, then hammer them into axes, swords, arrowtips, helms, shields, platelegs and
   platebodies at an anvil. Left-click makes the best thing you can; right-click picks one.
+- **Crafting**: Bram the Tanner in Ashford's leather shop tans cowhides into leather for a
+  coin each. Use a needle and thread on leather to sew gloves (level 1), boots (7) or a body
+  (14); a spool of thread lasts five items.
 - **Construction**: take a hammer, planks and nails (Millbrook Tools sells both) to a
   building plot in Millbrook's builder's yard and build a stool, bookshelf, bench, crate or
   table, each with its own level. The piece stands for a minute until a buyer carts it off.
@@ -181,7 +187,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
-  Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a
+  Most gangplanks have a ship tied up alongside, with a ramp up from the quay (a smaller
+  cutter where the water's tight; a river landing with no room keeps a mooring post), and
+  each glider waits on its own timber launch platform. Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a
   ring's code with a glimmer staff wielded (sold in the Shimmering Glade); the travel log
   lists the codes of rings you have visited. Charter fares go by distance, gliders are free once you finish Star-Crossed Letters, a balloon flight burns one log and needs
   the Firemaking level for its stop, and a canoe is shaped on the spot with an axe: the

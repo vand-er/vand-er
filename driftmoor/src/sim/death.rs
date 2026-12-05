@@ -90,6 +90,7 @@ impl GameState {
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops
+                    | Command::ToggleSpellFilter
                     | Command::CycleBotNames
                     | Command::ToggleBotChatter
                     | Command::ToggleHideBots

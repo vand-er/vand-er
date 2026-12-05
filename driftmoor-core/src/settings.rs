@@ -403,6 +403,9 @@ pub struct Settings {
     pub opponent_info: bool,
     /// The prayers the Prayer orb turns on together.
     pub quick_prayers: std::collections::BTreeSet<crate::types::Prayer>,
+    /// The spellbook hides spells the player lacks the level or runes for.
+    /// https://oldschool.runescape.wiki/w/Update:Spellbook_Filters_and_Bounty_Hunter_Changes
+    pub spell_filter: bool,
     /// XP drops float up the game view.
     pub xp_drops: bool,
     /// Minimap pixels per tile, in tenths: 46 shows about 19 tiles each way.
@@ -748,6 +751,7 @@ impl Default for Settings {
             chat_timestamps: false,
             opponent_info: true,
             quick_prayers: Default::default(),
+            spell_filter: false,
             xp_drops: true,
             minimap_zoom: MINIMAP_ZOOM.1,
             bot_names: NameLabels::default(),

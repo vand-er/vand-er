@@ -50,6 +50,9 @@ in the Blightlands.
 - **12 ways to cross the map.** Ships, charter ships, spirit trees, fairy rings, gnome
   gliders (once a quest is done), canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
   a wizards' portal, plus **7 city teleport spells**, a free Home Teleport (on a 30-minute recharge) and a free Minigame Teleport to Banner Clash or the Ember Pits (20 minutes).
+  The ships are moored at the piers with a ramp down to the quay, sails half reefed, a
+  crate or two on deck, and no two harbours with the same paintwork. Gliders sit on wooden
+  launch platforms.
 - **Every action is animated.** **38 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
@@ -145,7 +148,9 @@ in the Blightlands.
 | Esc | Close menus and windows |
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
-equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
+equipment, prayers and the spellbook, plus a loot tracker and an XP tracker. Skills, prayers and
+spells each have their own little pixel icon; spells you lack the runes or level for go dark, and
+a filter hides them.
 Settings has Display, Media and Keys pages: a Fixed or Resizable game client layout (Resizable
 fills a window of any size, fullscreen included, with the interface in the corners), loot labels
 coloured by value, loot and respawn timers,

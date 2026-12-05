@@ -4,6 +4,7 @@
 pub(crate) mod alerts;
 mod chat_commands;
 pub(crate) mod command;
+mod crafting;
 pub(crate) mod combat;
 mod commands;
 mod death;

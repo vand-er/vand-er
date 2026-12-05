@@ -48,6 +48,7 @@ impl GameState {
         let slot_of = |id: ItemId| if x == id { a } else { b };
         match combine(x, y) {
             Combo::Fletch(recipes) => self.offer_fletching(&recipes),
+            Combo::Sew => self.offer_sewing(),
             Combo::Light(logs) => {
                 let idx = slot_of(logs);
                 self.burn_logs(idx, logs);
@@ -184,7 +185,8 @@ impl GameState {
 
     /// Tool-on-material skilling (fletching, crafting, herblore, construction).
     pub(crate) fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
-        if self.use_for_fletching(id) || self.use_for_herblore(idx, id) {
+        if self.use_for_fletching(id) || self.use_for_crafting(id) || self.use_for_herblore(idx, id)
+        {
             return true;
         }
         let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(

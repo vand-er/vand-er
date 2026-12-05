@@ -48,6 +48,8 @@ pub enum NpcKind {
     MarketClerk,
     /// Changes a character's look, free of charge (`appearance.rs`).
     Tailor,
+    /// Tans cowhides into leather for a coin each (`rules::crafting`).
+    Tanner,
     /// A monster or boss from the creature table (`creatures.rs`).
     Creature(crate::creatures::Cr),
     /// A random-event visitor: talk to them for a gift, or dismiss them.
@@ -153,6 +155,7 @@ impl NpcKind {
             | NpcKind::Shopkeeper
             | NpcKind::MarketClerk
             | NpcKind::Tailor
+            | NpcKind::Tanner
             | NpcKind::Guard
             | NpcKind::Guildmaster
             | NpcKind::Pell
@@ -744,6 +747,21 @@ impl NpcKind {
             },
             NpcKind::Tailor => NpcStats {
                 name: "Odile the Tailor",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 10,
+            },
+            NpcKind::Tanner => NpcStats {
+                name: "Bram the Tanner",
                 combat_level: 0,
                 max_hp: 10,
                 attack: 1,
