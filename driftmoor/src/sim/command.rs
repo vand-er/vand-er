@@ -69,6 +69,8 @@ pub enum Command {
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
     ToggleXpDrops,
+    /// Wheel notches over the minimap (positive zooms in).
+    ZoomMinimap(i8),
     ResetXpTracker,
     ResetLootTracker,
     /// The Prayer orb: turn the quick-prayers on, or every prayer off.

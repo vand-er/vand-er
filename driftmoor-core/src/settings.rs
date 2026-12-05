@@ -108,6 +108,20 @@ impl AttackOption {
     }
 }
 
+/// Minimap zoom in tenths of a pixel per tile: (closest out, default, closest in). The
+/// wheel over the minimap moves it a step at a time.
+/// https://oldschool.runescape.wiki/w/Update:New_Client_Features:_Milestone_2
+pub const MINIMAP_ZOOM: (u8, u8, u8) = (25, 46, 70);
+
+impl Settings {
+    /// The minimap zoom after `steps` wheel notches (positive zooms in).
+    pub fn zoom_minimap(&mut self, steps: i8) {
+        let (lo, _, hi) = MINIMAP_ZOOM;
+        let z = self.minimap_zoom as i32 + steps as i32 * 4;
+        self.minimap_zoom = z.clamp(lo as i32, hi as i32) as u8;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -133,6 +147,8 @@ pub struct Settings {
     pub quick_prayers: std::collections::BTreeSet<crate::types::Prayer>,
     /// XP drops float up the game view.
     pub xp_drops: bool,
+    /// Minimap pixels per tile, in tenths: 46 shows about 19 tiles each way.
+    pub minimap_zoom: u8,
 }
 
 impl Default for Settings {
@@ -150,6 +166,7 @@ impl Default for Settings {
             opponent_info: true,
             quick_prayers: Default::default(),
             xp_drops: true,
+            minimap_zoom: MINIMAP_ZOOM.1,
         }
     }
 }
@@ -157,6 +174,23 @@ impl Default for Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn minimap_zoom_steps_and_stops() {
+        let mut s = Settings::default();
+        // About 19 tiles from the centre to the rim (88 px) by default.
+        assert_eq!((88.0 / (s.minimap_zoom as f32 / 10.0)).round(), 19.0);
+        s.zoom_minimap(1);
+        assert_eq!(s.minimap_zoom, 50);
+        for _ in 0..20 {
+            s.zoom_minimap(-1);
+        }
+        assert_eq!(s.minimap_zoom, MINIMAP_ZOOM.0);
+        for _ in 0..20 {
+            s.zoom_minimap(1);
+        }
+        assert_eq!(s.minimap_zoom, MINIMAP_ZOOM.2);
+    }
 
     #[test]
     fn attack_is_right_click_only_on_stronger_targets_by_default() {

@@ -76,6 +76,7 @@ impl GameState {
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops
+                    | Command::ZoomMinimap(_)
                     | Command::ResetXpTracker
                     | Command::ResetLootTracker
                     | Command::SetupQuickPrayers

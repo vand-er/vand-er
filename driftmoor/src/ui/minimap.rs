@@ -2,8 +2,10 @@
 
 use super::*;
 
-/// Pixels per tile on the minimap.
-const TILE_PX: f32 = 3.2;
+/// Pixels per tile on the minimap, from the saved zoom.
+fn tile_px(v: &HudView) -> f32 {
+    v.settings.minimap_zoom as f32 / 10.0
+}
 
 /// The minimap with its dots, the compass and the world map orb; clicking it walks there.
 pub(super) fn draw_minimap(
@@ -36,9 +38,14 @@ pub(super) fn draw_minimap(
         }
     }
     let on_map = (mouse - vec2(map_cx, map_cy)).length() <= map_r;
+    let wheel = mouse_wheel().1;
+    if on_map && wheel.abs() > 0.01 {
+        // One step per wheel event, whatever the platform's units.
+        *action = Some(Command::ZoomMinimap(wheel.signum() as i8));
+    }
     if left_clicked && on_map {
-        let tx = player_pos.x + ((mx - map_cx) / TILE_PX).round() as i32;
-        let ty = player_pos.y + ((my - map_cy) / TILE_PX).round() as i32;
+        let tx = player_pos.x + ((mx - map_cx) / tile_px(v)).round() as i32;
+        let ty = player_pos.y + ((my - map_cy) / tile_px(v)).round() as i32;
         *action = Some(Command::WalkHere(TilePos::new(tx, ty)));
     }
 }
@@ -57,7 +64,7 @@ fn draw_disc(v: &HudView) {
     draw_circle(map_cx, map_cy, map_r + 6.0, BRASS_DARK);
     draw_circle(map_cx, map_cy, map_r + 3.0, BRASS);
     draw_circle(map_cx, map_cy, map_r, SLATE_DARK);
-    let tile_px = TILE_PX;
+    let tile_px = tile_px(v);
     let scan = (map_r / tile_px) as i32;
     for dy in -scan..=scan {
         for dx in -scan..=scan {

@@ -110,6 +110,7 @@ impl GameState {
             Command::ToggleShiftDrop => self.settings.shift_drop = !self.settings.shift_drop,
             Command::ToggleMaxHitTrim => self.settings.max_hit_trim = !self.settings.max_hit_trim,
             Command::ToggleXpDrops => self.settings.xp_drops = !self.settings.xp_drops,
+            Command::ZoomMinimap(steps) => self.settings.zoom_minimap(steps),
             Command::ResetXpTracker => self.xp_tracker.reset(&self.skills),
             Command::ResetLootTracker => self.pvm.loot = Default::default(),
             Command::ToggleOpponentInfo => {
