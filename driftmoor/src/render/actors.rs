@@ -7,7 +7,7 @@ use crate::combat::NpcKind;
 use crate::creatures;
 use crate::render;
 use crate::render::camera::world_to_screen;
-use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
+use crate::render::camera::{interp_tile_vec3, on_ground, tile_ground};
 use crate::render::effects::draw_firework;
 use crate::assets::creature_models::darker;
 use crate::render::lit::LitBatch;
@@ -17,7 +17,7 @@ use crate::render::scene::Scene;
 use crate::tools::demo::Demo;
 use crate::types::{EquipSlot, HitSplat, Skill, SplatKind, TICK_DURATION};
 use crate::ui::in_game_view;
-use crate::world::ObjectKind;
+use crate::world::{ObjectKind, World};
 use macroquad::prelude::*;
 use std::collections::HashMap;
 
@@ -295,10 +295,15 @@ impl Animators {
     }
 }
 
-/// Where an NPC is drawn: the centre of its footprint, between ticks.
-pub(crate) fn npc_world(npc: &crate::combat::Npc, tick_alpha: f32) -> Vec3 {
+/// Where an NPC is drawn: the centre of its footprint, between ticks, on the ground.
+pub(crate) fn npc_world(world: &World, npc: &crate::combat::Npc, tick_alpha: f32) -> Vec3 {
     let (dx, dz) = crate::types::Footprint::centre_offset(npc.kind.size());
-    interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha) + vec3(dx, 0.0, dz)
+    on_ground(world, interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha) + vec3(dx, 0.0, dz))
+}
+
+/// Where a bot is drawn between ticks, on the ground.
+pub(crate) fn bot_world(world: &World, bot: &crate::bots::SimBot, tick_alpha: f32) -> Vec3 {
+    on_ground(world, interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha))
 }
 
 /// How tall an NPC's model stands, in world units from its feet to the top of its head: the
@@ -376,7 +381,7 @@ pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animat
             continue;
         }
         let stats = npc.kind.stats();
-        let np = npc_world(npc, tick_alpha);
+        let np = npc_world(&state.world, npc, tick_alpha);
         let talking_to =
             matches!(player_act, Act::Talk | Act::Bank) && state.action.target == Some(npc.pos);
         let face = (alive && (npc.target_player || talking_to)).then_some(player_world);
@@ -428,7 +433,7 @@ pub(crate) fn draw_bots(
         if !crate::render::scene::within_view(bot.pos, state.player_pos, s.view_r) {
             continue;
         }
-        let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
+        let bp = bot_world(&state.world, bot, tick_alpha);
         let ba = bot_anims
             .entry(bot.id)
             .or_insert_with(|| assets::anim::Animator::new(1.0, bot.id));
@@ -455,8 +460,8 @@ pub(crate) fn draw_bots(
             _ => Act::None,
         };
         let face = obj
-            .map(|o| tile_to_world_vec3(o.pos))
-            .or(foe.map(|n| tile_to_world_vec3(n.pos)))
+            .map(|o| tile_ground(&state.world, o.pos))
+            .or(foe.map(|n| tile_ground(&state.world, n.pos)))
             .or_else(|| demo.and_then(|d| d.bot_look(bot.id, bp, cam)));
         // A new sequence number restarts the animation: one for the death, one per object.
         let seq = if bot.dying_ticks > 0 {
@@ -509,7 +514,7 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
         pose_act,
         player_anim.t,
         &rig,
-        state.action.target.map(tile_to_world_vec3),
+        state.action.target.map(|t| tile_ground(&state.world, t)),
     );
     if state.player_firework_ticks > 0 {
         draw_firework(player_world);
@@ -531,7 +536,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             continue;
         }
         let stats = npc.kind.stats();
-        let np = npc_world(npc, tick_alpha);
+        let np = npc_world(&state.world, npc, tick_alpha);
         // Only in combat: while it's being hit and for a few ticks after.
         let hp_r = if dying || npc.shows_hp_bar() {
             Some(npc.current_hp as f32 / stats.max_hp as f32)
@@ -559,7 +564,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         if !crate::render::scene::within_view(bot.pos, state.player_pos, view_r) {
             continue;
         }
-        let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
+        let bp = bot_world(&state.world, bot, tick_alpha);
         let tag = format!("{} (level-{})", bot.name, bot.skills.combat_level());
         let named = state.settings.bot_names || foe == Some(bot.id);
         let chat = (bot.overhead_text.as_ref())

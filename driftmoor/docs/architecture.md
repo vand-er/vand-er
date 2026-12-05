@@ -108,6 +108,28 @@ Dead or Pine from where a tree stands (Blightlands, haunted lands via
 seed (stumps stay in `objects::draw_stump`). Leaves stay above a standing player's
 head outside the trunk's own tile (tested against `Body::Human.frame()`).
 
+### Terrain height
+
+The ground has one height per tile corner: `driftmoor_core::heightfield::Heightfield`
+(`corner(cx, cy)`, `tile_corners(x, y)` as NW, NE, SE, SW, `height_at(x, z)` bilinear inside a
+tile, `ray_hit(origin, dir, max_t)` for picking). `worldgen::heights::build(&tiles)` makes it
+from the finished terrain with seeded value noise: rolling hills up to `heights::HILL` on open
+land that ramp down to level within a few tiles of water, floors, walls, bridges and the
+ditch, so towns and rivers stay at height 0; dungeons are flat. It is never saved: it lives in
+`World::heights` (an `Arc`, shared by every copy of the world) and is rebuilt with the world.
+`World::height_at(x, z)` is the one way to ask; tile (x, y)'s centre is (x + 0.5, y + 0.5).
+
+Height is presentation and picking only: movement, paths and line of sight stay on the 2D
+tile grid. In `driftmoor/`, `render::camera::tile_ground(world, pos)` and
+`on_ground(world, p)` put things on the ground (actors via `actors::npc_world` /
+`bot_world`, the player in `Scene::new`, objects, ground items, markers, projectiles), and
+`screen_ray_to_ground(cam, world, mx, my)` marches the mouse ray over the heights
+(`camera::ray_to_tile`), so a click on a slope lands on the tile under the mouse.
+`render::terrain` draws each tile as two triangles folded along the flatter diagonal
+(`tile_triangles`), each shaded once by its slope (`slope_light`); raised blocks reach down
+to their tile's lowest corner (`block_span`). Later steps (mountains, riverbeds, bridges)
+change the corner heights in `worldgen::heights`, not the drawing.
+
 ### Two doors in and out
 
 - **In:** every way a player or bot changes the world is a `Command`. UI clicks, key presses,
