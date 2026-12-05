@@ -149,7 +149,11 @@ pub(super) fn draw_chat(
         1.0,
         BRASS_DARK,
     );
-    let prompt = chat_prompt(name, &ui.chat_input, ui.typing_chat || direct_chat);
+    let prompt = if ui.labelling_tile.is_some() {
+        format!("Tile label: {}*", ui.chat_input)
+    } else {
+        chat_prompt(name, &ui.chat_input, ui.typing_chat || direct_chat)
+    };
     text(
         &prompt,
         CHAT_X + 8.0,

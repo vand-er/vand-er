@@ -33,6 +33,7 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             // That was the topmost thing.
         } else if state.ui.typing_chat || !state.ui.chat_input.is_empty() {
             state.ui.typing_chat = false;
+            state.ui.labelling_tile = None;
             state.ui.chat_input.clear();
         } else {
             state.close_windows();

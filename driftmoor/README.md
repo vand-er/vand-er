@@ -60,6 +60,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | --- | --- |
 | Left click | Default action (walk, attack, talk, chop, mine, bank…) |
 | Right click | Menu with every option for what's under the mouse |
+| Shift + right click | Mark tile (then Recolour or Label it), Mark an object, or Tag a monster to outline it and show its name; type `!tag gob*` in chat to highlight by name pattern. Markers are saved with the character |
 | Minimap click | Walk there |
 | Arrow keys | Rotate / tilt the camera |
 | Middle mouse drag | Rotate (drag sideways) / tilt (drag up and down) the camera |

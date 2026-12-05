@@ -118,6 +118,8 @@ pub struct UiState {
     pub shop_open: bool,
     pub market_open: bool,
     pub chat_input: String,
+    /// The marked tile whose label the chat line is typing, if any.
+    pub labelling_tile: Option<TilePos>,
     pub typing_chat: bool,
     pub context_menu: Option<RightClickMenu>,
     pub hover_text: String,
@@ -231,6 +233,7 @@ impl Default for UiState {
             shop_open: false,
             market_open: false,
             chat_input: String::new(),
+            labelling_tile: None,
             typing_chat: false,
             context_menu: None,
             hover_text: "Walk here".to_string(),

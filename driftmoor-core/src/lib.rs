@@ -13,6 +13,7 @@ pub mod items;
 pub mod keep;
 pub mod landscape;
 pub mod legacy;
+pub mod markers;
 pub mod projectiles;
 pub mod pvm;
 pub mod quests;

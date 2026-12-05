@@ -80,6 +80,20 @@ pub enum Command {
     ToggleShiftDrop,
     /// Type straight into the chat line, or only after Enter.
     ToggleDirectChat,
+    /// Mark or unmark a tile.
+    MarkTile(TilePos),
+    /// Step a marked tile to its next colour.
+    RecolourTile(TilePos),
+    /// Start typing a marked tile's label in the chat line.
+    StartTileLabel(TilePos),
+    /// Set a marked tile's label (empty clears it).
+    LabelTile(TilePos, String),
+    /// Mark or unmark the object on a tile.
+    MarkObject(TilePos),
+    /// Highlight a monster by name, or stop highlighting every pattern that matches it.
+    TagNpc(String),
+    /// Add or remove a monster name pattern ("gob*").
+    TagNpcPattern(String),
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
     ToggleXpDrops,

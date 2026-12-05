@@ -19,6 +19,8 @@ struct Hover<'a> {
     tile: TilePos,
     mouse: Vec2,
     tick_alpha: f32,
+    /// Shift held: the menu adds the marker options.
+    shift: bool,
 }
 
 impl Hover<'_> {
@@ -96,6 +98,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         tile,
         mouse: vec2(mx, my),
         tick_alpha,
+        shift: is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift),
     };
     let options = menu_options(state, &hover);
     state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_text());
@@ -182,7 +185,68 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     options.extend(right_click);
     options.extend(examines);
     options.extend(loot_marks);
+    if hover.shift {
+        options.extend(marker_options(state, hover));
+    }
     options
+}
+
+/// Shift + right-click: mark the tile, the object on it and the monsters under the mouse.
+fn marker_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
+    let markers = &state.settings.markers;
+    let mut options = Vec::new();
+    let colour = crate::render::markers::NPC_COLOUR;
+    for npc in state
+        .npcs
+        .iter()
+        .filter(|n| n.is_alive() && hover.picks_npc(n))
+    {
+        let name = npc.kind.stats().name;
+        let label = if markers.npc_tagged(name) {
+            "Untag "
+        } else {
+            "Tag "
+        };
+        options.push(opt(label, name, colour, Command::TagNpc(name.to_string())));
+    }
+    if let Some(obj) = picked_object(state, hover) {
+        let label = if markers.object_marked(obj.pos) {
+            "Unmark "
+        } else {
+            "Mark "
+        };
+        options.push(opt(
+            label,
+            obj.kind.name(),
+            crate::render::markers::OBJECT_COLOUR,
+            Command::MarkObject(obj.pos),
+        ));
+    }
+    let t = hover.tile;
+    if markers.tile(t).is_some() {
+        options.push(opt("Unmark tile", "", WHITE, Command::MarkTile(t)));
+        options.push(opt("Recolour tile", "", WHITE, Command::RecolourTile(t)));
+        options.push(opt("Label tile", "", WHITE, Command::StartTileLabel(t)));
+    } else {
+        options.push(opt("Mark tile", "", WHITE, Command::MarkTile(t)));
+    }
+    options
+}
+
+/// The object under the mouse: on the hovered tile, or a tall one drawn over it.
+fn picked_object<'a>(
+    state: &'a GameState,
+    hover: &Hover,
+) -> Option<&'a driftmoor_core::world::WorldObject> {
+    state.world.object_at(hover.tile).or_else(|| {
+        state.world.objects.iter().find(|o| {
+            o.pos.chebyshev_distance(hover.tile) <= 3
+                && o.kind.blocks_movement()
+                && hover.cam.is_some_and(|cam| {
+                    screen_pick(cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
+                })
+        })
+    })
 }
 
 /// With an item picked by "Use", the menu offers to use it on the object under the mouse.
@@ -340,16 +404,9 @@ fn object_options(
     options: &mut Vec<MenuOption>,
     examines: &mut Vec<MenuOption>,
 ) {
-    let picked = state.world.object_at(hover.tile).or_else(|| {
-        state.world.objects.iter().find(|o| {
-            o.pos.chebyshev_distance(hover.tile) <= 3
-                && o.kind.blocks_movement()
-                && hover.cam.is_some_and(|cam| {
-                    screen_pick(cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
-                })
-        })
-    });
-    let Some(obj) = picked else { return };
+    let Some(obj) = picked_object(state, hover) else {
+        return;
+    };
     if obj.depleted_ticks == 0 {
         // Say up front when the player's level is too low.
         let short = help::object_requirement(obj.kind)
@@ -453,11 +510,54 @@ mod tests {
             tile: npc.pos,
             mouse: Vec2::ZERO,
             tick_alpha: 1.0,
+            shift: false,
         };
         menu_options(state, &hover)
             .iter()
             .map(|o| o.label.trim().to_string())
             .collect()
+    }
+
+    #[test]
+    fn shift_adds_marker_options_at_the_end() {
+        let mut state = GameState::new_headless();
+        let npc = state
+            .npcs
+            .iter()
+            .find(|n| n.kind == NpcKind::Goblin)
+            .unwrap();
+        let mut hover = Hover {
+            cam: None,
+            tile: npc.pos,
+            mouse: Vec2::ZERO,
+            tick_alpha: 1.0,
+            shift: false,
+        };
+        let labels = |g: &GameState, h: &Hover| -> Vec<String> {
+            menu_options(g, h)
+                .iter()
+                .map(|o| format!("{}{}", o.label, o.target_name))
+                .collect()
+        };
+        assert!(
+            !labels(&state, &hover)
+                .iter()
+                .any(|l| l.contains("Mark tile"))
+        );
+        hover.shift = true;
+        let m = labels(&state, &hover);
+        assert_eq!(m.last().map(String::as_str), Some("Mark tile"), "{m:?}");
+        assert!(m.contains(&"Tag Goblin".to_string()), "{m:?}");
+        assert!(m[0].starts_with("Attack"), "the left-click stays: {m:?}");
+        state.settings.markers.toggle_tile(hover.tile);
+        state.settings.markers.toggle_npc_pattern("gob*");
+        let m = labels(&state, &hover);
+        assert!(m.contains(&"Untag Goblin".to_string()), "{m:?}");
+        assert!(m.ends_with(&[
+            "Unmark tile".to_string(),
+            "Recolour tile".to_string(),
+            "Label tile".to_string()
+        ]));
     }
 
     #[test]
@@ -489,6 +589,7 @@ mod tests {
             tile,
             mouse: Vec2::ZERO,
             tick_alpha: 1.0,
+            shift: false,
         };
         let labels = |g: &GameState| -> Vec<String> {
             menu_options(g, &hover)
@@ -517,6 +618,7 @@ mod tests {
             tile,
             mouse: Vec2::ZERO,
             tick_alpha: 1.0,
+            shift: false,
         };
         let menu = |g: &GameState| -> Vec<String> {
             menu_options(g, &hover)
@@ -557,6 +659,7 @@ mod tests {
             tile: bot.pos,
             mouse: Vec2::ZERO,
             tick_alpha: 1.0,
+            shift: false,
         };
         let menu: Vec<String> = menu_options(&g, &hover)
             .iter()

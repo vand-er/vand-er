@@ -74,6 +74,13 @@ impl GameState {
                     | Command::CycleNpcAttackOption
                     | Command::ToggleShiftDrop
                     | Command::ToggleDirectChat
+                    | Command::MarkTile(_)
+                    | Command::RecolourTile(_)
+                    | Command::StartTileLabel(_)
+                    | Command::LabelTile(..)
+                    | Command::MarkObject(_)
+                    | Command::TagNpc(_)
+                    | Command::TagNpcPattern(_)
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops

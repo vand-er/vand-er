@@ -221,6 +221,7 @@ impl App {
                 &state.settings,
             );
         }
+        crate::render::markers::draw_marker_text(state, &scene.cam, scene.view_r, tick_alpha);
         draw_labels(state, &scene);
         if state.creative {
             tools::creative::draw_overlay(state, &scene.cam);

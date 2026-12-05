@@ -126,6 +126,30 @@ impl GameState {
                 self.settings.npc_attack = self.settings.npc_attack.next()
             }
             Command::ToggleShiftDrop => self.settings.shift_drop = !self.settings.shift_drop,
+            Command::MarkTile(p) => self.settings.markers.toggle_tile(p),
+            Command::RecolourTile(p) => self.settings.markers.recolour_tile(p),
+            Command::StartTileLabel(p) => {
+                self.ui.labelling_tile = Some(p);
+                self.ui.typing_chat = true;
+                self.ui.chat_input = self
+                    .settings
+                    .markers
+                    .tile(p)
+                    .map(|t| t.label.clone())
+                    .unwrap_or_default();
+            }
+            Command::LabelTile(p, text) => self.settings.markers.label_tile(p, &text),
+            Command::MarkObject(p) => self.settings.markers.toggle_object(p),
+            Command::TagNpc(name) => self.settings.markers.toggle_npc(&name),
+            Command::TagNpcPattern(p) => {
+                let on = self.settings.markers.toggle_npc_pattern(&p);
+                let p = p.trim().to_lowercase();
+                self.log_game(if on {
+                    format!("Highlighting monsters matching '{p}'.")
+                } else {
+                    format!("No longer highlighting '{p}'.")
+                });
+            }
             Command::ToggleDirectChat => {
                 self.settings.direct_chat = !self.settings.direct_chat;
                 self.ui.typing_chat = false;

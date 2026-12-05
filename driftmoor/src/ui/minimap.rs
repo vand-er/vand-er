@@ -239,6 +239,18 @@ fn draw_disc(v: &HudView) {
             draw_circle(p.x, p.y, r, col);
         }
     };
+    // Marked tiles: a small square in their colour.
+    for t in &v.settings.markers.tiles {
+        let (dx, dy) = (
+            (t.pos.x - player_pos.x) as f32,
+            (t.pos.y - player_pos.y) as f32,
+        );
+        if shown(t.pos) && inside(dx, dy, 4.0) {
+            let p = at(dx, dy);
+            let col = crate::render::markers::tile_colour(t.colour);
+            draw_rectangle(p.x - 2.0, p.y - 2.0, 4.0, 4.0, col);
+        }
+    }
     for g in &world.ground_items {
         dot(g.pos.x, g.pos.y, 1.8, RED);
     }

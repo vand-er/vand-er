@@ -231,6 +231,8 @@ pub struct Settings {
     /// Keys type straight into the chat line (Enter sends); the letter hotkeys then work
     /// only through their F-keys.
     pub direct_chat: bool,
+    /// Marked tiles and objects and highlighted monsters.
+    pub markers: crate::markers::Markers,
     /// Max hits get a gold-trimmed hitsplat.
     pub max_hit_trim: bool,
     /// Game messages: on, filtered (no repetitive skilling lines) or off.
@@ -396,6 +398,7 @@ impl Default for Settings {
             player_attack: AttackOption::default(),
             shift_drop: true,
             direct_chat: false,
+            markers: Default::default(),
             max_hit_trim: true,
             game_filter: GameFilter::default(),
             chat_timestamps: false,

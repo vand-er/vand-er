@@ -1,5 +1,6 @@
 //! Typing in the chat box and sending a line.
 
+use crate::sim::command::Command;
 use crate::types::{ChatMessage, Skill};
 use crate::{GameState, tools};
 use macroquad::prelude::*;
@@ -7,8 +8,22 @@ use macroquad::prelude::*;
 /// Enter opens the chat box, or sends what was typed (a creative-mode command, or a chat
 /// line that nearby bots may answer). With direct chat on, the line is always open.
 pub(crate) fn enter_pressed(state: &mut GameState) {
+    if let Some(tile) = state.ui.labelling_tile.take() {
+        // Typing a tile marker's label, not chat.
+        let text = std::mem::take(&mut state.ui.chat_input);
+        state.ui.typing_chat = false;
+        state.apply_command(Command::LabelTile(tile, text));
+        return;
+    }
     if state.ui.typing_chat || state.settings.direct_chat {
         let text = state.ui.chat_input.trim().to_string();
+        if let Some(pattern) = text.strip_prefix("!tag ") {
+            // Highlight monsters by name pattern, as in "!tag gob*".
+            state.apply_command(Command::TagNpcPattern(pattern.to_string()));
+            state.ui.chat_input.clear();
+            state.ui.typing_chat = false;
+            return;
+        }
         if state.creative && tools::creative::chat_command(state, &text) {
             // A creative-mode command, not chat.
         } else if !text.is_empty() {

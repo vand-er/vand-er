@@ -5534,6 +5534,50 @@ fn direct_chat_sends_without_opening() -> Outcome {
     Ok(())
 }
 
+fn markers_tag_tiles_objects_and_monsters() -> Outcome {
+    let mut s = Sim::new();
+    s.g.start_session("Marker".to_string(), None);
+    let tile = s.g.player_pos;
+    s.act(Command::MarkTile(tile));
+    s.act(Command::RecolourTile(tile));
+    // "Label tile" types the label in the chat line; Enter sets it instead of chatting.
+    s.act(Command::StartTileLabel(tile));
+    check!(s.g.ui.typing_chat, "Label tile didn't open the chat line");
+    s.g.ui.chat_input = "bank run".into();
+    let said = s.g.chat_log.len();
+    crate::input::chat::enter_pressed(&mut s.g);
+    check!(s.g.chat_log.len() == said, "the label went out as chat");
+    let t = s.g.settings.markers.tile(tile).cloned().ok_or("tile not marked")?;
+    check!(t.colour == 1 && t.label == "bank run", "tile marker is {:?}", t);
+    let (_, tree) = s.obj(ObjectKind::Tree)?;
+    s.act(Command::MarkObject(tree));
+    check!(s.g.settings.markers.object_marked(tree), "the tree wasn't marked");
+    // Typing "!tag gob*" highlights goblins by pattern; the menu's Untag clears it.
+    s.g.ui.typing_chat = true;
+    s.g.ui.chat_input = "!tag gob*".into();
+    crate::input::chat::enter_pressed(&mut s.g);
+    check!(s.g.settings.markers.npc_tagged("Goblin"), "'gob*' didn't highlight goblins");
+    check!(!s.g.settings.markers.npc_tagged("Cow"), "'gob*' highlighted cows");
+    check!(s.log_has("Highlighting monsters matching 'gob*'."), "no note for !tag");
+    s.act(Command::TagNpc("Cow".to_string()));
+    check!(s.g.settings.markers.npc_tagged("Cow"), "Tag Cow didn't highlight cows");
+    // They are kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(s.g.settings.markers.tiles.is_empty(), "markers leaked to another character");
+    s.g.start_session("Marker".to_string(), Some(data));
+    let m = &s.g.settings.markers;
+    check!(
+        m.tile(tile).is_some() && m.object_marked(tree) && m.npc_tagged("Goblin"),
+        "markers weren't restored on login"
+    );
+    s.act(Command::TagNpc("Goblin".to_string()));
+    s.act(Command::MarkTile(tile));
+    let m = &s.g.settings.markers;
+    check!(!m.npc_tagged("Goblin") && m.tile(tile).is_none(), "untag/unmark didn't clear");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8177,6 +8221,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
     ("Chat", "Direct chat: Enter sends a typed line without opening the chat first", direct_chat_sends_without_opening),
+    ("Interface", "Shift-menu markers: tiles with colour and label, objects, monsters by pattern", markers_tag_tiles_objects_and_monsters),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
