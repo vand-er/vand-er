@@ -115,6 +115,7 @@ impl GameState {
             Command::ToggleBotChatter => self.settings.bot_chatter = !self.settings.bot_chatter,
             Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
             Command::ToggleDisplay(t) => self.settings.display.toggle(t),
+            Command::LootThreshold(steps) => self.settings.display.step_loot_threshold(steps),
             Command::ToggleAlert(which) => {
                 let a = &mut self.settings.alerts;
                 match which {

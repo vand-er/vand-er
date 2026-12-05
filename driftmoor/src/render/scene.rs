@@ -141,7 +141,9 @@ pub(crate) fn draw_world(
     draw_objects(&state.world, state.player_pos, view_r);
     draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
     for g in &state.world.ground_items {
-        if !within_view(g.pos, state.player_pos, view_r) {
+        if !within_view(g.pos, state.player_pos, view_r)
+            || g.hidden_under(state.settings.display.hide_loot_under)
+        {
             continue;
         }
         let gp = tile_to_world_vec3(g.pos);

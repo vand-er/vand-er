@@ -193,4 +193,21 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
             *action = Some(Command::ToggleDisplay(t));
         }
     }
+    // "Hide loot under": - and + either side of the threshold.
+    let n = driftmoor_core::settings::DisplayToggle::ALL.len() as f32;
+    let row = py + 36.0 + n * 32.0;
+    let small = 34.0;
+    let under = v.settings.display.hide_loot_under;
+    let label = if under == 0 {
+        "Hide loot: off".to_string()
+    } else {
+        format!("Hide loot under {under} gp")
+    };
+    centered(&label, px + pw / 2.0, row + 19.0, 15.0, INK);
+    if text_button_small("-", Rect::new(px, row, small, 28.0), input) {
+        *action = Some(Command::LootThreshold(-1));
+    }
+    if text_button_small("+", Rect::new(px + pw - small, row, small, 28.0), input) {
+        *action = Some(Command::LootThreshold(1));
+    }
 }

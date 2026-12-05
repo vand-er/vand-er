@@ -81,6 +81,7 @@ impl GameState {
                     | Command::ViewDistance(_)
                     | Command::ToggleAlert(_)
                     | Command::ToggleDisplay(_)
+                    | Command::LootThreshold(_)
                     | Command::LookDirection(_)
                     | Command::ZoomMinimap(_)
                     | Command::ResetXpTracker

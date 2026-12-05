@@ -203,6 +203,15 @@ impl App {
                 &scene.cam,
             );
         }
+        if state.settings.display.ground_timers {
+            crate::render::objects::draw_ground_timers(
+                &state.world,
+                state.player_pos,
+                scene.view_r,
+                &scene.cam,
+                state.settings.display.hide_loot_under,
+            );
+        }
         draw_labels(state, &scene);
         if state.creative {
             tools::creative::draw_overlay(state, &scene.cam);

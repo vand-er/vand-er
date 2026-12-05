@@ -420,6 +420,30 @@ pub(crate) fn draw_respawn_timers(world: &World, around: TilePos, view_r: i32, c
     }
 }
 
+/// A small pie over each dropped pile that empties until the pile vanishes
+/// (fixed spawns and hidden cheap piles get none).
+pub(crate) fn draw_ground_timers(
+    world: &World,
+    around: TilePos,
+    view_r: i32,
+    cam: &Camera3D,
+    hide_under: u32,
+) {
+    for g in &world.ground_items {
+        let left = g.despawn_left();
+        if left <= 0.0
+            || g.hidden_under(hide_under)
+            || !crate::render::scene::within_view(g.pos, around, view_r)
+        {
+            continue;
+        }
+        let at = tile_to_world_vec3(g.pos) + vec3(0.0, 0.45, 0.0);
+        if let Some(p) = crate::render::camera::world_to_screen(cam, at) {
+            pie(p, 6.0, left);
+        }
+    }
+}
+
 /// A filled share `frac` of a circle at `c`, clockwise from the top, on a dark disc.
 fn pie(c: Vec2, r: f32, frac: f32) {
     draw_circle(c.x, c.y, r + 1.5, Color::new(0.0, 0.0, 0.0, 0.55));

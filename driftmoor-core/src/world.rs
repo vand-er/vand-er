@@ -330,12 +330,38 @@ impl WorldObject {
     }
 }
 
+/// Ticks a dropped pile lies on the ground before it vanishes (2 minutes).
+/// https://oldschool.runescape.wiki/w/Drop
+pub const GROUND_ITEM_TICKS: u32 = 200;
+
 #[derive(Debug, Clone)]
 pub struct GroundItem {
     pub id: usize,
     pub stack: ItemStack,
     pub pos: TilePos,
     pub despawn_ticks: u32,
+}
+
+impl GroundItem {
+    /// The share of its time on the ground still to go, 1 when just dropped; 0 for
+    /// fixed spawns, which never vanish.
+    pub fn despawn_left(&self) -> f32 {
+        if self.despawn_ticks > GROUND_ITEM_TICKS {
+            0.0
+        } else {
+            self.despawn_ticks as f32 / GROUND_ITEM_TICKS as f32
+        }
+    }
+
+    /// The pile's worth in coins (each item's value times the amount).
+    pub fn value(&self) -> u64 {
+        self.stack.id.def().value as u64 * self.stack.amount as u64
+    }
+
+    /// True when the "Hide loot under" setting hides this pile (0 hides nothing).
+    pub fn hidden_under(&self, threshold: u32) -> bool {
+        threshold > 0 && self.value() < threshold as u64
+    }
 }
 
 #[derive(Clone)]
@@ -986,7 +1012,7 @@ impl World {
             .find(|g| g.pos == pos && g.stack.id == stack.id)
         {
             existing.stack.amount += stack.amount;
-            existing.despawn_ticks = 200;
+            existing.despawn_ticks = GROUND_ITEM_TICKS;
             return;
         }
         self.push_ground_item(stack, pos);
@@ -996,7 +1022,7 @@ impl World {
             id: self.next_ground_id,
             stack,
             pos,
-            despawn_ticks: 200,
+            despawn_ticks: GROUND_ITEM_TICKS,
         });
         self.next_ground_id += 1;
     }

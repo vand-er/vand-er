@@ -103,7 +103,9 @@ skilling or fighting, when the inventory fills (on by default) or when Hitpoints
 The Settings tab's Display page holds optional overlays: Respawn timers puts a pie over a depleted
 tree, rock or stall that empties as it grows back, and Status bars draws Hitpoints and Prayer
 bars either side of the side panel (hovering food shows how much it would heal), and XP globes puts a
-ring for each recently trained skill along the top of the view for ten seconds. Poison and potion boosts show as small timer boxes
+ring for each recently trained skill along the top of the view for ten seconds. Loot timers puts a
+pie over each dropped pile that empties over its two minutes on the ground, and Hide loot under
+(10 to 5,000 gp) stops drawing cheaper piles and moves their Take below Walk here. Poison and potion boosts show as small timer boxes
 under it.
 
 ## What's in it

@@ -126,12 +126,18 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
         .filter(|g| g.pos == hover.tile)
     {
         let name = g.stack.id.def().name;
-        options.push(opt(
+        let take = opt(
             "Take ",
             name,
             Color::from_rgba(255, 144, 64, 255),
             Command::TakeGroundItem(g.id),
-        ));
+        );
+        // Cheap piles hidden by "Hide loot under" go below "Walk here".
+        if g.hidden_under(state.settings.display.hide_loot_under) {
+            right_click.push(take);
+        } else {
+            options.push(take);
+        }
     }
     npc_options(state, hover, &mut options, &mut right_click, &mut examines);
     bot_options(state, hover, &mut options, &mut right_click);
@@ -402,6 +408,35 @@ mod tests {
         assert_eq!(menu_on(&g, NpcKind::LesserDemon)[0], "Attack");
         g.settings.npc_attack = AttackOption::Hidden;
         assert!(!menu_on(&g, NpcKind::Goblin).contains(&"Attack".to_string()));
+    }
+
+    #[test]
+    fn cheap_hidden_loot_is_taken_below_walk_here() {
+        let mut g = GameState::new_headless();
+        let tile = g.player_pos;
+        let bones = crate::types::ItemStack {
+            id: crate::types::ItemId::Bones,
+            amount: 1,
+        };
+        g.world.spawn_ground_item(bones, tile);
+        let hover = Hover {
+            cam: None,
+            tile,
+            mouse: Vec2::ZERO,
+            tick_alpha: 1.0,
+        };
+        let labels = |g: &GameState| -> Vec<String> {
+            menu_options(g, &hover)
+                .iter()
+                .map(|o| o.label.trim().to_string())
+                .collect()
+        };
+        assert_eq!(labels(&g)[0], "Take", "{:?}", labels(&g));
+        g.settings.display.hide_loot_under = 50;
+        let menu = labels(&g);
+        let walk = menu.iter().position(|l| l == "Walk here").unwrap();
+        let take = menu.iter().position(|l| l == "Take").unwrap();
+        assert!(walk < take, "{menu:?}");
     }
 
     #[test]

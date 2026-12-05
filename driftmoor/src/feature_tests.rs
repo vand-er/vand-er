@@ -5115,6 +5115,46 @@ fn status_bars_toggle() -> Outcome {
     Ok(())
 }
 
+fn dropped_loot_times_out_and_hides_when_cheap() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Bones, 1);
+    let slot = (s.g.inventory.slots.iter())
+        .position(|x| x.is_some_and(|st| st.id == ItemId::Bones))
+        .ok_or("no bones in the pack")?;
+    s.act(Command::DropInventorySlot(slot));
+    let at = s.g.player_pos;
+    let pile = |s: &Sim| {
+        (s.g.world.ground_items.iter())
+            .find(|g| g.stack.id == ItemId::Bones && g.pos == at)
+            .cloned()
+    };
+    let g = pile(&s).ok_or("the bones weren't dropped")?;
+    check!(
+        g.despawn_left() > 0.9,
+        "a fresh pile's timer is {}",
+        g.despawn_left()
+    );
+    s.tick(100);
+    let half = pile(&s).ok_or("the bones vanished early")?.despawn_left();
+    check!(
+        (0.4..0.6).contains(&half),
+        "after a minute the timer is {half}, not half"
+    );
+    s.act(Command::LootThreshold(2));
+    check!(
+        s.g.settings.display.hide_loot_under == 50,
+        "the threshold is {}",
+        s.g.settings.display.hide_loot_under
+    );
+    check!(
+        pile(&s).is_some_and(|g| g.hidden_under(50)),
+        "1-coin bones aren't hidden under 50 gp"
+    );
+    s.tick(110);
+    check!(pile(&s).is_none(), "the bones never vanished");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7749,6 +7789,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
+    ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

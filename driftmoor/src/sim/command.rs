@@ -79,6 +79,8 @@ pub enum Command {
     ToggleAlert(u8),
     /// Switch one of the Settings tab's Display options.
     ToggleDisplay(driftmoor_core::settings::DisplayToggle),
+    /// Step the "Hide loot under" threshold up (+) or down (-).
+    LootThreshold(i8),
     /// Turn the camera to face a compass point (0 north, 1 east, 2 south, 3 west).
     LookDirection(u8),
     /// Wheel notches over the minimap (positive zooms in).

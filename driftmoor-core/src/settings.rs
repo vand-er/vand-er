@@ -181,7 +181,15 @@ pub struct Display {
     pub status_bars: bool,
     /// A progress ring along the top of the view for each recently trained skill.
     pub xp_globes: bool,
+    /// A pie over each dropped pile that empties until it vanishes.
+    pub ground_timers: bool,
+    /// Piles worth less than this many coins are not drawn and their Take goes below
+    /// "Walk here" (0 hides nothing). Stepped through `LOOT_THRESHOLDS`.
+    pub hide_loot_under: u32,
 }
+
+/// The choices for "Hide loot under", in coins.
+pub const LOOT_THRESHOLDS: [u32; 7] = [0, 10, 50, 100, 500, 1_000, 5_000];
 
 impl Default for Display {
     fn default() -> Self {
@@ -189,6 +197,8 @@ impl Default for Display {
             respawn_timers: true,
             status_bars: false,
             xp_globes: false,
+            ground_timers: false,
+            hide_loot_under: 0,
         }
     }
 }
@@ -199,13 +209,15 @@ pub enum DisplayToggle {
     RespawnTimers,
     StatusBars,
     XpGlobes,
+    GroundTimers,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 3] = [
+    pub const ALL: [DisplayToggle; 4] = [
         DisplayToggle::RespawnTimers,
         DisplayToggle::StatusBars,
         DisplayToggle::XpGlobes,
+        DisplayToggle::GroundTimers,
     ];
 
     pub fn label(self) -> &'static str {
@@ -213,6 +225,7 @@ impl DisplayToggle {
             DisplayToggle::RespawnTimers => "Respawn timers",
             DisplayToggle::StatusBars => "Status bars",
             DisplayToggle::XpGlobes => "XP globes",
+            DisplayToggle::GroundTimers => "Loot timers",
         }
     }
 }
@@ -223,7 +236,18 @@ impl Display {
             DisplayToggle::RespawnTimers => self.respawn_timers,
             DisplayToggle::StatusBars => self.status_bars,
             DisplayToggle::XpGlobes => self.xp_globes,
+            DisplayToggle::GroundTimers => self.ground_timers,
         }
+    }
+
+    /// Steps "Hide loot under" through `LOOT_THRESHOLDS` (clamped at both ends).
+    pub fn step_loot_threshold(&mut self, steps: i8) {
+        let at = LOOT_THRESHOLDS
+            .iter()
+            .position(|&t| t >= self.hide_loot_under)
+            .unwrap_or(LOOT_THRESHOLDS.len() - 1) as i32;
+        let k = (at + steps as i32).clamp(0, LOOT_THRESHOLDS.len() as i32 - 1);
+        self.hide_loot_under = LOOT_THRESHOLDS[k as usize];
     }
 
     pub fn toggle(&mut self, t: DisplayToggle) {
@@ -231,6 +255,7 @@ impl Display {
             DisplayToggle::RespawnTimers => self.respawn_timers = !self.respawn_timers,
             DisplayToggle::StatusBars => self.status_bars = !self.status_bars,
             DisplayToggle::XpGlobes => self.xp_globes = !self.xp_globes,
+            DisplayToggle::GroundTimers => self.ground_timers = !self.ground_timers,
         }
     }
 }
@@ -330,5 +355,17 @@ mod tests {
             AttackOption::Hidden.placement(1, 99),
             AttackPlacement::Hidden
         );
+    }
+
+    #[test]
+    fn loot_threshold_steps_through_the_list() {
+        let mut d = Display::default();
+        assert_eq!(d.hide_loot_under, 0);
+        d.step_loot_threshold(-1);
+        assert_eq!(d.hide_loot_under, 0);
+        d.step_loot_threshold(2);
+        assert_eq!(d.hide_loot_under, 50);
+        d.step_loot_threshold(100);
+        assert_eq!(d.hide_loot_under, 5_000);
     }
 }
