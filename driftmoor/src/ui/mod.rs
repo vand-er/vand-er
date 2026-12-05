@@ -69,6 +69,8 @@ pub struct UiState {
     /// True while the leaderboard tab is showing (H toggles it).
     pub leaderboard_open: bool,
     pub bank_scroll: usize,
+    /// How many wrapped chat lines back from the newest the chat box shows.
+    pub chat_scroll: usize,
     /// How many items a left-click in the bank moves (`u32::MAX` for all).
     pub bank_quantity: u32,
     /// How many items a left-click in a shop buys.
@@ -101,6 +103,7 @@ impl Default for UiState {
             hover_text: "Walk here".to_string(),
             leaderboard_open: false,
             bank_scroll: 0,
+            chat_scroll: 0,
             bank_quantity: 1,
             shop_quantity: 1,
             hovered_item: None,

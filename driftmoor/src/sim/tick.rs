@@ -61,5 +61,6 @@ impl GameState {
 
         // Regeneration.
         self.regenerate_hitpoints();
+        self.trim_chat_log();
     }
 }

@@ -52,30 +52,53 @@ pub(super) fn draw_chat(
         })
         .collect();
     let lines = 7;
-    for (i, msg) in visible[visible.len().saturating_sub(lines)..]
-        .iter()
-        .enumerate()
-    {
-        let y = CHAT_Y + 18.0 + i as f32 * 19.0;
-        if let Some(sender) = &msg.sender {
-            let head = format!("{}: ", sender);
-            text(&head, CHAT_X + 8.0, y, 16.0, INK);
-            let w = measure_text(&head, None, 16, 1.0).width;
-            let col = if msg.is_trade {
-                Color::new(0.95, 0.55, 0.95, 1.0)
-            } else {
-                Color::new(0.55, 0.8, 1.0, 1.0)
-            };
-            text(&msg.text, CHAT_X + 8.0 + w, y, 16.0, col);
-        } else {
-            text(
-                &msg.text,
-                CHAT_X + 8.0,
-                y,
-                16.0,
-                Color::new(0.85, 0.88, 0.8, 1.0),
-            );
+    // The wheel scrolls back through the log while the mouse is over the chat box.
+    if Rect::new(CHAT_X, CHAT_Y, CHAT_W, CHAT_H).contains(mouse) {
+        let wheel = mouse_wheel().1;
+        if wheel > 0.0 {
+            ui.chat_scroll += 1;
+        } else if wheel < 0.0 {
+            ui.chat_scroll = ui.chat_scroll.saturating_sub(1);
         }
+    }
+    // Wrap from the newest message back, only as far as the view needs.
+    let width = CHAT_W - 20.0;
+    let mut wrapped: Vec<ChatLine> = Vec::new();
+    let mut all_wrapped = true;
+    for msg in visible.iter().rev() {
+        if wrapped.len() >= lines + ui.chat_scroll {
+            all_wrapped = false;
+            break;
+        }
+        let mut msg_lines = wrap_message(msg, width);
+        msg_lines.reverse();
+        wrapped.extend(msg_lines);
+    }
+    let max_scroll = if all_wrapped {
+        wrapped.len().saturating_sub(lines)
+    } else {
+        usize::MAX
+    };
+    ui.chat_scroll = ui.chat_scroll.min(max_scroll);
+    let shown_lines: Vec<&ChatLine> = wrapped.iter().skip(ui.chat_scroll).take(lines).collect();
+    for (i, line) in shown_lines.iter().rev().enumerate() {
+        let y = CHAT_Y + 18.0 + (i + lines - shown_lines.len()) as f32 * 19.0;
+        let mut x = CHAT_X + 8.0;
+        if let Some(head) = &line.head {
+            text(head, x, y, 16.0, INK);
+            x += measure_text(head, None, 16, 1.0).width;
+        }
+        text(&line.text, x, y, 16.0, line.col);
+    }
+    if ui.chat_scroll > 0 {
+        let note = format!(
+            "Scrolled back {} lines (wheel down for newest)",
+            ui.chat_scroll
+        );
+        let w = measure_text(&note, None, 14, 1.0).width;
+        let (nx, ny) = (CHAT_X + CHAT_W - w - 12.0, CHAT_Y + 4.0);
+        draw_rectangle(nx - 4.0, ny, w + 8.0, 18.0, Color::new(0.0, 0.0, 0.0, 0.55));
+        text(&note, nx, ny + 13.0, 14.0, HIGHLIGHT);
     }
     draw_line(
         CHAT_X + 4.0,
@@ -101,4 +124,75 @@ pub(super) fn draw_chat(
             Color::new(0.65, 0.68, 0.62, 1.0)
         },
     );
+}
+
+/// One wrapped line of chat: the sender's name on the first line only.
+struct ChatLine {
+    head: Option<String>,
+    text: String,
+    col: Color,
+}
+
+/// Splits a message into lines that fit `width`, breaking between words (a word too long
+/// for a line is broken where it must be).
+fn wrap_message(msg: &ChatMessage, width: f32) -> Vec<ChatLine> {
+    let head = msg.sender.as_ref().map(|s| format!("{s}: "));
+    let col = match (&msg.sender, msg.is_trade) {
+        (Some(_), true) => Color::new(0.95, 0.55, 0.95, 1.0),
+        (Some(_), false) => Color::new(0.55, 0.8, 1.0, 1.0),
+        (None, _) => Color::new(0.85, 0.88, 0.8, 1.0),
+    };
+    let fits = |s: &str, room: f32| measure_text(s, None, 16, 1.0).width <= room;
+    let mut room = width
+        - head
+            .as_ref()
+            .map_or(0.0, |h| measure_text(h, None, 16, 1.0).width);
+    let mut out: Vec<ChatLine> = Vec::new();
+    let mut current = String::new();
+    for word in msg.text.split(' ') {
+        let candidate = if current.is_empty() {
+            word.to_string()
+        } else {
+            format!("{current} {word}")
+        };
+        if fits(&candidate, room) {
+            current = candidate;
+            continue;
+        }
+        if !current.is_empty() {
+            out.push(ChatLine {
+                head: None,
+                text: std::mem::take(&mut current),
+                col,
+            });
+            room = width;
+        }
+        // A word wider than a whole line is cut into pieces.
+        let mut rest = word;
+        while !fits(rest, room) {
+            let first = rest.chars().next().map_or(rest.len(), char::len_utf8);
+            let mut cut = rest.len();
+            while cut > first && !fits(&rest[..cut], room) {
+                cut = rest[..cut]
+                    .char_indices()
+                    .last()
+                    .map_or(first, |(i, _)| i.max(first));
+            }
+            out.push(ChatLine {
+                head: None,
+                text: rest[..cut].to_string(),
+                col,
+            });
+            room = width;
+            rest = &rest[cut..];
+        }
+        current = rest.to_string();
+    }
+    out.push(ChatLine {
+        head: None,
+        text: current,
+        col,
+    });
+    out[0].head = head;
+    out
 }

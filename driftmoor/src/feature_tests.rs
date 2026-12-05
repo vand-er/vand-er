@@ -3408,6 +3408,26 @@ fn quantities() -> Outcome {
     Ok(())
 }
 
+/// The chat log keeps its newest 500 lines for the chat box to scroll back through (#169).
+fn chat_log_is_capped() -> Outcome {
+    let mut s = Sim::new();
+    for i in 0..600 {
+        s.g.log_game(format!("line {i}"));
+    }
+    s.tick(1);
+    let log = &s.g.chat_log;
+    check!(
+        log.len() == crate::sim::state::CHAT_LOG_MAX,
+        "the log kept {} lines",
+        log.len()
+    );
+    check!(
+        log.iter().any(|m| m.text == "line 599") && !log.iter().any(|m| m.text == "line 0"),
+        "the oldest lines should go first"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6008,6 +6028,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Walking away drops the old facing target", walking_away_drops_the_target),
     ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
     ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),
+    ("Session", "The chat log keeps its newest 500 lines", chat_log_is_capped),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

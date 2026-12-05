@@ -38,6 +38,9 @@ pub(crate) enum PendingInteraction {
     CastNpc(driftmoor_core::spells::CombatSpell, usize),
 }
 
+/// How many chat lines the log keeps (the chat box scrolls back through them).
+pub(crate) const CHAT_LOG_MAX: usize = 500;
+
 pub(crate) struct GameState {
     pub(crate) world: World,
     pub(crate) npcs: Vec<Npc>,
@@ -409,6 +412,12 @@ impl GameState {
                 Event::Music(false) => self.sfx.stop_music(),
             }
         }
+    }
+
+    /// Keeps the newest `CHAT_LOG_MAX` chat lines; older ones fall off the top.
+    pub(crate) fn trim_chat_log(&mut self) {
+        let over = self.chat_log.len().saturating_sub(CHAT_LOG_MAX);
+        self.chat_log.drain(..over);
     }
 
     pub(crate) fn log_game(&mut self, msg: impl Into<String>) {
