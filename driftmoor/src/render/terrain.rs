@@ -1,11 +1,14 @@
 //! The ground: one mesh over the corner heights (`World::heights`), coloured by terrain and
-//! blended at the corners, each triangle shaded by its slope, fading into fog at the edge,
-//! with walls, rocks, fences and wheat raised.
+//! blended at the corners, each triangle shaded by its slope (steep rock faces darker, as
+//! cliffs), fading into fog at the edge, with walls, rock outcrops, fences and wheat raised.
+//! Mountains are the ground itself (`worldgen::heights`), with a few boulders on them.
 
 use crate::render::lit::{self, Faces, LitBatch};
 use crate::render::palette as pal;
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
+use driftmoor_core::heightfield::Heightfield;
+use driftmoor_core::worldgen::heights;
 use macroquad::prelude::*;
 
 /// Draws the ground within `view_r` of `around` (a circle, in the player's own area) as one
@@ -120,7 +123,7 @@ fn corner_color(world: &World, own: Terrain, base: Color, cx: i32, cy: i32) -> C
 fn ground_color(terrain: Terrain) -> Option<Color> {
     match terrain {
         Terrain::CaveWall | Terrain::CastleWall | Terrain::HouseWall => None,
-        Terrain::Rock => Some(pal::ROCK_GROUND),
+        Terrain::Rock => Some(pal::MOUNTAIN),
         Terrain::Fence => Some(terrain_color(Terrain::Grass, 0.0)),
         Terrain::Wheat => Some(pal::WHEAT_GROUND),
         t => Some(terrain_color(t, 0.0)),
@@ -130,8 +133,9 @@ fn ground_color(terrain: Terrain) -> Option<Color> {
 /// The two triangles of a tile, as corner indices (0 NW, 1 NE, 2 SE, 3 SW). The tile is
 /// folded along the diagonal whose ends are closer in height, so a ridge or a valley that
 /// runs across the tile keeps its crease instead of being cut by the fold.
+/// `Heightfield::height_at` follows the same fold, so what stands on the ground meets it.
 pub(crate) fn tile_triangles(h: [f32; 4]) -> [[usize; 3]; 2] {
-    if (h[0] - h[2]).abs() <= (h[1] - h[3]).abs() {
+    if Heightfield::folds_nw_se(h) {
         [[0, 1, 2], [0, 2, 3]]
     } else {
         [[0, 1, 3], [1, 2, 3]]
@@ -152,6 +156,16 @@ pub(crate) fn slope_light(a: Vec3, b: Vec3, c: Vec3) -> f32 {
 /// How strongly the ground's slope changes its tone.
 const SLOPE_CONTRAST: f32 = 1.2;
 
+/// Whether the ground triangle through `a`, `b`, `c` is a rock face: steeper than about 50
+/// degrees, which only the crags of a mountain are (walkable ground never is).
+pub(crate) fn is_cliff(a: Vec3, b: Vec3, c: Vec3) -> bool {
+    let n = (c - a).cross(b - a).normalize_or_zero();
+    n.y.abs() < CLIFF_UP
+}
+
+/// The largest upward share of a ground normal that still counts as a cliff.
+const CLIFF_UP: f32 = 0.64;
+
 /// Ground triangles gathered into meshes of up to 800 tiles each.
 #[derive(Default)]
 struct GroundMesh {
@@ -171,9 +185,11 @@ impl GroundMesh {
             .map(|(dx, dz)| vec3(x + dx, 0.0, z + dz));
         let p: [Vec3; 4] = std::array::from_fn(|k| at[k] + vec3(0.0, h[k], 0.0));
         for tri in tile_triangles(h) {
-            let k = slope_light(p[tri[0]], p[tri[1]], p[tri[2]]);
+            let (a, b, d) = (p[tri[0]], p[tri[1]], p[tri[2]]);
+            let k = slope_light(a, b, d);
+            let cliff = is_cliff(a, b, d);
             for corner in tri {
-                let col = c[corner];
+                let col = if cliff { pal::CLIFF } else { c[corner] };
                 // palette: computed (the corner colour lit by the slope)
                 let lit = Color::new(col.r * k, col.g * k, col.b * k, 1.0);
                 let col = mix(lit, fog, fades[corner]);
@@ -247,9 +263,26 @@ fn block_height(world: &World, pos: TilePos) -> Option<f32> {
         }
         Terrain::CastleWall => Some(2.2),
         Terrain::HouseWall => Some(1.9),
+        Terrain::Rock if mountain(world, pos) || foot_of_mountain(world, pos) => None,
         Terrain::Rock => Some(0.9 + (tx * 7 + ty * 13).rem_euclid(5) as f32 * 0.22),
         _ => None,
     }
+}
+
+/// Whether the rock on `pos` is part of a mountain, drawn as raised ground, rather than a
+/// lone outcrop drawn as a block.
+fn mountain(world: &World, pos: TilePos) -> bool {
+    let at = |x: i32, y: i32| world.get_terrain(TilePos::new(x, y));
+    heights::in_mountain(at, pos.x, pos.y, crate::types::SURFACE_H)
+}
+
+/// Whether the rock on `pos` is not raised itself but lies against a mountain: the ragged
+/// edge of the rock, drawn as a boulder at the mountain's foot instead of a block.
+fn foot_of_mountain(world: &World, pos: TilePos) -> bool {
+    !mountain(world, pos)
+        && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .any(|(dx, dy)| mountain(world, TilePos::new(pos.x + dx, pos.y + dy)))
 }
 
 /// The bottom and top of the solid block on a tile (see `block_height`): it starts at the
@@ -320,6 +353,19 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
                 faces,
             );
         }
+        // A mountain is the ground itself; about one rock tile in ten carries a boulder.
+        Terrain::Rock if mountain(world, pos) => {
+            let mut s = crate::render::seed::Seeded::tile(pos.x ^ 0x2c1f, pos.y);
+            if s.int(0, 9) == 0 {
+                let scale = s.range(1.0, 1.7);
+                crate::render::rocks::boulder(lit, center, scale, pal::CRAG_STONE);
+            }
+        }
+        // The ragged edge of a mountain's rock: a big boulder that fills the tile.
+        Terrain::Rock if foot_of_mountain(world, pos) => {
+            let scale = crate::render::seed::Seeded::tile(pos.x ^ 0x2c1f, pos.y).range(1.4, 1.8);
+            crate::render::rocks::boulder(lit, center, scale, pal::CLIFF);
+        }
         // Rock outcrops stand a little apart, so each reads as its own boulder.
         Terrain::Rock => solid(lit, world, pos, 0.96, col),
         Terrain::Fence => draw_fence(world, pos, center, col, lit),
@@ -353,7 +399,10 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 
 #[cfg(test)]
 mod tests {
-    use super::{block_height, block_span, fog_amount, open_faces, slope_light, tile_triangles};
+    use super::{
+        block_height, block_span, fog_amount, is_cliff, mountain, open_faces, slope_light,
+        tile_triangles,
+    };
     use crate::render::lit::Faces;
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
     use crate::world::{Terrain, World};
@@ -415,7 +464,10 @@ mod tests {
                 let (lo, hi) = c
                     .iter()
                     .fold((f32::MAX, f32::MIN), |(a, b), &h| (a.min(h), b.max(h)));
-                world.get_terrain(p) == Terrain::Rock && lo > 0.1 && hi - lo > 0.05
+                world.get_terrain(p) == Terrain::Rock
+                    && block_height(&world, p).is_some()
+                    && lo > 0.1
+                    && hi - lo > 0.05
             })
             .expect("a rock on a hillside");
         let (lo, hi) = block_span(&world, pos).unwrap();
@@ -472,5 +524,51 @@ mod tests {
             used.dedup();
             assert_eq!(used, vec![0, 1, 2, 3]);
         }
+    }
+
+    #[test]
+    fn mountains_are_raised_ground_and_lone_rocks_stay_blocks() {
+        let world = World::new();
+        let rock = |p: TilePos| world.get_terrain(p) == Terrain::Rock;
+        // The range north of the white wolf pass is ground, high above the meadow.
+        let pass = driftmoor_core::worldgen::at(2851, 3492);
+        let peak = (pass.y - 60..pass.y - 10)
+            .flat_map(|y| (pass.x - 8..=pass.x + 8).map(move |x| TilePos::new(x, y)))
+            .filter(|&p| rock(p) && mountain(&world, p))
+            .max_by(|a, b| {
+                let h = |p: &TilePos| world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+                h(a).total_cmp(&h(b))
+            })
+            .expect("mountain rock in the range");
+        assert!(world.height_at(peak.x as f32 + 0.5, peak.y as f32 + 0.5) > 2.5);
+        assert_eq!(block_height(&world, peak), None, "no block on a mountain");
+        // A rock with no rock beside it (a headstone, a pillar) is still a block.
+        let lone = (0..crate::types::SURFACE_H)
+            .flat_map(|y| (0..MAP_WIDTH).map(move |x| TilePos::new(x, y)))
+            .find(|&p| {
+                rock(p)
+                    && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .iter()
+                        .all(|(dx, dy)| !rock(TilePos::new(p.x + dx, p.y + dy)))
+            })
+            .expect("a lone rock");
+        assert!(!mountain(&world, lone));
+        assert!(block_height(&world, lone).is_some());
+    }
+
+    #[test]
+    fn only_steep_rock_faces_are_cliffs() {
+        let face = |rise: f32| {
+            is_cliff(
+                vec3(0.0, 0.0, 0.0),
+                vec3(1.0, rise, 0.0),
+                vec3(1.0, rise, 1.0),
+            )
+        };
+        assert!(!face(0.0));
+        // The steepest walkable step stays ground.
+        assert!(!face(0.8));
+        // A crag at a mountain's edge is a cliff.
+        assert!(face(1.5));
     }
 }

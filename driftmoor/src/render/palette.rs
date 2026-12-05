@@ -395,8 +395,12 @@ pub const MINECART: Color = rgba8(90, 90, 95, 255);
 pub const GRAVESTONE: Color = rgba8(150, 150, 140, 255);
 /// The fresh earth mound of a grave.
 pub const GRAVE_EARTH: Color = rgba8(92, 66, 44, 255);
-/// The ground round a solid rock outcrop, where corners blend.
-pub const ROCK_GROUND: Color = Color::new(0.33, 0.31, 0.28, 1.0);
+/// The weathered slopes and tops of a mountain.
+pub const MOUNTAIN: Color = rgba8(118, 110, 98, 255);
+/// A mountain's steep rock faces, the crags at its edges.
+pub const CLIFF: Color = rgba8(92, 84, 75, 255);
+/// The bare boulders that stand out on a mountainside.
+pub const CRAG_STONE: Color = rgba8(124, 117, 106, 255);
 
 // Buildings, furniture and transport.
 
@@ -756,6 +760,9 @@ mod tests {
         ("ORE_STONE", ORE_STONE, 0.65),
         ("ORE_STONE_SPENT", ORE_STONE_SPENT, 0.65),
         ("ROCK_SHADOW", ROCK_SHADOW, 0.65),
+        ("MOUNTAIN", MOUNTAIN, 0.65),
+        ("CLIFF", CLIFF, 0.65),
+        ("CRAG_STONE", CRAG_STONE, 0.65),
         ("COPPER_VEIN", COPPER_VEIN, 0.75),
         ("TIN_VEIN", TIN_VEIN, 0.65),
         ("IRON_VEIN", IRON_VEIN, 0.65),
@@ -786,7 +793,6 @@ mod tests {
         ("MINECART", MINECART, 0.65),
         ("GRAVESTONE", GRAVESTONE, 0.65),
         ("GRAVE_EARTH", GRAVE_EARTH, 0.65),
-        ("ROCK_GROUND", ROCK_GROUND, 0.65),
         ("SIGNPOST_POST", SIGNPOST_POST, 0.65),
         ("SIGNPOST_POST_DARK", SIGNPOST_POST_DARK, 0.65),
         ("SIGNPOST_BOARDS[0]", SIGNPOST_BOARDS[0], 0.65),
@@ -1014,7 +1020,7 @@ mod tests {
             ("render/terrain.rs", 3),
             ("render/actors.rs", 2),
             ("render/water_features.rs", 1),
-            ("render/rocks.rs", 1),
+            ("render/rocks.rs", 2),
             ("render/lit.rs", 4),
             ("assets/creature_models.rs", 1),
             ("assets/bodies.rs", 1),

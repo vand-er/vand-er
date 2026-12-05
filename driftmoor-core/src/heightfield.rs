@@ -1,5 +1,5 @@
-//! Ground height: one height per tile corner, read anywhere on the map by bilinear
-//! interpolation. World generation builds it from the terrain (`worldgen::heights`), so it is
+//! Ground height: one height per tile corner, read anywhere on the map on the two triangles
+//! each tile is folded into. World generation builds it from the terrain (`worldgen::heights`), so it is
 //! never saved: every game regenerates the same heights. Movement stays on the 2D tile grid;
 //! height is where things are drawn and where a click lands.
 //!
@@ -63,15 +63,33 @@ impl Heightfield {
         ]
     }
 
-    /// The ground height at world point (x, z): bilinear between the four corners of the tile
-    /// it falls in. A tile's centre is (x + 0.5, y + 0.5).
+    /// Whether a tile with corner heights `h` (NW, NE, SE, SW) is folded along its NW-SE
+    /// diagonal rather than its NE-SW one: the diagonal whose ends are closer in height, so a
+    /// ridge or a valley that runs across the tile keeps its crease instead of being cut by
+    /// the fold. The drawn ground and `height_at` both follow it.
+    pub fn folds_nw_se(h: [f32; 4]) -> bool {
+        (h[0] - h[2]).abs() <= (h[1] - h[3]).abs()
+    }
+
+    /// The ground height at world point (x, z), on the triangle of its tile that holds it
+    /// (see `folds_nw_se`), so what stands on the ground meets the drawn mesh even on steep
+    /// mountain sides. A tile's centre is (x + 0.5, y + 0.5).
     pub fn height_at(&self, x: f32, z: f32) -> f32 {
         let (fx, fz) = (x.floor(), z.floor());
         let (tx, tz) = (x - fx, z - fz);
-        let [a, b, c, d] = self.tile_corners(fx as i32, fz as i32);
-        let north = a + (b - a) * tx;
-        let south = d + (c - d) * tx;
-        north + (south - north) * tz
+        let h = self.tile_corners(fx as i32, fz as i32);
+        let [a, b, c, d] = h;
+        if Self::folds_nw_se(h) {
+            if tx >= tz {
+                a + (b - a) * tx + (c - b) * tz
+            } else {
+                a + (c - d) * tx + (d - a) * tz
+            }
+        } else if tx + tz <= 1.0 {
+            a + (b - a) * tx + (d - a) * tz
+        } else {
+            c + (d - c) * (1.0 - tx) + (b - c) * (1.0 - tz)
+        }
     }
 
     /// Where a ray from `origin` along `dir` first meets the ground, or None if it never does
@@ -155,14 +173,19 @@ mod tests {
     }
 
     #[test]
-    fn inside_a_tile_is_bilinear() {
+    fn inside_a_tile_follows_its_two_triangles() {
         let f = sample();
         // Tile (0, 0) is a plane: 0 at NW, 0.25 at NE, 0.5 at SW, 0.75 at SE.
         assert!((f.height_at(0.5, 0.5) - 0.375).abs() < 1e-6);
         assert!((f.height_at(0.25, 0.0) - 0.0625).abs() < 1e-6);
-        // Tile (1, 1) has the spike at its SE corner: the centre is the corner average.
-        let mid = (0.75 + 1.0 + 5.0 + 1.25) / 4.0;
-        assert!((f.height_at(1.5, 1.5) - mid).abs() < 1e-6);
+        assert!((f.height_at(0.8, 0.3) - (0.2 + 0.15)).abs() < 1e-6);
+        // Tile (1, 1) has the spike at its SE corner, so it folds along NE-SW and the
+        // centre lies on that crease, untouched by the spike.
+        assert!(!Heightfield::folds_nw_se(f.tile_corners(1, 1)));
+        assert!((f.height_at(1.5, 1.5) - (1.0 + 1.25) / 2.0).abs() < 1e-6);
+        // The spike's triangle rises towards it; the other one does not feel it.
+        assert!((f.height_at(1.9, 1.9) - (5.0 * 0.8 + 0.1 * 1.0 + 0.1 * 1.25)).abs() < 1e-5);
+        assert!((f.height_at(1.1, 1.1) - (0.75 + 0.1 * 0.25 + 0.1 * 0.5)).abs() < 1e-5);
         // Along an edge only that edge's two corners count.
         assert!((f.height_at(2.0, 1.5) - (1.0 + 5.0) / 2.0).abs() < 1e-6);
         // Off the map the edge carries on flat.

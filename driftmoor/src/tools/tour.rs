@@ -118,6 +118,10 @@ const STEPS: &[&str] = &[
     // Rolling hills on open land (terrain height).
     "shot:700,460,22,0.78,hills",
     "shot:700,465,7,2.4,hills-close",
+    // Mountains as raised ground: a road through a pass, crags, a desert hill.
+    "shot:552,398,22,0.78,mountain-pass",
+    "shot:576,264,24,0.78,mountain-crags",
+    "shot:968,752,20,0.78,mountain-desert",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",
