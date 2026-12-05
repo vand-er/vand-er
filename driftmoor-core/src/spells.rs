@@ -88,3 +88,46 @@ impl TeleportSpell {
             .join(", ")
     }
 }
+
+/// The combat spells. Each is cast at a clicked target, needs a Magic level and rolls
+/// accuracy; a miss splashes for no damage.
+/// https://oldschool.runescape.wiki/w/Splashing
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CombatSpell {
+    GustBolt,
+    FlameBolt,
+    FrostStorm,
+    CrimsonDrain,
+}
+
+/// Every combat spell reaches 10 tiles (OSRS wiki: Attack range).
+pub const SPELL_RANGE: i32 = 10;
+
+impl CombatSpell {
+    pub const ALL: [CombatSpell; 4] = [
+        CombatSpell::GustBolt,
+        CombatSpell::FlameBolt,
+        CombatSpell::FrostStorm,
+        CombatSpell::CrimsonDrain,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            CombatSpell::GustBolt => "Gust Bolt",
+            CombatSpell::FlameBolt => "Flame Bolt",
+            CombatSpell::FrostStorm => "Frost Storm",
+            CombatSpell::CrimsonDrain => "Crimson Drain",
+        }
+    }
+
+    /// Magic level needed, as the OSRS spell each one stands in for (Wind Strike, Fire
+    /// Strike, Ice Barrage, Blood Barrage).
+    pub fn level(self) -> u32 {
+        match self {
+            CombatSpell::GustBolt => 1,
+            CombatSpell::FlameBolt => 13,
+            CombatSpell::FrostStorm => 94,
+            CombatSpell::CrimsonDrain => 92,
+        }
+    }
+}

@@ -11,6 +11,8 @@ use crate::types::{HitSplat, ItemId, ItemStack, SplatKind};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HitTarget {
     Npc(usize),
+    /// A spell that missed an NPC: a splash on landing, no hitsplat.
+    Splash(usize),
     Bot(usize),
     Player,
 }
@@ -46,6 +48,7 @@ impl GameState {
         for hit in due {
             match hit.target {
                 HitTarget::Npc(id) => self.land_hit_on_npc(id, hit.damage),
+                HitTarget::Splash(id) => self.land_splash_on_npc(id),
                 HitTarget::Bot(id) => self.land_hit_on_bot(id, hit.damage),
                 HitTarget::Player => {
                     on_player += hit.damage;
@@ -87,6 +90,23 @@ impl GameState {
             {
                 self.pending_interaction = None;
             }
+        }
+    }
+
+    /// A missed spell lands: a puff on the NPC, which still turns to fight.
+    pub(crate) fn land_splash_on_npc(&mut self, npc_id: usize) {
+        if let Some(npc) = self
+            .npcs
+            .iter_mut()
+            .find(|n| n.id == npc_id && n.is_alive())
+        {
+            npc.target_player = true;
+            self.projectiles.push(crate::projectiles::Projectile::timed(
+                crate::projectiles::ProjectileKind::Splash,
+                npc.pos,
+                npc.pos,
+                1,
+            ));
         }
     }
 

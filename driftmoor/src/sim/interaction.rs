@@ -25,6 +25,7 @@ impl GameState {
         match pending {
             PendingInteraction::Object(obj_id) => self.walk_to_object(obj_id),
             PendingInteraction::AttackNpc(npc_id) => self.attack_npc(npc_id),
+            PendingInteraction::CastNpc(spell, npc_id) => self.cast_at_npc(spell, npc_id),
             PendingInteraction::AttackBot(bot_id) => self.attack_bot(bot_id),
             PendingInteraction::TradeBot(bot_id) => self.trade_bot(bot_id),
             PendingInteraction::TalkNpc(npc_id) => self.talk_npc(npc_id),

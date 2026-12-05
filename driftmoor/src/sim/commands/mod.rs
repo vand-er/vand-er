@@ -58,10 +58,8 @@ impl GameState {
             // Magic.
             Command::CastTeleport(i) => self.cast_teleport(i),
             Command::CastHomeTeleport => self.cast_home_teleport(),
-            Command::CastGustBolt => self.cast_bolt(&magic::GUST_BOLT),
-            Command::CastFlameBolt => self.cast_bolt(&magic::FLAME_BOLT),
-            Command::CastFrostStorm => self.cast_ancient(true),
-            Command::CastCrimsonDrain => self.cast_ancient(false),
+            Command::ArmSpell(spell) => self.arm_spell(spell),
+            Command::CastOn(spell, npc_id) => self.cast_on(spell, npc_id),
             // Session, travel and the rest.
             Command::Travel(dest) => self.travel(dest),
             Command::Examine(text) => self.log_game(text),

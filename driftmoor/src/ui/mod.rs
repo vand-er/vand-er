@@ -56,6 +56,8 @@ pub use driftmoor_core::settings::ChatFilter;
 
 pub struct UiState {
     pub active_tab: SidebarTab,
+    /// A combat spell picked in the spellbook, cast at whatever is clicked next.
+    pub armed_spell: Option<driftmoor_core::spells::CombatSpell>,
     pub bank_open: bool,
     pub shop_open: bool,
     pub market_open: bool,
@@ -84,6 +86,7 @@ impl Default for UiState {
     fn default() -> Self {
         Self {
             active_tab: SidebarTab::Inventory,
+            armed_spell: None,
             bank_open: false,
             shop_open: false,
             market_open: false,

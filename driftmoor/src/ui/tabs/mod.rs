@@ -91,7 +91,7 @@ pub(super) fn draw_panel(
         SidebarTab::Equipment => equipment::draw(ui, v, input, action),
         SidebarTab::Combat => combat::draw(ui, v, input, action),
         SidebarTab::Prayer => prayer::draw(ui, v, input, action),
-        SidebarTab::Magic => magic::draw(ui, input, action),
+        SidebarTab::Magic => magic::draw(ui, v, input, action),
         SidebarTab::Leaderboard => leaderboard::draw(ui, v),
         SidebarTab::Music => music::draw(ui, v, input, action),
         SidebarTab::Settings => settings::draw(v, input, action, running),

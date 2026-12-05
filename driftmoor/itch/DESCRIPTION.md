@@ -62,7 +62,7 @@ in the Blightlands.
 - **Classic click-to-move play**: left-click does the default action, right-click opens
   the full menu (including Examine), and clicking the minimap walks you there.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on the weapon,
-  bows and arrows, 4 combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
+  bows and arrows, 4 aimed combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
   life-stealing Crimson Drain), 9 prayers, poison, and special attacks for the Venomfang
   dagger, Voidlash whip and Warlord greatsword. Wizards cast at you from range, and the
   three Ward prayers each block one style. Combat is single-way outside a few multicombat

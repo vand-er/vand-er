@@ -85,7 +85,7 @@ changes where Attack goes, for monsters and for players.
   Mining, Fishing, Cooking, Firemaking, Smithing, Crafting, Fletching, Herblore, Thieving,
   Agility, Runebinding, Farming, Construction, Hunter and Slayer.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
-  the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain), prayers, poison, and
+  the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain: pick one in the spellbook, then click a target; each needs its Magic level and a miss splashes), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword. Some
   monsters shoot or cast from range; the three Ward prayers each block one style. Only one
   monster fights you at a time, except in the multicombat Ember Pits and Warlord's throne room.

@@ -2,11 +2,11 @@ use crate::combat::{Npc, calculate_melee_hit};
 use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rng::gen_range;
+use crate::rules::accuracy;
 use crate::rules::attack_type::MeleeType;
 use crate::types::{
     ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, SkillSet, SplatKind, TilePos,
 };
-use crate::world::World;
 use serde::{Deserialize, Serialize};
 
 /// How long Frost Storm holds a monster in place.
@@ -202,15 +202,19 @@ impl SpecialState {
     }
 }
 
-/// Casts Elder Arcana Frost Storm (AoE 3x3 around target, max hit 30) or Crimson Drain (heals 25% of damage dealt).
+/// Casts Elder Arcana Frost Storm (3x3 around the target, max hit 30) or Crimson Drain (one
+/// target, heals 25% of the damage) at `npcs[primary_idx]`. Each target rolls accuracy against
+/// `attack_roll`; a miss splashes. Returns (damage, heal, message, whether the main target
+/// was hit).
 pub fn cast_ancient_spell(
     is_ice_barrage: bool,
     player_pos: TilePos,
-    world: &World,
+    primary_idx: usize,
+    attack_roll: u32,
     inv: &mut Inventory,
     npcs: &mut [Npc],
     projectiles: &mut Vec<Projectile>,
-) -> Result<(u32, u32, String), &'static str> {
+) -> Result<(u32, u32, String, bool), &'static str> {
     if is_ice_barrage {
         if inv.count(ItemId::DeathRune) < 4
             || inv.count(ItemId::BloodRune) < 2
@@ -221,19 +225,6 @@ pub fn cast_ancient_spell(
     } else if inv.count(ItemId::DeathRune) < 2 || inv.count(ItemId::BloodRune) < 4 {
         return Err("Crimson Drain requires 2 Death runes and 4 Blood runes.");
     }
-
-    let primary_idx = npcs
-        .iter()
-        .enumerate()
-        .filter(|(_, n)| {
-            n.is_alive()
-                && n.kind.stats().attackable
-                && n.pos.chebyshev_distance(player_pos) <= 9
-                && world.has_line_of_sight(player_pos, n.pos)
-        })
-        .min_by_key(|(_, n)| n.pos.manhattan_distance(player_pos))
-        .map(|(i, _)| i)
-        .ok_or("There are no attackable targets within Elder Arcana range.")?;
 
     if is_ice_barrage {
         inv.remove_amount(ItemId::DeathRune, 4);
@@ -253,6 +244,7 @@ pub fn cast_ancient_spell(
     projectiles.push(Projectile::new(proj_kind, player_pos, center));
 
     let mut total_dmg = 0u32;
+    let mut primary_hit = false;
     for (idx, npc) in npcs.iter_mut().enumerate() {
         if !npc.is_alive() || !npc.kind.stats().attackable {
             continue;
@@ -263,6 +255,21 @@ pub fn cast_ancient_spell(
             idx == primary_idx
         };
         if in_aoe {
+            let stats = npc.kind.stats();
+            let defence = accuracy::npc_defence_roll(stats.defence, stats.defence_bonus);
+            npc.target_player = true;
+            if !accuracy::roll_hit(attack_roll, defence) {
+                projectiles.push(Projectile::timed(
+                    ProjectileKind::Splash,
+                    npc.pos,
+                    npc.pos,
+                    1,
+                ));
+                continue;
+            }
+            if idx == primary_idx {
+                primary_hit = true;
+            }
             let max_hit = if is_ice_barrage { 30 } else { 25 };
             let dmg = gen_range(0, max_hit + 1);
             npc.current_hp = npc.current_hp.saturating_sub(dmg);
@@ -271,7 +278,6 @@ pub fn cast_ancient_spell(
                 ticks_remaining: 3,
                 kind: SplatKind::Damage,
             });
-            npc.target_player = true;
             if is_ice_barrage && dmg > 0 {
                 // Held in place for 32 ticks, as the top ice spell; it can still fight back.
                 // https://oldschool.runescape.wiki/w/Ice_Barrage
@@ -293,5 +299,5 @@ pub fn cast_ancient_spell(
             total_dmg, heal
         )
     };
-    Ok((total_dmg, heal, msg))
+    Ok((total_dmg, heal, msg, primary_hit))
 }

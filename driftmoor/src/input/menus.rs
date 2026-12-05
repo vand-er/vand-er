@@ -9,6 +9,7 @@ use crate::types::TilePos;
 use crate::ui::{MenuOption, RightClickMenu, in_game_view};
 use crate::{GameState, ui::frame, ui::help};
 use driftmoor_core::settings::AttackPlacement;
+use driftmoor_core::spells::CombatSpell;
 use macroquad::prelude::*;
 
 /// What the mouse is over in the 3D view.
@@ -76,6 +77,8 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_name);
     if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
         let primary = options[0].action.clone();
+        // A click anywhere uses up an armed spell, cast or not.
+        state.ui.armed_spell = None;
         state.apply_command(primary);
     } else if is_mouse_button_pressed(MouseButton::Right) {
         let menu_h = 24.0 + 22.0 * options.len().max(8) as f32;
@@ -91,6 +94,9 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
 
 /// Every option for the hovered spot, the default first; examines go last, after "Walk here".
 fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
+    if let Some(spell) = state.ui.armed_spell {
+        return spell_options(state, hover, spell);
+    }
     let mut options: Vec<MenuOption> = Vec::new();
     // Attacks moved below "Walk here" by the Attack options setting.
     let mut right_click: Vec<MenuOption> = Vec::new();
@@ -115,6 +121,24 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
     options.extend(right_click);
     options.extend(examines);
+    options
+}
+
+/// With a combat spell picked, the menu only offers to cast it at what is under the mouse.
+fn spell_options(state: &GameState, hover: &Hover, spell: CombatSpell) -> Vec<MenuOption> {
+    let label = format!("Cast {} -> ", spell.name());
+    let mut options: Vec<MenuOption> = state
+        .npcs
+        .iter()
+        .filter(|n| n.is_alive() && n.kind.stats().attackable && hover.picks(n.prev_pos, n.pos))
+        .map(|n| {
+            let stats = n.kind.stats();
+            let name = format!("{} (level-{})", stats.name, stats.combat_level);
+            opt(label.clone(), name, YELLOW, Command::CastOn(spell, n.id))
+        })
+        .collect();
+    options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
+    options.push(opt("Cancel", "", WHITE, Command::ArmSpell(None)));
     options
 }
 
@@ -284,5 +308,15 @@ mod tests {
         assert_eq!(menu_on(&g, NpcKind::LesserDemon)[0], "Attack");
         g.settings.npc_attack = AttackOption::Hidden;
         assert!(!menu_on(&g, NpcKind::Goblin).contains(&"Attack".to_string()));
+    }
+
+    #[test]
+    fn an_armed_spell_casts_at_the_clicked_monster() {
+        let mut g = GameState::new_headless();
+        g.ui.armed_spell = Some(CombatSpell::GustBolt);
+        let goblin = menu_on(&g, NpcKind::Goblin);
+        assert_eq!(goblin[0], "Cast Gust Bolt ->", "{goblin:?}");
+        assert!(goblin.contains(&"Cancel".to_string()));
+        assert!(!goblin.contains(&"Attack".to_string()));
     }
 }

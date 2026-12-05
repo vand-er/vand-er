@@ -1465,7 +1465,7 @@ impl Demo {
                     self.step = 2;
                 }
                 if self.step == 2 && g.attack_cooldown == 0 && self.later.is_empty() {
-                    g.apply_command(Command::CastFlameBolt);
+                    g.apply_command(Command::CastOn(driftmoor_core::spells::CombatSpell::FlameBolt, id));
                 }
             }
             "map" => self.script_map(t),

@@ -1,22 +1,22 @@
 //! The spellbook: teleports, the combat bolts and the ancient spells.
 
-use crate::GameState;
 use crate::assets::anim::{self, Act};
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::rules::{accuracy, hit_delay};
+use crate::rules::{accuracy, hit_delay, multi};
 use crate::sim::hits::HitTarget;
 use crate::special_combat;
-use crate::spells::TELEPORTS;
+use crate::spells::{CombatSpell, SPELL_RANGE, TELEPORTS};
 use crate::types::{ItemId, Skill, TilePos};
+use crate::{GameState, PendingInteraction};
 
 /// Ticks between casts.
 const SPELL_ATTACK_SPEED: u8 = 5;
 
-/// A single-target bolt that auto-aims at the nearest attackable creature in range.
-pub(super) struct Bolt {
+/// A single-target bolt.
+struct Bolt {
     runes: &'static [(ItemId, u32)],
     missing_runes: &'static str,
     projectile: ProjectileKind,
@@ -26,7 +26,7 @@ pub(super) struct Bolt {
     base_xp: u32,
 }
 
-pub(super) const GUST_BOLT: Bolt = Bolt {
+const GUST_BOLT: Bolt = Bolt {
     runes: &[(ItemId::AirRune, 1), (ItemId::MindRune, 1)],
     missing_runes: "You do not have enough Air and Mind runes to cast Gust Bolt.",
     projectile: ProjectileKind::GustBolt,
@@ -35,7 +35,7 @@ pub(super) const GUST_BOLT: Bolt = Bolt {
     base_xp: 6,
 };
 
-pub(super) const FLAME_BOLT: Bolt = Bolt {
+const FLAME_BOLT: Bolt = Bolt {
     runes: &[
         (ItemId::FireRune, 3),
         (ItemId::AirRune, 2),
@@ -105,31 +105,105 @@ impl GameState {
         self.log_game("You cast Home Teleport.");
     }
 
-    /// Combat spells share the attack cooldown with melee.
-    fn spell_on_cooldown(&mut self) -> bool {
-        if self.attack_cooldown > 0 {
-            self.log_game("You can't cast that yet.");
-            return true;
-        }
-        false
-    }
-
-    pub(super) fn cast_bolt(&mut self, bolt: &Bolt) {
-        if self.spell_on_cooldown() {
+    /// Picks a combat spell to cast at the next click, if the player has the Magic level.
+    pub(super) fn arm_spell(&mut self, spell: Option<CombatSpell>) {
+        if let Some(spell) = spell
+            && !self.has_spell_level(spell)
+        {
+            self.ui.armed_spell = None;
             return;
         }
+        self.ui.armed_spell = spell;
+    }
+
+    /// Casts `spell` at an NPC, walking into range first.
+    pub(super) fn cast_on(&mut self, spell: CombatSpell, npc_id: usize) {
+        self.ui.armed_spell = None;
+        if !self.has_spell_level(spell) {
+            return;
+        }
+        self.player_path.clear();
+        self.pending_interaction = Some(PendingInteraction::CastNpc(spell, npc_id));
+    }
+
+    fn has_spell_level(&mut self, spell: CombatSpell) -> bool {
+        if self.skills.get_level(Skill::Magic) < spell.level() {
+            self.log_game(format!(
+                "You need a Magic level of {} to cast {}.",
+                spell.level(),
+                spell.name()
+            ));
+            return false;
+        }
+        true
+    }
+
+    /// The interaction phase of a cast: walk until the target is within 10 tiles and in
+    /// sight, then cast once when the attack delay allows.
+    pub(crate) fn cast_at_npc(&mut self, spell: CombatSpell, npc_id: usize) {
+        let Some(idx) = self
+            .npcs
+            .iter()
+            .position(|n| n.id == npc_id && n.is_alive() && n.kind.stats().attackable)
+        else {
+            self.pending_interaction = None;
+            return;
+        };
+        let target = self.npcs[idx].pos;
+        let dist = self.player_pos.chebyshev_distance(target);
+        if dist > SPELL_RANGE || !self.world.has_line_of_sight(self.player_pos, target) {
+            if self.player_path.is_empty() {
+                self.player_path = self.world.find_path(self.player_pos, target, true);
+                if self.player_path.is_empty() {
+                    self.pending_interaction = None;
+                }
+            }
+            return;
+        }
+        self.player_path.clear();
+        if self.attack_cooldown > 0 {
+            return;
+        }
+        self.pending_interaction = None;
+        let me = PendingInteraction::AttackNpc(npc_id);
+        if !multi::may_attack(
+            self.player_pos,
+            self.fighting.as_ref(),
+            &me,
+            self.tick_count,
+        ) {
+            self.log_game("You're already fighting something else.");
+            return;
+        }
+        let cast = match spell {
+            CombatSpell::GustBolt => self.cast_bolt(&GUST_BOLT, idx),
+            CombatSpell::FlameBolt => self.cast_bolt(&FLAME_BOLT, idx),
+            CombatSpell::FrostStorm => self.cast_ancient(true, idx),
+            CombatSpell::CrimsonDrain => self.cast_ancient(false, idx),
+        };
+        if cast {
+            self.fighting = Some((me, self.tick_count));
+        }
+    }
+
+    /// The player's magic attack roll.
+    fn magic_attack_roll(&self) -> u32 {
+        accuracy::max_roll(
+            accuracy::effective_magic_attack(self.skills.get_level(Skill::Magic)),
+            self.equipment.total_bonuses().attack_magic,
+        )
+    }
+
+    /// Casts a bolt at `npcs[idx]`. Returns false, with a message, without the runes.
+    fn cast_bolt(&mut self, bolt: &Bolt, idx: usize) -> bool {
         if bolt
             .runes
             .iter()
             .any(|(id, n)| self.inventory.count(*id) < *n)
         {
             self.log_game(bolt.missing_runes);
-            return;
+            return false;
         }
-        let Some(idx) = self.nearest_spell_target() else {
-            self.log_game("There are no attackable targets within spell range.");
-            return;
-        };
         for (id, n) in bolt.runes {
             self.inventory.remove_amount(*id, *n);
         }
@@ -140,7 +214,8 @@ impl GameState {
         };
         self.action.play(Act::Cast(bolt.element), Some(npc_pos), 3);
         // Rolled now, landing after the magic hit delay (OSRS wiki: Hit delay). NPCs have no
-        // Magic level here, so their Defence stands in for it in the defence roll.
+        // Magic level here, so their Defence stands in for it in the defence roll. A miss
+        // splashes: no hitsplat, only the base XP.
         let delay = hit_delay::magic(self.player_pos.chebyshev_distance(npc_pos) as u32);
         self.projectiles.push(Projectile::timed(
             bolt.projectile,
@@ -148,53 +223,36 @@ impl GameState {
             npc_pos,
             delay,
         ));
-        let attack = accuracy::max_roll(
-            accuracy::effective_magic_attack(self.skills.get_level(Skill::Magic)),
-            self.equipment.total_bonuses().attack_magic,
-        );
         let defence = accuracy::npc_defence_roll(stats.defence, stats.defence_bonus);
-        let dmg = if accuracy::roll_hit(attack, defence) {
-            crate::rng::gen_range(0, bolt.max_roll)
+        if accuracy::roll_hit(self.magic_attack_roll(), defence) {
+            let dmg = crate::rng::gen_range(0, bolt.max_roll);
+            self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
+            self.grant_xp(Skill::Magic, bolt.base_xp + dmg * 2);
         } else {
-            0
-        };
-        self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
-        self.grant_xp(Skill::Magic, bolt.base_xp + dmg * 2);
-    }
-
-    /// Index of the closest living, attackable NPC within 8 tiles and in line of sight.
-    fn nearest_spell_target(&self) -> Option<usize> {
-        self.npcs
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| {
-                n.is_alive()
-                    && n.kind.stats().attackable
-                    && n.pos.chebyshev_distance(self.player_pos) <= 8
-                    && self.world.has_line_of_sight(self.player_pos, n.pos)
-            })
-            .min_by_key(|(_, n)| n.pos.manhattan_distance(self.player_pos))
-            .map(|(i, _)| i)
-    }
-
-    /// Frost Storm (`ice`) or Crimson Drain: area spells that hit everything near the target.
-    pub(super) fn cast_ancient(&mut self, ice: bool) {
-        if self.spell_on_cooldown() {
-            return;
+            self.queue_hit(HitTarget::Splash(npc_id), 0, delay);
+            self.grant_xp(Skill::Magic, bolt.base_xp);
         }
+        true
+    }
+
+    /// Frost Storm (`ice`) or Crimson Drain at `npcs[idx]`: area spells that hit everything
+    /// near the target.
+    fn cast_ancient(&mut self, ice: bool, idx: usize) -> bool {
+        let attack_roll = self.magic_attack_roll();
         let cast = special_combat::cast_ancient_spell(
             ice,
             self.player_pos,
-            &self.world,
+            idx,
+            attack_roll,
             &mut self.inventory,
             &mut self.npcs,
             &mut self.projectiles,
         );
-        let (dmg, heal, msg) = match cast {
+        let (dmg, heal, msg, _) = match cast {
             Ok(hit) => hit,
             Err(e) => {
                 self.log_game(e);
-                return;
+                return false;
             }
         };
         self.attack_cooldown = SPELL_ATTACK_SPEED;
@@ -221,5 +279,6 @@ impl GameState {
         for (kind, pos) in dead {
             self.handle_npc_death(kind, pos);
         }
+        true
     }
 }

@@ -8,6 +8,8 @@ pub enum ProjectileKind {
     GustBolt,
     FlameBolt,
     Dragonfire,
+    /// A spell that missed, puffing out on the target.
+    Splash,
 }
 
 #[derive(Debug, Clone)]

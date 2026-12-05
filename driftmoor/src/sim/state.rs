@@ -34,6 +34,8 @@ pub(crate) enum PendingInteraction {
     TradeBot(usize),
     TalkNpc(usize),
     TakeGroundItem(usize),
+    /// Cast a combat spell at an NPC once in range.
+    CastNpc(driftmoor_core::spells::CombatSpell, usize),
 }
 
 pub(crate) struct GameState {

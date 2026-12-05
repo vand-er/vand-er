@@ -15,6 +15,7 @@ use crate::quests::QuestStatus;
 use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use crate::sim::command::Command;
 use driftmoor_core::settings::{ChatFilter, Settings};
+use driftmoor_core::spells::CombatSpell;
 use crate::world::ObjectKind;
 
 type Outcome = Result<(), String>;
@@ -53,6 +54,12 @@ impl Sim {
 
     fn act(&mut self, a: Command) {
         self.g.apply_command(a);
+    }
+
+    /// Casts a combat spell at an NPC now, as a click on it does once in range.
+    fn cast(&mut self, spell: CombatSpell, id: usize) {
+        self.act(Command::CastOn(spell, id));
+        self.g.cast_at_npc(spell, id);
     }
 
     /// Ticks until `f` holds (true) or `max` ticks pass (false).
@@ -872,14 +879,15 @@ fn magic_spells() -> Outcome {
     // The cow fights back; keep the player from swinging at it so the spell delay is all
     // that's measured.
     s.act(Command::ToggleAutoRetaliate);
-    let (_, pos) = s.npc(NpcKind::Cow)?;
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
+    s.set_level(Skill::Magic, 13);
     let (air, mind, fire) = (
         s.count(ItemId::AirRune),
         s.count(ItemId::MindRune),
         s.count(ItemId::FireRune),
     );
-    s.act(Command::CastGustBolt);
+    s.cast(CombatSpell::GustBolt, cow);
     check!(
         s.count(ItemId::AirRune) == air - 1 && s.count(ItemId::MindRune) == mind - 1,
         "Gust Bolt didn't use runes"
@@ -888,7 +896,7 @@ fn magic_spells() -> Outcome {
         s.until(10, |g| g.attack_cooldown == 0),
         "spell delay never ended"
     );
-    s.act(Command::CastFlameBolt);
+    s.cast(CombatSpell::FlameBolt, cow);
     check!(
         s.count(ItemId::FireRune) == fire - 3,
         "Flame Bolt didn't use runes"
@@ -903,9 +911,15 @@ fn elder_spells() -> Outcome {
     s.give(ItemId::DeathRune, 20);
     s.give(ItemId::BloodRune, 20);
     s.give(ItemId::WaterRune, 20);
-    let (_, pos) = s.npc(NpcKind::Cow)?;
+    s.set_level(Skill::Magic, 94);
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(Command::CastFrostStorm);
+    // Sturdy enough to take both spells, and not fought back with melee.
+    s.act(Command::ToggleAutoRetaliate);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == cow) {
+        n.current_hp = 1000;
+    }
+    s.cast(CombatSpell::FrostStorm, cow);
     check!(
         s.count(ItemId::DeathRune) == 16,
         "Frost Storm didn't use 4 death runes"
@@ -914,7 +928,7 @@ fn elder_spells() -> Outcome {
         s.until(10, |g| g.attack_cooldown == 0),
         "spell delay never ended"
     );
-    s.act(Command::CastCrimsonDrain);
+    s.cast(CombatSpell::CrimsonDrain, cow);
     check!(
         s.count(ItemId::BloodRune) == 14,
         "Crimson Drain didn't use 4 blood runes"
@@ -1418,16 +1432,16 @@ fn spell_hit_delay() -> Outcome {
     for n in s.g.npcs.iter_mut() {
         n.frozen_ticks = 50;
     }
-    s.act(Command::CastGustBolt);
-    // The spell aims at the nearest target; follow the bolt it put in flight.
-    let target =
-        s.g.pending_hits
-            .iter()
-            .find_map(|h| match h.target {
-                crate::sim::hits::HitTarget::Npc(i) => Some(i),
-                _ => None,
-            })
-            .ok_or("no bolt in flight after the cast")?;
+    s.cast(CombatSpell::GustBolt, id);
+    // Hit or splash, the bolt lands after the delay.
+    let target = id;
+    let in_flight = |g: &GameState| {
+        g.pending_hits.iter().any(|h| {
+            matches!(h.target, crate::sim::hits::HitTarget::Npc(i)
+                | crate::sim::hits::HitTarget::Splash(i) if i == target)
+        })
+    };
+    check!(in_flight(&s.g), "no bolt in flight after the cast");
     let d =
         s.g.npcs
             .iter()
@@ -1437,7 +1451,7 @@ fn spell_hit_delay() -> Outcome {
     let want = driftmoor_core::rules::hit_delay::magic(d);
     for t in 0..want {
         check!(
-            hitsplats_on(&s.g, target) == 0,
+            in_flight(&s.g),
             "a bolt from {} tiles landed after {} ticks, expected {}",
             d,
             t,
@@ -1446,7 +1460,7 @@ fn spell_hit_delay() -> Outcome {
         s.tick(1);
     }
     check!(
-        hitsplats_on(&s.g, target) > 0,
+        !in_flight(&s.g),
         "a bolt from {} tiles hadn't landed after {} ticks",
         d,
         want
@@ -2075,7 +2089,7 @@ fn frost_storm_freeze() -> Outcome {
             n.target_player = true;
         }
         s.g.attack_cooldown = 0;
-        s.act(Command::CastFrostStorm);
+        s.cast(CombatSpell::FrostStorm, id);
         if guard(&s.g).is_some_and(|n| n.frozen_ticks > 0) {
             frozen = true;
             break;
@@ -2777,6 +2791,104 @@ fn single_way_combat() -> Outcome {
         seen.len() == 2,
         "only {} goblin fought in the Ember Pits",
         seen.len()
+    );
+    Ok(())
+}
+
+/// Combat spells are aimed: pick one, click a target, walk into range and cast. They need
+/// their Magic level, and a miss splashes for the base XP only (OSRS wiki: Magic, Splashing).
+fn aimed_spells() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.act(Command::ToggleAutoRetaliate);
+    // Too low a level: the spell won't even arm.
+    s.act(Command::ArmSpell(Some(CombatSpell::FlameBolt)));
+    check!(
+        s.g.ui.armed_spell.is_none() && s.log_has("Magic level of 13"),
+        "Flame Bolt armed at Magic 1"
+    );
+    s.act(Command::ArmSpell(Some(CombatSpell::GustBolt)));
+    check!(
+        s.g.ui.armed_spell == Some(CombatSpell::GustBolt),
+        "Gust Bolt didn't arm"
+    );
+    // Clicking a cow out of range walks into range, then casts at that cow.
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
+    let from = tile_in_line(&s, pos, 4)?;
+    let far = TilePos::new(from.x + (from.x - pos.x) * 3, from.y + (from.y - pos.y) * 3);
+    let start = [far, tile_in_line(&s, pos, 8)?]
+        .into_iter()
+        .find(|&t| s.g.world.is_tile_walkable(t) && !s.g.world.find_path(t, pos, true).is_empty())
+        .ok_or("nowhere to stand")?;
+    stage_npc(&mut s, cow, pos, start);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == cow) {
+        n.frozen_ticks = 100;
+    }
+    s.act(Command::CastOn(CombatSpell::GustBolt, cow));
+    check!(
+        s.g.ui.armed_spell.is_none(),
+        "the spell stayed armed after the click"
+    );
+    let aimed = |g: &GameState| {
+        g.pending_hits.iter().any(|h| {
+            matches!(h.target, crate::sim::hits::HitTarget::Npc(i)
+                | crate::sim::hits::HitTarget::Splash(i) if i == cow)
+        })
+    };
+    check!(s.until(30, aimed), "no bolt at the clicked cow");
+    check!(
+        s.g.player_pos.chebyshev_distance(pos) <= driftmoor_core::spells::SPELL_RANGE,
+        "cast from out of range"
+    );
+    // At Magic 1 against a guard many bolts splash: no hitsplat, 6 XP each.
+    let (gid, gpos) = s.npc(NpcKind::Guard)?;
+    s.tp_next_to(gpos)?;
+    let mut splashes = 0;
+    for _ in 0..40 {
+        s.give(ItemId::AirRune, 1);
+        s.give(ItemId::MindRune, 1);
+        s.g.attack_cooldown = 0;
+        s.g.fighting = None;
+        let xp = s.xp(Skill::Magic);
+        let n = s.g.pending_hits.len();
+        s.cast(CombatSpell::GustBolt, gid);
+        let splashed =
+            s.g.pending_hits
+                .iter()
+                .skip(n)
+                .any(|h| matches!(h.target, crate::sim::hits::HitTarget::Splash(_)));
+        if splashed {
+            splashes += 1;
+            check!(
+                s.xp(Skill::Magic) - xp == 6,
+                "a splash gave {} XP",
+                s.xp(Skill::Magic) - xp
+            );
+        }
+    }
+    check!(
+        splashes > 0,
+        "40 bolts at Magic 1 never splashed on a guard"
+    );
+    let before =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == gid)
+            .map_or(0, |n| n.hitsplats.len());
+    s.g.pending_hits
+        .retain(|h| matches!(h.target, crate::sim::hits::HitTarget::Splash(_)));
+    s.tick(6);
+    let after =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == gid)
+            .map_or(0, |n| n.hitsplats.len());
+    check!(after <= before, "a splash drew a hitsplat");
+    check!(
+        s.g.projectiles
+            .iter()
+            .any(|p| p.kind == driftmoor_core::projectiles::ProjectileKind::Splash),
+        "no splash shown"
     );
     Ok(())
 }
@@ -3950,9 +4062,10 @@ fn projectiles_fly() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     s.give(ItemId::FireRune, 3);
-    let (_, pos) = s.npc(NpcKind::Cow)?;
+    s.set_level(Skill::Magic, 13);
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(Command::CastFlameBolt);
+    s.cast(CombatSpell::FlameBolt, cow);
     check!(!s.g.projectiles.is_empty(), "no projectile for Flame Bolt");
     Ok(())
 }
@@ -4226,8 +4339,9 @@ fn spells_respect_attack_cooldown() -> Outcome {
         .unwrap()
         .current_hp = 1000;
     s.tp_next_to(pos)?;
+    s.set_level(Skill::Magic, 94);
     for _ in 0..10 {
-        s.act(Command::CastFrostStorm);
+        s.cast(CombatSpell::FrostStorm, gid);
     }
     let casts = (40 - s.count(ItemId::DeathRune)) / 4;
     check!(
@@ -4375,6 +4489,7 @@ fn venomfang_spec_poison_once_and_only_on_hit() -> Outcome {
 fn frost_storm_freezes_movement() -> Outcome {
     let mut s = Sim::new();
     s.tank();
+    s.set_level(Skill::Magic, 99);
     let (rid, rpos) = s.npc(NpcKind::Raider)?;
     let mut spot = None;
     for (dx, dy) in [
@@ -4405,7 +4520,7 @@ fn frost_storm_freezes_movement() -> Outcome {
         s.tp(spot);
         // Spells now have an attack delay; let it pass between attempts.
         s.g.attack_cooldown = 0;
-        s.act(Command::CastFrostStorm);
+        s.cast(CombatSpell::FrostStorm, rid);
         if s.g.npcs.iter().find(|n| n.id == rid).unwrap().frozen_ticks > 0 {
             break;
         }
@@ -5361,6 +5476,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
     ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
+    ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

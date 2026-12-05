@@ -48,6 +48,24 @@ pub fn draw_projectile(p: &Projectile) {
             draw_sphere(pos, 0.28, None, RED);
             draw_sphere(pos, 0.38, None, Color::from_rgba(255, 140, 0, 150));
         }
+        ProjectileKind::Splash => {
+            // A blue-grey puff that swells and fades on the target.
+            let t = p.progress.clamp(0.0, 1.0);
+            let at = b + vec3(0.0, 0.6, 0.0);
+            let fade = ((1.0 - t) * 170.0) as u8;
+            draw_sphere(
+                at,
+                0.2 + t * 0.35,
+                None,
+                Color::from_rgba(150, 175, 230, fade),
+            );
+            draw_sphere(
+                at,
+                0.12 + t * 0.2,
+                None,
+                Color::from_rgba(220, 230, 255, fade),
+            );
+        }
     }
 }
 

@@ -35,11 +35,11 @@ pub enum Command {
     TogglePrayer(Prayer),
     SetCombatStyle(CombatStyle),
     CastHomeTeleport,
-    CastFlameBolt,
-    CastFrostStorm,
-    CastCrimsonDrain,
     ToggleSpecialAttack,
-    CastGustBolt,
+    /// Pick a combat spell to cast at the next thing clicked (None puts it away).
+    ArmSpell(Option<driftmoor_core::spells::CombatSpell>),
+    /// Cast a combat spell at an NPC, walking into range first.
+    CastOn(driftmoor_core::spells::CombatSpell, usize),
     ToggleMuteMusic,
     ToggleAutoRetaliate,
     /// Step the monster Attack option to its next choice.
