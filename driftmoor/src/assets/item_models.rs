@@ -671,6 +671,10 @@ fn item_model(id: ItemId) -> Vec<Part> {
             )
             .rot_y(0.1),
         ],
+        I::SeedDibber => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.012, 0.03, 0.18, WOOD).rot_y(0.0),
+            bx(vec3(0.0, 0.2, 0.0), vec3(0.1, 0.03, 0.03), DARK_WOOD),
+        ],
         I::FineSilk => vec![
             bx(
                 vec3(0.0, 0.02, 0.0),
@@ -1231,6 +1235,7 @@ pub fn all_items() -> Vec<ItemId> {
         I::Bowstring,
         I::UnstrungShortbow,
         I::FineSilk,
+        I::SeedDibber,
         I::PotOfFlour,
         I::BucketOfMilk,
         I::Egg,

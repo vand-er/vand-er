@@ -8,7 +8,7 @@ use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
 use crate::rules::gather_chance::SuccessCurve;
-use crate::rules::{depletion, firemaking};
+use crate::rules::{depletion, farming, firemaking};
 use crate::types::{EquipSlot, ItemId, Skill, TilePos};
 use crate::world::{ObjectKind, WorldObject};
 use crate::{GameState, keep, pvm};
@@ -32,6 +32,8 @@ const COOK_SHRIMPS: SuccessCurve = SuccessCurve::new(128, 512);
 /// Not burning meat; certain from level 34. https://oldschool.runescape.wiki/w/Cooked_meat
 const COOK_MEAT: SuccessCurve = SuccessCurve::new(128, 512);
 
+/// Ticks between herbs picked from a grown patch.
+const HARVEST_INTERVAL: u8 = 2;
 /// Thieving level for the silk stall.
 const SILK_LEVEL: u32 = 20;
 /// Ticks for the silk stall to restock.
@@ -57,6 +59,7 @@ impl GameState {
             | ObjectKind::IronRock
             | ObjectKind::CoalRock => self.mine_rock(&obj),
             ObjectKind::FishingSpotNet => self.net_fish(&obj),
+            ObjectKind::FarmingHerbPatch => self.farm_herbs(obj.pos),
             // Everything else acts once.
             kind => {
                 self.pending_interaction = None;
@@ -99,7 +102,6 @@ impl GameState {
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
             ObjectKind::SilkStall => self.steal_silk(obj),
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
-            ObjectKind::FarmingHerbPatch => self.farm_herbs(obj.pos),
             ObjectKind::Anvil => {
                 self.action.play(Act::Smith, Some(obj.pos), 4);
                 self.log_game("You inspect the anvil. Smelt ores at the furnace!");
@@ -111,7 +113,8 @@ impl GameState {
             | ObjectKind::TinRock
             | ObjectKind::IronRock
             | ObjectKind::CoalRock
-            | ObjectKind::FishingSpotNet => unreachable!("gathering is handled by the caller"),
+            | ObjectKind::FishingSpotNet
+            | ObjectKind::FarmingHerbPatch => unreachable!("gathering is handled by the caller"),
         }
     }
 
@@ -388,15 +391,73 @@ impl GameState {
         self.grant_xp(Skill::Runebinding, ess * 5);
     }
 
+    /// An empty patch is planted (seed dibber, Farming 9); a growing one tells its stage; a
+    /// grown one is picked with a spade, a herb a click until its harvest lives run out.
     fn farm_herbs(&mut self, at: TilePos) {
-        if !self.inventory.remove_amount(ItemId::SagewortSeed, 1) {
-            self.log_game("You need a Sagewort seed to plant in this herb patch.");
+        let level = self.skills.get_level(Skill::Farming);
+        let Some(i) = self.herb_patches.iter().position(|p| p.at == at) else {
+            return self.plant_herbs(at, level);
+        };
+        let patch = self.herb_patches[i];
+        if !patch.ready() {
+            self.pending_interaction = None;
+            return self.log_game(format!(
+                "The sagewort is still growing (stage {} of {}).",
+                patch.stage() + 1,
+                farming::STAGES
+            ));
+        }
+        if !self.inventory.contains(ItemId::Spade) {
+            return self.stop_gathering("You need a spade to harvest the herbs.");
+        }
+        if self.inventory.is_full() {
+            return self.stop_gathering("Your inventory is too full to hold any more herbs.");
+        }
+        self.action.keep(Act::Farm, Some(at), 3);
+        if !self.gather_roll_due(HARVEST_INTERVAL) {
             return;
         }
+        self.inventory.add_or_overflow(ItemId::GrimySagewort, 1);
+        self.log_game("You pick a grimy sagewort leaf.");
+        self.herb_xp_tenths += farming::HARVEST_XP_TENTHS;
+        let whole = self.herb_xp_tenths / 10;
+        self.herb_xp_tenths %= 10;
+        self.grant_xp(Skill::Farming, whole);
+        if !farming::keeps_life(level) {
+            self.herb_patches[i].lives -= 1;
+            if self.herb_patches[i].lives == 0 {
+                self.herb_patches.remove(i);
+                self.stop_gathering("The herb patch is now empty.");
+            }
+        }
+    }
+
+    fn plant_herbs(&mut self, at: TilePos, level: u32) {
+        self.pending_interaction = None;
+        if level < farming::PLANT_LEVEL {
+            return self.log_game(format!(
+                "You need a Farming level of {} to plant sagewort.",
+                farming::PLANT_LEVEL
+            ));
+        }
+        if !self.inventory.contains(ItemId::SagewortSeed) {
+            return self.log_game("You need a Sagewort seed to plant in this herb patch.");
+        }
+        if !self.inventory.contains(ItemId::SeedDibber) {
+            return self.log_game("You need a seed dibber to plant seeds.");
+        }
+        self.inventory.remove_amount(ItemId::SagewortSeed, 1);
         self.action.play(Act::Farm, Some(at), 4);
-        self.inventory.add_or_overflow(ItemId::GrimySagewort, 3);
-        self.log_game("You plant a Sagewort seed and harvest 3 fresh Grimy sagewort leaves!");
-        self.grant_xp(Skill::Farming, 45);
+        self.herb_patches.push(farming::HerbPatch::planted(at));
+        self.log_game("You plant a sagewort seed in the herb patch.");
+        self.grant_xp(Skill::Farming, farming::PLANT_XP);
+    }
+
+    /// Every planted patch grows a tick.
+    pub(super) fn grow_herbs(&mut self) {
+        for p in &mut self.herb_patches {
+            p.grow();
+        }
     }
 
     /// Steals a roll of silk: Thieving 20, 24 XP, and the stall restocks after 9 ticks. A

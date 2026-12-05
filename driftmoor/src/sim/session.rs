@@ -42,6 +42,7 @@ impl GameState {
             grave: self.grave.clone(),
             death_storage: self.death_storage.clone(),
             home_teleport_cooldown: self.home_teleport_cooldown,
+            herb_patches: self.herb_patches.clone(),
         }
     }
 
@@ -127,6 +128,7 @@ impl GameState {
         self.settings = data.settings;
         self.death_storage = data.death_storage;
         self.home_teleport_cooldown = data.home_teleport_cooldown;
+        self.herb_patches = data.herb_patches;
         self.teleporting = None;
         // Nothing from the moment before the load carries over: no hits or spells in flight,
         // no poison, no half-done action or fight.

@@ -6,6 +6,7 @@ pub mod attack_type;
 pub mod death;
 pub mod depletion;
 pub mod energy;
+pub mod farming;
 pub mod firemaking;
 pub mod fletching;
 pub mod gather_chance;

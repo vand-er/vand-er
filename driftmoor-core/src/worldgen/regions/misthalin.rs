@@ -373,6 +373,7 @@ fn fenwick(b: &mut Builder) {
         (764, 578),
         &[
             (I::Spade, 10),
+            (I::SeedDibber, 10),
             (I::SagewortSeed, 25),
             (I::BucketOfMilk, 5),
             (I::PotOfFlour, 5),

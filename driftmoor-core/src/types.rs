@@ -318,6 +318,7 @@ pub enum ItemId {
     Bowstring,
     UnstrungShortbow,
     FineSilk,
+    SeedDibber,
     PotOfFlour,
     BucketOfMilk,
     Egg,

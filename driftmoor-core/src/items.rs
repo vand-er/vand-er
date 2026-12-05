@@ -1417,6 +1417,17 @@ impl ItemId {
                 value: 60,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::SeedDibber => ItemDef {
+                name: "Seed dibber",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 6,
+                bonus: EquipmentBonus::default(),
+            },
             ItemId::PotOfFlour => ItemDef {
                 name: "Pot of flour",
                 stackable: false,

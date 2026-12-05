@@ -52,6 +52,7 @@ impl GameState {
         self.tick_ember_pits();
         self.tick_box_trap();
         self.tick_grave();
+        self.grow_herbs();
         self.land_pending_drops();
         if self.agility_ticks > 0 {
             self.agility_ticks -= 1;

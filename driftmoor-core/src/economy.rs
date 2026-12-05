@@ -175,6 +175,10 @@ impl Default for GeneralStore {
                     amount: 10,
                 },
                 ItemStack {
+                    id: ItemId::SeedDibber,
+                    amount: 10,
+                },
+                ItemStack {
                     id: ItemId::ClueScroll,
                     amount: 3,
                 },

@@ -949,14 +949,76 @@ fn runebinding() -> Outcome {
         "essence not turned into air runes",
     )
 }
+/// A herb patch is planted with a dibber at Farming 9, grows through 4 stages of 20
+/// minutes, and is picked with a spade until its harvest lives run out (#188).
 fn farming() -> Outcome {
-    object_skill(
-        ObjectKind::FarmingHerbPatch,
-        |s| s.give(ItemId::SagewortSeed, 1),
-        Skill::Farming,
-        |s| s.count(ItemId::GrimySagewort) == 3,
-        "no herbs harvested",
-    )
+    use crate::rules::farming::{STAGE_TICKS, STAGES};
+    use crate::world::ObjectKind;
+    let dir = std::env::temp_dir().join(format!("driftmoor_farm_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // SAFETY: tests that touch save paths run sequentially inside feature_report.
+    unsafe {
+        std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
+    }
+    let mut s = Sim::new();
+    let (id, pos) = s.obj(ObjectKind::FarmingHerbPatch)?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::SagewortSeed, 1);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        s.log_has("Farming level of 9"),
+        "a level 1 farmer could plant"
+    );
+    s.set_level(Skill::Farming, 9);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.log_has("seed dibber"), "planting didn't need a dibber");
+    s.give(ItemId::SeedDibber, 1);
+    let xp = s.xp(Skill::Farming);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        s.count(ItemId::SagewortSeed) == 0 && s.xp(Skill::Farming) == xp + 11,
+        "planting should use the seed and give 11 XP"
+    );
+    check!(s.count(ItemId::GrimySagewort) == 0, "herbs came up at once");
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        s.log_has("still growing"),
+        "a young patch didn't say it was growing"
+    );
+    // Saved and loaded while growing.
+    s.act(Command::SaveGame);
+    s.load();
+    check!(
+        s.g.herb_patches.len() == 1,
+        "the growing patch wasn't saved"
+    );
+    // Skip ahead to a tick before it is grown.
+    s.g.herb_patches[0].grown = STAGES * STAGE_TICKS - 1;
+    s.tick(1);
+    check!(
+        s.g.herb_patches[0].ready(),
+        "the patch didn't finish growing"
+    );
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Spade, 1);
+    let xp = s.xp(Skill::Farming);
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(200, |g| g.herb_patches.is_empty()),
+        "the patch was never picked clean"
+    );
+    let herbs = s.count(ItemId::GrimySagewort);
+    check!(herbs >= 3, "a grown patch gave only {herbs} herbs");
+    check!(
+        s.xp(Skill::Farming) - xp == herbs * 125 / 10,
+        "each herb should give 12.5 XP"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(())
 }
 
 fn prayer() -> Outcome {
@@ -6207,7 +6269,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skills", "Thieving: silk stall at level 20, guards catch thieves", thieving),
     ("Skills", "Agility (log balance)", agility),
     ("Skills", "Runebinding (air altar)", runebinding),
-    ("Skills", "Farming (herb patch)", farming),
+    ("Skills", "Farming: herb patches grow in 4 stages and are picked by harvest lives", farming),
     (
         "Skills",
         "Prayer: bury bones, prayers drain, altar recharges",

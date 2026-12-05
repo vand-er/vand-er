@@ -109,6 +109,10 @@ pub(crate) struct GameState {
     pub(crate) load_confirm_until: u64,
     /// Ticks before Home Teleport can be cast again; saved.
     pub(crate) home_teleport_cooldown: u32,
+    /// Herb patches with something growing (saved).
+    pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
+    /// Farming XP in tenths not yet granted (each herb is 12.5).
+    pub(crate) herb_xp_tenths: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
@@ -360,6 +364,8 @@ impl GameState {
             last_attacked: None,
             load_confirm_until: 0,
             home_teleport_cooldown: 0,
+            herb_patches: Vec::new(),
+            herb_xp_tenths: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
             dying_ticks: 0,
