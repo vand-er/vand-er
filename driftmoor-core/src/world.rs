@@ -236,6 +236,28 @@ impl ObjectKind {
         }
     }
 
+    /// Tall or solid scenery that blocks line of sight (and so ranged attacks and spells):
+    /// trees, rocks, closed doors and gates, booths and stalls, furnaces.
+    /// https://oldschool.runescape.wiki/w/Line_of_sight
+    pub fn blocks_sight(self) -> bool {
+        matches!(
+            self,
+            ObjectKind::Tree
+                | ObjectKind::OakTree
+                | ObjectKind::WillowTree
+                | ObjectKind::CopperRock
+                | ObjectKind::TinRock
+                | ObjectKind::IronRock
+                | ObjectKind::CoalRock
+                | ObjectKind::GateClosed
+                | ObjectKind::KeepDoor
+                | ObjectKind::BankBooth
+                | ObjectKind::MarketBooth
+                | ObjectKind::SilkStall
+                | ObjectKind::Furnace
+        )
+    }
+
     pub fn blocks_movement(self) -> bool {
         !matches!(
             self,
@@ -283,6 +305,8 @@ pub struct World {
     pub region_names: Vec<(TilePos, &'static str)>,
     /// Tiles blocked by objects, rebuilt every tick (pathfinding hot path).
     pub blocked: Vec<bool>,
+    /// Tiles whose object blocks line of sight, rebuilt with `blocked`.
+    pub sight_blocked: Vec<bool>,
     /// Remaining burn time of lit fires, by object id.
     pub fire_ttl: std::collections::HashMap<usize, u32>,
     pub next_fire_id: usize,
@@ -323,6 +347,7 @@ impl World {
                     next_ground_id: 1,
                     region_names: built.regions,
                     blocked: Vec::new(),
+                    sight_blocked: Vec::new(),
                     fire_ttl: std::collections::HashMap::new(),
                     next_fire_id: 10_000_000.max(built.next_obj + 1),
                     stations: built.stations,
@@ -805,8 +830,29 @@ impl World {
     pub fn object_at_mut(&mut self, id: usize) -> Option<&mut WorldObject> {
         self.objects.iter_mut().find(|o| o.id == id)
     }
-    /// True when nothing that blocks sight (castle walls) lies strictly between `a` and `b`.
+    /// Does this tile stop a line of sight (a wall, a cliff, or a tree, rock, door...)?
+    pub fn blocks_sight(&self, pos: TilePos) -> bool {
+        if self.get_terrain(pos).blocks_sight() {
+            return true;
+        }
+        if self.sight_blocked.is_empty() {
+            return self
+                .objects
+                .iter()
+                .any(|o| o.pos == pos && o.kind.blocks_sight());
+        }
+        in_map(pos.x, pos.y) && self.sight_blocked[tile_index(pos.x, pos.y)]
+    }
+
+    /// True when nothing that blocks sight lies strictly between `a` and `b`. The line is
+    /// always walked from the lower tile to the higher one, so LOS(a, b) == LOS(b, a).
+    /// https://oldschool.runescape.wiki/w/Line_of_sight
     pub fn has_line_of_sight(&self, a: TilePos, b: TilePos) -> bool {
+        let (a, b) = if (a.x, a.y) <= (b.x, b.y) {
+            (a, b)
+        } else {
+            (b, a)
+        };
         let (dx, dy) = ((b.x - a.x).abs(), -(b.y - a.y).abs());
         let (sx, sy) = (
             if a.x < b.x { 1 } else { -1 },
@@ -817,7 +863,7 @@ impl World {
             if (x, y) == (b.x, b.y) {
                 return true;
             }
-            if (x, y) != (a.x, a.y) && self.get_terrain(TilePos::new(x, y)).blocks_sight() {
+            if (x, y) != (a.x, a.y) && self.blocks_sight(TilePos::new(x, y)) {
                 return false;
             }
             let e2 = 2 * err;
@@ -872,10 +918,18 @@ impl World {
         } else {
             self.blocked = vec![false; n];
         }
+        if self.sight_blocked.len() == n {
+            self.sight_blocked.fill(false);
+        } else {
+            self.sight_blocked = vec![false; n];
+        }
         for obj in &self.objects {
-            if obj.kind.blocks_movement() && in_map(obj.pos.x, obj.pos.y) {
-                self.blocked[tile_index(obj.pos.x, obj.pos.y)] = true;
+            if !in_map(obj.pos.x, obj.pos.y) {
+                continue;
             }
+            let i = tile_index(obj.pos.x, obj.pos.y);
+            self.blocked[i] |= obj.kind.blocks_movement();
+            self.sight_blocked[i] |= obj.kind.blocks_sight();
         }
     }
 

@@ -3428,6 +3428,66 @@ fn chat_log_is_capped() -> Outcome {
     Ok(())
 }
 
+/// Trees, rocks and other tall scenery block line of sight, and sight is the same both ways
+/// (#172): a spell cast at a cow behind a tree walks round it before it is cast.
+fn trees_block_line_of_sight() -> Outcome {
+    let mut s = Sim::new();
+    let w = |s: &Sim, x: i32, y: i32| s.g.world.is_tile_walkable(TilePos::new(x, y));
+    let tree =
+        s.g.world
+            .objects
+            .iter()
+            .filter(|o| o.kind == crate::world::ObjectKind::Tree)
+            .map(|o| o.pos)
+            .find(|p| {
+                (1..=3).all(|k| w(&s, p.x - k, p.y) && w(&s, p.x + k, p.y))
+                    && w(&s, p.x, p.y + 1)
+                    && w(&s, p.x, p.y - 1)
+            })
+            .ok_or("no tree with open ground around it")?;
+    let (west, east) = (
+        TilePos::new(tree.x - 2, tree.y),
+        TilePos::new(tree.x + 2, tree.y),
+    );
+    check!(
+        !s.g.world.has_line_of_sight(west, east) && !s.g.world.has_line_of_sight(east, west),
+        "a tree didn't block the line of sight across it"
+    );
+    // Symmetric for every pair of tiles around the tree.
+    for ax in -3..=3 {
+        for ay in -3..=3 {
+            for bx in -3..=3 {
+                for by in -3..=3 {
+                    let a = TilePos::new(tree.x + ax, tree.y + ay);
+                    let b = TilePos::new(tree.x + bx, tree.y + by);
+                    check!(
+                        s.g.world.has_line_of_sight(a, b) == s.g.world.has_line_of_sight(b, a),
+                        "line of sight {:?} -> {:?} differs from the way back",
+                        a,
+                        b
+                    );
+                }
+            }
+        }
+    }
+    s.set_level(Skill::Magic, 1);
+    s.give(ItemId::AirRune, 10);
+    s.give(ItemId::MindRune, 10);
+    let (id, _) = s.npc(NpcKind::Cow)?;
+    stage_npc(&mut s, id, east, west);
+    s.g.npcs
+        .iter_mut()
+        .find(|n| n.id == id)
+        .ok_or("cow")?
+        .wander_to = None;
+    s.cast(CombatSpell::GustBolt, id);
+    check!(
+        s.until(10, |g| g.player_pos != west),
+        "the player cast through a tree instead of walking round it"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6029,6 +6089,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
     ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),
     ("Session", "The chat log keeps its newest 500 lines", chat_log_is_capped),
+    ("Combat", "Trees block line of sight, the same both ways", trees_block_line_of_sight),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),
