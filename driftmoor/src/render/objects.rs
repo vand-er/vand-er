@@ -202,7 +202,10 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
             continue;
         }
         let p = tile_to_world_vec3(obj.pos);
-        if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
+        if let Some(wares) = crate::render::market_stalls::wares_of(obj.kind) {
+            let front = driftmoor_core::stalls::front(world, obj.pos);
+            crate::render::market_stalls::draw_stall(wares, front, obj.depleted_ticks == 0, p);
+        } else if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(p);
         } else if obj.depleted_ticks > 0 {
             draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, pal::STUMP);
@@ -362,7 +365,8 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
             draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, pal::ALTAR_STONE);
             draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, pal::AIR_ORB);
         }
-        ObjectKind::SilkStall => boxy(p, 0.55, vec3(0.95, 1.1, 0.75), rgb(145, 55, 145)),
+        // Stalls are drawn by `draw_objects`, which knows which way they face.
+        ObjectKind::SilkStall | ObjectKind::MarketStall(_) => {}
         ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), pal::WOOD),
         ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
         ObjectKind::BuildingPlot => draw_building_plot(p),

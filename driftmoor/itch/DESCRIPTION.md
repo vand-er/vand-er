@@ -77,6 +77,8 @@ in the Blightlands.
   builder's yard.
 - **Herblore**: clean herbs and brew Attack potions whose boost wears off over time. Fill
   your empty vials at a town fountain; the village well only takes a bucket.
+- **Thieving**: lift silk from the market stalls when the guards aren't looking. The
+  squares are a mix of stalls (bread, fruit, fish, pots, spice, furs) you can browse.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:

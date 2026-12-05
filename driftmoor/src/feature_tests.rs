@@ -5401,6 +5401,61 @@ fn use_item_on_items_and_objects() -> Outcome {
     Ok(())
 }
 
+/// Market stalls are counters under striped awnings, facing the street. Ardenmoor's
+/// square has a few mixed stalls instead of rows of one kind; browsing one says what's on
+/// it and changes nothing (#224). https://oldschool.runescape.wiki/w/Market_stall
+fn market_stalls_are_mixed_and_face_the_square() -> Outcome {
+    use driftmoor_core::stalls::{self, Wares};
+    let wares = |k: ObjectKind| match k {
+        ObjectKind::SilkStall => Some(Wares::Silk),
+        ObjectKind::MarketStall(w) => Some(w),
+        _ => None,
+    };
+    let mut s = Sim::new();
+    let all: Vec<(TilePos, Wares)> = (s.g.world.objects.iter())
+        .filter_map(|o| Some((o.pos, wares(o.kind)?)))
+        .collect();
+
+    // Ardenmoor's square: four to six stalls, at least four kinds, all facing in.
+    let (centre, square) = (TilePos::new(386, 552), |p: &TilePos| {
+        (370..=402).contains(&p.x) && (542..=562).contains(&p.y)
+    });
+    let market: Vec<_> = all.iter().filter(|(p, _)| square(p)).collect();
+    check!((4..=6).contains(&market.len()), "{} stalls in Ardenmoor", market.len());
+    let kinds: std::collections::HashSet<_> = market.iter().map(|(_, w)| *w).collect();
+    check!(kinds.len() >= 4, "only {} kinds of stall in Ardenmoor", kinds.len());
+    for (p, w) in &market {
+        let (dx, dy) = stalls::front(&s.g.world, *p).offset();
+        let inward = dx * (centre.x - p.x) + dy * (centre.y - p.y);
+        check!(inward > 0, "the {w:?} stall at {p:?} turns its back on the square");
+    }
+
+    // Everywhere: a stall's front is open ground, and no town lines up three of a kind.
+    for (p, w) in &all {
+        let (dx, dy) = stalls::front(&s.g.world, *p).offset();
+        let before = TilePos::new(p.x + dx, p.y + dy);
+        check!(
+            s.g.world.get_terrain(before).is_walkable(),
+            "the {w:?} stall at {p:?} faces a wall"
+        );
+        let near = (all.iter())
+            .filter(|(q, v)| v == w && q.chebyshev_distance(*p) <= 12)
+            .count();
+        check!(near <= 2, "{near} {w:?} stalls within 12 tiles of {p:?}");
+    }
+
+    // Browsing: the stall's line in the chat, nothing taken.
+    let (id, pos) = s.obj(ObjectKind::MarketStall(Wares::Fish))?;
+    s.tp_next_to(pos)?;
+    let before = format!("{:?}", s.g.inventory);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.log_has(Wares::Fish.browse_line()), "browsing the fish stall said nothing");
+    check!(format!("{:?}", s.g.inventory) == before, "browsing changed the inventory");
+    check!(s.g.pending_interaction.is_none(), "browsing kept going");
+    Ok(())
+}
+
 /// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
 /// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
 fn wells_and_fountains_fill_containers() -> Outcome {
@@ -9377,6 +9432,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
     ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
+    ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),

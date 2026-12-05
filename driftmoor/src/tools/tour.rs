@@ -105,6 +105,10 @@ const STEPS: &[&str] = &[
     // Close-ups of a well and a fountain (x, y, camera distance, yaw, name).
     "shot:810,631,5,NaN,well",
     "shot:842,457,6,NaN,fountain",
+    // Ardenmoor's market square, wide and close.
+    "shot:378,547,9,1.57,market",
+    "shot:389,558,14,-1.57,market-south",
+    "shot:396,557,6,-1.2,market-fish",
     "blightlands",
     "ember-pits",
     "dragon-lair",

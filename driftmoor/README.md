@@ -168,7 +168,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
-  dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
+  dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
+  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. See
+  [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).

@@ -32,6 +32,7 @@ pub mod settings;
 pub mod skilling_expanded;
 pub mod special_combat;
 pub mod spells;
+pub mod stalls;
 pub mod text;
 pub mod trackers;
 pub mod trade;
