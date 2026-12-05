@@ -113,7 +113,7 @@ mod tests {
         assert!(msg.contains("Reward Casket"));
         assert!(inv.contains(ItemId::RewardCasket));
 
-        let mut skills = SkillSet::default();
+        let skills = SkillSet::default();
         let mut pvm = PvmState::default();
         let assign_msg = pvm.assign_slayer_task(&skills);
         assert!(assign_msg.contains("Orrin"));

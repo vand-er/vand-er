@@ -303,6 +303,7 @@ pub enum ItemId {
     BurntShrimps,
     RawBeef,
     CookedMeat,
+    BurntMeat,
     Bones,
     BigBones,
     DragonBones,

@@ -18,6 +18,7 @@ impl GameState {
 
         // Background systems that don't depend on where anyone stands this tick.
         self.market.tick_market();
+        self.tick_shops();
         self.tick_banner_clash();
 
         // The player: a death playing out, timers, then movement (walk 1 tile, run 2), then

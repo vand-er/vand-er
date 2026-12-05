@@ -121,6 +121,8 @@ pub(crate) struct GameState {
     pub(crate) known_levels: std::collections::HashMap<Skill, u32>,
     /// NPC ids are never reused, so stale references can't retarget a new NPC.
     pub(crate) next_npc_id: usize,
+    /// The random-event visitor beside the player: (npc id, tick they leave).
+    pub(crate) visitor: Option<(usize, u64)>,
     /// Where the bank/shop/Trading Post window was opened; walking away closes it.
     pub(crate) window_anchor: Option<TilePos>,
     /// Ticks until a laid box trap springs (None when no trap is set).
@@ -347,6 +349,7 @@ impl GameState {
             settings: Settings::default(),
             spec: special_combat::SpecialState::default(),
             random_events: random_events::RandomEventManager::default(),
+            visitor: None,
             next_npc_id: 1_000_000,
             window_anchor: None,
             laid_trap: None,
@@ -443,6 +446,22 @@ impl GameState {
             let current = std::mem::replace(&mut self.shop, self.shops[idx].clone());
             self.shops[self.shop_index] = current;
             self.shop_index = idx;
+        }
+    }
+
+    /// Every shop, the browsed one included, restocks once a minute.
+    pub(crate) fn tick_shops(&mut self) {
+        if !self
+            .tick_count
+            .is_multiple_of(driftmoor_core::economy::RESTOCK_TICKS)
+        {
+            return;
+        }
+        self.shop.restock();
+        for (i, shop) in self.shops.iter_mut().enumerate() {
+            if i != self.shop_index {
+                shop.restock();
+            }
         }
     }
 

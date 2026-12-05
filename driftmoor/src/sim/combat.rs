@@ -6,7 +6,7 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::quests::QuestStatus;
-use crate::rules::attack_type::{MeleeType, weapon_melee_type};
+use crate::rules::attack_type::{MeleeType, effective_style, weapon_melee_type};
 use crate::rules::{accuracy, hit_delay};
 use crate::sim::state::GameState;
 use crate::types::{CombatStyle, EquipSlot, ItemId, Skill, TilePos};
@@ -22,6 +22,34 @@ impl GameState {
             self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
             Some(ItemId::Shortbow)
         )
+    }
+
+    /// How the chosen style button trains and boosts with the worn weapon.
+    pub(crate) fn effective_style(&self) -> CombatStyle {
+        effective_style(self.worn_weapon(), self.combat_style)
+    }
+
+    fn worn_weapon(&self) -> Option<ItemId> {
+        self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id)
+    }
+
+    /// Ticks between attacks: the weapon's speed, one faster on the Rapid bow style.
+    pub(crate) fn player_attack_speed(&self) -> u8 {
+        let speed = self.equipment.attack_speed();
+        if self.is_using_ranged() && self.combat_style == CombatStyle::Aggressive {
+            speed - 1
+        } else {
+            speed
+        }
+    }
+
+    /// How far the bow reaches: 7 tiles, 9 on Longrange.
+    pub(crate) fn ranged_reach(&self) -> i32 {
+        if self.combat_style == CombatStyle::Defensive {
+            9
+        } else {
+            7
+        }
     }
 
     /// Stab, slash or crush: what the worn weapon does in the chosen combat style.
@@ -41,7 +69,8 @@ impl GameState {
             return self.player_pos.is_cardinal_to(target);
         }
         let dist = self.player_pos.chebyshev_distance(target);
-        dist <= 7 && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+        dist <= self.ranged_reach()
+            && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
     }
 
     /// A route to where the current weapon can reach `target`.
@@ -123,21 +152,30 @@ impl GameState {
         if dmg == 0 {
             return;
         }
+        // 1.33 XP per damage, rounded (OSRS wiki: Combat Options).
+        let third = (dmg * 4 + 1) / 3;
+        let style = self.effective_style();
         if ranged {
-            self.grant_xp(Skill::Ranged, dmg * 4);
+            if style == CombatStyle::Defensive {
+                // Longrange splits the XP between Ranged and Defence.
+                self.grant_xp(Skill::Ranged, dmg * 2);
+                self.grant_xp(Skill::Defence, dmg * 2);
+            } else {
+                self.grant_xp(Skill::Ranged, dmg * 4);
+            }
         } else {
-            match self.combat_style {
+            match style {
                 CombatStyle::Accurate => self.grant_xp(Skill::Attack, dmg * 4),
                 CombatStyle::Aggressive => self.grant_xp(Skill::Strength, dmg * 4),
                 CombatStyle::Defensive => self.grant_xp(Skill::Defence, dmg * 4),
                 CombatStyle::Controlled => {
-                    self.grant_xp(Skill::Attack, dmg + 1);
-                    self.grant_xp(Skill::Strength, dmg + 1);
-                    self.grant_xp(Skill::Defence, dmg + 1);
+                    self.grant_xp(Skill::Attack, third);
+                    self.grant_xp(Skill::Strength, third);
+                    self.grant_xp(Skill::Defence, third);
                 }
             }
         }
-        self.grant_xp(Skill::Hitpoints, ((dmg as f32) * 1.33).ceil() as u32);
+        self.grant_xp(Skill::Hitpoints, third);
     }
 
     /// Puts down the loot of monsters whose death animation has finished.

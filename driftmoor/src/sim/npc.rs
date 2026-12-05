@@ -12,6 +12,7 @@ impl GameState {
     pub(super) fn tick_npcs(&mut self) -> u32 {
         let player_pos = self.player_pos;
         let player_bonus = self.equipment.total_bonuses();
+        let player_style = self.effective_style();
         let has_antidragon = matches!(
             self.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id),
             Some(ItemId::AntiDragonShield)
@@ -125,7 +126,7 @@ impl GameState {
                             npc.kind.melee_type(),
                             &self.skills,
                             &player_bonus,
-                            self.combat_style,
+                            player_style,
                             &self.active_prayers,
                         );
                         if style != AttackStyle::Melee {

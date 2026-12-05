@@ -262,6 +262,8 @@ pub struct WorldObject {
     pub kind: ObjectKind,
     pub pos: TilePos,
     pub depleted_ticks: u32,
+    /// Ticks an oak or willow has been cut since it last grew back.
+    pub cut_ticks: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -388,6 +390,7 @@ impl World {
                 kind: ObjectKind::BankBooth,
                 pos: TilePos::new(bx, 31),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -413,6 +416,7 @@ impl World {
                 kind: ObjectKind::MarketBooth,
                 pos: TilePos::new(gx, 40),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -430,6 +434,7 @@ impl World {
                 kind: ObjectKind::BankBooth,
                 pos: TilePos::new(bx, 56),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -439,6 +444,7 @@ impl World {
             kind: ObjectKind::Anvil,
             pos: TilePos::new(84, 64),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         objects.push(WorldObject {
@@ -446,6 +452,7 @@ impl World {
             kind: ObjectKind::Altar,
             pos: TilePos::new(102, 55),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
 
@@ -481,6 +488,7 @@ impl World {
             kind: ObjectKind::CookingRange,
             pos: TilePos::new(20, 113),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         objects.push(WorldObject {
@@ -488,6 +496,7 @@ impl World {
             kind: ObjectKind::Altar,
             pos: TilePos::new(20, 101),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
 
@@ -538,6 +547,7 @@ impl World {
 
                 pos: TilePos::new(bx, 123),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -552,6 +562,7 @@ impl World {
                 kind: ObjectKind::WillowTree,
                 pos: TilePos::new(19, wy),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -569,6 +580,7 @@ impl World {
                 kind: ObjectKind::FishingSpotNet,
                 pos: TilePos::new(fx, 146),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -588,6 +600,7 @@ impl World {
                 kind,
                 pos: TilePos::new(rx, ry),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -599,6 +612,7 @@ impl World {
             kind: ObjectKind::Furnace,
             pos: TilePos::new(33, 118),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         for x in 56..=78 {
@@ -616,6 +630,7 @@ impl World {
             kind: ObjectKind::GateOpen,
             pos: TilePos::new(64, 98),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         // Trees across Driftmoor
@@ -640,6 +655,7 @@ impl World {
                 kind,
                 pos: TilePos::new(tx, ty),
                 depleted_ticks: 0,
+                cut_ticks: 0,
             });
             next_obj_id += 1;
         }
@@ -660,6 +676,7 @@ impl World {
             kind: ObjectKind::CryptChest,
             pos: TilePos::new(108, 120),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
 
@@ -668,6 +685,7 @@ impl World {
             kind: ObjectKind::KeepDoor,
             pos: TilePos::new(112, 16),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         // Air Runebinding Altar (South of Whitecliff/Millbrook path: 34, 112)
@@ -676,6 +694,7 @@ impl World {
             kind: ObjectKind::AirRunebindingAltar,
             pos: TilePos::new(34, 112),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
 
@@ -685,6 +704,7 @@ impl World {
             kind: ObjectKind::SilkStall,
             pos: TilePos::new(88, 62),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
 
@@ -694,6 +714,7 @@ impl World {
             kind: ObjectKind::AgilityLogBalance,
             pos: TilePos::new(36, 102),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
 
@@ -703,6 +724,7 @@ impl World {
             kind: ObjectKind::FarmingHerbPatch,
             pos: TilePos::new(31, 112),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         objects.push(WorldObject {
@@ -710,6 +732,7 @@ impl World {
             kind: ObjectKind::EmberPitEntrance,
             pos: TilePos::new(108, 139),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         next_obj_id += 1;
         crate::landscape::paint(&mut tiles, &mut objects, &mut next_obj_id);
@@ -895,6 +918,7 @@ impl World {
             kind,
             pos,
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         id
     }
@@ -914,6 +938,7 @@ impl World {
             kind: ObjectKind::Fire,
             pos,
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         self.fire_ttl.insert(id, 100);
         true

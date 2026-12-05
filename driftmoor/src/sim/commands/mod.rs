@@ -37,6 +37,7 @@ impl GameState {
             Command::UnequipSlot(slot) => self.unequip(slot),
             Command::RubLamp(skill) => self.rub_lamp(skill),
             Command::CloseLamp => self.ui.lamp_open = false,
+            Command::DismissNpc(id) => self.dismiss_visitor(id),
             // Bank.
             Command::DepositInventorySlot(idx) => self.deposit_slot(idx),
             Command::WithdrawBankIndex(idx) => self.withdraw(idx),

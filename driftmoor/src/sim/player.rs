@@ -106,7 +106,7 @@ impl GameState {
         let idle = self.pending_interaction.is_none() && self.player_path.is_empty();
         if self.settings.auto_retaliate && idle {
             self.pending_interaction = Some(attacker);
-            self.attack_cooldown = self.equipment.attack_speed().div_ceil(2);
+            self.attack_cooldown = self.player_attack_speed().div_ceil(2);
         }
     }
 

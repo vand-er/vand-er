@@ -1,6 +1,7 @@
 use crate::combat::{Npc, NpcKind};
 use crate::legacy::legacy;
 use crate::rng::gen_range;
+use crate::rules::depletion;
 use crate::types::Rgb;
 use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, SplatKind, TilePos};
 use crate::world::{ObjectKind, World};
@@ -641,6 +642,9 @@ impl SimBot {
                     return;
                 }
                 if self.pos.is_adjacent(obj.pos) {
+                    if depletion::tree_timer(obj.kind).is_some() {
+                        obj.cut_ticks += 1;
+                    }
                     if self.action_cooldown == 0 {
                         self.action_cooldown = 4;
                         if gen_range(0, 100) < 42 {
@@ -653,8 +657,20 @@ impl SimBot {
                                     false,
                                 );
                             }
-                            if target_kind != ObjectKind::FishingSpotNet && gen_range(0, 100) < 28 {
-                                obj.depleted_ticks = 14;
+                            // Trees fall by the woodcutting rules; a rock empties on
+                            // every ore.
+                            let empties = match obj.kind {
+                                ObjectKind::FishingSpotNet => false,
+                                k @ (ObjectKind::Tree
+                                | ObjectKind::OakTree
+                                | ObjectKind::WillowTree) => {
+                                    depletion::log_fells_tree(k, obj.cut_ticks)
+                                }
+                                _ => true,
+                            };
+                            if empties {
+                                obj.depleted_ticks = depletion::respawn_ticks(obj.kind);
+                                obj.cut_ticks = 0;
                                 self.target_obj_id = None;
                             }
                         }

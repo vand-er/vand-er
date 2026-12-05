@@ -708,6 +708,14 @@ fn item_model(id: ItemId) -> Vec<Part> {
             ),
             bx(vec3(0.15, 0.03, 0.0), vec3(0.08, 0.03, 0.03), BONE),
         ],
+        I::BurntMeat => vec![
+            bx(
+                vec3(0.0, 0.03, 0.0),
+                vec3(0.24, 0.05, 0.16),
+                rgb(42, 34, 28),
+            ),
+            bx(vec3(0.15, 0.03, 0.0), vec3(0.08, 0.03, 0.03), BONE),
+        ],
         I::CookedMeat => vec![
             bx(
                 vec3(0.0, 0.03, 0.0),
@@ -1150,6 +1158,7 @@ pub fn all_items() -> Vec<ItemId> {
         I::BurntShrimps,
         I::RawBeef,
         I::CookedMeat,
+        I::BurntMeat,
         I::Bones,
         I::BigBones,
         I::DragonBones,

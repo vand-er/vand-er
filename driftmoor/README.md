@@ -84,9 +84,8 @@ changes where Attack goes, for monsters and for players.
 - **Skills 1–99**: Attack, Strength, Defence, Hitpoints, Ranged, Magic, Prayer, Woodcutting,
   Mining, Fishing, Cooking, Firemaking, Smithing, Crafting, Fletching, Herblore, Thieving,
   Agility, Runebinding, Farming, Construction, Hunter and Slayer.
-- **Combat**: accuracy and max-hit rolls from levels and gear, four melee styles that
-  stab, slash or crush depending on the weapon, bows and
-  arrows, spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain), prayers, poison, and
+- **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
+  the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword. Some
   monsters shoot or cast from range; the three Ward prayers each block one style.
 - **Death**: you keep your 3 most valuable items. The rest wait in a grave where you fell for
@@ -106,16 +105,17 @@ changes where Attack goes, for monsters and for players.
   entrances (right-click a station to pick a destination), and city teleport spells
   (law runes) in the spellbook.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
-- **Economy**: bank (scroll with the wheel), general store, a Trading Post with buy/sell
-  offers that fill over time, and trades with bots (they want a fair price).
+- **Economy**: bank (scroll with the wheel), general stores whose prices follow their stock
+  and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price).
 - **Quests**: The Harvest Feast (Baker Hilda), Wyrmbane (the Guildmaster; slay Vyrnax),
   plus Slayer tasks from Master Orrin.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, open the casket.
-- **Random events**: every hour or two of play, a genie whose lamp gives XP in
-  the skill you choose, a travelling baker or a tipsy miner.
+- **Random events**: every hour or two of play, a visitor appears beside you: a genie
+  whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk to
+  them for a gift, dismiss them, or let them wander off after a minute.
 - **Animations**: the player, NPCs and bots visibly walk, run, chop, mine, fish, cook, smith,
   swing, shoot, cast, eat, pray and more; creatures attack and die.
 - **Procedural music and sound effects**, and per-character JSON saves.

@@ -7,6 +7,7 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
+use crate::rules::depletion;
 use crate::rules::gather_chance::SuccessCurve;
 use crate::types::{EquipSlot, ItemId, Skill, TilePos};
 use crate::world::{ObjectKind, WorldObject};
@@ -19,6 +20,8 @@ const CHOP_INTERVAL: u8 = 4;
 /// https://oldschool.runescape.wiki/w/Pickaxe
 const MINE_INTERVAL_BRONZE: u8 = 8;
 const MINE_INTERVAL_STARMETAL: u8 = 3;
+/// Starmetal axes and pickaxes (the rune tier) need level 41 in their skill.
+const STARMETAL_TOOL_LEVEL: u32 = 41;
 /// Small-net shrimps: one roll every 6 ticks. https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
 const NET_INTERVAL: u8 = 6;
 /// Shrimps at a small net. https://oldschool.runescape.wiki/w/Raw_shrimps
@@ -26,6 +29,8 @@ const SHRIMP_CATCH: SuccessCurve = SuccessCurve::new(48, 256);
 /// Not burning shrimps on a fire or range; certain from level 34.
 /// https://oldschool.runescape.wiki/w/Shrimps
 const COOK_SHRIMPS: SuccessCurve = SuccessCurve::new(128, 512);
+/// Not burning meat; certain from level 34. https://oldschool.runescape.wiki/w/Cooked_meat
+const COOK_MEAT: SuccessCurve = SuccessCurve::new(128, 512);
 
 impl GameState {
     pub(super) fn handle_object_interaction(&mut self, obj_id: usize) {
@@ -128,20 +133,42 @@ impl GameState {
         self.pending_interaction = None;
     }
 
-    fn chop_tree(&mut self, obj: &WorldObject) {
-        let starmetal = self.has_item(ItemId::StarmetalAxe);
-        if !starmetal && !self.has_item(ItemId::BronzeAxe) {
-            return self.stop_gathering("You need an axe to chop down this tree.");
+    /// The best tool of a pair the player carries and has the level for. Errs with why none
+    /// will do. https://oldschool.runescape.wiki/w/Axe
+    fn best_tool(&self, skill: Skill, bronze: ItemId, starmetal: ItemId) -> Result<ItemId, String> {
+        let level = self.skills.get_level(skill);
+        if self.has_item(starmetal) && level >= STARMETAL_TOOL_LEVEL {
+            Ok(starmetal)
+        } else if self.has_item(bronze) {
+            Ok(bronze)
+        } else if self.has_item(starmetal) {
+            Err(format!(
+                "You need a {} level of {} to use the {}.",
+                skill.name(),
+                STARMETAL_TOOL_LEVEL,
+                starmetal.def().name.to_lowercase()
+            ))
+        } else {
+            Err(String::new())
         }
+    }
+
+    fn chop_tree(&mut self, obj: &WorldObject) {
+        let starmetal =
+            match self.best_tool(Skill::Woodcutting, ItemId::BronzeAxe, ItemId::StarmetalAxe) {
+                Ok(axe) => axe == ItemId::StarmetalAxe,
+                Err(why) if !why.is_empty() => return self.stop_gathering(why),
+                Err(_) => return self.stop_gathering("You need an axe to chop down this tree."),
+            };
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more logs.");
         }
         // Cut chance with a bronze axe, then with a starmetal (rune-tier) one; from each
         // tree's wiki page.
-        let (req_lvl, log_item, xp, deplete_chance, bronze, star) = match obj.kind {
-            ObjectKind::Tree => (1, ItemId::Logs, 25, 35, (64, 200), (224, 700)),
-            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, 22, (32, 100), (112, 350)),
-            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, 18, (16, 50), (56, 175)),
+        let (req_lvl, log_item, xp, bronze, star) = match obj.kind {
+            ObjectKind::Tree => (1, ItemId::Logs, 25, (64, 200), (224, 700)),
+            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, (32, 100), (112, 350)),
+            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, (16, 50), (56, 175)),
             _ => unreachable!(),
         };
         let (low, high) = if starmetal { star } else { bronze };
@@ -153,6 +180,12 @@ impl GameState {
         }
         self.emit(Event::Sound(Sfx::ChopMine));
         self.action.keep(Act::Chop, Some(obj.pos), 3);
+        // An oak or willow's timer runs while it is being cut.
+        if depletion::tree_timer(obj.kind).is_some()
+            && let Some(wobj) = self.world.object_at_mut(obj.id)
+        {
+            wobj.cut_ticks += 1;
+        }
         let level = self.skills.get_level(Skill::Woodcutting);
         if self.gather_roll_due(CHOP_INTERVAL) && SuccessCurve::new(low, high).roll(level) {
             self.inventory.add_or_overflow(log_item, 1);
@@ -161,22 +194,28 @@ impl GameState {
                 log_item.def().name.to_lowercase()
             ));
             self.grant_xp(Skill::Woodcutting, xp);
-            if crate::rng::gen_range(0, 100) < deplete_chance {
+            let cut = self.world.object_at_mut(obj.id).map_or(0, |o| o.cut_ticks);
+            if depletion::log_fells_tree(obj.kind, cut) {
                 if let Some(wobj) = self.world.object_at_mut(obj.id) {
-                    wobj.depleted_ticks = 14;
+                    wobj.depleted_ticks = depletion::respawn_ticks(obj.kind);
+                    wobj.cut_ticks = 0;
                 }
+                self.log_game("The tree falls.");
                 self.pending_interaction = None;
             }
         }
     }
 
     fn mine_rock(&mut self, obj: &WorldObject) {
-        let interval = if self.has_item(ItemId::StarmetalPickaxe) {
-            MINE_INTERVAL_STARMETAL
-        } else if self.has_item(ItemId::BronzePickaxe) {
-            MINE_INTERVAL_BRONZE
-        } else {
-            return self.stop_gathering("You need a pickaxe to mine this rock.");
+        let interval = match self.best_tool(
+            Skill::Mining,
+            ItemId::BronzePickaxe,
+            ItemId::StarmetalPickaxe,
+        ) {
+            Ok(ItemId::StarmetalPickaxe) => MINE_INTERVAL_STARMETAL,
+            Ok(_) => MINE_INTERVAL_BRONZE,
+            Err(why) if !why.is_empty() => return self.stop_gathering(why),
+            Err(_) => return self.stop_gathering("You need a pickaxe to mine this rock."),
         };
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more ore.");
@@ -206,7 +245,7 @@ impl GameState {
             ));
             self.grant_xp(Skill::Mining, xp);
             if let Some(wobj) = self.world.object_at_mut(obj.id) {
-                wobj.depleted_ticks = 10;
+                wobj.depleted_ticks = depletion::respawn_ticks(obj.kind);
             }
             self.pending_interaction = None;
         }
@@ -243,9 +282,15 @@ impl GameState {
                 self.log_game("You accidentally burn the shrimps.");
             }
         } else if self.inventory.remove_amount(ItemId::RawBeef, 1) {
-            self.inventory.add_or_overflow(ItemId::CookedMeat, 1);
-            self.log_game("You successfully cook the meat.");
-            self.grant_xp(Skill::Cooking, 30);
+            // Meat burns on the same curve as shrimps (OSRS wiki: Cooked meat).
+            if COOK_MEAT.roll(level) {
+                self.inventory.add_or_overflow(ItemId::CookedMeat, 1);
+                self.log_game("You successfully cook the meat.");
+                self.grant_xp(Skill::Cooking, 30);
+            } else {
+                self.inventory.add_or_overflow(ItemId::BurntMeat, 1);
+                self.log_game("You accidentally burn the meat.");
+            }
         } else {
             self.log_game("You don't have any raw food to cook.");
         }

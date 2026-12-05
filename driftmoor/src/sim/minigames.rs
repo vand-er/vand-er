@@ -2,8 +2,9 @@
 
 use crate::GameState;
 use crate::banner_clash::{self, BannerClashMatch};
-use crate::combat::Npc;
+use crate::combat::{Npc, NpcKind};
 use crate::pvm;
+use crate::random_events::{RandomEventKind, VISIT_TICKS};
 use crate::types::TilePos;
 
 impl GameState {
@@ -37,8 +38,76 @@ impl GameState {
             && !self.cw.active
             && self.pvm.ember_pit_wave == 0
             && !window_open;
-        if let Some(re_msg) = self.random_events.tick(in_safe, &mut self.inventory) {
-            self.log_game(re_msg);
+        // One visitor at a time; they leave after about a minute.
+        if let Some((id, until)) = self.visitor
+            && self.tick_count >= until
+        {
+            if let Some(n) = self.npcs.iter().find(|n| n.id == id) {
+                let name = n.kind.stats().name;
+                self.log_game(format!("The {} wanders off.", name.to_lowercase()));
+            }
+            self.remove_visitor();
+        }
+        if self.visitor.is_some() {
+            return;
+        }
+        if let Some(kind) = self.random_events.tick(in_safe) {
+            self.spawn_visitor(kind);
+        }
+    }
+
+    /// A random-event visitor turns up beside the player.
+    fn spawn_visitor(&mut self, kind: RandomEventKind) {
+        let here = self.player_pos;
+        let spot = [
+            (1, 0),
+            (-1, 0),
+            (0, 1),
+            (0, -1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+            (-1, 1),
+        ]
+        .iter()
+        .map(|&(dx, dy)| TilePos::new(here.x + dx, here.y + dy))
+        .find(|&t| self.world.is_tile_walkable(t))
+        .unwrap_or(here);
+        let id = self.next_npc_id;
+        self.next_npc_id += 1;
+        let mut npc = Npc::new(id, NpcKind::Visitor(kind), spot);
+        npc.overhead_text = Some((kind.greeting().to_string(), 8));
+        let name = npc.kind.stats().name;
+        self.npcs.push(npc);
+        self.visitor = Some((id, self.tick_count + VISIT_TICKS));
+        self.log_game(format!(
+            "Random Event - a {} appears beside you. Talk to them, or dismiss them.",
+            name.to_lowercase()
+        ));
+    }
+
+    pub(crate) fn remove_visitor(&mut self) {
+        if let Some((id, _)) = self.visitor.take() {
+            self.npcs.retain(|n| n.id != id);
+        }
+    }
+
+    /// Talking to the visitor: the gift, then they leave.
+    pub(crate) fn greet_visitor(&mut self, kind: RandomEventKind) {
+        match kind.gift(&mut self.inventory) {
+            Some(msg) => {
+                self.log_game(msg);
+                self.remove_visitor();
+            }
+            None => self.log_game("You have no room for their gift."),
+        }
+    }
+
+    /// Sends the visitor away without their gift.
+    pub(super) fn dismiss_visitor(&mut self, npc_id: usize) {
+        if self.visitor.is_some_and(|(id, _)| id == npc_id) {
+            self.log_game("You wave the visitor away.");
+            self.remove_visitor();
         }
     }
 

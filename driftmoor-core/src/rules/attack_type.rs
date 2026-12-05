@@ -94,6 +94,96 @@ pub fn weapon_melee_type(weapon: Option<ItemId>, style: CombatStyle) -> MeleeTyp
     }]
 }
 
+/// Whether the weapon shoots instead of striking.
+pub fn is_ranged_weapon(weapon: Option<ItemId>) -> bool {
+    weapon == Some(ItemId::Shortbow)
+}
+
+/// The style buttons a weapon offers, as (style slot, button name), in button order. Bows
+/// use the Accurate, Aggressive and Defensive slots for Accurate, Rapid and Longrange.
+/// https://oldschool.runescape.wiki/w/Combat_Options
+pub fn style_buttons(weapon: Option<ItemId>) -> Vec<(CombatStyle, &'static str)> {
+    use CombatStyle::*;
+    if is_ranged_weapon(weapon) {
+        return vec![
+            (Accurate, "Accurate"),
+            (Aggressive, "Rapid"),
+            (Defensive, "Longrange"),
+        ];
+    }
+    match category(weapon) {
+        Category::Unarmed => vec![
+            (Accurate, "Punch"),
+            (Aggressive, "Kick"),
+            (Defensive, "Block"),
+        ],
+        Category::SlashSword => vec![
+            (Accurate, "Chop"),
+            (Aggressive, "Slash"),
+            (Controlled, "Lunge"),
+            (Defensive, "Block"),
+        ],
+        Category::StabSword => vec![
+            (Accurate, "Stab"),
+            (Aggressive, "Lunge"),
+            (Controlled, "Slash"),
+            (Defensive, "Block"),
+        ],
+        Category::Whip => vec![
+            (Accurate, "Flick"),
+            (Controlled, "Lash"),
+            (Defensive, "Deflect"),
+        ],
+        Category::TwoHandedSword => vec![
+            (Accurate, "Chop"),
+            (Aggressive, "Slash"),
+            (Controlled, "Smash"),
+            (Defensive, "Block"),
+        ],
+        Category::Axe => vec![
+            (Accurate, "Chop"),
+            (Aggressive, "Hack"),
+            (Controlled, "Smash"),
+            (Defensive, "Block"),
+        ],
+        Category::Blunt => vec![
+            (Accurate, "Pound"),
+            (Aggressive, "Pummel"),
+            (Defensive, "Block"),
+        ],
+        Category::Spear => vec![
+            (Accurate, "Lunge"),
+            (Aggressive, "Swipe"),
+            (Controlled, "Pound"),
+            (Defensive, "Block"),
+        ],
+        Category::Pickaxe => vec![
+            (Accurate, "Spike"),
+            (Aggressive, "Impale"),
+            (Controlled, "Smash"),
+            (Defensive, "Block"),
+        ],
+    }
+}
+
+/// How a style slot trains and boosts on this weapon. Only some weapons have a true
+/// Controlled style: on the others the third button is a second aggressive attack, and a
+/// slot the weapon lacks falls back to its nearest option. Every spear style is
+/// Controlled. For bows the slot is returned as is (Accurate, Rapid, Longrange).
+pub fn effective_style(weapon: Option<ItemId>, style: CombatStyle) -> CombatStyle {
+    use CombatStyle::*;
+    if is_ranged_weapon(weapon) {
+        return if style == Controlled { Accurate } else { style };
+    }
+    match (category(weapon), style) {
+        (Category::Spear, Accurate | Aggressive | Controlled) => Controlled,
+        (Category::Whip, Aggressive) => Controlled,
+        (Category::SlashSword | Category::Whip | Category::Spear, s) => s,
+        (_, Controlled) => Aggressive,
+        (_, s) => s,
+    }
+}
+
 impl EquipmentBonus {
     pub fn attack_bonus(&self, t: MeleeType) -> i32 {
         match t {
@@ -115,6 +205,30 @@ impl EquipmentBonus {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_some_weapons_have_controlled() {
+        let has_controlled = |w| {
+            style_buttons(w)
+                .iter()
+                .any(|&(s, _)| effective_style(w, s) == CombatStyle::Controlled)
+        };
+        assert!(has_controlled(Some(ItemId::SteelScimitar)));
+        assert!(has_controlled(Some(ItemId::VoidlashWhip)));
+        assert!(!has_controlled(None));
+        assert!(!has_controlled(Some(ItemId::WarlordGreatsword)));
+        assert!(!has_controlled(Some(ItemId::Shortbow)));
+        // The greatsword's Smash is a second aggressive attack.
+        assert_eq!(
+            effective_style(Some(ItemId::WarlordGreatsword), CombatStyle::Controlled),
+            CombatStyle::Aggressive
+        );
+        let bow: Vec<&str> = style_buttons(Some(ItemId::Shortbow))
+            .iter()
+            .map(|b| b.1)
+            .collect();
+        assert_eq!(bow, ["Accurate", "Rapid", "Longrange"]);
+    }
 
     #[test]
     fn scimitar_lunge_stabs() {

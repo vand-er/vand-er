@@ -79,14 +79,14 @@ impl GameState {
                 self.pending_interaction = None;
                 return;
             };
-            self.attack_cooldown = self.equipment.attack_speed();
+            self.attack_cooldown = self.player_attack_speed();
             self.play_attack(true, npc_pos);
             let delay = hit_delay::bow(self.player_pos.chebyshev_distance(npc_pos) as u32);
             self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
             self.grant_combat_xp(dmg, true);
             return;
         }
-        self.attack_cooldown = self.equipment.attack_speed();
+        self.attack_cooldown = self.player_attack_speed();
         self.play_attack(false, npc_pos);
         let bonus = self.equipment.total_bonuses();
         let attack_type = self.melee_attack_type();
@@ -96,7 +96,7 @@ impl GameState {
         let hits: Vec<u32> = if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
             &self.skills,
             &self.equipment,
-            self.combat_style,
+            self.effective_style(),
             attack_type,
             &self.active_prayers,
             stats.defence,
@@ -118,7 +118,7 @@ impl GameState {
             vec![calculate_melee_hit(
                 &self.skills,
                 &bonus,
-                self.combat_style,
+                self.effective_style(),
                 attack_type,
                 &self.active_prayers,
                 stats.defence,
@@ -174,19 +174,19 @@ impl GameState {
                 self.pending_interaction = None;
                 return;
             };
-            self.attack_cooldown = self.equipment.attack_speed();
+            self.attack_cooldown = self.player_attack_speed();
             self.play_attack(true, bpos);
             let delay = hit_delay::bow(self.player_pos.chebyshev_distance(bpos) as u32);
             self.queue_hit(HitTarget::Bot(bot_id), dmg, delay);
             self.grant_combat_xp(dmg, true);
             return;
         }
-        self.attack_cooldown = self.equipment.attack_speed();
+        self.attack_cooldown = self.player_attack_speed();
         self.play_attack(false, bpos);
         let dmg = calculate_melee_hit(
             &self.skills,
             &self.equipment.total_bonuses(),
-            self.combat_style,
+            self.effective_style(),
             self.melee_attack_type(),
             &self.active_prayers,
             def_lvl,
@@ -249,6 +249,7 @@ impl GameState {
             return;
         }
         match npc.kind {
+            NpcKind::Visitor(kind) => self.greet_visitor(kind),
             NpcKind::Pell => self.talk_to_herald(),
             NpcKind::Banker => {
                 self.collect_death_storage();

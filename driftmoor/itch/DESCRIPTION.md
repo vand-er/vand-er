@@ -61,8 +61,8 @@ in the Blightlands.
 
 - **Classic click-to-move play**: left-click does the default action, right-click opens
   the full menu (including Examine), and clicking the minimap walks you there.
-- **Combat**: accuracy and max-hit rolls from levels and gear, 4 melee styles, bows and
-  arrows, 4 combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
+- **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on the weapon,
+  bows and arrows, 4 combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
   life-stealing Crimson Drain), 9 prayers, poison, and special attacks for the Venomfang
   dagger, Voidlash whip and Warlord greatsword. Wizards cast at you from range, and the
   three Ward prayers each block one style.
@@ -78,9 +78,10 @@ in the Blightlands.
     and decorative armour.
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, then open
   the reward casket.
-- **Random events**: every hour or two of play, a genie whose lamp gives XP in the
-  skill you choose, a travelling baker or a tipsy miner.
-- **Economy**: banks, general stores and specialist shops, a **Trading Post** with buy and
+- **Random events**: every hour or two of play, a visitor turns up beside you: a genie
+  whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk
+  to them for a gift or dismiss them.
+- **Economy**: banks, general stores and specialist shops whose prices follow their stock, a **Trading Post** with buy and
   sell offers that fill over time, and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels.
 - **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and

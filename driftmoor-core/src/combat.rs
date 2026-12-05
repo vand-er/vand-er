@@ -48,6 +48,8 @@ pub enum NpcKind {
     MarketClerk,
     /// A monster or boss from the creature table (`creatures.rs`).
     Creature(crate::creatures::Cr),
+    /// A random-event visitor: talk to them for a gift, or dismiss them.
+    Visitor(crate::random_events::RandomEventKind),
 }
 
 /// How an NPC attacks. Melee reaches the four tiles beside it; ranged and magic reach
@@ -168,6 +170,25 @@ impl NpcKind {
     pub fn stats(self) -> NpcStats {
         match self {
             NpcKind::Creature(cr) => cr.stats(),
+            NpcKind::Visitor(v) => NpcStats {
+                name: match v {
+                    crate::random_events::RandomEventKind::Genie => "Wandering genie",
+                    crate::random_events::RandomEventKind::TravellingBaker => "Travelling baker",
+                    crate::random_events::RandomEventKind::TipsyMiner => "Tipsy miner",
+                },
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 0,
+            },
             NpcKind::Corwin => NpcStats {
                 name: "Watchman Corwin",
                 combat_level: 0,

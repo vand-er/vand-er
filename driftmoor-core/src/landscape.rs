@@ -203,6 +203,7 @@ impl Painter<'_> {
             kind,
             pos: TilePos::new(x, y),
             depleted_ticks: 0,
+            cut_ticks: 0,
         });
         *self.next_id += 1;
     }

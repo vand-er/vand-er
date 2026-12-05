@@ -86,13 +86,29 @@ impl GameState {
             self.spawn_ember_wave();
         }
         self.keep = data.keep;
-        self.shop = data.shop;
         if data.shops.len() == self.shops.len() {
-            self.shops = data.shops;
+            // Saves from before usual stock was stored take it from the world.
+            let mut shops = data.shops;
+            for (saved, fresh) in shops.iter_mut().zip(&self.shops) {
+                if saved.base.is_empty() {
+                    saved.base = fresh.base.clone();
+                }
+            }
+            self.shops = shops;
             self.shop_index = data.shop_index.min(self.shops.len() - 1);
+            self.shop = data.shop;
+            if self.shop.base.is_empty() {
+                self.shop.base = self.shops[self.shop_index].base.clone();
+            }
         } else {
+            self.shop = data.shop;
             self.shop_index = 0;
+            if self.shop.base.is_empty() {
+                self.shop.base = self.shops[0].base.clone();
+            }
         }
+        // Visitors aren't saved.
+        self.remove_visitor();
         // Ground items aren't saved; piles made after the save must go.
         self.world.ground_items.clear();
         self.pending_drops.clear();

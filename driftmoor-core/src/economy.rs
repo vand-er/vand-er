@@ -19,7 +19,23 @@ pub struct GeneralStore {
     #[serde(default = "default_shop_name")]
     pub name: String,
     pub stock: Vec<ItemStack>,
+    /// The shop's usual stock, which `restock` moves back toward. Empty in old saves; the
+    /// loader fills it in from the world.
+    #[serde(default)]
+    pub base: Vec<ItemStack>,
 }
+
+/// Shop prices move by 3% of the item's value for each item above or below usual stock.
+/// https://oldschool.runescape.wiki/w/General_store
+const CHANGE_PERCENT: i64 = 3;
+/// A shop pays 40% of value at usual stock, never under 10%.
+const SELL_PERCENT: i64 = 40;
+const MIN_SELL_PERCENT: i64 = 10;
+/// A shop never sells for less than 30% of value, nor more than 130%.
+const MIN_BUY_PERCENT: i64 = 30;
+const MAX_BUY_PERCENT: i64 = 130;
+/// Shops restock and destock once a minute.
+pub const RESTOCK_TICKS: u64 = 100;
 
 fn default_shop_name() -> String {
     "Millbrook General Store".to_string()
@@ -27,9 +43,9 @@ fn default_shop_name() -> String {
 
 impl Default for GeneralStore {
     fn default() -> Self {
-        Self {
-            name: default_shop_name(),
-            stock: vec![
+        Self::with_base(
+            default_shop_name(),
+            vec![
                 ItemStack {
                     id: ItemId::BronzeAxe,
                     amount: 5,
@@ -171,20 +187,84 @@ impl Default for GeneralStore {
                     amount: 10,
                 },
             ],
-        }
+        )
     }
 }
 
 impl GeneralStore {
     /// A shop with a name and its starting stock.
     pub fn named(name: &str, stock: &[(ItemId, u32)]) -> Self {
-        Self {
-            name: name.to_string(),
-            stock: stock
+        Self::with_base(
+            name.to_string(),
+            stock
                 .iter()
                 .map(|&(id, amount)| ItemStack { id, amount })
                 .collect(),
+        )
+    }
+
+    fn with_base(name: String, stock: Vec<ItemStack>) -> Self {
+        Self {
+            name,
+            base: stock.clone(),
+            stock,
         }
+    }
+
+    fn usual(&self, id: ItemId) -> i64 {
+        self.base
+            .iter()
+            .find(|s| s.id == id)
+            .map_or(0, |s| s.amount as i64)
+    }
+
+    fn held(&self, id: ItemId) -> i64 {
+        self.stock
+            .iter()
+            .find(|s| s.id == id)
+            .map_or(0, |s| s.amount as i64)
+    }
+
+    /// What the shop charges for one `id` now: dearer when stock is short, cheaper when the
+    /// shop is overstocked.
+    pub fn buy_price(&self, id: ItemId) -> u32 {
+        let over = self.held(id) - self.usual(id);
+        let pct = (100 - CHANGE_PERCENT * over).clamp(MIN_BUY_PERCENT, MAX_BUY_PERCENT);
+        ((id.def().value as i64 * pct / 100) as u32).max(1)
+    }
+
+    /// What the shop pays for one `id` now: 40% of value, 3% less for each one it already
+    /// has beyond its usual stock, never under 10%.
+    pub fn sell_price(&self, id: ItemId) -> u32 {
+        let over = (self.held(id) - self.usual(id)).max(0);
+        let pct = (SELL_PERCENT - CHANGE_PERCENT * over).max(MIN_SELL_PERCENT);
+        ((id.def().value as i64 * pct / 100) as u32).max(1)
+    }
+
+    /// One restock step: each item moves toward its usual stock, by a tenth of it (at least
+    /// one) when short and by one when overstocked. Lines the shop doesn't usually carry go
+    /// once they reach 0.
+    pub fn restock(&mut self) {
+        for b in &self.base {
+            if !self.stock.iter().any(|s| s.id == b.id) {
+                self.stock.push(ItemStack {
+                    id: b.id,
+                    amount: 0,
+                });
+            }
+        }
+        let base = self.base.clone();
+        let usual = |id| base.iter().find(|b| b.id == id).map_or(0, |b| b.amount);
+        for s in &mut self.stock {
+            let want = usual(s.id);
+            if s.amount < want {
+                s.amount = (s.amount + (want / 10).max(1)).min(want);
+            } else if s.amount > want {
+                s.amount -= 1;
+            }
+        }
+        self.stock
+            .retain(|s| s.amount > 0 || base.iter().any(|b| b.id == s.id));
     }
 
     pub fn buy_from_shop(
@@ -196,7 +276,7 @@ impl GeneralStore {
             return Err("Invalid shop item.");
         }
         let item = self.stock[stock_idx].id;
-        let price = item.def().value.max(1);
+        let price = self.buy_price(item);
         if self.stock[stock_idx].amount == 0 {
             return Err("The shop has run out of stock.");
         }
@@ -228,7 +308,7 @@ impl GeneralStore {
         if stack.id == ItemId::Coins {
             return Err("You can't sell coins to a shop!");
         }
-        let sell_price = (stack.id.def().value / 2).max(1);
+        let sell_price = self.sell_price(stack.id);
         inv.remove_one_at(inv_idx);
         inv.add_or_overflow(ItemId::Coins, sell_price);
         if let Some(existing) = self.stock.iter_mut().find(|s| s.id == stack.id) {
@@ -253,21 +333,19 @@ pub struct TradingPost {
 }
 
 impl TradingPost {
+    /// The Trading Post price. Anything a shop stocks trades at its shop value, so buying from
+    /// a shop to sell here makes nothing.
     pub fn market_guide_price(item: ItemId) -> u32 {
         match item {
-            ItemId::Cowhide => 100,
             ItemId::WillowLogs => 35,
             ItemId::OakLogs => 25,
-            ItemId::Logs => 15,
             ItemId::StarmetalScimitar => 25500,
             ItemId::StarmetalPlatebody => 64000,
             ItemId::StarmetalPlatelegs => 62000,
             ItemId::StarmetalFullHelm => 34000,
             ItemId::StarmetalKiteshield => 52000,
-            ItemId::Shrimps => 15,
-            ItemId::Bones => 45,
             ItemId::BigBones => 180,
-            _ => item.def().value.max(5),
+            _ => item.def().value.max(1),
         }
     }
 

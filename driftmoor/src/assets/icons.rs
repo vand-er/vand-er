@@ -711,6 +711,7 @@ fn paint(k: &mut Canvas, id: ItemId) {
         I::BurntShrimps => shrimps(k, c(48, 38, 32)),
         I::RawBeef => meat(k, c(195, 70, 70)),
         I::CookedMeat => meat(k, c(124, 66, 35)),
+        I::BurntMeat => meat(k, c(46, 36, 30)),
         I::Baguette => {
             k.line(4.0, 18.0, 20.0, 6.0, 2.6, c(214, 162, 92));
             for i in 0..3 {

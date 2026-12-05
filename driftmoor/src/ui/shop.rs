@@ -33,7 +33,7 @@ pub(super) fn draw_shop(
             ui.hover_text = format!(
                 "Buy {} for {} gp ({} in stock)",
                 def.name,
-                def.value.max(1),
+                shop.buy_price(stack.id),
                 stack.amount
             );
             ui.hovered_item = Some(def.name.to_string());
@@ -43,7 +43,7 @@ pub(super) fn draw_shop(
         }
         item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
         centered(
-            &format!("{}gp", def.value.max(1)),
+            &format!("{}gp", shop.buy_price(stack.id)),
             x + cell / 2.0,
             y + cell + 6.0,
             12.0,

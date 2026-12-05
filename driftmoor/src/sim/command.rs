@@ -61,4 +61,6 @@ pub enum Command {
     /// Spend a lamp on this skill (the lamp's skill picker).
     RubLamp(Skill),
     CloseLamp,
+    /// Send a random-event visitor away.
+    DismissNpc(usize),
 }

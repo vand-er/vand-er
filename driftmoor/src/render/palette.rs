@@ -91,6 +91,7 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::BurntShrimps => (35, 35, 35, 255),
         ItemId::RawBeef => (195, 65, 65, 255),
         ItemId::CookedMeat => (135, 75, 45, 255),
+        ItemId::BurntMeat => (35, 30, 28, 255),
         ItemId::Bones => (235, 230, 215, 255),
         ItemId::BigBones => (245, 240, 225, 255),
         ItemId::Cowhide => (155, 125, 95, 255),
@@ -156,6 +157,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::LesserDemon => ((175, 28, 28, 255), (135, 18, 18, 255)),
         NpcKind::Cook => ((245, 245, 245, 255), (225, 185, 150, 255)),
         NpcKind::Banker => ((65, 65, 75, 255), (225, 185, 150, 255)),
+        NpcKind::Visitor(_) => ((200, 160, 60, 255), (225, 185, 150, 255)),
         NpcKind::Shopkeeper => ((120, 80, 45, 255), (225, 185, 150, 255)),
         NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
     };

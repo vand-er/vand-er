@@ -1147,6 +1147,17 @@ impl ItemId {
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::BurntMeat => ItemDef {
+                name: "Burnt meat",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 0,
+                bonus: EquipmentBonus::default(),
+            },
             ItemId::Bones => ItemDef {
                 name: "Bones",
                 stackable: false,

@@ -429,7 +429,8 @@ fn oak_logs_in(ticks: u32, level: u32, axe: Option<ItemId>) -> Result<u32, Strin
 fn gathering_level_and_tool_matter() -> Outcome {
     let low = oak_logs_in(300, 15, None)?;
     let high = oak_logs_in(300, 99, None)?;
-    let starmetal = oak_logs_in(300, 15, Some(ItemId::StarmetalAxe))?;
+    let bronze_41 = oak_logs_in(300, 41, None)?;
+    let starmetal = oak_logs_in(300, 41, Some(ItemId::StarmetalAxe))?;
     check!(
         high > low,
         "level 99 cut {} oak logs, level 15 cut {}",
@@ -437,10 +438,10 @@ fn gathering_level_and_tool_matter() -> Outcome {
         low
     );
     check!(
-        starmetal > low,
+        starmetal > bronze_41,
         "starmetal axe cut {} oak logs, bronze cut {}",
         starmetal,
-        low
+        bronze_41
     );
     Ok(())
 }
@@ -468,6 +469,25 @@ fn cooking_burn_chance() -> Outcome {
     let at_34 = burnt_of(34, 20)?;
     check!(at_1 > 0, "no shrimps burnt at Cooking 1");
     check!(at_34 == 0, "{} shrimps burnt at Cooking 34", at_34);
+    // Meat burns too, until level 34.
+    for (level, burns) in [(1, true), (34, false)] {
+        let mut s = Sim::new();
+        s.set_level(Skill::Cooking, level);
+        s.give(ItemId::RawBeef, 20);
+        let (id, pos) = s.obj(ObjectKind::CookingRange)?;
+        s.tp_next_to(pos)?;
+        for _ in 0..20 {
+            s.act(Command::InteractObject(id));
+            s.tick(1);
+        }
+        let burnt = s.count(ItemId::BurntMeat);
+        check!(
+            (burnt > 0) == burns,
+            "{} meat burnt at Cooking {}",
+            burnt,
+            level
+        );
+    }
     Ok(())
 }
 
@@ -2233,6 +2253,440 @@ fn styles_pick_attack_types() -> Outcome {
     Ok(())
 }
 
+/// Shop prices follow stock: each one bought makes the next dearer, each one sold makes the
+/// shop pay less (OSRS wiki: General store).
+fn shop_prices_follow_stock() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Coins, 100_000);
+    let idx =
+        s.g.shop
+            .stock
+            .iter()
+            .position(|st| st.id == ItemId::IronScimitar)
+            .ok_or("shop has no iron scimitar")?;
+    let value = ItemId::IronScimitar.def().value;
+    check!(
+        s.g.shop.buy_price(ItemId::IronScimitar) == value,
+        "at usual stock an iron scimitar costs {} (value {})",
+        s.g.shop.buy_price(ItemId::IronScimitar),
+        value
+    );
+    let coins = s.count(ItemId::Coins);
+    s.act(Command::ShopBuyIndex(idx));
+    check!(
+        coins - s.count(ItemId::Coins) == value,
+        "the first one cost the wrong amount"
+    );
+    check!(
+        s.g.shop.buy_price(ItemId::IronScimitar) > value,
+        "buying one didn't raise the price"
+    );
+    // Selling: 40% of value, then 3% less for each one beyond usual stock.
+    let item = ItemId::StarmetalScimitar;
+    let v = item.def().value;
+    let mut paid = Vec::new();
+    for _ in 0..3 {
+        s.give(item, 1);
+        let coins = s.count(ItemId::Coins);
+        let slot = s.slot(item)?;
+        s.act(Command::ShopSellSlot(slot));
+        paid.push(s.count(ItemId::Coins) - coins);
+    }
+    let want = vec![v * 40 / 100, v * 37 / 100, v * 34 / 100];
+    check!(paid == want, "paid {:?} for three, want {:?}", paid, want);
+    Ok(())
+}
+
+/// Bought-out stock comes back, and what players sold drains away, once a minute.
+fn shops_restock() -> Outcome {
+    use driftmoor_core::economy::RESTOCK_TICKS;
+    let mut s = Sim::new();
+    s.give(ItemId::Coins, 100_000);
+    let idx =
+        s.g.shop
+            .stock
+            .iter()
+            .position(|st| st.id == ItemId::SteelScimitar)
+            .ok_or("shop has no steel scimitar")?;
+    let usual = s.g.shop.stock[idx].amount;
+    for _ in 0..usual {
+        s.act(Command::ShopBuyIndex(idx));
+    }
+    check!(
+        s.g.shop.stock[idx].amount == 0,
+        "couldn't buy out the stock"
+    );
+    s.give(ItemId::StarmetalScimitar, 1);
+    let slot = s.slot(ItemId::StarmetalScimitar)?;
+    s.act(Command::ShopSellSlot(slot));
+    s.tick(RESTOCK_TICKS as u32 + 1);
+    let held = |s: &Sim, id| {
+        s.g.shop
+            .stock
+            .iter()
+            .find(|st| st.id == id)
+            .map_or(0, |st| st.amount)
+    };
+    check!(
+        held(&s, ItemId::SteelScimitar) > 0,
+        "nothing restocked after a minute"
+    );
+    check!(
+        held(&s, ItemId::StarmetalScimitar) == 0,
+        "the sold scimitar didn't destock"
+    );
+    // The other shops restock too, not only the one last browsed.
+    let other =
+        s.g.shops
+            .iter()
+            .position(|sh| !sh.base.is_empty() && sh.name != s.g.shop.name)
+            .ok_or("only one shop")?;
+    let item = s.g.shops[other].base[0].id;
+    s.g.shops[other]
+        .stock
+        .iter_mut()
+        .filter(|st| st.id == item)
+        .for_each(|st| st.amount = 0);
+    s.tick(RESTOCK_TICKS as u32 + 1);
+    check!(
+        s.g.shops[other]
+            .stock
+            .iter()
+            .any(|st| st.id == item && st.amount > 0),
+        "a shop not being browsed never restocked"
+    );
+    Ok(())
+}
+
+/// Buying from a shop and selling on the Trading Post makes no money (#158).
+fn no_shop_to_market_profit() -> Outcome {
+    use driftmoor_core::economy::TradingPost;
+    let s = Sim::new();
+    for shop in s.g.all_shops() {
+        for b in &shop.base {
+            let guide = TradingPost::market_guide_price(b.id);
+            check!(
+                guide <= shop.buy_price(b.id),
+                "{} sells {:?} for {} but the Trading Post pays {}",
+                shop.name,
+                b.id,
+                shop.buy_price(b.id),
+                guide
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Stages a bowman `dist` tiles in line from a cow that can't move.
+fn stage_archer(s: &mut Sim, dist: i32, style: CombatStyle) -> Result<usize, String> {
+    s.tank();
+    s.set_level(Skill::Ranged, 99);
+    s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+    s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 1000);
+    s.act(Command::SetCombatStyle(style));
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    let from = tile_in_line(s, pos, dist)?;
+    stage_npc(s, id, pos, from);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.frozen_ticks = 200;
+    }
+    Ok(id)
+}
+
+fn arrows_left(g: &GameState) -> u32 {
+    g.equipment
+        .worn
+        .get(&EquipSlot::Ammo)
+        .map_or(0, |a| a.amount)
+}
+
+/// Longrange shoots from 9 tiles and splits the XP between Ranged and Defence.
+fn longrange_bow() -> Outcome {
+    let mut s = Sim::new();
+    let id = stage_archer(&mut s, 9, CombatStyle::Defensive)?;
+    let here = s.g.player_pos;
+    let (rng0, def0) = (s.xp(Skill::Ranged), s.xp(Skill::Defence));
+    s.act(Command::AttackNpc(id));
+    for _ in 0..40 {
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+            n.current_hp = 1000;
+        }
+        s.tick(1);
+        if s.xp(Skill::Defence) > def0 {
+            break;
+        }
+    }
+    check!(
+        s.g.player_pos == here,
+        "walked in from 9 tiles on Longrange"
+    );
+    let (rng, def) = (s.xp(Skill::Ranged) - rng0, s.xp(Skill::Defence) - def0);
+    check!(
+        def > 0 && rng == def,
+        "Longrange gave {} Ranged and {} Defence XP",
+        rng,
+        def
+    );
+    // Accurate only reaches 7, so the player walks in.
+    let mut s = Sim::new();
+    let id = stage_archer(&mut s, 9, CombatStyle::Accurate)?;
+    let here = s.g.player_pos;
+    s.act(Command::AttackNpc(id));
+    s.tick(3);
+    check!(s.g.player_pos != here, "shot from 9 tiles on Accurate");
+    Ok(())
+}
+
+/// Rapid shoots one tick sooner than Accurate.
+fn rapid_bow() -> Outcome {
+    let mut shots = Vec::new();
+    for style in [CombatStyle::Accurate, CombatStyle::Aggressive] {
+        let mut s = Sim::new();
+        let id = stage_archer(&mut s, 4, style)?;
+        s.act(Command::AttackNpc(id));
+        for _ in 0..60 {
+            if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+                n.current_hp = 1000;
+            }
+            if s.g.pending_interaction.is_none() {
+                s.act(Command::AttackNpc(id));
+            }
+            s.tick(1);
+        }
+        shots.push(1000 - arrows_left(&s.g));
+    }
+    let speed = ItemId::Shortbow.def().attack_speed_ticks as u32;
+    check!(
+        shots[1] > shots[0] && shots[1] >= 60 / speed,
+        "Accurate loosed {} arrows and Rapid {} in 60 ticks",
+        shots[0],
+        shots[1]
+    );
+    Ok(())
+}
+
+/// A Controlled hit pays 1.33 XP per damage in each skill; only some weapons have it.
+fn controlled_xp() -> Outcome {
+    let mut s = Sim::new();
+    s.equip(EquipSlot::Weapon, ItemId::SteelScimitar, 1);
+    s.act(Command::SetCombatStyle(CombatStyle::Controlled));
+    let before: Vec<u32> = [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ]
+    .iter()
+    .map(|&k| s.xp(k))
+    .collect();
+    s.g.grant_combat_xp(3, false);
+    let gained: Vec<u32> = [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ]
+    .iter()
+    .zip(&before)
+    .map(|(&k, b)| s.xp(k) - b)
+    .collect();
+    check!(
+        gained == vec![4, 4, 4, 4],
+        "a 3-damage Controlled hit gave {:?}",
+        gained
+    );
+    // The greatsword's third button is an aggressive Smash: Strength only.
+    s.equip(EquipSlot::Weapon, ItemId::WarlordGreatsword, 1);
+    let (att, str_) = (s.xp(Skill::Attack), s.xp(Skill::Strength));
+    s.g.grant_combat_xp(3, false);
+    check!(
+        s.xp(Skill::Attack) == att && s.xp(Skill::Strength) - str_ == 12,
+        "the greatsword's Smash didn't train Strength alone"
+    );
+    Ok(())
+}
+
+/// Chops (or mines) `kind` at level 99 until it empties; returns (products, ticks taken,
+/// respawn ticks it was given).
+fn deplete(
+    kind: ObjectKind,
+    product: ItemId,
+    skill: Skill,
+    tool: ItemId,
+) -> Result<(u32, u32, u32), String> {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(skill, 99);
+    s.g.inventory.slots.iter_mut().for_each(|x| *x = None);
+    s.give(tool, 1);
+    let (id, pos) = s.obj(kind)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    for t in 1..=120 {
+        s.tick(1);
+        let o =
+            s.g.world
+                .objects
+                .iter()
+                .find(|o| o.id == id)
+                .ok_or("object gone")?;
+        if o.depleted_ticks > 0 {
+            return Ok((s.count(product), t, o.depleted_ticks));
+        }
+    }
+    let o =
+        s.g.world
+            .objects
+            .iter()
+            .find(|o| o.id == id)
+            .ok_or("object gone")?;
+    Err(format!(
+        "{:?} never emptied ({} {:?} cut, timer {}, last message {:?})",
+        kind,
+        s.count(product),
+        product,
+        o.cut_ticks,
+        s.g.chat_log.last().map(|m| m.text.clone())
+    ))
+}
+
+/// A regular tree falls after one log; an oak lasts its 45-tick timer (OSRS wiki: Woodcutting).
+fn trees_fall_by_the_rules() -> Outcome {
+    let (logs, _, back) = deplete(
+        ObjectKind::Tree,
+        ItemId::Logs,
+        Skill::Woodcutting,
+        ItemId::StarmetalAxe,
+    )?;
+    check!(
+        logs == 1,
+        "a regular tree gave {} logs before falling",
+        logs
+    );
+    check!(
+        (59..=100).contains(&back),
+        "a regular tree grows back in {} ticks",
+        back
+    );
+    let (logs, ticks, back) = deplete(
+        ObjectKind::OakTree,
+        ItemId::OakLogs,
+        Skill::Woodcutting,
+        ItemId::StarmetalAxe,
+    )?;
+    check!(
+        logs >= 5 && ticks >= 40,
+        "an oak fell after {} logs in {} ticks",
+        logs,
+        ticks
+    );
+    check!(back <= 14, "an oak grows back in {} ticks", back);
+    Ok(())
+}
+
+/// Each ore has its own respawn: copper 4 ticks, coal 50.
+fn rock_respawn_times() -> Outcome {
+    let (_, _, copper) = deplete(
+        ObjectKind::CopperRock,
+        ItemId::CopperOre,
+        Skill::Mining,
+        ItemId::StarmetalPickaxe,
+    )?;
+    let (_, _, coal) = deplete(
+        ObjectKind::CoalRock,
+        ItemId::Coal,
+        Skill::Mining,
+        ItemId::StarmetalPickaxe,
+    )?;
+    check!(
+        copper <= 4 && coal >= 45,
+        "copper back in {} ticks, coal in {}",
+        copper,
+        coal
+    );
+    Ok(())
+}
+
+/// A starmetal axe needs Woodcutting 41; below that the bronze axe is used, or nothing.
+fn tools_need_their_level() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.equipment.worn.remove(&EquipSlot::Weapon);
+    s.set_level(Skill::Woodcutting, 30);
+    s.give(ItemId::StarmetalAxe, 1);
+    let (id, pos) = s.obj(ObjectKind::Tree)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        s.log_has("You need a Woodcutting level of 41"),
+        "chopped with a starmetal axe at level 30"
+    );
+    check!(s.count(ItemId::Logs) == 0, "got logs without a usable axe");
+    s.give(ItemId::BronzeAxe, 1);
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(60, |g| g.inventory.count(ItemId::Logs) > 0),
+        "the bronze axe wasn't used"
+    );
+    Ok(())
+}
+
+/// A random event is a visitor beside the player: talk for a gift, dismiss them, or let
+/// them leave after about a minute (OSRS wiki: Random events).
+fn random_event_visitors() -> Outcome {
+    use driftmoor_core::random_events::VISIT_TICKS;
+    let visitor = |s: &Sim| s.g.visitor.map(|(id, _)| id);
+    // Talking to them hands over the gift.
+    let mut s = Sim::new();
+    s.tank();
+    s.g.random_events.ticks_until_next_roll = 1;
+    check!(s.until(5, |g| g.visitor.is_some()), "no visitor came");
+    let id = visitor(&s).ok_or("no visitor")?;
+    let npc =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == id)
+            .ok_or("visitor not in the world")?;
+    check!(
+        npc.pos.chebyshev_distance(s.g.player_pos) <= 1,
+        "the visitor isn't beside the player"
+    );
+    check!(npc.overhead_text.is_some(), "the visitor says nothing");
+    let free = s.g.inventory.free_slots();
+    s.act(Command::TalkNpc(id));
+    check!(
+        s.until(5, |g| g.visitor.is_none()),
+        "the visitor stayed after the talk"
+    );
+    check!(s.g.inventory.free_slots() < free, "no gift");
+    check!(
+        !s.g.npcs.iter().any(|n| n.id == id),
+        "the visitor is still standing there"
+    );
+    // Dismissing sends them off empty-handed.
+    s.g.random_events.ticks_until_next_roll = 1;
+    check!(s.until(5, |g| g.visitor.is_some()), "no second visitor");
+    let id = visitor(&s).ok_or("no visitor")?;
+    let free = s.g.inventory.free_slots();
+    s.act(Command::DismissNpc(id));
+    check!(
+        s.g.visitor.is_none() && s.g.inventory.free_slots() == free,
+        "dismissing failed"
+    );
+    // Ignored, they leave after about a minute.
+    s.g.random_events.ticks_until_next_roll = 1;
+    check!(s.until(5, |g| g.visitor.is_some()), "no third visitor");
+    s.tick(VISIT_TICKS as u32 - 5);
+    check!(s.g.visitor.is_some(), "the visitor left early");
+    check!(
+        s.until(10, |g| g.visitor.is_none()),
+        "the visitor never left"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -2780,7 +3234,13 @@ fn random_events_are_rare() -> Outcome {
                 .any(|m| m.text.starts_with("Random Event"))),
             "no random event when one was due"
         );
-        check!(s.g.npcs.len() == npcs, "a random event spawned a monster");
+        check!(
+            s.g.npcs.len() == npcs + 1
+                && s.g.npcs.iter().all(|n| !n.target_player)
+                && s.g.npcs.last().is_some_and(|n| !n.kind.stats().attackable),
+            "a random event spawned a monster"
+        );
+        s.g.remove_visitor();
         let gap = s.g.random_events.ticks_until_next_roll;
         check!(
             (EVENT_GAP_MIN..=EVENT_GAP_MAX).contains(&gap),
@@ -4798,8 +5258,18 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Weak monsters ignore strong players", strong_players_are_ignored),
     ("Combat", "Monsters grow tolerant after 10 minutes", monsters_grow_tolerant),
     ("Combat", "Combat styles pick stab, slash or crush", styles_pick_attack_types),
+    ("Combat", "Longrange reaches 9 tiles and trains Defence", longrange_bow),
+    ("Combat", "Rapid shoots a tick faster", rapid_bow),
+    ("Combat", "Controlled XP is shared, and only on some weapons", controlled_xp),
+    ("Skilling", "Trees fall by the woodcutting rules", trees_fall_by_the_rules),
+    ("Skilling", "Rocks respawn by ore", rock_respawn_times),
+    ("Skilling", "Tools need their skill level", tools_need_their_level),
     ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
+    ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
+    ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
+    ("Economy", "Shops restock and destock", shops_restock),
+    ("Economy", "No profit buying from shops for the Trading Post", no_shop_to_market_profit),
     (
         "Combat",
         "Arrows land after the bow hit delay",

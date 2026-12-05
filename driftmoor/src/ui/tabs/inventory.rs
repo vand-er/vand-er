@@ -36,7 +36,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         }
         let def = stack.id.def();
         ui.hovered_item = Some(def.name.to_string());
-        ui.hover_text = hover_label(ui, trading, stack.id);
+        ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
         if left_clicked {
             *action = Some(primary(ui, trading, idx, stack.id));
         } else if right_clicked && !menu_open {
@@ -61,12 +61,17 @@ fn primary(ui: &UiState, trading: bool, idx: usize, item: ItemId) -> Command {
 }
 
 /// The hover line for an item: the left-click verb, and a hint about right-click.
-fn hover_label(ui: &UiState, trading: bool, item: ItemId) -> String {
+fn hover_label(
+    ui: &UiState,
+    trading: bool,
+    item: ItemId,
+    shop: &crate::economy::GeneralStore,
+) -> String {
     let def = item.def();
     if trading {
         format!("Offer {}", def.name)
     } else if ui.shop_open {
-        format!("Sell {} ({} gp)", def.name, (def.value / 2).max(1))
+        format!("Sell {} ({} gp)", def.name, shop.sell_price(item))
     } else if ui.market_open {
         format!("Sell {} on the Trading Post", def.name)
     } else if ui.bank_open {

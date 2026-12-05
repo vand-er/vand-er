@@ -34,14 +34,22 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         .map(|w| w.id.def().name)
         .unwrap_or("Unarmed");
     text(weapon, px, py + 36.0, 15.0, INK);
-    let styles = [
-        (CombatStyle::Accurate, "Accurate", "Attack"),
-        (CombatStyle::Aggressive, "Aggressive", "Strength"),
-        (CombatStyle::Defensive, "Defensive", "Defence"),
-        (CombatStyle::Controlled, "Controlled", "all three"),
-    ];
+    use crate::rules::attack_type::{
+        effective_style, is_ranged_weapon, style_buttons, weapon_melee_type,
+    };
     let weapon_id = equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
-    for (i, (style, name, desc)) in styles.iter().enumerate() {
+    let buttons = style_buttons(weapon_id);
+    // A style the weapon lacks shows as the button it acts like.
+    let shown = if buttons.iter().any(|b| b.0 == combat_style) {
+        combat_style
+    } else {
+        let acts = effective_style(weapon_id, combat_style);
+        buttons
+            .iter()
+            .find(|b| effective_style(weapon_id, b.0) == acts)
+            .map_or(buttons[0].0, |b| b.0)
+    };
+    for (i, (style, name)) in buttons.iter().enumerate() {
         let x = px + (i % 2) as f32 * (pw / 2.0);
         let y = py + 50.0 + (i / 2) as f32 * 62.0;
         let r = frame::button(
@@ -49,23 +57,31 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             y,
             pw / 2.0 - 4.0,
             56.0,
-            combat_style == *style,
+            shown == *style,
             Rect::new(x, y, pw / 2.0 - 4.0, 56.0).contains(mouse),
         );
         centered(name, r.x + r.w / 2.0, r.y + 24.0, 17.0, INK);
         // The attack type, then the skill the style trains.
-        let kind = if weapon_id == Some(ItemId::Shortbow) {
-            "Ranged"
+        let line = if is_ranged_weapon(weapon_id) {
+            match style {
+                CombatStyle::Defensive => "Ranged, Defence",
+                _ => "Ranged",
+            }
+            .to_string()
         } else {
-            crate::rules::attack_type::weapon_melee_type(weapon_id, *style).name()
+            let trains = match effective_style(weapon_id, *style) {
+                CombatStyle::Accurate => "Attack",
+                CombatStyle::Aggressive => "Strength",
+                CombatStyle::Defensive => "Defence",
+                CombatStyle::Controlled => "Shared",
+            };
+            format!(
+                "{} - {}",
+                weapon_melee_type(weapon_id, *style).name(),
+                trains
+            )
         };
-        centered(
-            &format!("{} - {}", kind, desc),
-            r.x + r.w / 2.0,
-            r.y + 44.0,
-            13.0,
-            HIGHLIGHT,
-        );
+        centered(&line, r.x + r.w / 2.0, r.y + 44.0, 13.0, HIGHLIGHT);
         if left_clicked && r.contains(mouse) {
             *action = Some(Command::SetCombatStyle(*style));
         }

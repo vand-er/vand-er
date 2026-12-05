@@ -167,6 +167,14 @@ fn npc_options(
                 YELLOW,
                 Command::TalkNpc(npc.id),
             ));
+            if matches!(npc.kind, crate::combat::NpcKind::Visitor(_)) {
+                options.push(opt(
+                    "Dismiss ",
+                    stats.name,
+                    YELLOW,
+                    Command::DismissNpc(npc.id),
+                ));
+            }
         }
     }
 }
