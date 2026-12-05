@@ -1,5 +1,5 @@
-//! What the HUD shows about the fight: the opponent's name, level and Hitpoints, and the
-//! Slayer task count. RuneLite's Opponent Information, official in OSRS since 2021.
+//! What the HUD shows about the fight: the opponent's name, level and Hitpoints, the
+//! Slayer task count, and timer infoboxes (poison, potion boosts). RuneLite's Opponent Information, official in OSRS since 2021.
 //! https://github.com/runelite/runelite/wiki/Opponent-Information
 
 use crate::sim::state::{GameState, PendingInteraction};
@@ -60,5 +60,45 @@ impl GameState {
             task.target_name,
             if task.remaining == 1 { "" } else { "s" }
         ))
+    }
+}
+
+/// One timer infobox (RuneLite's Timers & Buffs): a short name, a value and seconds left.
+/// https://github.com/runelite/runelite/wiki/Timers-&-Buffs
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Timer {
+    pub name: &'static str,
+    /// "4" for poison damage, "+5" or "-2" for a boost or drain.
+    pub value: String,
+    /// Seconds to the next change: the next poison hit, or the boost moving a level.
+    pub secs: u32,
+    pub poison: bool,
+}
+
+impl GameState {
+    /// The timers to show, poison first.
+    pub(crate) fn timers(&self) -> Vec<Timer> {
+        use driftmoor_core::rules::{poison::POISON_INTERVAL, potions::RESTORE_TICKS};
+        let secs = |ticks: u32| (ticks * 6).div_ceil(10);
+        let mut out = Vec::new();
+        let poison = self.spec.poison;
+        if poison.is_active() {
+            out.push(Timer {
+                name: "Poison",
+                value: poison.damage().to_string(),
+                secs: secs(POISON_INTERVAL.saturating_sub(poison.timer)),
+                poison: true,
+            });
+        }
+        let restore = secs(RESTORE_TICKS.saturating_sub(self.restore_ticks));
+        for (&skill, &b) in &self.skills.boosts {
+            out.push(Timer {
+                name: skill.name(),
+                value: format!("{b:+}"),
+                secs: restore,
+                poison: false,
+            });
+        }
+        out
     }
 }

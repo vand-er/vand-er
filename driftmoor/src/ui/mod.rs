@@ -323,6 +323,8 @@ pub struct HudView<'a> {
     pub slayer: Option<&'a str>,
     /// What the worn weapon's special attack does, for its tooltip.
     pub special_tip: Option<&'a str>,
+    /// Timer infoboxes: poison and potion boosts.
+    pub timers: &'a [crate::sim::opponent::Timer],
 }
 
 /// The mouse this frame.

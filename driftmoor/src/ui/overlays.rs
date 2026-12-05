@@ -23,7 +23,9 @@ pub(super) fn draw_overlays(ui: &mut UiState, v: &HudView) {
         draw_rectangle(VIEW_X + 6.0, y, w, 24.0, Color::new(0.05, 0.05, 0.1, 0.75));
         draw_rectangle_lines(VIEW_X + 6.0, y, w, 24.0, 1.0, BLACK);
         text(slayer, VIEW_X + 14.0, y + 17.0, 15.0, INK);
+        y += 30.0;
     }
+    draw_timers(v.timers, y);
     if driftmoor_core::rules::multi::is_multi(player_pos) {
         // Any number of monsters can fight here: two overlapping shields mark it.
         let (x, y) = (VIEW_X + VIEW_W - 140.0, VIEW_Y + VIEW_H - 86.0);
@@ -94,5 +96,28 @@ fn draw_opponent(foe: &crate::sim::opponent::Opponent, y: f32) {
         let bx = VIEW_X + (VIEW_W - bw) / 2.0;
         centered(&foe.name, bx + bw / 2.0, VIEW_Y + 18.0, 17.0, HIGHLIGHT);
         hp_bar(bx, VIEW_Y + 24.0, bw, 18.0, foe.hp, foe.max_hp);
+    }
+}
+
+/// Timer infoboxes in a row: the effect's initial, its value and a countdown.
+fn draw_timers(timers: &[crate::sim::opponent::Timer], y: f32) {
+    for (i, t) in timers.iter().enumerate() {
+        let (x, w, h) = (VIEW_X + 6.0 + i as f32 * 50.0, 46.0, 46.0);
+        let col = if t.poison {
+            Color::new(0.1, 0.35, 0.1, 0.85)
+        } else {
+            Color::new(0.05, 0.05, 0.1, 0.75)
+        };
+        draw_rectangle(x, y, w, h, col);
+        draw_rectangle_lines(x, y, w, h, 1.0, BLACK);
+        let short: String = if t.name.len() <= 6 {
+            t.name.to_string()
+        } else {
+            t.name.chars().take(3).collect()
+        };
+        centered(&short, x + w / 2.0, y + 13.0, 12.0, HIGHLIGHT);
+        centered(&t.value, x + w / 2.0, y + 29.0, 17.0, INK);
+        let clock = format!("{}:{:02}", t.secs / 60, t.secs % 60);
+        centered(&clock, x + w / 2.0, y + 42.0, 12.0, INK);
     }
 }

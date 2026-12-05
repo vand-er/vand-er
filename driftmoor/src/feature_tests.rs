@@ -4661,6 +4661,35 @@ fn quick_prayers_from_the_orb() -> Outcome {
     Ok(())
 }
 
+fn poison_and_boost_timers() -> Outcome {
+    let mut s = Sim::new();
+    check!(s.g.timers().is_empty(), "timers with nothing going on");
+    s.g.spec.poison.inflict(4);
+    s.give(ItemId::AttackPotion, 1);
+    let slot = s.slot(ItemId::AttackPotion)?;
+    s.act(Command::UseInventorySlot(slot));
+    s.tick(5);
+    let timers = s.g.timers();
+    let poison = timers.iter().find(|t| t.poison);
+    check!(
+        poison.is_some_and(|t| t.value == "4" && t.secs == 15),
+        "poison timer after 5 ticks: {poison:?}"
+    );
+    let boost = timers.iter().find(|t| t.name == "Attack");
+    check!(
+        boost.is_some_and(|t| t.value.starts_with('+')),
+        "no Attack boost timer: {timers:?}"
+    );
+    s.give(ItemId::Antipoison, 1);
+    s.act(Command::CurePoison);
+    s.tick(1);
+    check!(
+        !s.g.timers().iter().any(|t| t.poison),
+        "the poison timer stays after a cure"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7281,6 +7310,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
     ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
     ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
+    ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

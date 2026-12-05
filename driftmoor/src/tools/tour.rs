@@ -294,10 +294,12 @@ impl Tour {
                     g.fighting = Some((crate::PendingInteraction::AttackNpc(n.id), g.tick_count));
                 }
                 g.pvm.assign_slayer_task(&g.skills);
+                g.skills.boost(crate::types::Skill::Attack, 4);
             }
             "skills" => {
                 g.fighting = None;
                 g.pvm.slayer_task = None;
+                g.skills.boosts.clear();
                 g.ui.active_tab = SidebarTab::Skills;
             }
             "quests" => g.ui.active_tab = SidebarTab::Quests,

@@ -231,6 +231,7 @@ impl App {
         } else {
             let opponent = state.opponent();
             let slayer = state.slayer_line();
+            let timers = state.timers();
             let special_tip = driftmoor_core::special_combat::SpecialState::spec_description(
                 state
                     .equipment
@@ -278,6 +279,7 @@ impl App {
                 opponent: opponent.as_ref(),
                 slayer: slayer.as_deref(),
                 special_tip: special_tip.as_deref(),
+                timers: &timers,
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };
