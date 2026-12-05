@@ -5,7 +5,7 @@
 use driftmoor_core::legacy::legacy;
 use driftmoor_core::save::{self, SAVE_VERSION};
 use driftmoor_core::settings::{ChatFilter, Settings};
-use driftmoor_core::types::{ItemId, TilePos};
+use driftmoor_core::types::{ItemId, Skill, TilePos};
 
 const V2: &str = include_str!("fixtures/save_v2.json");
 const V11: &str = include_str!("fixtures/save_v11.json");
@@ -159,4 +159,27 @@ fn a_version_11_save_keeps_its_look() {
     assert_eq!(data.appearance, look);
     let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
     assert_eq!(back.appearance, look);
+}
+
+#[test]
+fn whole_xp_from_before_version_13_becomes_tenths() {
+    // The fixture has 2,000 Woodcutting XP and 1,154 Hitpoints XP (level 10).
+    let data = save::from_json(V2).unwrap();
+    assert_eq!(data.skills.get_xp(Skill::Woodcutting), 2000);
+    assert_eq!(data.skills.get_xp_tenths(Skill::Woodcutting), 20_000);
+    assert_eq!(data.skills.get_level(Skill::Hitpoints), 10);
+    // A version 12 save is scaled too, up to the 200M cap.
+    let raw = v2_with(|v| {
+        v["version"] = 12.into();
+        v["skills"]["xp"]["Attack"] = 200_000_000.into();
+    });
+    let ten = save::from_json(&raw).unwrap();
+    assert_eq!(ten.skills.get_xp(Skill::Attack), 200_000_000);
+    assert_eq!(ten.skills.get_xp(Skill::Woodcutting), 2000);
+    // A current save keeps its tenths as they are.
+    let mut now = save::from_json(V2).unwrap();
+    now.skills.add_xp_tenths(Skill::Mining, 175);
+    let back = save::from_json(&save::to_json(&now).unwrap()).unwrap();
+    assert_eq!(back.skills.get_xp_tenths(Skill::Mining), 175);
+    assert_eq!(back.skills.get_xp(Skill::Woodcutting), 2000);
 }

@@ -144,7 +144,7 @@ impl GameState {
                 let (id, _) = r.makes;
                 self.action.play(Act::Fletch, None, 3);
                 self.log_spam(format!("You make {} {}.", n, id.def().name));
-                self.grant_xp(Skill::Fletching, (xp_tenths + 5) / 10);
+                self.grant_xp_tenths(Skill::Fletching, xp_tenths);
             }
             fletching::Made::TooLow => self.log_game(format!(
                 "You need a Fletching level of {} to do that.",
@@ -332,7 +332,7 @@ impl GameState {
             ));
             return true;
         }
-        if def.prayer_xp > 0 {
+        if def.prayer_xp_tenths > 0 {
             if self.bury_delay > 0 {
                 return true;
             }
@@ -340,7 +340,7 @@ impl GameState {
             self.inventory.remove_one_at(idx);
             self.action.play(Act::Bury, None, 3);
             self.log_spam("You bury the bones.");
-            self.grant_xp(Skill::Prayer, def.prayer_xp);
+            self.grant_xp_tenths(Skill::Prayer, def.prayer_xp_tenths);
             return true;
         }
         false

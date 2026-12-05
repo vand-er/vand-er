@@ -161,7 +161,7 @@ impl Sim {
     }
 
     fn set_level(&mut self, s: Skill, lvl: u32) {
-        self.g.skills.xp.insert(s, SkillSet::xp_for_level(lvl));
+        self.g.skills.set_xp(s, SkillSet::xp_for_level(lvl));
         self.g.known_levels.insert(s, lvl);
         if s == Skill::Hitpoints {
             self.g.player_hp = lvl;
@@ -7172,6 +7172,39 @@ fn held_tool_matches_the_one_used() -> Outcome {
     Ok(())
 }
 
+/// XP is kept to one decimal but shown whole: bones give 4.5 Prayer XP, so the first shows
+/// as 4 and the second brings it to 9; the tenths survive a save and reload
+/// (OSRS wiki: Experience).
+fn xp_keeps_tenths() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Bones, 2);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.xp(Skill::Prayer) == 4 && s.g.skills.get_xp_tenths(Skill::Prayer) == 45,
+        "one bone gave {} tenths, not 45",
+        s.g.skills.get_xp_tenths(Skill::Prayer)
+    );
+    s.tick(2);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.xp(Skill::Prayer) == 9,
+        "two bones showed {} XP, not 9",
+        s.xp(Skill::Prayer)
+    );
+    s.g.skills.add_xp_tenths(Skill::Prayer, 5);
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    s.g.start_session("Player".to_string(), Some(data));
+    check!(
+        s.g.skills.get_xp_tenths(Skill::Prayer) == 95,
+        "the tenths were lost on reload: {}",
+        s.g.skills.get_xp_tenths(Skill::Prayer)
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10012,6 +10045,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),
+    ("Skills", "XP is kept to one decimal and shown whole", xp_keeps_tenths),
     ("Combat", "Death and respawn", death_and_respawn),
     (
         "Economy",

@@ -699,8 +699,12 @@ pub struct ChatMessage {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SkillSet {
-    /// Ordered, so a save always lists the skills the same way.
-    pub xp: BTreeMap<Skill, u32>,
+    /// XP in tenths: OSRS keeps XP as a fixed-point number with one decimal (oak logs give
+    /// 37.5) but only ever shows whole XP. https://oldschool.runescape.wiki/w/Experience
+    /// Saved under `xp` (whole XP before save version 13). Ordered, so a save always lists
+    /// the skills the same way.
+    #[serde(rename = "xp")]
+    tenths: BTreeMap<Skill, u32>,
     /// Temporary boosts (or drains) over the base level, from potions; they wear off one
     /// level a minute (`rules::potions`).
     #[serde(default)]
@@ -709,16 +713,19 @@ pub struct SkillSet {
 
 impl Default for SkillSet {
     fn default() -> Self {
-        let mut xp = BTreeMap::new();
+        let mut tenths = BTreeMap::new();
         for skill in Skill::ALL {
-            xp.insert(skill, if skill == Skill::Hitpoints { 1154 } else { 0 });
+            tenths.insert(skill, if skill == Skill::Hitpoints { 11540 } else { 0 });
         }
         Self {
-            xp,
+            tenths,
             boosts: BTreeMap::new(),
         }
     }
 }
+
+/// The most XP a skill can hold, in tenths (200,000,000.0 XP).
+pub const MAX_XP_TENTHS: u32 = 2_000_000_000;
 
 impl SkillSet {
     /// XP needed for each level 1..=99, computed once (this is called thousands of
@@ -750,8 +757,7 @@ impl SkillSet {
     }
 
     pub fn get_level(&self, skill: Skill) -> u32 {
-        let xp = *self.xp.get(&skill).unwrap_or(&0);
-        Self::level_for_xp(xp)
+        Self::level_for_xp(self.get_xp(skill))
     }
 
     /// The level with any boost: what combat rolls use. Requirements, combat level and
@@ -775,19 +781,39 @@ impl SkillSet {
         self.boosts.retain(|_, b| *b != 0);
     }
 
+    /// Whole XP, as the game shows it (the tenths are never shown).
     pub fn get_xp(&self, skill: Skill) -> u32 {
-        *self.xp.get(&skill).unwrap_or(&0)
+        self.get_xp_tenths(skill) / 10
     }
 
+    pub fn get_xp_tenths(&self, skill: Skill) -> u32 {
+        *self.tenths.get(&skill).unwrap_or(&0)
+    }
+
+    /// Sets a skill to exactly `xp` whole XP.
+    pub fn set_xp(&mut self, skill: Skill, xp: u32) {
+        self.tenths
+            .insert(skill, xp.saturating_mul(10).min(MAX_XP_TENTHS));
+    }
+
+    /// Adds whole XP; returns the new level if it went up.
     pub fn add_xp(&mut self, skill: Skill, amount: u32) -> Option<u32> {
+        self.add_xp_tenths(skill, amount.saturating_mul(10))
+    }
+
+    /// Adds XP given in tenths; returns the new level if it went up.
+    pub fn add_xp_tenths(&mut self, skill: Skill, tenths: u32) -> Option<u32> {
         let old_lvl = self.get_level(skill);
-        let entry = self.xp.entry(skill).or_insert(0);
-        *entry = (*entry + amount).min(200_000_000);
-        let new_lvl = Self::level_for_xp(*entry);
-        if new_lvl > old_lvl {
-            Some(new_lvl)
-        } else {
-            None
+        let entry = self.tenths.entry(skill).or_insert(0);
+        *entry = entry.saturating_add(tenths).min(MAX_XP_TENTHS);
+        let new_lvl = self.get_level(skill);
+        (new_lvl > old_lvl).then_some(new_lvl)
+    }
+
+    /// Turns XP saved as whole numbers (saves before version 13) into tenths.
+    pub fn whole_xp_to_tenths(&mut self) {
+        for xp in self.tenths.values_mut() {
+            *xp = xp.saturating_mul(10).min(MAX_XP_TENTHS);
         }
     }
 
@@ -811,9 +837,13 @@ impl SkillSet {
         Skill::ALL.iter().map(|&s| self.get_level(s)).sum()
     }
 
-    /// Experience across every skill.
+    /// Whole experience across every skill.
     pub fn total_xp(&self) -> u64 {
-        Skill::ALL.iter().map(|&s| self.get_xp(s) as u64).sum()
+        Skill::ALL
+            .iter()
+            .map(|&s| self.get_xp_tenths(s) as u64)
+            .sum::<u64>()
+            / 10
     }
 
     /// How far through its current level a skill is, 0..1; 1 at level 99.
@@ -905,6 +935,25 @@ mod prayer_tests {
         assert!(s.total_xp() > base);
         s.add_xp(Skill::Mining, 14_000_000);
         assert_eq!(s.level_progress(Skill::Mining), 1.0);
+    }
+
+    #[test]
+    fn xp_keeps_tenths_but_shows_whole_xp() {
+        let mut s = SkillSet::default();
+        // Two oak logs: 37.5 then 75.0; the first shows as 37.
+        s.add_xp_tenths(Skill::Woodcutting, 375);
+        assert_eq!(s.get_xp(Skill::Woodcutting), 37);
+        s.add_xp_tenths(Skill::Woodcutting, 375);
+        assert_eq!(s.get_xp(Skill::Woodcutting), 75);
+        assert_eq!(s.get_xp_tenths(Skill::Woodcutting), 750);
+        // Level 2 at 83 XP, not 82.9.
+        s.set_xp(Skill::Mining, 0);
+        s.add_xp_tenths(Skill::Mining, 829);
+        assert_eq!(s.get_level(Skill::Mining), 1);
+        assert_eq!(s.add_xp_tenths(Skill::Mining, 1), Some(2));
+        // Capped at 200,000,000.0 XP.
+        s.add_xp(Skill::Attack, 250_000_000);
+        assert_eq!(s.get_xp(Skill::Attack), 200_000_000);
     }
 
     #[test]

@@ -111,8 +111,9 @@ head outside the trunk's own tile (tested against `Body::Human.frame()`).
 ### Terrain height
 
 The ground has one height per tile corner: `driftmoor_core::heightfield::Heightfield`
-(`corner(cx, cy)`, `tile_corners(x, y)` as NW, NE, SE, SW, `height_at(x, z)` bilinear inside a
-tile, `ray_hit(origin, dir, max_t)` for picking). `worldgen::heights::build(&tiles)` makes it
+(`corner(cx, cy)`, `tile_corners(x, y)` as NW, NE, SE, SW, `height_at(x, z)` on the tile's two
+triangles, folded along the flatter diagonal (`Heightfield::folds_nw_se`, which the drawn mesh
+uses too), `ray_hit(origin, dir, max_t)` for picking). `worldgen::heights::build(&tiles)` makes it
 from the finished terrain with seeded value noise: rolling hills up to `heights::HILL` on open
 land that ramp down to level within a few tiles of water, floors, walls, bridges and the
 ditch, so towns and rivers stay at height 0; dungeons are flat. It is never saved: it lives in
@@ -127,8 +128,20 @@ tile grid. In `driftmoor/`, `render::camera::tile_ground(world, pos)` and
 (`camera::ray_to_tile`), so a click on a slope lands on the tile under the mouse.
 `render::terrain` draws each tile as two triangles folded along the flatter diagonal
 (`tile_triangles`), each shaded once by its slope (`slope_light`); raised blocks reach down
-to their tile's lowest corner (`block_span`). Later steps (mountains, riverbeds, bridges)
+to their tile's lowest corner (`block_span`). Later steps (riverbeds, bridges)
 change the corner heights in `worldgen::heights`, not the drawing.
+
+Mountains (#38) are raised ground, not blocks. A corner ringed by four `Terrain::Rock` tiles
+(`heights::mountain_corner`) rises from a crag of about 1.5 at the rock's edge to craggy
+peaks up to `heights::PEAK` (4.0) five tiles in. Open land within a few tiles takes a share of
+that mass as foothills, so roads climb through passes at a walking grade (a test holds every
+walkable tile's corner steps under 0.8). Level ground inside the mountains (a yard, a lake)
+lies flat on a shelf at its lowest foothill height, which is 0 in the lowlands. Collision is
+unchanged: rock is still impassable. In `render::terrain`, rock that is part of a mountain
+(`heights::in_mountain`) is drawn as the ground itself: triangles steeper than about 50
+degrees (`is_cliff`) take the darker `pal::CLIFF`, about one tile in ten carries a
+`rocks::boulder`, and the ragged rock tiles along a mountain's edge are big dark boulders.
+Lone rocks (headstones, pillars, single outcrops) keep their lit blocks.
 
 ### Two doors in and out
 
@@ -236,7 +249,7 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    with each character. The plugin and QoL epics add their options here: the idle notifier's
    settings, for one. The settings tab shows the run and music toggles; the chat filter is set
    from the chat box with `Command::SetChatFilter`. `driftmoor-core/src/save.rs` owns the save
-   format: `SaveData`, `SAVE_VERSION` (now 6) and `STEPS`, one migration per version (0/1 to 2
+   format: `SaveData`, `SAVE_VERSION` (now 13) and `STEPS`, one migration per version (0/1 to 2
    moves small-map positions onto the continent; 3 adds settings). `save::from_json` reads any
    older version and refuses newer ones. `driftmoor/src/save.rs` only stores and lists the files.
    `driftmoor-core/tests/save_versions.rs` loads a real version 2 save
