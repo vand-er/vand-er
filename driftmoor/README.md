@@ -179,7 +179,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
-  Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a
+  Most gangplanks have a ship tied up alongside, with a ramp up from the quay (a smaller
+  cutter where the water's tight; a river landing with no room keeps a mooring post), and
+  each glider waits on its own timber launch platform. Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a
   ring's code with a glimmer staff wielded (sold in the Shimmering Glade); the travel log
   lists the codes of rings you have visited. Charter fares go by distance, gliders are free once you finish Star-Crossed Letters, a balloon flight burns one log and needs
   the Firemaking level for its stop, and a canoe is shaped on the spot with an axe: the

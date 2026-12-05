@@ -5593,6 +5593,56 @@ fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
     Ok(())
 }
 
+/// Ships lie alongside the gangplanks that have water beside them, as ship routes leave
+/// from a dock with a moored ship in OSRS (https://oldschool.runescape.wiki/w/Charter_ship).
+/// Each hull floats, covers nothing you could click, and keeps clear of the other hulls.
+fn ships_moor_at_the_gangplanks() -> Outcome {
+    use crate::world::{Terrain, TransportKind};
+    use driftmoor_core::moorings::berth;
+    let s = Sim::new();
+    let world = &s.g.world;
+    let planks: Vec<_> = world
+        .stations
+        .iter()
+        .filter(|st| world.object_at(st.pos).map(|o| o.kind) == Some(ObjectKind::Transport(TransportKind::Gangplank)))
+        .collect();
+    check!(planks.len() >= 20, "only {} gangplanks", planks.len());
+    let mut hulls: Vec<(TilePos, Vec<TilePos>)> = Vec::new();
+    for st in &planks {
+        let Some(b) = berth(world, st.pos) else { continue };
+        let tiles: Vec<TilePos> = b.hull_tiles(st.pos).collect();
+        let wet = tiles.iter().filter(|&&p| world.get_terrain(p) == Terrain::Water).count();
+        check!(wet * 7 >= tiles.len() * 6, "{} ship at {:?} is aground", st.name, st.pos);
+        for &p in &tiles {
+            check!(world.object_at(p).is_none(), "{} ship covers {:?} at {p:?}", st.name, world.object_at(p).map(|o| o.kind));
+        }
+        // The ramp crosses only quay to reach the hull: nothing is in the way.
+        let (dx, dy) = b.side.offset();
+        for g in 1..=b.gap {
+            let p = TilePos::new(st.pos.x + dx * g, st.pos.y + dy * g);
+            check!(world.get_terrain(p) != Terrain::Water && world.object_at(p).is_none(), "{} ramp blocked at {p:?}", st.name);
+        }
+        for (other, theirs) in &hulls {
+            check!(!tiles.iter().any(|p| theirs.contains(p)), "ships at {:?} and {other:?} overlap", st.pos);
+        }
+        hulls.push((st.pos, tiles));
+    }
+    check!(hulls.len() >= 15, "only {} of {} gangplanks have a ship", hulls.len(), planks.len());
+    for port in ["Hearthcoast", "Palmreach", "Brimharbour", "Corsair Isle", "Saltmouth ferry"] {
+        let st = planks.iter().find(|st| st.name == port);
+        check!(st.is_some_and(|st| berth(world, st.pos).is_some()), "no ship at {port}");
+    }
+    // Fishing spots roam the shore water, but never in under a moored hull.
+    let mut world = world.clone();
+    for _ in 0..2_000 {
+        world.tick();
+        for o in world.objects.iter().filter(|o| o.kind == ObjectKind::FishingSpotNet) {
+            check!(!driftmoor_core::moorings::under_hull(&world, o.pos), "fishing spot under a ship at {:?}", o.pos);
+        }
+    }
+    Ok(())
+}
+
 /// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
 /// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
 fn wells_and_fountains_fill_containers() -> Outcome {
@@ -9765,6 +9815,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
     ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
     ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
+    ("World", "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots", ships_moor_at_the_gangplanks),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),

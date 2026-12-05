@@ -696,6 +696,35 @@ pub const SIGNPOST_BOARDS: [Color; 3] = [
 pub const SIGNPOST_PAINT: Color = rgba8(58, 42, 30, 255);
 pub const SIGNPOST_STONE: Color = rgba8(128, 124, 116, 255);
 pub const SIGNPOST_STONE_DARK: Color = rgba8(104, 100, 94, 255);
+// Moored ships, the cutters, empty landings and glider platforms (render/vessels.rs).
+/// Hull timber, a different stain ship to ship.
+pub const HULL_WOOD: [Color; 3] = [
+    rgba8(112, 76, 46, 255),
+    rgba8(96, 68, 44, 255),
+    rgba8(124, 88, 54, 255),
+];
+/// The tarred keel, stem and the wale strakes.
+pub const HULL_TAR: Color = rgba8(58, 44, 34, 255);
+/// The painted band along a hull, and the pennant and sail stripe that match it.
+pub const HULL_PAINT: [Color; 4] = [
+    rgba8(150, 70, 56, 255),
+    rgba8(62, 92, 116, 255),
+    rgba8(74, 106, 70, 255),
+    rgba8(190, 158, 76, 255),
+];
+pub const DECK: Color = rgba8(170, 130, 84, 255);
+pub const DECK_SEAM: Color = rgba8(128, 94, 60, 255);
+/// A patch sewn on an old sail.
+pub const SAIL_PATCH: Color = rgba8(206, 194, 166, 255);
+pub const ROPE: Color = rgba8(150, 126, 88, 255);
+pub const CARGO_CRATE: Color = rgba8(150, 112, 66, 255);
+pub const CARGO_BARREL: Color = rgba8(118, 80, 48, 255);
+/// The stern lantern's glass.
+pub const LANTERN_GLASS: Color = rgba8(240, 200, 110, 255);
+/// The painted wing tips, nose and fin of a glider.
+pub const GLIDER_TRIM: Color = rgba8(172, 78, 64, 255);
+/// A glider's wing ribs and spars.
+pub const GLIDER_RIB: Color = rgba8(120, 88, 56, 255);
 pub const WARES_SILK_BOLTS: [Color; 3] = [
     rgba8(160, 70, 170, 255),
     rgba8(60, 140, 150, 255),
@@ -795,6 +824,23 @@ mod tests {
         ("SIGNPOST_PAINT", SIGNPOST_PAINT, 0.65),
         ("SIGNPOST_STONE", SIGNPOST_STONE, 0.65),
         ("SIGNPOST_STONE_DARK", SIGNPOST_STONE_DARK, 0.65),
+        ("HULL_WOOD[0]", HULL_WOOD[0], 0.65),
+        ("HULL_WOOD[1]", HULL_WOOD[1], 0.65),
+        ("HULL_WOOD[2]", HULL_WOOD[2], 0.65),
+        ("HULL_TAR", HULL_TAR, 0.65),
+        ("HULL_PAINT[0]", HULL_PAINT[0], 0.65),
+        ("HULL_PAINT[1]", HULL_PAINT[1], 0.65),
+        ("HULL_PAINT[2]", HULL_PAINT[2], 0.65),
+        ("HULL_PAINT[3]", HULL_PAINT[3], 0.65),
+        ("DECK", DECK, 0.65),
+        ("DECK_SEAM", DECK_SEAM, 0.65),
+        ("SAIL_PATCH", SAIL_PATCH, 0.65),
+        ("ROPE", ROPE, 0.65),
+        ("CARGO_CRATE", CARGO_CRATE, 0.65),
+        ("CARGO_BARREL", CARGO_BARREL, 0.65),
+        ("LANTERN_GLASS", LANTERN_GLASS, 0.75),
+        ("GLIDER_TRIM", GLIDER_TRIM, 0.65),
+        ("GLIDER_RIB", GLIDER_RIB, 0.65),
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
@@ -933,6 +979,7 @@ mod tests {
         ("render/objects.rs", include_str!("objects.rs")),
         ("render/market_stalls.rs", include_str!("market_stalls.rs")),
         ("render/signposts.rs", include_str!("signposts.rs")),
+        ("render/vessels.rs", include_str!("vessels.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/actors.rs", include_str!("actors.rs")),

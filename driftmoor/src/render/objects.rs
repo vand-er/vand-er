@@ -35,11 +35,8 @@ pub(crate) fn draw_transport(b: &mut LitBatch, kind: TransportKind, p: Vec3) {
             b.cube(p + vec3(0.0, 0.9, 0.0), vec3(1.0, 1.8, 1.0), pal::CAVE_ROCK);
             b.cube(p + vec3(0.0, 0.6, 0.0), vec3(1.02, 1.2, 0.6), pal::CAVE_MOUTH);
         }
-        TransportKind::Gangplank => {
-            b.cube(p + vec3(0.0, 0.12, 0.0), vec3(0.6, 0.08, 1.0), pal::WOOD);
-            b.cylinder(p + vec3(0.0, 0.0, 0.0), 0.06, 0.06, 2.6, pal::WOOD);
-            b.cube(p + vec3(0.0, 1.9, 0.25), vec3(0.04, 1.2, 0.7), pal::SAIL);
-        }
+        // Ships need the world to find their water: see `draw_objects`.
+        TransportKind::Gangplank => crate::render::vessels::draw_landing(b, p),
         TransportKind::SpiritTree => {
             b.cylinder(p, 0.3, 0.35, 2.0, pal::SPIRIT_TREE_BARK);
             b.sphere(p + vec3(0.0, 2.4, 0.0), 1.0, pal::SPIRIT_TREE_LEAVES);
@@ -54,11 +51,7 @@ pub(crate) fn draw_transport(b: &mut LitBatch, kind: TransportKind, p: Vec3) {
             }
             b.cylinder(p, 0.4, 0.4, 0.02, pal::FAIRY_RING_GLOW);
         }
-        TransportKind::Glider => {
-            b.cube(p + vec3(0.0, 0.9, 0.0), vec3(0.4, 0.2, 0.25), pal::WOOD);
-            b.cube(p + vec3(0.0, 1.05, 0.0), vec3(0.6, 0.04, 2.2), pal::GLIDER_WING);
-            b.cube(p + vec3(0.0, 0.45, 0.0), vec3(0.1, 0.9, 0.1), pal::WOOD);
-        }
+        TransportKind::Glider => crate::render::vessels::draw_glider(b, p),
         TransportKind::Canoe => {
             b.cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), pal::WOOD);
             b.cube(p + vec3(0.0, 0.25, 0.0), vec3(1.4, 0.06, 0.28), pal::CANOE_INSIDE);
@@ -112,6 +105,11 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         if let Some(wares) = crate::render::market_stalls::wares_of(obj.kind) {
             let front = driftmoor_core::stalls::front(world, obj.pos);
             crate::render::market_stalls::draw_stall(wares, front, obj.depleted_ticks == 0, p);
+        } else if obj.kind == ObjectKind::Transport(TransportKind::Gangplank) {
+            match driftmoor_core::moorings::berth(world, obj.pos) {
+                Some(berth) => crate::render::vessels::draw_ship(&mut b, berth, p),
+                None => crate::render::vessels::draw_landing(&mut b, p),
+            }
         } else if let ObjectKind::Signpost(i) = obj.kind {
             crate::render::signposts::draw_signpost(&mut b, world.signposts.get(i as usize), p);
         } else if let (0, Some(look)) = (

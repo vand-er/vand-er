@@ -444,6 +444,8 @@ pub struct World {
     pub shops: Vec<crate::worldgen::ShopDef>,
     /// Signposts at road junctions (`ObjectKind::Signpost` indexes this).
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// The ship moored at each gangplank that has water to float one (see `moorings`).
+    pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
 }
 
 /// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
@@ -512,7 +514,9 @@ impl World {
                     npc_spawns: built.spawns,
                     shops: built.shops,
                     signposts: built.signposts,
+                    moorings: Vec::new(),
                 };
+                world.moorings = crate::moorings::moor_all(&world);
                 world.rebuild_blocked();
                 world.tick_item_spawns(true);
                 world
@@ -1266,11 +1270,12 @@ impl World {
         }
     }
 
-    /// Water with dry land directly beside it and nothing already there: somewhere a
-    /// fishing spot can be fished from the shore.
+    /// Water with dry land directly beside it and nothing already there (not even a moored
+    /// ship): somewhere a fishing spot can be fished from the shore.
     fn is_fishable(&self, p: TilePos) -> bool {
         self.get_terrain(p) == Terrain::Water
             && self.object_at(p).is_none()
+            && !crate::moorings::under_hull(self, p)
             && [(1, 0), (-1, 0), (0, 1), (0, -1)]
                 .iter()
                 .any(|&(dx, dy)| self.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy)))

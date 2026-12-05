@@ -22,6 +22,7 @@ pub mod legacy;
 pub mod loadouts;
 pub mod map_icons;
 pub mod markers;
+pub mod moorings;
 pub mod projectiles;
 pub mod pvm;
 pub mod quests;
