@@ -263,14 +263,78 @@ fn pathfinding_long_distance() -> Outcome {
     Ok(())
 }
 
+/// Home Teleport channels for 24 ticks, is cancelled by a step or a hit, can't start in
+/// combat or deep in the Blightlands, and then waits 30 minutes; city teleports land 3 ticks
+/// after the cast (OSRS wiki: Lumbridge Home Teleport, Varrock Teleport).
 fn home_teleport() -> Outcome {
+    use driftmoor_core::rules::teleport::{CITY_TICKS, HOME_COOLDOWN, HOME_TICKS};
+    let home = legacy(32, 107);
+    let at_home = |g: &GameState| g.player_pos.chebyshev_distance(home) <= 2;
     let mut s = Sim::new();
-    s.tp(legacy(80, 60));
+    let start = legacy(80, 60);
+    s.tp(start);
     s.act(Command::CastHomeTeleport);
+    s.tick(HOME_TICKS - 1);
+    check!(s.g.player_pos == start, "home teleport landed early");
     check!(
-        s.g.player_pos.chebyshev_distance(legacy(32, 107)) <= 2,
+        s.until(2, at_home),
         "home teleport landed at {:?}",
         s.g.player_pos
+    );
+    // The cooldown.
+    s.tp(start);
+    s.act(Command::CastHomeTeleport);
+    s.tick(HOME_TICKS + 2);
+    check!(
+        s.g.player_pos == start && s.log_has("wait another 30 minutes"),
+        "home teleport worked again straight away"
+    );
+    s.g.home_teleport_cooldown = 0;
+    // A step cancels it.
+    s.act(Command::CastHomeTeleport);
+    s.tick(3);
+    let step = tile_in_line(&s, start, 2)?;
+    s.act(Command::WalkHere(step));
+    s.tick(HOME_TICKS);
+    check!(
+        !at_home(&s.g) && s.log_has("teleport was interrupted"),
+        "walking didn't cancel home teleport"
+    );
+    // A hit cancels it.
+    s.tp(start);
+    s.act(Command::CastHomeTeleport);
+    s.tick(3);
+    s.g.pending_hits.push(crate::sim::hits::PendingHit {
+        target: crate::sim::hits::HitTarget::Player,
+        damage: 1,
+        land_tick: s.g.tick_count + 1,
+    });
+    s.tick(HOME_TICKS);
+    check!(!at_home(&s.g), "a hit didn't cancel home teleport");
+    // Not in combat.
+    s.g.fighting = Some((PendingInteraction::AttackNpc(0), s.g.tick_count));
+    s.act(Command::CastHomeTeleport);
+    check!(
+        s.g.teleporting.is_none() && s.log_has("can't use that in combat"),
+        "home teleport started in combat"
+    );
+    s.g.fighting = None;
+    // City teleports land 3 ticks after the cast.
+    s.set_level(Skill::Magic, 99);
+    s.give(ItemId::LawRune, 5);
+    s.give(ItemId::AirRune, 15);
+    s.give(ItemId::FireRune, 5);
+    s.give(ItemId::EarthRune, 5);
+    s.tp(start);
+    s.act(Command::CastTeleport(0));
+    check!(s.g.teleporting.is_some(), "the city teleport didn't start");
+    s.tick(CITY_TICKS - 1);
+    check!(s.g.player_pos == start, "the city teleport landed early");
+    s.tick(1);
+    check!(s.g.player_pos != start, "the city teleport never landed");
+    check!(
+        HOME_COOLDOWN == 3000,
+        "home teleport cooldown isn't 30 minutes"
     );
     Ok(())
 }
@@ -4931,7 +4995,7 @@ fn banner_clash_afk_gets_nothing() -> Outcome {
     talk_to(&mut s, NpcKind::Pell)?;
     check!(s.g.cw.active, "match didn't start");
     s.act(Command::CastHomeTeleport);
-    s.tick(1);
+    s.until(30, |g| !banner_clash::in_arena(g.player_pos));
     check!(!banner_clash::in_arena(s.g.player_pos), "still in arena");
     let away = s.g.player_pos;
     s.tick(330);

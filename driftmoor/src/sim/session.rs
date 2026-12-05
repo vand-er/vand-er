@@ -41,6 +41,7 @@ impl GameState {
             settings: self.settings.clone(),
             grave: self.grave.clone(),
             death_storage: self.death_storage.clone(),
+            home_teleport_cooldown: self.home_teleport_cooldown,
         }
     }
 
@@ -125,6 +126,8 @@ impl GameState {
         self.help.guide_seen = data.guide_seen;
         self.settings = data.settings;
         self.death_storage = data.death_storage;
+        self.home_teleport_cooldown = data.home_teleport_cooldown;
+        self.teleporting = None;
         self.set_grave(data.grave);
         self.help.guide_page = if data.guide_seen { None } else { Some(0) };
     }

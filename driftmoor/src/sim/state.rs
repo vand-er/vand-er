@@ -88,6 +88,10 @@ pub(crate) struct GameState {
     pub(crate) attacked_by: Option<PendingInteraction>,
     /// Who the player last fought, and on which tick (single-way combat, `rules::multi`).
     pub(crate) fighting: Option<(PendingInteraction, u64)>,
+    /// A teleport cast and not yet landed.
+    pub(crate) teleporting: Option<crate::sim::teleport::Teleport>,
+    /// Ticks before Home Teleport can be cast again; saved.
+    pub(crate) home_teleport_cooldown: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
@@ -331,6 +335,8 @@ impl GameState {
             gather_clock: None,
             attacked_by: None,
             fighting: None,
+            teleporting: None,
+            home_teleport_cooldown: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
             dying_ticks: 0,

@@ -5,7 +5,7 @@ use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::rules::{accuracy, hit_delay, multi};
+use crate::rules::{accuracy, hit_delay, multi, teleport};
 use crate::sim::hits::HitTarget;
 use crate::special_combat;
 use crate::spells::{CombatSpell, SPELL_RANGE, TELEPORTS};
@@ -73,9 +73,10 @@ impl GameState {
             ));
             return;
         }
-        if self.world.is_blightlands(self.player_pos)
-            && self.world.blight_level(self.player_pos) > 20
-        {
+        if self.teleporting.is_some() {
+            return;
+        }
+        if self.world.blight_level(self.player_pos) > teleport::MAX_BLIGHT_LEVEL {
             self.log_game(
                 "A magical force stops you from teleporting this deep in the Blightlands.",
             );
@@ -93,16 +94,9 @@ impl GameState {
             })
             .find(|p| self.world.is_tile_walkable(*p))
             .unwrap_or(legacy(32, 107));
-        self.teleport_player(dest);
-        self.action.play(Act::Teleport, None, 4);
+        self.start_teleport(dest, teleport::CITY_TICKS, false);
         self.grant_xp(Skill::Magic, spell.xp);
         self.log_game(format!("You cast {}.", spell.name));
-    }
-
-    pub(super) fn cast_home_teleport(&mut self) {
-        self.teleport_player(legacy(32, 107));
-        self.action.play(Act::Teleport, None, 4);
-        self.log_game("You cast Home Teleport.");
     }
 
     /// Picks a combat spell to cast at the next click, if the player has the Magic level.

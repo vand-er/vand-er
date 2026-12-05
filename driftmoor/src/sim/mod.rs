@@ -13,5 +13,6 @@ mod objects;
 mod player;
 mod session;
 pub(crate) mod state;
+mod teleport;
 mod tick;
 mod travel;

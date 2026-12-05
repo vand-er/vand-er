@@ -104,7 +104,8 @@ changes where Attack goes, for monsters and for players.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (right-click a station to pick a destination), and city teleport spells
-  (law runes) in the spellbook.
+  (law runes) in the spellbook, which land a moment after the cast. Home Teleport is free but
+  takes about 15 seconds, breaks if you're hit or move, and then needs 30 minutes to recharge.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
 - **Economy**: bank (scroll with the wheel), general stores whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price).
