@@ -231,6 +231,17 @@ pub const FLAME_INNER: Color = rgba8(236, 188, 96, 255);
 pub const FIRE_GLOW: Color = rgba8(230, 130, 50, 56);
 /// Soot-dark stone of a range or furnace.
 pub const HEARTH_STONE: Color = rgba8(78, 74, 70, 255);
+/// A mining rock's stone: a pale weathered grey, lighter than any floor a mine sits on.
+pub const ORE_STONE: Color = rgba8(146, 141, 132, 255);
+/// A mined-out rock: the same stone a shade duller.
+pub const ORE_STONE_SPENT: Color = rgba8(134, 130, 122, 255);
+/// The shadow a rock throws on the ground under it.
+pub const ROCK_SHADOW: Color = rgba8(0, 0, 0, 70);
+/// Ore chunks set into a rock.
+pub const COPPER_VEIN: Color = rgba8(200, 108, 52, 255);
+pub const TIN_VEIN: Color = rgba8(208, 216, 226, 255);
+pub const IRON_VEIN: Color = rgba8(150, 74, 54, 255);
+pub const COAL_VEIN: Color = rgba8(30, 29, 33, 255);
 /// Metal trim: chest bands, booth awnings, finials.
 pub const BRASS: Color = rgba8(192, 156, 74, 255);
 /// Dark iron: cart wheels, lever handles.
@@ -290,6 +301,13 @@ mod tests {
         ("FLAME_INNER", FLAME_INNER, 0.8),
         ("FIRE_GLOW", FIRE_GLOW, 0.8),
         ("HEARTH_STONE", HEARTH_STONE, 0.65),
+        ("ORE_STONE", ORE_STONE, 0.65),
+        ("ORE_STONE_SPENT", ORE_STONE_SPENT, 0.65),
+        ("ROCK_SHADOW", ROCK_SHADOW, 0.65),
+        ("COPPER_VEIN", COPPER_VEIN, 0.75),
+        ("TIN_VEIN", TIN_VEIN, 0.65),
+        ("IRON_VEIN", IRON_VEIN, 0.65),
+        ("COAL_VEIN", COAL_VEIN, 0.65),
         ("BRASS", BRASS, 0.65),
         ("IRON_DARK", IRON_DARK, 0.65),
         ("ALTAR_STONE", ALTAR_STONE, 0.65),

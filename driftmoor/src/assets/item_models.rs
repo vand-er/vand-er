@@ -202,14 +202,21 @@ fn logs(bark: Color, end: Color) -> Vec<Part> {
     v
 }
 
+/// A lump of ore: stone tinted towards its metal, with big chunks of the metal in it.
 fn ore(speck: Color) -> Vec<Part> {
+    let body = Color::new(
+        STONE.r + (speck.r - STONE.r) * 0.3,
+        STONE.g + (speck.g - STONE.g) * 0.3,
+        STONE.b + (speck.b - STONE.b) * 0.3,
+        1.0,
+    );
     vec![
-        ball(vec3(0.0, 0.09, 0.0), 0.13, STONE),
-        ball(vec3(0.1, 0.06, 0.06), 0.08, darker(STONE, 0.85)),
-        ball(vec3(0.03, 0.18, 0.06), 0.035, speck),
-        ball(vec3(-0.08, 0.13, -0.05), 0.04, speck),
-        ball(vec3(0.12, 0.1, -0.05), 0.03, speck),
-        ball(vec3(0.0, 0.08, 0.13), 0.03, speck),
+        ball(vec3(0.0, 0.09, 0.0), 0.13, body),
+        ball(vec3(0.1, 0.06, 0.06), 0.08, darker(body, 0.85)),
+        ball(vec3(0.03, 0.18, 0.06), 0.05, speck),
+        ball(vec3(-0.08, 0.13, -0.05), 0.055, speck),
+        ball(vec3(0.12, 0.1, -0.05), 0.045, speck),
+        ball(vec3(0.0, 0.08, 0.13), 0.045, speck),
     ]
 }
 
