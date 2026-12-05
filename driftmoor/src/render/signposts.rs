@@ -6,20 +6,19 @@
 //! dark dashes: the words are what Read tells you (`driftmoor_core::signposts`).
 
 use super::lit::LitBatch;
-use super::prop_mesh::rgb;
+use super::palette as pal;
 use super::seed::Seeded;
 use driftmoor_core::signposts::Signpost;
 use driftmoor_core::stalls::Side;
 use macroquad::prelude::*;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
-const POST: Color = rgb(96, 70, 46);
-const POST_DARK: Color = rgb(72, 52, 34);
-/// Board colours: weathered pale wood, a little different post to post.
-const BOARDS: [Color; 3] = [rgb(196, 170, 124), rgb(182, 152, 104), rgb(204, 184, 146)];
-const PAINT: Color = rgb(58, 42, 30);
-const STONE: Color = rgb(128, 124, 116);
-const STONE_DARK: Color = rgb(104, 100, 94);
+const POST: Color = pal::SIGNPOST_POST;
+const POST_DARK: Color = pal::SIGNPOST_POST_DARK;
+const BOARDS: [Color; 3] = pal::SIGNPOST_BOARDS;
+const PAINT: Color = pal::SIGNPOST_PAINT;
+const STONE: Color = pal::SIGNPOST_STONE;
+const STONE_DARK: Color = pal::SIGNPOST_STONE_DARK;
 
 /// The turn about the vertical that points the model's +x along `side` (north is -z).
 fn yaw_for(side: Side) -> f32 {

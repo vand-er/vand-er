@@ -327,8 +327,6 @@ pub const OBELISK: Color = rgba8(70, 60, 80, 255);
 pub const OBELISK_GEM: Color = rgba8(150, 90, 220, 255);
 /// The swirl inside a portal's stone frame.
 pub const PORTAL: Color = rgba8(120, 80, 220, 200);
-/// An anvil.
-pub const ANVIL: Color = rgba8(55, 55, 62, 255);
 /// A minecart's iron body.
 pub const MINECART: Color = rgba8(90, 90, 95, 255);
 /// A headstone.
@@ -344,8 +342,6 @@ pub const ROCK_GROUND: Color = Color::new(0.33, 0.31, 0.28, 1.0);
 pub const BANK_BOOTH: Color = rgba8(130, 90, 45, 255);
 /// A market (Trading Post) booth.
 pub const MARKET_BOOTH: Color = rgba8(45, 85, 145, 255);
-/// A silk stall.
-pub const SILK_STALL: Color = rgba8(145, 55, 145, 255);
 /// The chest in a crypt.
 pub const CRYPT_CHEST: Color = rgba8(115, 85, 145, 255);
 /// The fiery pool at the mouth of the Ember Pits.
@@ -626,6 +622,18 @@ pub const STALL_STRAW: Color = rgba8(200, 182, 118, 255);
 pub const STALL_HESSIAN: Color = rgba8(150, 124, 86, 255);
 pub const STALL_CLAY: Color = rgba8(176, 96, 58, 255);
 pub const STALL_CLAY_PALE: Color = rgba8(206, 170, 120, 255);
+// Signposts: a weathered post on a heap of stones, pale boards with painted names.
+pub const SIGNPOST_POST: Color = rgba8(96, 70, 46, 255);
+pub const SIGNPOST_POST_DARK: Color = rgba8(72, 52, 34, 255);
+/// Board colours: weathered pale wood, a little different post to post.
+pub const SIGNPOST_BOARDS: [Color; 3] = [
+    rgba8(196, 170, 124, 255),
+    rgba8(182, 152, 104, 255),
+    rgba8(204, 184, 146, 255),
+];
+pub const SIGNPOST_PAINT: Color = rgba8(58, 42, 30, 255);
+pub const SIGNPOST_STONE: Color = rgba8(128, 124, 116, 255);
+pub const SIGNPOST_STONE_DARK: Color = rgba8(104, 100, 94, 255);
 pub const WARES_SILK_BOLTS: [Color; 3] = [
     rgba8(160, 70, 170, 255),
     rgba8(60, 140, 150, 255),
@@ -713,12 +721,18 @@ mod tests {
         ("OBELISK", OBELISK, 0.65),
         ("OBELISK_GEM", OBELISK_GEM, 0.65),
         ("PORTAL", PORTAL, 0.65),
-        ("ANVIL", ANVIL, 0.65),
         ("MINECART", MINECART, 0.65),
         ("GRAVESTONE", GRAVESTONE, 0.65),
         ("GRAVE_EARTH", GRAVE_EARTH, 0.65),
         ("ROCK_GROUND", ROCK_GROUND, 0.65),
-        ("SILK_STALL", SILK_STALL, 0.65),
+        ("SIGNPOST_POST", SIGNPOST_POST, 0.65),
+        ("SIGNPOST_POST_DARK", SIGNPOST_POST_DARK, 0.65),
+        ("SIGNPOST_BOARDS[0]", SIGNPOST_BOARDS[0], 0.65),
+        ("SIGNPOST_BOARDS[1]", SIGNPOST_BOARDS[1], 0.65),
+        ("SIGNPOST_BOARDS[2]", SIGNPOST_BOARDS[2], 0.65),
+        ("SIGNPOST_PAINT", SIGNPOST_PAINT, 0.65),
+        ("SIGNPOST_STONE", SIGNPOST_STONE, 0.65),
+        ("SIGNPOST_STONE_DARK", SIGNPOST_STONE_DARK, 0.65),
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
@@ -856,6 +870,7 @@ mod tests {
     const WORLD_FILES: &[(&str, &str)] = &[
         ("render/objects.rs", include_str!("objects.rs")),
         ("render/market_stalls.rs", include_str!("market_stalls.rs")),
+        ("render/signposts.rs", include_str!("signposts.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
