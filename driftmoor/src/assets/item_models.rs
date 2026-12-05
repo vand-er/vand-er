@@ -1152,6 +1152,14 @@ impl ItemModels {
     }
 
     /// Draws an item's 2D icon into a `size`-pixel square.
+    /// A stack's icon: like `draw_icon`, but coins show a pile sized to the amount.
+    pub fn draw_stack_icon(&self, stack: crate::types::ItemStack, x: f32, y: f32, size: f32) {
+        match &self.icons {
+            Some(icons) => icons.draw_stack(stack.id, stack.amount, x, y, size),
+            None => self.draw_icon(stack.id, x, y, size),
+        }
+    }
+
     pub fn draw_icon(&self, id: ItemId, x: f32, y: f32, size: f32) {
         match &self.icons {
             Some(icons) => icons.draw(id, x, y, size),

@@ -353,9 +353,70 @@ fn rune(k: &mut Canvas, sym: [f32; 3]) {
 }
 
 fn coins(k: &mut Canvas) {
-    for (x, y) in [(8.0, 15.0), (15.0, 16.0), (12.0, 10.0), (17.0, 9.0)] {
-        k.ellipse(x, y, 4.0, 3.0, gold());
-        k.ellipse(x, y - 0.6, 2.4, 1.4, mul(gold(), 1.2));
+    coin_pile(k, COIN_TIERS.len() - 1);
+}
+
+/// The stack sizes where the coins icon changes (OSRS wiki: Coins): 1, 2, 3, 4, 5, 25,
+/// 100, 250, 1,000 and 10,000 or more.
+pub const COIN_TIERS: [u32; 10] = [1, 2, 3, 4, 5, 25, 100, 250, 1_000, 10_000];
+
+/// Which coin picture a stack of `amount` uses.
+pub fn coin_tier(amount: u32) -> usize {
+    COIN_TIERS.iter().rposition(|&t| amount >= t).unwrap_or(0)
+}
+
+/// A pile of coins growing with the tier: single coins up to five, then stacks, then a
+/// heap with more and taller columns.
+fn coin_pile(k: &mut Canvas, tier: usize) {
+    let coin = |k: &mut Canvas, x: f32, y: f32| {
+        k.ellipse(x, y, 4.0, 3.0, mul(gold(), 0.8));
+        k.ellipse(x, y - 0.8, 4.0, 3.0, gold());
+        k.ellipse(x, y - 1.4, 2.4, 1.4, mul(gold(), 1.2));
+    };
+    // Loose coins for 1 to 5.
+    const LOOSE: [(f32, f32); 5] = [
+        (12.0, 13.0),
+        (8.0, 16.0),
+        (16.0, 16.0),
+        (9.0, 9.0),
+        (16.0, 10.0),
+    ];
+    if tier < 5 {
+        for &(x, y) in &LOOSE[..=tier] {
+            coin(k, x, y);
+        }
+        return;
+    }
+    // Stacks: (x, base y, height in coins), more and taller with each tier.
+    let stacks: &[(f32, f32, usize)] = match tier {
+        5 => &[(9.0, 17.0, 3), (15.0, 17.0, 2)],
+        6 => &[(8.0, 18.0, 4), (14.0, 18.0, 3), (11.0, 13.0, 2)],
+        7 => &[
+            (7.0, 18.0, 5),
+            (13.0, 19.0, 4),
+            (17.0, 15.0, 3),
+            (10.0, 13.0, 2),
+        ],
+        8 => &[
+            (6.0, 19.0, 6),
+            (12.0, 19.0, 5),
+            (17.0, 18.0, 6),
+            (9.0, 14.0, 4),
+            (15.0, 13.0, 3),
+        ],
+        _ => &[
+            (5.0, 20.0, 7),
+            (10.0, 20.0, 8),
+            (15.0, 20.0, 7),
+            (19.0, 19.0, 6),
+            (8.0, 14.0, 6),
+            (14.0, 13.0, 6),
+        ],
+    };
+    for &(x, y, h) in stacks {
+        for n in 0..h {
+            coin(k, x, y - n as f32 * 1.6);
+        }
     }
 }
 
@@ -937,21 +998,36 @@ fn finish(k: &Canvas) -> [[[u8; 4]; GRID]; GRID] {
 pub struct Icons {
     texture: Texture2D,
     index: HashMap<ItemId, usize>,
+    /// Atlas cells of the coin piles, by `coin_tier`.
+    coin_cells: [usize; COIN_TIERS.len()],
 }
 
 impl Icons {
     /// Paints every item's icon into one texture atlas.
     pub fn build(items: &[ItemId]) -> Self {
-        let rows = items.len().div_ceil(COLS).max(1);
+        let rows = (items.len() + COIN_TIERS.len()).div_ceil(COLS).max(1);
         let mut img = Image::gen_image_color(
             (COLS * GRID) as u16,
             (rows * GRID) as u16,
             Color::new(0.0, 0.0, 0.0, 0.0),
         );
         let mut index = HashMap::new();
-        for (n, &id) in items.iter().enumerate() {
+        // Every item, then the coin piles after them.
+        let cells = items
+            .iter()
+            .map(|&id| Some(id))
+            .chain([None; COIN_TIERS.len()]);
+        let mut coin_cells = [0; COIN_TIERS.len()];
+        for (n, id) in cells.enumerate() {
             let mut k = Canvas::new();
-            paint(&mut k, id);
+            match id {
+                Some(id) => paint(&mut k, id),
+                None => {
+                    let tier = n - items.len();
+                    coin_pile(&mut k, tier);
+                    coin_cells[tier] = n;
+                }
+            }
             let px = finish(&k);
             let (ox, oy) = ((n % COLS) * GRID, (n / COLS) * GRID);
             for (y, row) in px.iter().enumerate() {
@@ -965,18 +1041,36 @@ impl Icons {
                     }
                 }
             }
-            index.insert(id, n);
+            if let Some(id) = id {
+                index.insert(id, n);
+            }
         }
         let texture = Texture2D::from_image(&img);
         texture.set_filter(FilterMode::Nearest);
-        Self { texture, index }
+        Self {
+            texture,
+            index,
+            coin_cells,
+        }
+    }
+
+    /// Draws a stack's icon: coins show a pile sized to the amount.
+    pub fn draw_stack(&self, id: ItemId, amount: u32, x: f32, y: f32, size: f32) {
+        if id == ItemId::Coins {
+            self.draw_cell(self.coin_cells[coin_tier(amount)], x, y, size);
+        } else {
+            self.draw(id, x, y, size);
+        }
     }
 
     /// Draws an icon at a whole-number scale (crisp pixels), centred in a `size` square.
     pub fn draw(&self, id: ItemId, x: f32, y: f32, size: f32) {
-        let Some(&n) = self.index.get(&id) else {
-            return;
-        };
+        if let Some(&n) = self.index.get(&id) {
+            self.draw_cell(n, x, y, size);
+        }
+    }
+
+    fn draw_cell(&self, n: usize, x: f32, y: f32, size: f32) {
         let scale = (size / GRID as f32).round().max(1.0);
         let px = GRID as f32 * scale;
         let (dx, dy) = (
@@ -1005,6 +1099,17 @@ impl Icons {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coin_tiers_follow_the_stack_size() {
+        let tiers: Vec<usize> = [
+            0, 1, 4, 5, 24, 25, 99, 100, 999, 1_000, 9_999, 10_000, 1_000_000,
+        ]
+        .iter()
+        .map(|&n| coin_tier(n))
+        .collect();
+        assert_eq!(tiers, vec![0, 0, 3, 4, 4, 5, 5, 6, 7, 8, 8, 9, 9]);
+    }
 
     #[test]
     fn every_item_has_a_distinct_icon() {

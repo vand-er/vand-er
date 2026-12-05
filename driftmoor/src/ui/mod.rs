@@ -299,7 +299,7 @@ fn amount_label(n: u32) -> (String, Color) {
 
 /// An item slot: icon plus stack count.
 fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
-    models.draw_icon(stack.id, x, y, size);
+    models.draw_stack_icon(stack, x, y, size);
     if stack.amount > 1 || stack.id.def().stackable {
         let (txt, col) = amount_label(stack.amount);
         draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
