@@ -122,6 +122,10 @@ const STEPS: &[&str] = &[
     "shot:552,398,22,0.78,mountain-pass",
     "shot:576,264,24,0.78,mountain-crags",
     "shot:968,752,20,0.78,mountain-desert",
+    // Water below its banks: a diagonal river, a bridge, a close look at a shore.
+    "shot:630,650,18,0.78,water-diagonal",
+    "shot:640,670,16,0.78,water-bridge",
+    "shot:630,650,7,2.4,water-close",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",

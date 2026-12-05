@@ -2,6 +2,8 @@
 //! blended at the corners, each triangle shaded by its slope (steep rock faces darker, as
 //! cliffs), fading into fog at the edge, with walls, rock outcrops, fences and wheat raised.
 //! Mountains are the ground itself (`worldgen::heights`), with a few boulders on them.
+//! Water is a flat, see-through sheet a little below its banks, drawn over the bed and the
+//! banks that slope into it, so the shoreline is wherever the ground meets the water.
 
 use crate::render::lit::{self, Faces, LitBatch};
 use crate::render::palette as pal;
@@ -28,6 +30,8 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
     let centre = vec2(around.x as f32 + 0.5, around.y as f32 + 0.5);
     let fade = |x: f32, z: f32| fog_amount(vec2(x, z).distance(centre), view_r as f32);
     let mut ground = GroundMesh::default();
+    let mut water = GroundMesh::default();
+    let time = get_time() as f32;
     let mut lit = LitBatch::new();
     lit.fog = fog;
     for ty in min_y..=max_y {
@@ -37,18 +41,40 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                 continue;
             }
             let terrain = world.get_terrain(pos);
-            if let Some(base) = ground_color(terrain) {
+            let under_water = matches!(terrain, Terrain::Water | Terrain::Bridge)
+                && world.heights.water_level(tx, ty).is_some();
+            let ground_col = if under_water {
+                Some(pal::WATER_BED)
+            } else {
+                ground_color(terrain)
+            };
+            if let Some(base) = ground_col {
                 let mut corners = [Color::default(); 4];
                 let mut fades = [0.0; 4];
                 for (k, (cx, cy)) in [(tx, ty), (tx + 1, ty), (tx + 1, ty + 1), (tx, ty + 1)]
                     .into_iter()
                     .enumerate()
                 {
-                    corners[k] = corner_color(world, terrain, base, cx, cy);
+                    corners[k] = if under_water {
+                        // The bank's own colour wherever the bed rises out of the water.
+                        corner_color(world, base, cx, cy, |t| {
+                            !matches!(t, Terrain::Water | Terrain::Bridge)
+                        })
+                    } else if blends(terrain) {
+                        corner_color(world, base, cx, cy, blends)
+                    } else {
+                        corner_color(world, base, cx, cy, |_| false)
+                    };
                     fades[k] = fade(cx as f32, cy as f32);
                 }
                 let heights = world.heights.tile_corners(tx, ty);
                 ground.quad(tx as f32, ty as f32, heights, corners, fades, fog);
+                if let Some(level) = world.heights.water_level(tx, ty)
+                    && heights.iter().any(|&h| h < level)
+                {
+                    let (x, z) = (tx as f32, ty as f32);
+                    water.water(x, z, level, heights, fades, fog, time);
+                }
             }
             lit.fog_amount = fade(tx as f32 + 0.5, ty as f32 + 0.5);
             draw_tile(world, pos, &mut lit);
@@ -56,6 +82,7 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
     }
     ground.flush();
     lit.flush();
+    water.flush();
 }
 
 /// How far into the fog a point `dist` tiles from the player is: 0 inside, 1 at the edge.
@@ -92,20 +119,24 @@ fn blends(t: Terrain) -> bool {
     )
 }
 
-/// The colour of a tile's corner at grid point (cx, cy): the average of the blending tiles
-/// that touch it (or the tile's own colour), with a gentle low-frequency variation so large
-/// fields are not flat.
-fn corner_color(world: &World, own: Terrain, base: Color, cx: i32, cy: i32) -> Color {
+/// The colour of a tile's corner at grid point (cx, cy): the average of the tiles that
+/// touch it and `join` the blend (or `base` if none do), with a gentle low-frequency
+/// variation so large fields are not flat.
+fn corner_color(
+    world: &World,
+    base: Color,
+    cx: i32,
+    cy: i32,
+    join: impl Fn(Terrain) -> bool,
+) -> Color {
     let (mut sum, mut n) = (Vec3::ZERO, 0.0);
-    if blends(own) {
-        for (dx, dy) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
-            let t = world.get_terrain(TilePos::new(cx + dx, cy + dy));
-            if blends(t)
-                && let Some(c) = ground_color(t)
-            {
-                sum += vec3(c.r, c.g, c.b);
-                n += 1.0;
-            }
+    for (dx, dy) in [(-1, -1), (0, -1), (-1, 0), (0, 0)] {
+        let t = world.get_terrain(TilePos::new(cx + dx, cy + dy));
+        if join(t)
+            && let Some(c) = ground_color(t)
+        {
+            sum += vec3(c.r, c.g, c.b);
+            n += 1.0;
         }
     }
     let avg = if n > 0.0 {
@@ -200,6 +231,40 @@ impl GroundMesh {
         }
     }
 
+    /// A sheet of water at height `level` over tile (x, z), whose ground has corner heights
+    /// `h`: pale over the shallows where the bank slopes in, deep blue over the bed, so a
+    /// band of shallows follows every shore. Each of its two triangles drifts in brightness
+    /// over `time` (seconds) on its own, so open water ripples in facets. The sheet is opaque (the tone stands for what shows through
+    /// it), so nothing has to be sorted and the canvas stays opaque on the web. `fades` are
+    /// the corner fog amounts. All in the order NW, NE, SE, SW.
+    #[allow(clippy::too_many_arguments)]
+    fn water(
+        &mut self,
+        x: f32,
+        z: f32,
+        level: f32,
+        h: [f32; 4],
+        fades: [f32; 4],
+        fog: Color,
+        time: f32,
+    ) {
+        if self.i.len() + 6 > 4800 {
+            self.flush();
+        }
+        let at = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+            .map(|(dx, dz)| vec3(x + dx, level, z + dz));
+        for tri in tile_triangles(h) {
+            let mid = (at[tri[0]] + at[tri[1]] + at[tri[2]]) / 3.0;
+            let k = ripple(mid.x, mid.z, time);
+            for corner in tri {
+                let col = mix(water_tone(level - h[corner], k), fog, fades[corner]);
+                let q = at[corner];
+                self.i.push(self.v.len() as u16);
+                self.v.push(Vertex::new(q.x, q.y, q.z, 0.0, 0.0, col));
+            }
+        }
+    }
+
     fn flush(&mut self) {
         if self.v.is_empty() {
             return;
@@ -210,6 +275,26 @@ impl GroundMesh {
             texture: None,
         });
     }
+}
+
+/// The colour of water `depth` deep over the ground, at
+/// brightness `k` (`ripple`): the shallows by a bank are pale, open water deep blue.
+pub(crate) fn water_tone(depth: f32, k: f32) -> Color {
+    let t = (depth / SHALLOWS).clamp(0.0, 1.0);
+    let c = mix(pal::WATER_SHALLOW, pal::WATER, t);
+    // palette: computed (the water's tone, by depth and ripple)
+    Color::new(c.r * k, c.g * k, c.b * k, 1.0)
+}
+
+/// How deep the water gets before it shows no trace of the ground under it.
+const SHALLOWS: f32 = 0.3;
+
+/// The tone of the water at (x, z) at `time` seconds: within a few percent of its colour,
+/// drifting in slow, broad swells.
+pub(crate) fn ripple(x: f32, z: f32, time: f32) -> f32 {
+    let a = (time * 0.7 + x * 0.9 + z * 0.55).sin();
+    let b = (time * 0.43 - x * 0.35 + z * 0.8).sin();
+    1.0 + 0.05 * a * b + 0.03 * a
 }
 
 /// A tile's colour; `checker` lightens it a little.
@@ -368,6 +453,7 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
         }
         // Rock outcrops stand a little apart, so each reads as its own boulder.
         Terrain::Rock => solid(lit, world, pos, 0.96, col),
+        Terrain::Bridge => draw_deck(world, pos, col, lit),
         Terrain::Fence => draw_fence(world, pos, center, col, lit),
         Terrain::Wheat => {
             // Sunk to the tile's lowest corner, so the downhill side meets the ground.
@@ -379,6 +465,26 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
         _ => {}
     }
 }
+
+/// The deck of a bridge over water (`Heightfield::deck`): a plank slab at the level of
+/// its banks, the water below it. Sides against the next deck tile are left out, so a
+/// bridge reads as one span. Bridge tiles away from the water are drawn as ground.
+fn draw_deck(world: &World, pos: TilePos, col: Color, lit: &mut LitBatch) {
+    let Some(top) = world.heights.deck(pos.x, pos.y) else {
+        return;
+    };
+    let mut faces = Faces::ALL.without(Faces::BOTTOM);
+    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        if world.heights.deck(pos.x + dx, pos.y + dy).is_some() {
+            faces = faces.without(Faces::side(dx, dy));
+        }
+    }
+    let center = vec3(pos.x as f32 + 0.5, top - DECK / 2.0, pos.y as f32 + 0.5);
+    lit.cube_faces_in(&Mat4::IDENTITY, center, vec3(1.0, DECK, 1.0), col, faces);
+}
+
+/// How thick a bridge deck is.
+const DECK: f32 = 0.22;
 
 /// A post on the ground at `center`, with rails to the next fence tile east and south
 /// that follow the slope between the two posts.
@@ -400,8 +506,8 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 #[cfg(test)]
 mod tests {
     use super::{
-        block_height, block_span, fog_amount, is_cliff, mountain, open_faces, slope_light,
-        tile_triangles,
+        block_height, block_span, fog_amount, is_cliff, mountain, open_faces, ripple, slope_light,
+        tile_triangles, water_tone,
     };
     use crate::render::lit::Faces;
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
@@ -554,6 +660,39 @@ mod tests {
             .expect("a lone rock");
         assert!(!mountain(&world, lone));
         assert!(block_height(&world, lone).is_some());
+    }
+
+    #[test]
+    fn water_is_pale_over_the_shallows_and_deep_over_the_bed() {
+        let lum = |c: macroquad::prelude::Color| 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+        let (shallow, deep) = (water_tone(0.02, 1.0), water_tone(0.4, 1.0));
+        assert!(lum(shallow) > lum(deep) + 0.1);
+        assert_eq!(water_tone(0.4, 1.0), water_tone(2.0, 1.0));
+        // The ripple only nudges the tone.
+        for t in [0.0, 1.3, 7.9] {
+            assert!((0.9..1.1).contains(&ripple(3.5, 8.2, t)));
+        }
+    }
+
+    #[test]
+    fn what_stands_in_the_water_floats_and_its_bed_lies_below() {
+        let world = World::new();
+        let water = (0..crate::types::SURFACE_H)
+            .step_by(3)
+            .flat_map(|y| (0..MAP_WIDTH).step_by(3).map(move |x| TilePos::new(x, y)))
+            .find(|&p| {
+                (-1..=1).all(|dy| {
+                    (-1..=1).all(|dx| {
+                        world.get_terrain(TilePos::new(p.x + dx, p.y + dy)) == Terrain::Water
+                    })
+                })
+            })
+            .expect("open water");
+        let level = world.heights.water_level(water.x, water.y).unwrap();
+        let on = crate::render::camera::tile_ground(&world, water);
+        assert_eq!(on.y, level, "a fishing spot floats on the water");
+        let bed = world.height_at(water.x as f32 + 0.5, water.y as f32 + 0.5);
+        assert!(bed < level - 0.3, "bed {bed} under water at {level}");
     }
 
     #[test]

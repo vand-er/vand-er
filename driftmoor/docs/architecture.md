@@ -128,8 +128,8 @@ tile grid. In `driftmoor/`, `render::camera::tile_ground(world, pos)` and
 (`camera::ray_to_tile`), so a click on a slope lands on the tile under the mouse.
 `render::terrain` draws each tile as two triangles folded along the flatter diagonal
 (`tile_triangles`), each shaded once by its slope (`slope_light`); raised blocks reach down
-to their tile's lowest corner (`block_span`). Later steps (riverbeds, bridges)
-change the corner heights in `worldgen::heights`, not the drawing.
+to their tile's lowest corner (`block_span`). Later steps change the corner heights in
+`worldgen::heights`, not the drawing.
 
 Mountains (#38) are raised ground, not blocks. A corner ringed by four `Terrain::Rock` tiles
 (`heights::mountain_corner`) rises from a crag of about 1.5 at the rock's edge to craggy
@@ -142,6 +142,24 @@ unchanged: rock is still impassable. In `render::terrain`, rock that is part of 
 degrees (`is_cliff`) take the darker `pal::CLIFF`, about one tile in ten carries a
 `rocks::boulder`, and the ragged rock tiles along a mountain's edge are big dark boulders.
 Lone rocks (headstones, pillars, single outcrops) keep their lit blocks.
+
+Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
+its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies
+deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the banks slope in and
+the waterline is wherever the ground crosses the water's level. On a staircase of water tiles
+that line is one straight diagonal (a test checks every crossing lies on `x + z = c`). Besides
+the corners, `Heightfield` holds two flat surfaces: `water_level(x, y)` over water tiles and
+the tiles beside them, and `deck(x, y)` for bridge tiles beside water, at the level of their
+banks; corners where a bridge meets dry land stay up, so a deck's ends meet the bank flush.
+`surface_at(x, z)` (and `World::surface_at`) is the deck, the water or the ground, whichever
+is on top; `on_ground`, `tile_ground`, markers, path outlines and `ray_hit` use it, so fishing
+spots float and a click on water lands on the water. `render::terrain` draws the bed under
+the water's tiles in the bank's colour where it rises out, then one opaque sheet per tile at
+the water level (`GroundMesh::water`): its colour comes from the depth at each corner
+(`water_tone`: pale `pal::WATER_SHALLOW` over the sloping banks, `pal::WATER` over the bed)
+and each triangle drifts slowly in brightness (`ripple`). It is opaque on purpose: nothing to
+sort, and the WebGL canvas stays opaque. Bridge decks over water are lit slabs
+(`draw_deck`), with no rails or ramps yet (#75/#196).
 
 ### Two doors in and out
 
