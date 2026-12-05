@@ -38,7 +38,13 @@ impl GameState {
     }
 
     pub(super) fn queue_attack_bot(&mut self, bot_id: usize) {
-        if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id).cloned() {
+        // A bot whose death is playing out can't be attacked.
+        if let Some(bot) = self
+            .bots
+            .iter()
+            .find(|b| b.id == bot_id && b.dying_ticks == 0)
+            .cloned()
+        {
             self.pending_interaction = Some(PendingInteraction::AttackBot(bot_id));
             self.walk_into_attack_reach(bot.pos);
         }

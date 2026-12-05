@@ -1793,6 +1793,35 @@ fn respawn_restores_stats() -> Outcome {
     Ok(())
 }
 
+fn bot_death_plays_in_place() -> Outcome {
+    let mut s = Sim::new();
+    let (bid, fell_at, home) = {
+        let b = s.g.bots.first().ok_or("no bots")?;
+        (b.id, b.pos, b.spawn_pos)
+    };
+    s.g.bots[0].current_hp = 1;
+    s.g.land_hit_on_bot(bid, 5);
+    check!(s.log_has("You have defeated"), "the bot wasn't defeated");
+    for t in 1..driftmoor_core::rules::death::DYING_TICKS {
+        let b = &s.g.bots[0];
+        check!(b.pos == fell_at, "the bot moved {} tick(s) into dying", t);
+        // Nothing lands on a bot that is already dying.
+        let hp = b.current_hp;
+        s.g.land_hit_on_bot(bid, 5);
+        check!(s.g.bots[0].current_hp == hp, "a dying bot took another hit");
+        s.tick(1);
+    }
+    check!(
+        s.until(3, |g| g.bots[0].dying_ticks == 0 && g.bots[0].pos == home),
+        "the bot didn't go home after its death played"
+    );
+    check!(
+        s.g.bots[0].current_hp == s.g.bots[0].max_hp,
+        "the bot came back hurt"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -4260,6 +4289,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "A Blightlands death drops items on the floor", blightlands_death_drops_items),
     ("Combat", "Minigame deaths are safe", minigame_death_is_safe),
     ("Combat", "Respawning restores prayer, special and run", respawn_restores_stats),
+    ("Combat", "Bots play their death before going home", bot_death_plays_in_place),
     (
         "Combat",
         "Arrows land after the bow hit delay",

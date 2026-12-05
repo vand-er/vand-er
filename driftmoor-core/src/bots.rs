@@ -33,6 +33,8 @@ pub struct SimBot {
     pub max_hp: u32,
     /// Counts ticks towards the next point of Hitpoints regeneration.
     pub hp_regen_ticks: u8,
+    /// Ticks left of a death playing out where the bot fell; then it goes home healed.
+    pub dying_ticks: u8,
     pub inventory_count: u8,
     pub target_npc_id: Option<usize>,
     pub target_obj_id: Option<usize>,
@@ -391,6 +393,7 @@ impl SimBot {
                         current_hp: hp_lvl,
                         max_hp: hp_lvl,
                         hp_regen_ticks: 0,
+                        dying_ticks: 0,
                         inventory_count: gen_range(2, 14),
                         target_npc_id: None,
                         target_obj_id: None,
@@ -428,6 +431,15 @@ impl SimBot {
     ) -> u32 {
         self.prev_pos = self.pos;
         let mut dmg_dealt_to_player = 0;
+        if self.dying_ticks > 0 {
+            self.dying_ticks -= 1;
+            if self.dying_ticks == 0 {
+                self.current_hp = self.max_hp;
+                self.pos = self.spawn_pos;
+                self.prev_pos = self.spawn_pos;
+            }
+            return 0;
+        }
 
         if let Some((_, ticks)) = &mut self.overhead_text {
             if *ticks > 1 {

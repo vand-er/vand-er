@@ -126,7 +126,15 @@ impl GameState {
 
     /// Player-vs-bot combat, only in the Blightlands or a Banner Clash arena.
     fn attack_bot(&mut self, bot_id: usize) {
-        let bot_pos = self.bots.iter().find(|b| b.id == bot_id).map(|b| b.pos);
+        let bot_pos = self
+            .bots
+            .iter()
+            .find(|b| b.id == bot_id && b.dying_ticks == 0)
+            .map(|b| b.pos);
+        if bot_pos.is_none() {
+            self.pending_interaction = None;
+            return;
+        }
         let pvp_ok = bot_pos.is_some_and(|bp| {
             (self.world.is_blightlands(self.player_pos) && self.world.is_blightlands(bp))
                 || (self.cw.active

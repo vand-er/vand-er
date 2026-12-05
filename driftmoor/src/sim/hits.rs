@@ -95,6 +95,9 @@ impl GameState {
         let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) else {
             return;
         };
+        if self.bots[bidx].dying_ticks > 0 {
+            return;
+        }
         self.emit(Event::Sound(Sfx::hit(dmg)));
         let bot = &mut self.bots[bidx];
         bot.current_hp = bot.current_hp.saturating_sub(dmg);
@@ -112,14 +115,13 @@ impl GameState {
         }
     }
 
-    /// A bot the player beat goes home at full health and leaves bones behind.
+    /// A bot the player beat plays its death where it fell and leaves bones; it goes home
+    /// healed when the death ends (see `SimBot::tick`).
     fn defeat_bot(&mut self, bidx: usize) {
         let drop_pos = self.bots[bidx].pos;
         let name = self.bots[bidx].name;
         let bot = &mut self.bots[bidx];
-        bot.current_hp = bot.max_hp;
-        bot.pos = bot.spawn_pos;
-        bot.prev_pos = bot.spawn_pos;
+        bot.dying_ticks = crate::rules::death::DYING_TICKS;
         bot.path.clear();
         let old_target = bot.target_npc_id.take();
         bot.target_obj_id = None;

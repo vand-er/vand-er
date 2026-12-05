@@ -441,6 +441,7 @@ pub(crate) fn draw_bots(
             .and_then(|id| state.npcs.iter().find(|n| n.id == id && n.is_alive()))
             .filter(|n| still && n.pos.chebyshev_distance(bot.pos) <= 1);
         let act = match obj.map(|o| o.kind) {
+            _ if bot.dying_ticks > 0 => Act::Death,
             Some(ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree) => Act::Chop,
             Some(
                 ObjectKind::CopperRock
@@ -455,7 +456,12 @@ pub(crate) fn draw_bots(
             .map(|o| tile_to_world_vec3(o.pos))
             .or(foe.map(|n| tile_to_world_vec3(n.pos)))
             .or_else(|| demo.and_then(|d| d.bot_look(bot.id, bp, cam)));
-        let seq = obj.map_or(0, |o| o.id as u32 + 1);
+        // A new sequence number restarts the animation: one for the death, one per object.
+        let seq = if bot.dying_ticks > 0 {
+            u32::MAX
+        } else {
+            obj.map_or(0, |o| o.id as u32 + 1)
+        };
         ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
         let attack = foe.map(|_| {
             let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
