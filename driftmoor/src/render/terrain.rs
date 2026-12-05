@@ -54,6 +54,42 @@ fn block(center: Vec3, size: Vec3, col: Color, edge: Color) {
     draw_cube_wires(mid, size, edge);
 }
 
+/// A wall block whose outline is drawn only where the wall ends or turns: the top and
+/// bottom edges of each side that faces open ground, and the upright edges at outer and
+/// inner corners. A straight run of wall reads as one surface instead of a row of posts.
+fn wall_block(world: &World, pos: TilePos, center: Vec3, size: Vec3, col: Color, edge: Color) {
+    let kind = world.get_terrain(pos);
+    let wall = |dx: i32, dy: i32| world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == kind;
+    let mid = center + vec3(0.0, size.y / 2.0, 0.0);
+    draw_cube(mid, size, None, col);
+    let (hx, hz) = (size.x / 2.0, size.z / 2.0);
+    let (lo, hi) = (center.y, center.y + size.y);
+    let at = |x: f32, y: f32, z: f32| vec3(center.x + x, y, center.z + z);
+    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+        if wall(dx, dy) {
+            continue;
+        }
+        // The side facing (dx, dy) is open: outline its top and bottom.
+        let (fx, fz) = (dx as f32 * hx, dy as f32 * hz);
+        let (ax, az) = if dx != 0 { (fx, -hz) } else { (-hx, fz) };
+        let (bx, bz) = if dx != 0 { (fx, hz) } else { (hx, fz) };
+        draw_line_3d(at(ax, hi, az), at(bx, hi, bz), edge);
+        draw_line_3d(at(ax, lo + 0.01, az), at(bx, lo + 0.01, bz), edge);
+    }
+    for (sx, sy) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
+        if upright_edge(wall(sx, 0), wall(0, sy), wall(sx, sy)) {
+            let (x, z) = (sx as f32 * hx, sy as f32 * hz);
+            draw_line_3d(at(x, lo, z), at(x, hi, z), edge);
+        }
+    }
+}
+
+/// Does a wall corner get an upright edge? Yes at an outer corner (wall on neither side)
+/// and an inner one (wall on both sides but not the diagonal); not along a straight run.
+fn upright_edge(side_x: bool, side_y: bool, diag: bool) -> bool {
+    (!side_x && !side_y) || (side_x && side_y && !diag)
+}
+
 fn draw_tile(world: &World, pos: TilePos) {
     let (tx, ty) = (pos.x, pos.y);
     let terrain = world.get_terrain(pos);
@@ -69,7 +105,9 @@ fn draw_tile(world: &World, pos: TilePos) {
             });
             if open {
                 let h = 1.8 + ((tx * 5 + ty * 3) % 4) as f32 * 0.2;
-                block(
+                wall_block(
+                    world,
+                    pos,
                     center,
                     vec3(1.0, h, 1.0),
                     col,
@@ -77,10 +115,12 @@ fn draw_tile(world: &World, pos: TilePos) {
                 );
             }
         }
-        Terrain::CastleWall => block(center, vec3(1.0, 2.2, 1.0), col, DARKGRAY),
+        Terrain::CastleWall => wall_block(world, pos, center, vec3(1.0, 2.2, 1.0), col, DARKGRAY),
         Terrain::HouseWall => {
             // Plaster panel with a timber frame.
-            block(
+            wall_block(
+                world,
+                pos,
                 center,
                 vec3(1.0, 1.9, 1.0),
                 col,
@@ -143,5 +183,21 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color) {
             draw_cube(center + off + vec3(0.0, 0.75, 0.0), size, None, col);
             draw_cube(center + off + vec3(0.0, 0.4, 0.0), size, None, col);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::upright_edge;
+
+    #[test]
+    fn walls_show_edges_only_at_corners() {
+        assert!(
+            !upright_edge(true, false, false),
+            "a straight run has no seams"
+        );
+        assert!(upright_edge(false, false, false), "the end of a wall");
+        assert!(upright_edge(true, true, false), "an inner corner");
+        assert!(!upright_edge(true, true, true), "inside a solid block");
     }
 }
