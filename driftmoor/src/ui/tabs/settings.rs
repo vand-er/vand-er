@@ -25,9 +25,10 @@ pub(super) fn draw(
         ..
     } = *input;
     let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
-    // Two pages: Game (saving, controls, alerts) and Display (optional overlays).
-    for (i, name) in ["Game", "Display"].into_iter().enumerate() {
-        let r = Rect::new(px + 70.0 + i as f32 * 76.0, py, 72.0, 22.0);
+    // Three pages: Game (saving, controls, alerts), Display (optional overlays) and Sound.
+    let w = (pw - 8.0) / 3.0;
+    for (i, name) in ["Game", "Display", "Sound"].into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (w + 4.0), py, w, 22.0);
         let on = ui.settings_page == i as u8;
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
         centered(name, r.x + r.w / 2.0, r.y + 16.0, 15.0, INK);
@@ -35,10 +36,10 @@ pub(super) fn draw(
             ui.settings_page = i as u8;
         }
     }
-    text("Settings", px, py + 16.0, 19.0, HIGHLIGHT);
-    if ui.settings_page == 1 {
-        draw_display(v, input, action);
-        return;
+    match ui.settings_page {
+        1 => return draw_display(v, input, action),
+        2 => return draw_sound(v, input, action),
+        _ => {}
     }
     let buttons: [(&str, Command); 2] = [
         ("Save game (F5)", Command::SaveGame),
@@ -209,5 +210,47 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
     }
     if text_button_small("+", Rect::new(px + pw - small, row, small, 28.0), input) {
         *action = Some(Command::LootThreshold(1));
+    }
+}
+
+/// The Sound page: music on or off, and the music and effect volumes.
+fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
+    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let r = Rect::new(px, py + 36.0, pw, 28.0);
+    let music_on = !v.settings.music_muted;
+    frame::button(r.x, r.y, r.w, r.h, music_on, r.contains(input.mouse));
+    let label = if music_on { "Music: on" } else { "Music: off" };
+    centered(label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+    if input.left_clicked && r.contains(input.mouse) {
+        *action = Some(Command::ToggleMuteMusic);
+    }
+    let rows = [
+        ("Music volume", v.settings.music_volume, true),
+        ("Effects volume", v.settings.sfx_volume, false),
+    ];
+    let small = 34.0;
+    for (i, (name, vol, music)) in rows.into_iter().enumerate() {
+        let row = py + 72.0 + i as f32 * 52.0;
+        text(name, px, row + 12.0, 15.0, HIGHLIGHT);
+        let bar = row + 18.0;
+        if text_button_small("-", Rect::new(px, bar, small, 28.0), input) {
+            *action = Some(Command::Volume(music, -1));
+        }
+        if text_button_small("+", Rect::new(px + pw - small, bar, small, 28.0), input) {
+            *action = Some(Command::Volume(music, 1));
+        }
+        // One lit block per step.
+        let steps = driftmoor_core::settings::VOLUME_STEPS;
+        let (x0, x1) = (px + small + 6.0, px + pw - small - 6.0);
+        let bw = (x1 - x0) / steps as f32;
+        for k in 0..steps {
+            let lit = k < vol;
+            let c = if lit {
+                Color::new(0.85, 0.68, 0.3, 1.0)
+            } else {
+                Color::new(0.0, 0.0, 0.0, 0.35)
+            };
+            draw_rectangle(x0 + k as f32 * bw + 1.0, bar + 6.0, bw - 2.0, 16.0, c);
+        }
     }
 }

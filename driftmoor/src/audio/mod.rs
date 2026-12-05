@@ -10,7 +10,13 @@ pub struct SoundBank {
     pub coin_jingle: Option<Sound>,
     pub alert: Option<Sound>,
     pub bgm_theme: Option<Sound>,
+    /// The music gain last applied (0..=1), so it is only set when it changes.
+    music_gain: std::cell::Cell<f32>,
 }
+
+/// Full-volume levels of the music and the sound effects.
+const MUSIC_VOLUME: f32 = 0.22;
+const SFX_VOLUME: f32 = 0.45;
 
 fn build_wav_mono_16bit(sample_rate: u32, samples: &[f32]) -> Vec<u8> {
     let data_len = (samples.len() * 2) as u32;
@@ -171,6 +177,7 @@ impl SoundBank {
             coin_jingle,
             alert,
             bgm_theme,
+            music_gain: std::cell::Cell::new(1.0),
         }
     }
 
@@ -185,6 +192,7 @@ impl SoundBank {
             coin_jingle: None,
             alert: None,
             bgm_theme: None,
+            music_gain: std::cell::Cell::new(1.0),
         }
     }
 
@@ -194,7 +202,7 @@ impl SoundBank {
                 theme,
                 PlaySoundParams {
                     looped: true,
-                    volume: 0.22,
+                    volume: MUSIC_VOLUME * self.music_gain.get(),
                 },
             );
         }
@@ -206,25 +214,43 @@ impl SoundBank {
         }
     }
 
-    pub fn play(&self, sfx: crate::event::Sfx) {
-        use crate::event::Sfx;
-        self.play_sfx(match sfx {
-            Sfx::HitDamage => &self.hit_dmg,
-            Sfx::HitZero => &self.hit_zero,
-            Sfx::ChopMine => &self.chop_mine,
-            Sfx::LevelUp => &self.level_up,
-            Sfx::Coins => &self.coin_jingle,
-            Sfx::Alert => &self.alert,
-        });
+    /// Sets the music's volume (0..=1 of full), also for the track already playing.
+    pub fn set_music_volume(&self, gain: f32) {
+        if gain == self.music_gain.get() {
+            return;
+        }
+        self.music_gain.set(gain);
+        if let Some(theme) = &self.bgm_theme {
+            macroquad::audio::set_sound_volume(theme, MUSIC_VOLUME * gain);
+        }
     }
 
-    fn play_sfx(&self, sound: &Option<Sound>) {
+    /// Plays a sound effect at `gain` (0..=1) of full volume.
+    pub fn play(&self, sfx: crate::event::Sfx, gain: f32) {
+        use crate::event::Sfx;
+        self.play_sfx(
+            match sfx {
+                Sfx::HitDamage => &self.hit_dmg,
+                Sfx::HitZero => &self.hit_zero,
+                Sfx::ChopMine => &self.chop_mine,
+                Sfx::LevelUp => &self.level_up,
+                Sfx::Coins => &self.coin_jingle,
+                Sfx::Alert => &self.alert,
+            },
+            gain,
+        );
+    }
+
+    fn play_sfx(&self, sound: &Option<Sound>, gain: f32) {
+        if gain <= 0.0 {
+            return;
+        }
         if let Some(sound) = sound {
             play_sound(
                 sound,
                 PlaySoundParams {
                     looped: false,
-                    volume: 0.45,
+                    volume: SFX_VOLUME * gain,
                 },
             );
         }

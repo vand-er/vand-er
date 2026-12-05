@@ -95,18 +95,19 @@ Left-clicking a monster above your combat level walks instead of attacking; the 
 changes where Attack goes, for monsters and for players. Max hits of 10 or more show a
 gold-trimmed hitsplat; that can be turned off in Settings too. While fighting, a box under the
 hover text shows the opponent's name, level and Hitpoints (bosses also get a wide bar along the
-top); Settings > Foe box hides it. Bots carry a name label only while fighting you, unless
+top); Settings > Foe box hides it. Poison and potion boosts show as small timer boxes under it.
+Bots carry a name label only while fighting you, unless
 Settings > Bot names is on; Bot chat hides their overhead chat. Settings > View distance
 (20-60 tiles, 26 by default) sets how far the world is drawn before it fades into the sky.
 Settings > Idle alert, Full alert and HP alert chime and flash the game view's edge when you stop
 skilling or fighting, when the inventory fills (on by default) or when Hitpoints fall below a quarter.
-The Settings tab's Display page holds optional overlays: Respawn timers puts a pie over a depleted
-tree, rock or stall that empties as it grows back, and Status bars draws Hitpoints and Prayer
-bars either side of the side panel (hovering food shows how much it would heal), and XP globes puts a
-ring for each recently trained skill along the top of the view for ten seconds. Loot timers puts a
-pie over each dropped pile that empties over its two minutes on the ground, and Hide loot under
-(10 to 5,000 gp) stops drawing cheaper piles and moves their Take below Walk here. Poison and potion boosts show as small timer boxes
-under it.
+The Settings tab's Display page holds optional overlays. Respawn timers puts a pie over a depleted
+tree, rock or stall that empties as it grows back. Status bars draws Hitpoints and Prayer bars either
+side of the side panel; hovering food shows how much it would heal. XP globes puts a ring for each
+recently trained skill along the top of the view for ten seconds. Loot timers puts a pie over each
+dropped pile that empties over its two minutes on the ground, and Hide loot under (10 to 5,000 gp)
+stops drawing cheaper piles and moves their Take below Walk here. The Sound page has the music
+switch and Music and Effects volume bars (0-10, saved per character).
 
 ## What's in it
 

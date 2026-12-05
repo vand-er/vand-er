@@ -116,7 +116,25 @@ pub const MINIMAP_ZOOM: (u8, u8, u8) = (25, 46, 70);
 /// How far the world is drawn, in tiles: (nearest, default, furthest).
 pub const VIEW_DISTANCE: (u8, u8, u8) = (20, 26, 60);
 
+/// The volume settings run from 0 (silent) to this (full).
+pub const VOLUME_STEPS: u8 = 10;
+
 impl Settings {
+    /// Turns the music (`music` true) or the sound effects up or down by `steps`.
+    pub fn step_volume(&mut self, music: bool, steps: i8) {
+        let v = if music {
+            &mut self.music_volume
+        } else {
+            &mut self.sfx_volume
+        };
+        *v = (*v as i32 + steps as i32).clamp(0, VOLUME_STEPS as i32) as u8;
+    }
+
+    /// A volume setting as a 0..=1 gain.
+    pub fn gain(volume: u8) -> f32 {
+        volume.min(VOLUME_STEPS) as f32 / VOLUME_STEPS as f32
+    }
+
     /// The view distance after `steps` presses of + (positive) or - (negative), 2 tiles each.
     pub fn step_view_distance(&mut self, steps: i8) {
         let (lo, _, hi) = VIEW_DISTANCE;
@@ -165,6 +183,10 @@ pub struct Settings {
     pub bot_chatter: bool,
     /// How many tiles around the player the world is drawn before it fades out.
     pub view_distance: u8,
+    /// Music volume, 0 to `VOLUME_STEPS`.
+    pub music_volume: u8,
+    /// Sound-effect volume, 0 to `VOLUME_STEPS`.
+    pub sfx_volume: u8,
     /// Which alerts chime and flash the game view.
     pub alerts: Alerts,
     /// Display options on the Settings tab's second page.
@@ -299,6 +321,8 @@ impl Default for Settings {
             bot_names: false,
             bot_chatter: true,
             view_distance: VIEW_DISTANCE.1,
+            music_volume: VOLUME_STEPS,
+            sfx_volume: VOLUME_STEPS,
             alerts: Alerts::default(),
             display: Display::default(),
         }

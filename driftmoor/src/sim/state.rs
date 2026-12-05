@@ -451,14 +451,22 @@ impl GameState {
     }
 
     pub(crate) fn emit(&mut self, e: Event) {
+        // Skills levelled together play the jingle once, not stacked on top of itself.
+        if e == Event::Sound(Sfx::LevelUp) && self.events.contains(&e) {
+            return;
+        }
         self.events.push(e);
     }
 
     /// Presentation side: plays the sounds the simulation asked for since the last frame.
     pub(crate) fn play_events(&mut self) {
+        use driftmoor_core::settings::Settings;
+        self.sfx
+            .set_music_volume(Settings::gain(self.settings.music_volume));
+        let sfx_gain = Settings::gain(self.settings.sfx_volume);
         for e in std::mem::take(&mut self.events) {
             match e {
-                Event::Sound(s) => self.sfx.play(s),
+                Event::Sound(s) => self.sfx.play(s, sfx_gain),
                 Event::Music(true) => self.sfx.start_music(),
                 Event::Music(false) => self.sfx.stop_music(),
                 Event::Alert => self.ui.alert_flash = Some(macroquad::time::get_time()),

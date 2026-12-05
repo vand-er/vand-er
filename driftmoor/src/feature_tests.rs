@@ -5155,6 +5155,43 @@ fn dropped_loot_times_out_and_hides_when_cheap() -> Outcome {
     Ok(())
 }
 
+fn two_level_ups_play_one_jingle_and_volume_steps() -> Outcome {
+    use driftmoor_core::event::{Event, Sfx};
+    let mut s = Sim::new();
+    s.tick(1);
+    s.g.events.clear();
+    s.g.skills.add_xp(Skill::Mining, 200);
+    s.g.skills.add_xp(Skill::Fishing, 200);
+    s.tick(1);
+    let jingles = (s.g.events.iter())
+        .filter(|e| **e == Event::Sound(Sfx::LevelUp))
+        .count();
+    check!(jingles == 1, "{jingles} level-up jingles for two levels");
+    let full = driftmoor_core::settings::VOLUME_STEPS;
+    check!(
+        s.g.settings.sfx_volume == full && s.g.settings.music_volume == full,
+        "the volumes don't start full"
+    );
+    s.act(Command::Volume(false, -3));
+    s.act(Command::Volume(true, -20));
+    check!(
+        s.g.settings.sfx_volume == full - 3,
+        "effects volume is {}",
+        s.g.settings.sfx_volume
+    );
+    check!(
+        s.g.settings.music_volume == 0,
+        "music volume went to {}",
+        s.g.settings.music_volume
+    );
+    s.act(Command::Volume(false, 20));
+    check!(
+        s.g.settings.sfx_volume == full,
+        "effects volume went past full"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7790,6 +7827,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
+    ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

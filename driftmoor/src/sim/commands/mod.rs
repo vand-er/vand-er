@@ -116,6 +116,7 @@ impl GameState {
             Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
             Command::ToggleDisplay(t) => self.settings.display.toggle(t),
             Command::LootThreshold(steps) => self.settings.display.step_loot_threshold(steps),
+            Command::Volume(music, steps) => self.settings.step_volume(music, steps),
             Command::ToggleAlert(which) => {
                 let a = &mut self.settings.alerts;
                 match which {
