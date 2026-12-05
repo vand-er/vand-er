@@ -442,6 +442,7 @@ fn rimwick(b: &mut Builder) {
         t(638, 627),
         &[
             (I::Needle, 10),
+            (I::Thread, 20),
             (I::Knife, 5),
             (I::Hammer, 5),
             (I::Wool, 20),

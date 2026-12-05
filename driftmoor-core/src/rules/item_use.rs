@@ -1,7 +1,7 @@
 //! Using one inventory item on another: what the pair makes, whichever is picked first.
 //! https://oldschool.runescape.wiki/w/Choose_Option
 
-use crate::rules::{firemaking, fletching};
+use crate::rules::{crafting, firemaking, fletching};
 use crate::types::ItemId;
 
 /// What using two items together does.
@@ -11,8 +11,10 @@ pub enum Combo {
     Fletch(Vec<usize>),
     /// A tinderbox on these logs lights a fire.
     Light(ItemId),
+    /// Two of needle, thread and leather: the leather sewing menu (`rules::crafting`).
+    Sew,
     /// The pair is a step another skill handles by "using" this one of the two
-    /// (herb into vial, beetle into mixture, needle on hide, hammer on plank).
+    /// (herb into vial, beetle into mixture, needle on an untanned hide).
     Use(ItemId),
     /// Nothing happens.
     Nothing,
@@ -31,7 +33,8 @@ const PAIRS: &[(ItemId, ItemId, Option<ItemId>)] = &[
         ItemId::MarshBeetle,
         Some(ItemId::AttackPotion),
     ),
-    (ItemId::Needle, ItemId::Cowhide, Some(ItemId::LeatherBody)),
+    // A hide has to be tanned before it can be sewn; the needle says so.
+    (ItemId::Needle, ItemId::Cowhide, None),
 ];
 
 /// For an item that starts a pair with a product: the other item and the product.
@@ -58,6 +61,9 @@ pub fn combine(a: ItemId, b: ItemId) -> Combo {
         .collect();
     if !fletch.is_empty() {
         return Combo::Fletch(fletch);
+    }
+    if crafting::sews(a) && crafting::sews(b) {
+        return Combo::Sew;
     }
     for (tool, other) in [(a, b), (b, a)] {
         if tool == ItemId::Tinderbox && firemaking::logs(other).is_some() {
@@ -95,6 +101,11 @@ mod tests {
         assert_eq!(
             combine(ItemId::Feather, ItemId::ArrowShaft),
             Combo::Fletch(vec![4])
+        );
+        assert_eq!(combine(ItemId::Thread, ItemId::Leather), Combo::Sew);
+        assert_eq!(
+            combine(ItemId::Cowhide, ItemId::Needle),
+            Combo::Use(ItemId::Needle)
         );
         assert_eq!(combine(ItemId::Logs, ItemId::Coins), Combo::Nothing);
         assert_eq!(combine(ItemId::Logs, ItemId::Logs), Combo::Nothing);

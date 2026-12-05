@@ -345,6 +345,7 @@ impl GameState {
                 self.window_anchor = Some(self.player_pos);
             }
             NpcKind::Tailor => self.open_makeover(),
+            NpcKind::Tanner => self.talk_to_tanner(npc.kind.stats().name),
             _ => {
                 self.log_game(format!("{}: Good day, adventurer!", npc.kind.stats().name));
             }

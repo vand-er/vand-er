@@ -775,31 +775,6 @@ fn smithing() -> Outcome {
     Ok(())
 }
 
-fn use_item_skill(
-    tool: ItemId,
-    material: Option<(ItemId, u32)>,
-    product: ItemId,
-    skill: Skill,
-) -> Outcome {
-    let mut s = Sim::new();
-    s.give(tool, 1);
-    if let Some((m, n)) = material {
-        s.give(m, n);
-    }
-    let before = s.xp(skill);
-    // Chance-based skills (Hunter) may need a few tries.
-    for _ in 0..20 {
-        let slot = s.slot(tool)?;
-        s.act(Command::UseInventorySlot(slot));
-        if s.count(product) > 0 {
-            break;
-        }
-    }
-    check!(s.count(product) > 0, "{:?} produced no {:?}", tool, product);
-    check!(s.xp(skill) > before, "no {:?} XP", skill);
-    Ok(())
-}
-
 /// Logs -> arrow shafts -> headless arrows -> bronze arrows, and an unstrung bow strung,
 /// each step with its level and XP. The knife asks when there is more than one thing it
 /// could make (#162, #91).
@@ -871,13 +846,97 @@ fn fletching() -> Outcome {
     );
     Ok(())
 }
+/// Cowhide -> leather at the tanner for a coin each -> gloves, boots or a body with a needle
+/// and thread, each at its Crafting level; a spool of thread lasts five items (#91).
 fn crafting() -> Outcome {
-    use_item_skill(
-        ItemId::Needle,
-        Some((ItemId::Cowhide, 1)),
-        ItemId::LeatherBody,
-        Skill::Crafting,
-    )
+    use crate::sim::making::MakeJob;
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Needle, 1);
+    s.give(ItemId::Cowhide, 6);
+    s.give(ItemId::Coins, 10);
+    // A raw hide can't be sewn.
+    s.act(Command::UseItemOn(
+        s.slot(ItemId::Needle)?,
+        s.slot(ItemId::Cowhide)?,
+    ));
+    check!(
+        s.log_has("tanned") && s.count(ItemId::Cowhide) == 6 && s.xp(Skill::Crafting) == 0,
+        "a needle on a raw hide should say to tan it first"
+    );
+    let (id, pos) = s.npc(NpcKind::Tanner)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::TalkNpc(id));
+    check!(
+        s.until(10, |g| g.inventory.count(ItemId::Leather) == 6),
+        "the tanner didn't tan the hides"
+    );
+    check!(
+        s.count(ItemId::Cowhide) == 0 && s.count(ItemId::Coins) == 4,
+        "tanning six hides should cost six coins, left {}",
+        s.count(ItemId::Coins)
+    );
+    // No thread, no sewing.
+    s.act(Command::UseInventorySlot(s.slot(ItemId::Needle)?));
+    check!(
+        s.log_has("thread") && s.g.ui.make_menu.is_none(),
+        "sewing without thread should say so"
+    );
+    s.give(ItemId::Thread, 1);
+    s.act(Command::UseItemOn(
+        s.slot(ItemId::Leather)?,
+        s.slot(ItemId::Thread)?,
+    ));
+    let menu =
+        s.g.ui
+            .make_menu
+            .clone()
+            .ok_or("leather and thread opened no menu")?;
+    let products: Vec<_> = menu.iter().map(|c| (c.product, c.can)).collect();
+    check!(
+        products
+            == vec![
+                (ItemId::LeatherGloves, true),
+                (ItemId::LeatherBoots, false),
+                (ItemId::LeatherBody, false),
+            ],
+        "at Crafting 1 the menu is {products:?}"
+    );
+    // Make All gloves: the one spool runs out after five.
+    s.act(Command::Make(menu[0].job, 0));
+    s.tick(20);
+    check!(
+        s.count(ItemId::LeatherGloves) == 5
+            && s.count(ItemId::Thread) == 0
+            && s.count(ItemId::Leather) == 1,
+        "one spool should sew five gloves, made {}",
+        s.count(ItemId::LeatherGloves)
+    );
+    check!(
+        s.xp(Skill::Crafting) == 69,
+        "five gloves should give 69 XP, got {}",
+        s.xp(Skill::Crafting)
+    );
+    // A body needs Crafting 14.
+    s.give(ItemId::Thread, 1);
+    let body = MakeJob::Sew(2);
+    s.act(Command::Make(body, 1));
+    check!(
+        s.log_has("Crafting level of 14") && s.count(ItemId::LeatherBody) == 0,
+        "a leather body was sewn below level 14"
+    );
+    s.set_level(Skill::Crafting, 14);
+    let xp = s.xp(Skill::Crafting);
+    s.act(Command::Make(body, 1));
+    check!(
+        s.count(ItemId::LeatherBody) == 1 && s.xp(Skill::Crafting) == xp + 25,
+        "a leather body should give 25 XP"
+    );
+    check!(
+        s.g.save_data().thread_used == 1 && s.count(ItemId::Needle) == 1,
+        "the spool's use should be saved and the needle kept"
+    );
+    Ok(())
 }
 fn hunter() -> Outcome {
     let mut s = Sim::new();
@@ -9730,7 +9789,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Skills", "Smithing at the furnace", smithing),
     ("Skills", "Fletching in stages: shafts, headless arrows, arrows, bows", fletching),
-    ("Skills", "Crafting (needle + cowhide)", crafting),
+    ("Skills", "Crafting: tan cowhide, sew leather with needle and thread by level", crafting),
     (
         "Skills",
         "Herblore (clean herb, mix and drink a potion)",

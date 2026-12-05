@@ -1701,6 +1701,28 @@ impl ItemId {
                     ..Default::default()
                 },
             },
+            ItemId::Leather => ItemDef {
+                name: "Leather",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 1,
+                bonus: EquipmentBonus::default(),
+            },
+            ItemId::Thread => ItemDef {
+                name: "Thread",
+                stackable: true,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 1,
+                bonus: EquipmentBonus::default(),
+            },
         }
     }
 }

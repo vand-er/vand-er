@@ -49,6 +49,8 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::LeatherGloves => (118, 76, 42, 255),
         ItemId::LeatherBoots => (104, 66, 36, 255),
         ItemId::AmberAmulet => (205, 120, 30, 255),
+        ItemId::Leather => (150, 100, 58, 255),
+        ItemId::Thread => (225, 222, 210, 255),
         ItemId::MorvanesGreataxe => (95, 115, 85, 255),
         ItemId::MorvanesPlatebody => (95, 115, 85, 255),
         ItemId::UlrichsFlail => (155, 145, 115, 255),
@@ -187,6 +189,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::Shopkeeper => ((120, 80, 45, 255), (225, 185, 150, 255)),
         NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
         NpcKind::Tailor => ((150, 50, 70, 255), (200, 150, 115, 255)),
+        NpcKind::Tanner => ((95, 70, 45, 255), (210, 160, 120, 255)),
     };
     let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
     (rgba(body), rgba(head))

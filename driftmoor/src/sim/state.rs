@@ -138,6 +138,8 @@ pub(crate) struct GameState {
     pub(crate) bank_tabs: driftmoor_core::bank_tabs::BankTabs,
     /// Fairy rings visited, by name (the dial window's travel log).
     pub(crate) fairy_log: Vec<String>,
+    /// Items sewn on the current spool of thread (`rules::crafting`); saved.
+    pub(crate) thread_used: u8,
     /// The character's look under their armour (saved).
     pub(crate) appearance: driftmoor_core::appearance::Appearance,
     /// Herb patches with something growing (saved).
@@ -424,6 +426,7 @@ impl GameState {
             minigame_teleport_cooldown: 0,
             bank_tabs: Default::default(),
             fairy_log: Vec::new(),
+            thread_used: 0,
             appearance: Default::default(),
             herb_patches: Vec::new(),
             quest_points_seen: 0,

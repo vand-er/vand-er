@@ -148,6 +148,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Smithing**: smelt bronze, iron (half the ore is too impure) and steel (2 coal) bars at a
   furnace, then hammer them into axes, swords, arrowtips, helms, shields, platelegs and
   platebodies at an anvil. Left-click makes the best thing you can; right-click picks one.
+- **Crafting**: Bram the Tanner in Ashford's leather shop tans cowhides into leather for a
+  coin each. Use a needle and thread on leather to sew gloves (level 1), boots (7) or a body
+  (14); a spool of thread lasts five items.
 - **Construction**: take a hammer, planks and nails (Millbrook Tools sells both) to a
   building plot in Millbrook's builder's yard and build a stool, bookshelf, bench, crate or
   table, each with its own level. The piece stands for a minute until a buyer carts it off.

@@ -195,6 +195,7 @@ fn crystalspire(b: &mut Builder) {
             (ItemId::BronzePickaxe, 5),
             (ItemId::SmallFishingNet, 5),
             (ItemId::Needle, 5),
+            (ItemId::Thread, 20),
             (ItemId::VialOfWater, 20),
             (ItemId::BoxTrap, 5),
         ],
