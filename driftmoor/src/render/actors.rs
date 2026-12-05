@@ -274,7 +274,10 @@ pub(crate) fn draw_hitsplats_and_name(
     }
     if let Some((name, col)) = label {
         let tw = measure_text(name, None, 14, 1.0).width;
-        draw_text(name, sx - tw * 0.5, sy - 14.0, 14.0, col);
+        // Whole pixels with a hard shadow, like the overhead chat.
+        let (x, y) = ((sx - tw * 0.5).round(), (sy - 14.0).round());
+        draw_text(name, x + 1.0, y + 1.0, 14.0, BLACK);
+        draw_text(name, x, y, 14.0, col);
     }
     if let Some(chat) = overhead {
         // Laid out together after everyone, so lines don't overlap or leave the view.
@@ -583,9 +586,18 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             &mut chats,
         );
     }
+    // Bots carry a name label only when the option is on, or while fighting the player.
+    let foe = match state.fighting {
+        Some((crate::PendingInteraction::AttackBot(id), _)) => Some(id),
+        _ => None,
+    };
     for bot in &state.bots {
         let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
         let tag = format!("{} (level-{})", bot.name, bot.skills.combat_level());
+        let named = state.settings.bot_names || foe == Some(bot.id);
+        let chat = (bot.overhead_text.as_ref())
+            .filter(|_| state.settings.bot_chatter)
+            .map(|(s, _)| s.as_str());
         let hp_r = if bot.current_hp < bot.max_hp {
             Some(bot.current_hp as f32 / bot.max_hp as f32)
         } else {
@@ -594,8 +606,8 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         draw_hitsplats_and_name(
             cam,
             bp,
-            Some((&tag, Color::from_rgba(235, 235, 235, 220))),
-            bot.overhead_text.as_ref().map(|(s, _)| s.as_str()),
+            named.then_some((tag.as_str(), Color::from_rgba(235, 235, 235, 220))),
+            chat,
             &bot.hitsplats,
             hp_r,
             trim,

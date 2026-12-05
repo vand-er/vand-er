@@ -76,6 +76,8 @@ impl GameState {
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops
+                    | Command::ToggleBotNames
+                    | Command::ToggleBotChatter
                     | Command::LookDirection(_)
                     | Command::ZoomMinimap(_)
                     | Command::ResetXpTracker

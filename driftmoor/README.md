@@ -92,7 +92,8 @@ Left-clicking a monster above your combat level walks instead of attacking; the 
 changes where Attack goes, for monsters and for players. Max hits of 10 or more show a
 gold-trimmed hitsplat; that can be turned off in Settings too. While fighting, a box under the
 hover text shows the opponent's name, level and Hitpoints (bosses also get a wide bar along the
-top); Settings > Foe box hides it. Poison and potion boosts show as small timer boxes
+top); Settings > Foe box hides it. Bots carry a name label only while fighting you, unless
+Settings > Bot names is on; Bot chat hides their overhead chat. Poison and potion boosts show as small timer boxes
 under it.
 
 ## What's in it

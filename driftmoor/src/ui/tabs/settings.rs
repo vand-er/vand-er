@@ -24,15 +24,15 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         ("Save game (F5)", Command::SaveGame),
         ("Load game (F9)", Command::LoadGame),
     ];
+    let half = (pw - 6.0) / 2.0;
     for (i, (label, act)) in buttons.into_iter().enumerate() {
-        let y = py + 34.0 + i as f32 * 48.0;
-        if text_button(label, Rect::new(px, y, pw, 40.0), INK, input) {
+        let r = Rect::new(px + i as f32 * (half + 6.0), py + 28.0, half, 36.0);
+        if text_button_small(label, r, input) {
             *action = Some(act);
         }
     }
     // Two toggles side by side, lit while on.
-    let y = py + 140.0;
-    let half = (pw - 6.0) / 2.0;
+    let y = py + 72.0;
     let music_on = !v.settings.music_muted;
     let toggles = [
         (*running, "Run: on", "Run: off"),
@@ -93,6 +93,23 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
             v.settings.opponent_info,
             "Foe box",
             Command::ToggleOpponentInfo,
+        ),
+    ];
+    for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (half + 6.0), row, half, 28.0);
+        let label = format!("{name}: {}", if on { "on" } else { "off" });
+        if text_button_small(&label, r, input) {
+            *action = Some(cmd);
+        }
+    }
+    // Bots: name labels over their heads, and their overhead chat.
+    let row = y + 72.0 + 4.0 * 31.0;
+    let pairs = [
+        (v.settings.bot_names, "Bot names", Command::ToggleBotNames),
+        (
+            v.settings.bot_chatter,
+            "Bot chat",
+            Command::ToggleBotChatter,
         ),
     ];
     for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {

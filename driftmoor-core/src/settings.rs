@@ -149,6 +149,10 @@ pub struct Settings {
     pub xp_drops: bool,
     /// Minimap pixels per tile, in tenths: 46 shows about 19 tiles each way.
     pub minimap_zoom: u8,
+    /// Name and level labels over every bot (off: only the one you are fighting).
+    pub bot_names: bool,
+    /// Bots' overhead chat.
+    pub bot_chatter: bool,
 }
 
 impl Default for Settings {
@@ -167,6 +171,8 @@ impl Default for Settings {
             quick_prayers: Default::default(),
             xp_drops: true,
             minimap_zoom: MINIMAP_ZOOM.1,
+            bot_names: false,
+            bot_chatter: true,
         }
     }
 }
