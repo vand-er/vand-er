@@ -2,9 +2,18 @@
 //! foot, and the right-click menus that list every amount.
 
 use super::*;
+use crate::sim::command::BankX;
 
 /// The bank's left-click amounts (All is `u32::MAX`).
 pub(super) const BANK: [(&str, u32); 4] = [("1", 1), ("5", 5), ("10", 10), ("All", u32::MAX)];
+/// The bank's quantity buttons, in the order they are drawn.
+pub(super) const BANK_ROW: [(&str, u32); 5] = [
+    ("1", 1),
+    ("5", 5),
+    ("10", 10),
+    ("X", BANK_LAST_X),
+    ("All", u32::MAX),
+];
 /// The shop's left-click amounts.
 pub(super) const SHOP: [(&str, u32); 4] = [("1", 1), ("5", 5), ("10", 10), ("50", 50)];
 
@@ -68,6 +77,33 @@ pub(super) fn options(
     out
 }
 
+/// The bank's amounts: Verb-1, -5, -10, then the last typed amount (once there is one),
+/// Verb-X to type a new one, Verb-All and Verb-All-but-1.
+/// https://oldschool.runescape.wiki/w/Bank#Withdrawals
+pub(super) fn bank_options(
+    verb: &str,
+    name: &str,
+    last_x: u32,
+    all_but_one: Option<u32>,
+    make: impl Fn(u32) -> Command,
+    ask: BankX,
+) -> Vec<MenuOption> {
+    let option = |label: String, action: Command| MenuOption {
+        label,
+        target_name: name.to_string(),
+        target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+        target_level: None,
+        action,
+    };
+    let mut out = options(verb, name, &BANK[..3], None, &make);
+    if last_x > 0 {
+        out.push(option(format!("{verb}-{last_x} "), make(last_x)));
+    }
+    out.push(option(format!("{verb}-X "), Command::BankAskX(ask)));
+    out.extend(options(verb, name, &BANK[3..], all_but_one, &make));
+    out
+}
+
 /// Opens a right-click menu of `options` at the mouse.
 pub(super) fn open_menu(ui: &mut UiState, input: &Input, options: Vec<MenuOption>) {
     ui.world_menu_at = None;
@@ -76,4 +112,41 @@ pub(super) fn open_menu(ui: &mut UiState, input: &Input, options: Vec<MenuOption
         y: input.my.min(FRAME_H - 24.0 - 22.0 * options.len() as f32),
         options,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn labels(last_x: u32) -> Vec<String> {
+        bank_options(
+            "Withdraw",
+            "Coins",
+            last_x,
+            Some(50),
+            |n| Command::WithdrawBankIndex(0, n),
+            BankX::Withdraw(0),
+        )
+        .into_iter()
+        .map(|o| o.label.trim().to_string())
+        .collect()
+    }
+
+    #[test]
+    fn bank_menus_offer_x_and_then_the_last_x() {
+        assert_eq!(
+            labels(0),
+            [
+                "Withdraw-1",
+                "Withdraw-5",
+                "Withdraw-10",
+                "Withdraw-X",
+                "Withdraw-All",
+                "Withdraw-All-but-1"
+            ]
+        );
+        let with_last = labels(2500);
+        assert_eq!(with_last[3], "Withdraw-2500");
+        assert_eq!(with_last[4], "Withdraw-X");
+    }
 }

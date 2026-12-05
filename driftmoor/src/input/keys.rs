@@ -39,6 +39,7 @@ pub(crate) fn hotkeys(state: &mut GameState) {
     if is_key_pressed(KeyCode::Escape) {
         // Close the topmost thing: a menu, a help window, the map, then other windows.
         let closed = state.ui.context_menu.take().is_some()
+            || state.ui.bank_x.take().is_some()
             || state.ui.bank_search.take().is_some()
             || state.ui.market_buy.escape()
             || state.help.close_top()

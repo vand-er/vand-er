@@ -252,6 +252,10 @@ pub struct Settings {
     /// The bank's Note/Item switch: withdraw unstackable items as one stack of bank notes.
     /// https://oldschool.runescape.wiki/w/Bank#Features
     pub bank_withdraw_noted: bool,
+    /// The bank's last typed X amount (0 until one is typed): the Withdraw-n and Deposit-n
+    /// options and the X quantity button use it.
+    /// https://oldschool.runescape.wiki/w/Bank#Withdrawals
+    pub bank_last_x: u32,
     /// Saved gear and pack loadouts (the bank's Loadouts button).
     pub loadouts: Vec<crate::loadouts::Loadout>,
     /// Chosen left-click options: (target name, option), set from the Shift + right-click menu.
@@ -468,6 +472,7 @@ impl Default for Settings {
             direct_chat: false,
             bank_placeholders: false,
             bank_withdraw_noted: false,
+            bank_last_x: 0,
             loadouts: Vec::new(),
             left_click: Vec::new(),
             markers: Default::default(),
