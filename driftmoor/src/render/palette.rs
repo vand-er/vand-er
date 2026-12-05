@@ -217,6 +217,16 @@ pub const LEAVES: Color = rgba8(30, 58, 28, 255);
 pub const OAK_LEAVES: Color = rgba8(46, 64, 24, 255);
 /// A willow's canopy: a soft sage green, lighter than grass.
 pub const WILLOW_LEAVES: Color = rgba8(86, 118, 56, 255);
+/// A dead tree's bare wood: grey and bleached, so it reads as dead on ash or dark grass.
+pub const DEAD_WOOD: Color = rgba8(116, 104, 92, 255);
+/// A pine's needles: a cold blue-green, dark against snow.
+pub const PINE_NEEDLES: Color = rgba8(34, 66, 54, 255);
+/// Snow lying on a pine's boughs.
+pub const SNOW_CAP: Color = rgba8(226, 232, 240, 255);
+/// The soft shadow under a tree: lighter than a rock's, as light comes through the crown.
+pub const TREE_SHADOW: Color = rgba8(0, 0, 0, 52);
+/// The pale cut face of a stump.
+pub const CUT_WOOD: Color = rgba8(178, 140, 94, 255);
 /// Worked wood: gates, ladders, the agility log.
 pub const WOOD: Color = rgba8(118, 84, 52, 255);
 /// Dressed stone: stairs, levers, portals.
@@ -294,6 +304,11 @@ mod tests {
         ("LEAVES", LEAVES, 0.65),
         ("OAK_LEAVES", OAK_LEAVES, 0.65),
         ("WILLOW_LEAVES", WILLOW_LEAVES, 0.65),
+        ("DEAD_WOOD", DEAD_WOOD, 0.65),
+        ("PINE_NEEDLES", PINE_NEEDLES, 0.65),
+        ("SNOW_CAP", SNOW_CAP, 0.65),
+        ("CUT_WOOD", CUT_WOOD, 0.65),
+        ("TREE_SHADOW", TREE_SHADOW, 0.65),
         ("WOOD", WOOD, 0.65),
         ("STONE", STONE, 0.65),
         ("FISHING_FOAM", FISHING_FOAM, 0.65),
@@ -356,6 +371,11 @@ mod tests {
         // Willows grow in swamps and in groves on grass.
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Swamp);
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Grass);
+        // Pines grow in snow; dead trees on ash, dark grass and sand.
+        differs("PINE_NEEDLES", PINE_NEEDLES, Terrain::Snow);
+        for t in [Terrain::BlightAsh, Terrain::DarkGrass, Terrain::Sand] {
+            differs("DEAD_WOOD", DEAD_WOOD, t);
+        }
         assert!(luminance(FISHING_FOAM) > luminance(ground(Terrain::Water)) + 0.3);
         assert!(
             luminance(BARK) < luminance(ground(Terrain::Grass)),

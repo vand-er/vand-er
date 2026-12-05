@@ -5,6 +5,7 @@ use crate::ui::clash_hud;
 use crate::render::camera::tile_to_world_vec3;
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
+use crate::render::trees::{self, TreeLook};
 use crate::types::TilePos;
 use crate::world::{ObjectKind, TransportKind, TrapState, World};
 use macroquad::prelude::*;
@@ -106,7 +107,13 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         let (dx, dy) = ((obj.pos.x - around.x) as f32, (obj.pos.y - around.y) as f32);
         b.fog_amount = crate::render::terrain::fog_amount(dx.hypot(dy), view_r as f32);
         let p = tile_to_world_vec3(obj.pos);
-        if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
+        if let Some(look) = trees::tree_look(world, obj.kind, obj.pos) {
+            if obj.depleted_ticks > 0 {
+                trees::draw_stump(&mut b, look, p);
+            } else {
+                trees::draw_tree(&mut b, look, trees::snowy(world, obj.pos), p);
+            }
+        } else if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(&mut b, p);
         } else if obj.depleted_ticks > 0 && ore_vein(obj.kind).is_some() {
             // A mined-out rock keeps its stone and loses its ore.
@@ -185,18 +192,10 @@ fn ore_vein(kind: ObjectKind) -> Option<Color> {
 fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
     let rgb = |r, g, b| Color::from_rgba(r, g, b, 255);
     match kind {
-        ObjectKind::Tree => {
-            b.cylinder(p, 0.22, 0.18, 1.2, pal::BARK);
-            b.sphere(p + vec3(0.0, 1.65, 0.0), 0.78, pal::LEAVES);
-        }
-        ObjectKind::OakTree => {
-            b.cylinder(p, 0.32, 0.26, 1.4, pal::BARK);
-            b.sphere(p + vec3(0.0, 1.95, 0.0), 1.05, pal::OAK_LEAVES);
-        }
-        ObjectKind::WillowTree => {
-            b.cylinder(p, 0.30, 0.24, 1.3, pal::BARK);
-            b.sphere(p + vec3(0.0, 1.75, 0.0), 0.95, pal::WILLOW_LEAVES);
-        }
+        // Without a world to place them in, trees take their usual look.
+        ObjectKind::Tree => trees::draw_tree(b, TreeLook::Normal, false, p),
+        ObjectKind::OakTree => trees::draw_tree(b, TreeLook::Oak, false, p),
+        ObjectKind::WillowTree => trees::draw_tree(b, TreeLook::Willow, false, p),
         ObjectKind::CopperRock
         | ObjectKind::TinRock
         | ObjectKind::IronRock
