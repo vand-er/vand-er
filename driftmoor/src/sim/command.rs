@@ -56,6 +56,13 @@ pub enum Command {
     ReleasePlaceholders(Option<usize>),
     /// Put an item in a bank tab (0 takes it out of its tab).
     SetBankTab(ItemId, u8),
+    /// Save what is worn and carried as a new loadout.
+    SaveLoadout,
+    DeleteLoadout(usize),
+    /// Show a loadout in the bank (its items only, mismatched pack slots outlined), or none.
+    ShowLoadout(Option<usize>),
+    /// Take what a loadout is missing out of the bank, wearing its gear.
+    WithdrawLoadout(usize),
     DepositAll,
     /// Put everything worn into the bank.
     DepositWorn,

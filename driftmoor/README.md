@@ -82,6 +82,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
+| Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank (pack slots that differ are outlined red); Withdraw takes out what is missing and wears the gear |
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
 | Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
 | H or F7 | Leaderboard |

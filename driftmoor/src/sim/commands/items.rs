@@ -377,7 +377,7 @@ impl GameState {
     }
 
     /// Wears the item in `idx`, swapping out whatever was in its slot.
-    fn equip_from_slot(&mut self, idx: usize, stack: ItemStack) {
+    pub(super) fn equip_from_slot(&mut self, idx: usize, stack: ItemStack) {
         let def = stack.id.def();
         if matches!(
             stack.id,

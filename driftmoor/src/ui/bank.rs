@@ -40,7 +40,13 @@ pub(super) fn draw_bank(
     if ui.bank_tab != 0 && !used.contains(&ui.bank_tab) {
         ui.bank_tab = 0;
     }
-    for (k, tab) in std::iter::once(0).chain(used.iter().copied()).enumerate() {
+    // While searching the strip shows the search instead (it covers every tab).
+    let strip: Vec<u8> = if ui.bank_search.is_some() {
+        Vec::new()
+    } else {
+        std::iter::once(0).chain(used.iter().copied()).collect()
+    };
+    for (k, tab) in strip.into_iter().enumerate() {
         let r = Rect::new(bx + 8.0 + k as f32 * 48.0, by + 4.0, 44.0, 30.0);
         let hover = r.contains(mouse);
         frame::button(r.x, r.y, r.w, r.h, ui.bank_tab == tab, hover);
@@ -67,7 +73,11 @@ pub(super) fn draw_bank(
     // While searching, only matching lines show (keeping their bank index), from every tab.
     let shown: Vec<usize> = match &ui.bank_search {
         Some(q) => search(bank, q),
-        None => bank_tabs.view(bank, ui.bank_tab),
+        None => match ui.bank_loadout.and_then(|i| settings.loadouts.get(i)) {
+            // A shown loadout narrows the bank to its own items.
+            Some(l) => (0..bank.len()).filter(|&i| l.has(bank[i].id)).collect(),
+            None => bank_tabs.view(bank, ui.bank_tab),
+        },
     };
     let grid_y = by + 40.0;
     let visible_rows = ((bh - 28.0 - 92.0 - 34.0) / cell).floor() as usize;
@@ -262,6 +272,28 @@ pub(super) fn draw_bank(
     if left_clicked && rr.contains(mouse) && held > 0 {
         *action = Some(Command::ReleasePlaceholders(None));
     }
+    // Loadouts: a menu to save, show, withdraw or delete them.
+    let lr = Rect::new(bx + bw - 112.0, row2, 104.0, 28.0);
+    let shown_l = ui.bank_loadout.and_then(|i| settings.loadouts.get(i));
+    frame::button(
+        lr.x,
+        lr.y,
+        lr.w,
+        lr.h,
+        shown_l.is_some(),
+        lr.contains(mouse),
+    );
+    centered("Loadouts", lr.x + lr.w / 2.0, lr.y + 19.0, 15.0, INK);
+    if lr.contains(mouse) {
+        ui.hover_text = match shown_l {
+            Some(l) => format!("Showing {}: click for loadout options", l.name),
+            None => "Save, show and withdraw gear and pack loadouts".to_string(),
+        };
+        if left_clicked && !menu_open {
+            let menu = loadout_menu(&settings.loadouts, ui.bank_loadout);
+            quantity::open_menu(ui, input, menu);
+        }
+    }
     if let Some(q) = &ui.bank_search {
         let caret = if (get_time() * 2.0) as i64 % 2 == 0 {
             "_"
@@ -270,12 +302,41 @@ pub(super) fn draw_bank(
         };
         text(
             &format!("Search: {q}{caret}  ({} found)", shown.len()),
-            bx + 334.0,
-            by + bh - 45.0,
+            bx + 12.0,
+            by + 24.0,
             15.0,
             HIGHLIGHT,
         );
     }
+}
+
+/// The Loadouts button's menu: each loadout's Show / Withdraw / Delete, then Save.
+fn loadout_menu(
+    list: &[driftmoor_core::loadouts::Loadout],
+    shown: Option<usize>,
+) -> Vec<MenuOption> {
+    let opt = |label: &str, target: &str, action: Command| MenuOption {
+        label: label.to_string(),
+        target_name: target.to_string(),
+        target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+        target_level: None,
+        action,
+    };
+    let mut out = Vec::new();
+    if shown.is_some() {
+        out.push(opt("Stop showing", "", Command::ShowLoadout(None)));
+    }
+    for (i, l) in list.iter().enumerate() {
+        if shown != Some(i) {
+            out.push(opt("Show ", &l.name, Command::ShowLoadout(Some(i))));
+        }
+        out.push(opt("Withdraw ", &l.name, Command::WithdrawLoadout(i)));
+        out.push(opt("Delete ", &l.name, Command::DeleteLoadout(i)));
+    }
+    if list.len() < driftmoor_core::loadouts::MAX_LOADOUTS {
+        out.push(opt("Save worn and carried items", "", Command::SaveLoadout));
+    }
+    out
 }
 
 /// "Move to tab N" for the other tabs in use, "New tab" while one is free, and "Take out

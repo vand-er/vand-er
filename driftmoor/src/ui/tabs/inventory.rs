@@ -63,10 +63,20 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             _ => {}
         }
     }
+    // A loadout shown in the bank outlines the slots that don't match it in red.
+    let mismatched = (ui.bank_open)
+        .then(|| ui.bank_loadout.and_then(|i| v.settings.loadouts.get(i)))
+        .flatten()
+        .map(|l| l.mismatched(inventory))
+        .unwrap_or_default();
     for idx in 0..INVENTORY_SIZE {
         let x = px + (idx % 4) as f32 * cw;
         let y = py - 2.0 + (idx / 4) as f32 * ch;
         let r = Rect::new(x, y, cw, ch);
+        if mismatched.contains(&idx) {
+            let red = Color::new(1.0, 0.3, 0.25, 0.9);
+            draw_rectangle_lines(x + 1.0, y, cw - 2.0, ch, 2.0, red);
+        }
         let Some(stack) = inventory.slots[idx] else {
             continue;
         };

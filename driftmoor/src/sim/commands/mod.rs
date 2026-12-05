@@ -83,6 +83,16 @@ impl GameState {
             }
             Command::WithdrawPlaceholder(idx) => self.withdraw(idx, u32::MAX, true),
             Command::SetBankTab(id, tab) => self.bank_tabs.set(id, tab),
+            Command::SaveLoadout => self.save_loadout(),
+            Command::DeleteLoadout(i) => {
+                if i < self.settings.loadouts.len() {
+                    let gone = self.settings.loadouts.remove(i);
+                    self.ui.bank_loadout = None;
+                    self.log_game(format!("Deleted {}.", gone.name));
+                }
+            }
+            Command::ShowLoadout(i) => self.ui.bank_loadout = i,
+            Command::WithdrawLoadout(i) => self.withdraw_loadout(i),
             Command::ToggleBankPlaceholders => {
                 self.settings.bank_placeholders = !self.settings.bank_placeholders
             }

@@ -4,7 +4,8 @@
 
 use crate::GameState;
 use crate::assets::anim::Act;
-use crate::types::{INVENTORY_SIZE, ItemStack};
+use crate::types::{INVENTORY_SIZE, ItemId, ItemStack};
+use driftmoor_core::loadouts::{self, Loadout};
 
 impl GameState {
     /// Deposits up to `amount` of the item in slot `idx`, from every slot that holds it.
@@ -97,6 +98,86 @@ impl GameState {
                 }
             }
             None => self.bank.retain(|l| l.amount > 0),
+        }
+    }
+
+    /// Saves what is worn and carried as a new loadout, and shows it.
+    pub(super) fn save_loadout(&mut self) {
+        let list = &mut self.settings.loadouts;
+        if list.len() >= loadouts::MAX_LOADOUTS {
+            self.log_game("You can't keep more loadouts; delete one first.");
+            return;
+        }
+        let name = loadouts::next_name(list);
+        list.push(Loadout::capture(
+            name.clone(),
+            &self.equipment,
+            &self.inventory,
+        ));
+        self.ui.bank_loadout = Some(list.len() - 1);
+        self.log_game(format!("Saved {name}."));
+    }
+
+    /// Takes one bank line of `id` out (up to `n`); returns the pack slot it landed in.
+    fn take_from_bank(&mut self, id: ItemId, n: u32) -> Option<usize> {
+        let line = self.bank.iter().position(|l| l.id == id && l.amount > 0)?;
+        let before = self.inventory.slots.clone();
+        self.withdraw(line, n, self.settings.bank_placeholders);
+        (0..INVENTORY_SIZE).find(|&k| {
+            self.inventory.slots[k].is_some_and(|s| s.id == id)
+                && before[k].is_none_or(|b| b.amount < self.inventory.slots[k].unwrap().amount)
+        })
+    }
+
+    /// Withdraws what loadout `i` lacks: gear first (worn as it comes out), then each pack
+    /// slot, moved into its own slot when that slot is free.
+    pub(super) fn withdraw_loadout(&mut self, i: usize) {
+        let Some(l) = self.settings.loadouts.get(i).cloned() else {
+            return;
+        };
+        let mut missing: Vec<&str> = Vec::new();
+        for stack in &l.worn {
+            let worn = |g: &Self| g.equipment.worn.values().any(|w| w.id == stack.id);
+            if worn(self) {
+                continue;
+            }
+            let slot = (0..INVENTORY_SIZE)
+                .find(|&k| self.inventory.slots[k].is_some_and(|s| s.id == stack.id))
+                .or_else(|| self.take_from_bank(stack.id, stack.amount));
+            match slot {
+                Some(k) => {
+                    let s = self.inventory.slots[k].unwrap();
+                    self.equip_from_slot(k, s);
+                }
+                None => missing.push(stack.id.def().name),
+            }
+        }
+        for (k, want) in l.pack.iter().enumerate() {
+            let Some(want) = *want else {
+                continue;
+            };
+            if self.inventory.slots[k].is_some_and(|s| s.id == want.id) {
+                continue;
+            }
+            let have = self.inventory.count(want.id);
+            let unstackable = !want.id.def().stackable;
+            // Unstackable items: one per slot, so only take more when every slot is filled.
+            let wanted_slots = l.pack.iter().flatten().filter(|s| s.id == want.id).count() as u32;
+            if (unstackable && have >= wanted_slots) || (!unstackable && have >= want.amount) {
+                continue;
+            }
+            let n = if unstackable { 1 } else { want.amount - have };
+            match self.take_from_bank(want.id, n) {
+                Some(at) if at != k && self.inventory.slots[k].is_none() => {
+                    self.inventory.slots.swap(at, k);
+                }
+                Some(_) => {}
+                None => missing.push(want.id.def().name),
+            }
+        }
+        missing.dedup();
+        if !missing.is_empty() {
+            self.log_game(format!("Not in the bank: {}.", missing.join(", ")));
         }
     }
 }

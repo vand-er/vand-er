@@ -5961,6 +5961,53 @@ fn fairy_rings_are_dialled() -> Outcome {
     Ok(())
 }
 
+fn loadouts_restore_gear_and_pack() -> Outcome {
+    use crate::types::EquipSlot;
+    let mut s = Sim::new();
+    s.g.bank.clear();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::BronzeSword, 1);
+    let slot = s.slot(ItemId::BronzeSword)?;
+    s.act(Command::UseInventorySlot(slot));
+    s.give(ItemId::Shrimps, 1);
+    s.give(ItemId::Shrimps, 1);
+    s.give(ItemId::Coins, 50);
+    s.g.inventory.slots.swap(2, 5);
+    s.g.ui.bank_open = true;
+    s.act(Command::SaveLoadout);
+    check!(s.g.settings.loadouts.len() == 1, "no loadout saved");
+    let saved = s.g.inventory.slots.clone();
+    // Bank everything, worn gear too, then withdraw the loadout.
+    s.act(Command::DepositAll);
+    s.act(Command::DepositWorn);
+    s.give(ItemId::Logs, 1);
+    s.act(Command::ShowLoadout(Some(0)));
+    let l = s.g.settings.loadouts[0].clone();
+    check!(
+        l.mismatched(&s.g.inventory).contains(&0),
+        "the stray logs aren't outlined as a mismatch"
+    );
+    let slot = s.slot(ItemId::Logs)?;
+    s.act(Command::DepositInventorySlot(slot, u32::MAX));
+    s.act(Command::WithdrawLoadout(0));
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(ItemId::BronzeSword),
+        "the sword wasn't worn again"
+    );
+    check!(
+        s.g.inventory.slots == saved,
+        "the pack doesn't match the loadout: {:?}",
+        s.g.inventory.slots.iter().flatten().collect::<Vec<_>>()
+    );
+    // Loadouts are kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.settings.loadouts.len() == 1, "the loadout was lost on load");
+    s.act(Command::DeleteLoadout(0));
+    check!(s.g.settings.loadouts.is_empty(), "Delete left the loadout");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8494,6 +8541,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Fairy rings take a dialled code and a wielded glimmer staff",
         fairy_rings_are_dialled,
+    ),
+    (
+        "Core",
+        "Loadouts save, show and withdraw gear and pack",
+        loadouts_restore_gear_and_pack,
     ),
     (
         "Core",

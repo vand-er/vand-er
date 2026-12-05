@@ -134,6 +134,8 @@ pub struct UiState {
     pub bank_scroll: usize,
     /// The bank tab shown (0 is All).
     pub bank_tab: u8,
+    /// The loadout shown in the bank, if any.
+    pub bank_loadout: Option<usize>,
     /// Typing a bank search: only items whose name holds this text show.
     pub bank_search: Option<String>,
     /// The friends list: rows scrolled past, and sorted by location instead of name.
@@ -256,6 +258,7 @@ impl Default for UiState {
             leaderboard_open: false,
             bank_scroll: 0,
             bank_tab: 0,
+            bank_loadout: None,
             bank_search: None,
             friends_scroll: 0,
             friends_by_location: false,

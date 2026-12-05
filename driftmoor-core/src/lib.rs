@@ -16,6 +16,7 @@ pub mod keep;
 pub mod keybinds;
 pub mod landscape;
 pub mod legacy;
+pub mod loadouts;
 pub mod markers;
 pub mod projectiles;
 pub mod pvm;

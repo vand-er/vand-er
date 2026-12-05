@@ -233,6 +233,8 @@ pub struct Settings {
     pub direct_chat: bool,
     /// Emptying a bank line leaves a greyed placeholder that keeps its slot.
     pub bank_placeholders: bool,
+    /// Saved gear and pack loadouts (the bank's Loadouts button).
+    pub loadouts: Vec<crate::loadouts::Loadout>,
     /// Marked tiles and objects and highlighted monsters.
     pub markers: crate::markers::Markers,
     /// Take a screenshot on its own at these moments.
@@ -435,6 +437,7 @@ impl Default for Settings {
             shift_drop: true,
             direct_chat: false,
             bank_placeholders: false,
+            loadouts: Vec::new(),
             markers: Default::default(),
             auto_shots: AutoShots::default(),
             keybinds: Default::default(),
