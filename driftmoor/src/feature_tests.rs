@@ -688,7 +688,7 @@ fn firemaking() -> Outcome {
     }
     check!(s.xp(Skill::Firemaking) > before, "no Firemaking XP");
     check!(s.count(ItemId::Logs) < 3, "logs not used");
-    // Cook on the fire, then it burns out (a fire lasts 100-198 ticks).
+    // Cook on the fire, then it burns out.
     s.give(ItemId::RawShrimps, 1);
     let (fire, _) = s.obj(ObjectKind::Fire)?;
     s.act(Command::InteractObject(fire));
@@ -697,8 +697,10 @@ fn firemaking() -> Outcome {
         s.count(ItemId::RawShrimps) == 0,
         "couldn't cook on the fire"
     );
+    // It burns for 100 to 198 ticks from lighting (a seeded roll): wait out what's left.
+    let left = s.g.world.fire_left(here).ok_or("the first fire is already out")?;
     check!(
-        s.until(200, |g| !g
+        s.until(left + 1, |g| !g
             .world
             .objects
             .iter()
@@ -1458,6 +1460,31 @@ fn poison() -> Outcome {
     let hp = s.g.player_hp;
     s.tick(35);
     check!(s.g.player_hp < hp, "poison did no damage");
+    Ok(())
+}
+
+/// Each visible worn item changes how the character is drawn
+/// (https://oldschool.runescape.wiki/w/Equipment).
+fn worn_gear_shows() -> Outcome {
+    use crate::assets::armour::gear_of;
+    let mut s = Sim::new();
+    let shown = |s: &Sim| gear_of(s.g.equipment.worn.values().map(|w| w.id));
+    check!(shown(&s).helm.is_none() && shown(&s).gloves.is_none(), "a fresh player already wears a helm or gloves");
+    for id in [ItemId::BronzeFullHelm, ItemId::LeatherGloves, ItemId::LeatherBoots, ItemId::AmberAmulet] {
+        s.give(id, 1);
+        let slot = s.slot(id)?;
+        s.act(Command::UseInventorySlot(slot));
+    }
+    let g = shown(&s);
+    check!(g.helm.is_some(), "the helm doesn't show");
+    check!(g.gloves.is_some() && g.boots.is_some(), "gloves or boots don't show");
+    check!(g.amulet.is_some(), "the amulet doesn't show");
+    s.act(Command::UnequipSlot(EquipSlot::Head));
+    check!(shown(&s).helm.is_none(), "the helm still shows after taking it off");
+    check!(
+        s.g.bots.iter().all(|b| !gear_of(b.worn.iter().map(|w| w.1)).eq(&crate::assets::armour::Gear::NONE)),
+        "a bot wears nothing that shows"
+    );
     Ok(())
 }
 
@@ -5399,6 +5426,129 @@ fn use_item_on_items_and_objects() -> Outcome {
     Ok(())
 }
 
+/// Market stalls are counters under striped awnings, facing the street. Ardenmoor's
+/// square has a few mixed stalls instead of rows of one kind; browsing one says what's on
+/// it and changes nothing (#224). https://oldschool.runescape.wiki/w/Market_stall
+fn market_stalls_are_mixed_and_face_the_square() -> Outcome {
+    use driftmoor_core::stalls::{self, Wares};
+    let wares = |k: ObjectKind| match k {
+        ObjectKind::SilkStall => Some(Wares::Silk),
+        ObjectKind::MarketStall(w) => Some(w),
+        _ => None,
+    };
+    let mut s = Sim::new();
+    let all: Vec<(TilePos, Wares)> = (s.g.world.objects.iter())
+        .filter_map(|o| Some((o.pos, wares(o.kind)?)))
+        .collect();
+
+    // Ardenmoor's square: four to six stalls, at least four kinds, all facing in.
+    let (centre, square) = (TilePos::new(386, 552), |p: &TilePos| {
+        (370..=402).contains(&p.x) && (542..=562).contains(&p.y)
+    });
+    let market: Vec<_> = all.iter().filter(|(p, _)| square(p)).collect();
+    check!((4..=6).contains(&market.len()), "{} stalls in Ardenmoor", market.len());
+    let kinds: std::collections::HashSet<_> = market.iter().map(|(_, w)| *w).collect();
+    check!(kinds.len() >= 4, "only {} kinds of stall in Ardenmoor", kinds.len());
+    for (p, w) in &market {
+        let (dx, dy) = stalls::front(&s.g.world, *p).offset();
+        let inward = dx * (centre.x - p.x) + dy * (centre.y - p.y);
+        check!(inward > 0, "the {w:?} stall at {p:?} turns its back on the square");
+    }
+
+    // Everywhere: a stall's front is open ground, and no town lines up three of a kind.
+    for (p, w) in &all {
+        let (dx, dy) = stalls::front(&s.g.world, *p).offset();
+        let before = TilePos::new(p.x + dx, p.y + dy);
+        check!(
+            s.g.world.get_terrain(before).is_walkable(),
+            "the {w:?} stall at {p:?} faces a wall"
+        );
+        let near = (all.iter())
+            .filter(|(q, v)| v == w && q.chebyshev_distance(*p) <= 12)
+            .count();
+        check!(near <= 2, "{near} {w:?} stalls within 12 tiles of {p:?}");
+    }
+
+    // Browsing: the stall's line in the chat, nothing taken.
+    let (id, pos) = s.obj(ObjectKind::MarketStall(Wares::Fish))?;
+    s.tp_next_to(pos)?;
+    let before = format!("{:?}", s.g.inventory);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.log_has(Wares::Fish.browse_line()), "browsing the fish stall said nothing");
+    check!(format!("{:?}", s.g.inventory) == before, "browsing changed the inventory");
+    check!(s.g.pending_interaction.is_none(), "browsing kept going");
+    Ok(())
+}
+
+/// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
+/// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
+fn wells_and_fountains_fill_containers() -> Outcome {
+    let full = |g: &GameState, id: ItemId| g.inventory.count(id);
+    // Every fountain tile can be reached from a free tile beside it.
+    let s0 = Sim::new();
+    let world = &s0.g.world;
+    let fountains: Vec<TilePos> = (world.objects.iter())
+        .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
+        .map(|o| o.pos)
+        .collect();
+    check!(fountains.len() >= 4 * 4, "only {} fountain tiles", fountains.len());
+    for &f in &fountains {
+        let mut open = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)));
+        let reachable = open.any(|(dx, dy)| world.is_tile_walkable(TilePos::new(f.x + dx, f.y + dy)));
+        check!(reachable, "fountain tile {f:?} can't be reached");
+    }
+
+    // The well: Fill fills the buckets, one a tick, and leaves the vial alone.
+    let mut s = Sim::new();
+    let (well, pos) = s.obj(ObjectKind::Well)?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::Bucket, 2);
+    s.give(ItemId::Vial, 1);
+    s.act(Command::InteractObject(well));
+    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) >= 1), "the well filled nothing");
+    check!(full(&s.g, ItemId::BucketOfWater) == 1, "both buckets filled in one tick");
+    s.tick(1);
+    check!(full(&s.g, ItemId::BucketOfWater) == 2, "the second bucket didn't fill next tick");
+    s.tick(2);
+    check!(
+        s.count(ItemId::Vial) == 1 && s.g.pending_interaction.is_none(),
+        "the well touched the vial or kept going"
+    );
+    let vial = s.slot(ItemId::Vial)?;
+    s.act(Command::UseItemOnObject(vial, well));
+    s.tick(2);
+    check!(
+        s.log_has("vial won't reach") && s.count(ItemId::Vial) == 1,
+        "a vial on a well didn't say why it can't be filled"
+    );
+
+    // A fountain: a vial used on it fills only vials; Fill then does the bucket.
+    let mut s = Sim::new();
+    let (fountain, pos) = (s.g.world.objects.iter())
+        .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
+        .min_by_key(|o| o.pos.chebyshev_distance(s.g.player_pos))
+        .map(|o| (o.id, o.pos))
+        .ok_or("no fountain")?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::Vial, 2);
+    s.give(ItemId::Bucket, 1);
+    let vial = s.slot(ItemId::Vial)?;
+    s.act(Command::UseItemOnObject(vial, fountain));
+    check!(s.until(6, |g| full(g, ItemId::VialOfWater) == 2), "the fountain didn't fill both vials");
+    check!(s.count(ItemId::Bucket) == 1, "a vial used on the fountain filled the bucket too");
+    s.tick(2);
+    check!(s.g.pending_interaction.is_none(), "filling didn't stop");
+    s.act(Command::InteractObject(fountain));
+    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) == 1), "Fill at the fountain skipped the bucket");
+    // With nothing left to fill, a fresh click says so.
+    s.tick(2);
+    s.act(Command::InteractObject(fountain));
+    s.tick(2);
+    check!(s.log_has("nothing to fill"), "an empty-handed Fill said nothing");
+    Ok(())
+}
+
 /// Make-X: ten raw shrimps on a range, made 1, 5 or All at a time, one every 4 ticks,
 /// stopped by walking off (OSRS wiki: Make-All).
 fn make_x_cooks_a_batch() -> Outcome {
@@ -6132,6 +6282,7 @@ fn map_icons_mark_services_and_quests() -> Outcome {
         IconKind::Range,
         IconKind::Transport,
         IconKind::Dungeon,
+        IconKind::Water,
     ] {
         check!(count(k) > 0, "no {k:?} icons: {counts:?}");
     }
@@ -6561,6 +6712,77 @@ fn fishing_spots_sit_on_water() -> Outcome {
             "no shore to fish the spot at {p:?} from"
         );
     }
+    Ok(())
+}
+
+/// A monster's health bar shows only in combat, not whenever its HP is below max (#53).
+fn npc_hp_bar_only_in_combat() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    let idx = s.g.npcs.iter().position(|n| n.id == id).ok_or("no goblin")?;
+    s.g.npcs[idx].current_hp = s.g.npcs[idx].kind.stats().max_hp - 1;
+    s.tick(1);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "a hurt goblin out of combat shows its health bar"
+    );
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    let mut seen = false;
+    for _ in 0..20 {
+        s.g.npcs[idx].current_hp = s.g.npcs[idx].current_hp.max(2);
+        s.tick(1);
+        if !s.g.npcs[idx].hitsplats.is_empty() {
+            seen = true;
+            break;
+        }
+    }
+    check!(seen, "the goblin was never hit");
+    check!(
+        s.g.npcs[idx].shows_hp_bar(),
+        "no health bar on a goblin being hit"
+    );
+    // Walk off: the fight ends and the bar fades though its HP is still down.
+    s.act(Command::ToggleAutoRetaliate);
+    s.g.pending_interaction = None;
+    s.g.fighting = None;
+    s.g.npcs[idx].target_player = false;
+    s.g.npcs[idx].current_hp = 1;
+    s.tick(20);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "the goblin's health bar stayed up after the fight"
+    );
+    Ok(())
+}
+
+/// The Display page's "Game client layout": Fixed (the default) or Resizable, saved with
+/// the character. https://oldschool.runescape.wiki/w/Update:Resizable_Mode
+fn client_layout_switches_and_is_saved() -> Outcome {
+    use driftmoor_core::settings::ClientLayout;
+    let mut s = Sim::new();
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "a new character doesn't start in Fixed"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Resizable));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "choosing Resizable didn't change the layout"
+    );
+    let json = driftmoor_core::save::to_json(&s.g.save_data())?;
+    let data = driftmoor_core::save::from_json(&json)?;
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "the layout was lost on load"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Fixed));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "choosing Fixed didn't put the fixed frame back"
+    );
     Ok(())
 }
 
@@ -9228,6 +9450,11 @@ const SCENARIOS: &[Scenario] = &[
         "Equip/unequip and gear requirements",
         equipment_and_requirements,
     ),
+    (
+        "Combat",
+        "Worn helm, gloves, boots and amulet show on the player; bots wear gear too",
+        worn_gear_shows,
+    ),
     ("Combat", "Eating heals", eating_heals),
     ("Combat", "Death plays out where you fell", death_plays_in_place),
     ("Combat", "Death keeps the 3 most valuable items", death_keeps_three_most_valuable),
@@ -9299,11 +9526,14 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
+    ("Interface", "The client layout switches between Fixed and Resizable and is saved", client_layout_switches_and_is_saved),
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
+    ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
+    ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
@@ -9377,6 +9607,11 @@ const SCENARIOS: &[Scenario] = &[
         "Combat",
         "The health bar fades after a fight",
         hp_bar_fades_after_combat,
+    ),
+    (
+        "Combat",
+        "A monster's health bar shows only in combat",
+        npc_hp_bar_only_in_combat,
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),

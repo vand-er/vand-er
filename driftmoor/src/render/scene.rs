@@ -91,10 +91,10 @@ impl Scene {
             up: Vec3::Y,
             fovy: demo.map_or(0.78, |d| d.fovy()),
             aspect: Some(view.w / view.h),
-            // GL viewports are measured from the bottom-left corner.
+            // GL viewports are measured from the bottom-left corner of the window.
             viewport: Some((
                 view.x as i32,
-                (frame::FRAME_H - view.y - view.h) as i32,
+                (screen_height() - view.y - view.h) as i32,
                 view.w as i32,
                 view.h as i32,
             )),
@@ -139,7 +139,7 @@ pub(crate) fn draw_world(
     draw_terrain(&state.world, state.player_pos, view_r, fog);
     draw_path_marker(&state.player_path);
     render::markers::draw_markers(state, view_r, s.tick_alpha);
-    draw_objects(&state.world, state.player_pos, view_r);
+    draw_objects(&state.world, state.player_pos, view_r, fog);
     draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
     for g in &state.world.ground_items {
         if !within_view(g.pos, state.player_pos, view_r)

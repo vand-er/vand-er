@@ -107,9 +107,10 @@ pub(super) fn bank_options(
 /// Opens a right-click menu of `options` at the mouse.
 pub(super) fn open_menu(ui: &mut UiState, input: &Input, options: Vec<MenuOption>) {
     ui.world_menu_at = None;
+    let screen = frame::layout().screen;
     ui.context_menu = Some(RightClickMenu {
-        x: input.mx.min(FRAME_W - menu_width(&options) - 2.0),
-        y: input.my.min(FRAME_H - 24.0 - 22.0 * options.len() as f32),
+        x: input.mx.min(screen.w - menu_width(&options) - 2.0),
+        y: input.my.min(screen.h - 24.0 - 22.0 * options.len() as f32),
         options,
     });
 }

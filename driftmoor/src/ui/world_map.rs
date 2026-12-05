@@ -36,7 +36,8 @@ impl WorldMapView {
 
     /// The map area of the game view (below the title bar).
     pub fn area() -> Rect {
-        Rect::new(VIEW_X, VIEW_Y + MAP_BAR_H, VIEW_W, VIEW_H - MAP_BAR_H)
+        let free = frame::layout().free;
+        Rect::new(free.x, free.y + MAP_BAR_H, free.w, free.h - MAP_BAR_H)
     }
 
     /// The zoom at which the whole continent fits the map area.
@@ -94,6 +95,9 @@ pub fn build_world_map(world: &World) -> Texture2D {
             let c = match o.kind {
                 crate::world::ObjectKind::Transport(_) => Color::from_rgba(120, 220, 255, 255),
                 crate::world::ObjectKind::BankBooth => Color::from_rgba(255, 215, 60, 255),
+                crate::world::ObjectKind::Well | crate::world::ObjectKind::Fountain(_) => {
+                    Color::from_rgba(60, 110, 200, 255)
+                }
                 _ => Color::from_rgba(25, 60, 25, 255),
             };
             img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);
@@ -116,6 +120,7 @@ pub(super) fn draw_world_map(
     route: &[TilePos],
     input: &Input,
 ) {
+    let free = frame::layout().free;
     let (mouse, clicked) = (input.mouse, input.left_clicked);
     if ui.world_map_tex.is_none() {
         ui.world_map_tex = Some(build_world_map(world));
@@ -141,10 +146,10 @@ pub(super) fn draw_world_map(
         )
     };
     draw_rectangle(
-        VIEW_X,
-        VIEW_Y,
-        VIEW_W,
-        VIEW_H,
+        free.x,
+        free.y,
+        free.w,
+        free.h,
         Color::new(0.08, 0.16, 0.3, 1.0),
     );
     // Only the part of the map that is on screen (all of it when zoomed right out).
@@ -307,6 +312,10 @@ fn draw_labels(world: &World, view: Rect, zoom: f32, to_screen: &dyn Fn(Vec2) ->
         // Overlap is judged at the size the text is really drawn at.
         let (w, px) = (font::measure(l.name, size), font::snap_size(size));
         let r = Rect::new(p.x - w / 2.0, p.y - px * 0.75, w, px);
+        // Whole labels only: the interface sits right beside the map in Resizable.
+        if !view.contains(r.point()) || !view.contains(r.point() + r.size()) {
+            continue;
+        }
         cands.push((rank, r, l.name, size, col));
     }
     let rects: Vec<(u8, Rect)> = cands.iter().map(|c| (c.0, c.1)).collect();
@@ -354,15 +363,16 @@ mod label_tests {
 
 /// The bar across the top with its "whole map" and close buttons; returns their rectangles.
 fn draw_title_bar(mouse: Vec2, showing_all: bool) -> (Rect, Rect) {
+    let free = frame::layout().free;
     draw_rectangle(
-        VIEW_X,
-        VIEW_Y,
-        VIEW_W,
+        free.x,
+        free.y,
+        free.w,
         MAP_BAR_H,
         Color::new(0.08, 0.06, 0.04, 1.0),
     );
-    text("World map", VIEW_X + 8.0, VIEW_Y + 18.0, 16.0, HIGHLIGHT);
-    let close = Rect::new(VIEW_X + VIEW_W - 30.0, VIEW_Y + 2.0, 26.0, 22.0);
+    text("World map", free.x + 8.0, free.y + 18.0, 16.0, HIGHLIGHT);
+    let close = Rect::new(free.x + free.w - 30.0, free.y + 2.0, 26.0, 22.0);
     frame::button(
         close.x,
         close.y,
@@ -419,7 +429,7 @@ fn draw_icons(
             continue;
         }
         let at = to_screen(vec2(icon.pos.x as f32 + 0.5, icon.pos.y as f32 + 0.5));
-        if !view.contains(at) {
+        if !view.contains(at - Vec2::splat(r)) || !view.contains(at + Vec2::splat(r)) {
             continue;
         }
         if flashing && blink {

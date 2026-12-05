@@ -53,7 +53,11 @@ in the Blightlands.
 - **Every action is animated.** **38 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
-  screen too.
+  screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
+  on sticks, not a pale man in a shirt.
+- **You can see what people wear.** Helms, platebodies, platelegs, capes, gloves, boots
+  and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
+  in starmetal look nothing alike.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero.
 
@@ -74,7 +78,10 @@ in the Blightlands.
   arrowtips and armour at an anvil.
 - **Construction**: build furniture from planks and nails on the plots of Millbrook's
   builder's yard.
-- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.
+- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time. Fill
+  your empty vials at a town fountain; the village well only takes a bucket.
+- **Thieving**: lift silk from the market stalls when the guards aren't looking. The
+  squares are a mix of stalls (bread, fruit, fish, pots, spice, furs) you can browse.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
@@ -133,7 +140,9 @@ in the Blightlands.
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
 equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
-Settings has Display, Media and Keys pages: loot labels coloured by value, loot and respawn timers,
+Settings has Display, Media and Keys pages: a Fixed or Resizable game client layout (Resizable
+fills a window of any size, fullscreen included, with the interface in the corners), loot labels
+coloured by value, loot and respawn timers,
 HP and Prayer bars, XP globes, camera options, music and effects volume, and automatic
 screenshots of level-ups, quests and boss kills.
 

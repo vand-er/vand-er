@@ -1049,6 +1049,8 @@ pub struct Npc {
     pub target_player: bool,
     pub target_bot_id: Option<usize>,
     pub hitsplats: Vec<HitSplat>,
+    /// Ticks the health bar stays up after the last hitsplat (see `HitSplat::age`).
+    pub hp_bar_ticks: u8,
     pub overhead_text: Option<(String, u8)>,
     pub poison: crate::rules::poison::Poison,
     /// Ticks left frozen in place (Frost Storm); a frozen NPC can't move but still fights.
@@ -1094,6 +1096,7 @@ impl Npc {
             target_player: false,
             target_bot_id: None,
             hitsplats: Vec::new(),
+            hp_bar_ticks: 0,
             overhead_text: None,
             poison: Default::default(),
             frozen_ticks: 0,
@@ -1101,6 +1104,12 @@ impl Npc {
             wander_to: None,
         }
     }
+    /// Whether the overhead health bar is up: only in combat, while hitsplats show and for
+    /// a few ticks after (OSRS wiki: Hitpoints).
+    pub fn shows_hp_bar(&self) -> bool {
+        self.hp_bar_ticks > 0 || !self.hitsplats.is_empty()
+    }
+
     /// Marks the NPC dead and starts its respawn timer. A dead NPC keeps no
     /// poison, freeze or targets, so nothing carries over to its respawn.
     pub fn die(&mut self) {

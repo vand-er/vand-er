@@ -222,6 +222,7 @@ impl GameState {
             Command::ToggleBotChatter => self.settings.bot_chatter = !self.settings.bot_chatter,
             Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
             Command::ToggleDisplay(t) => self.settings.display.toggle(t),
+            Command::SetClientLayout(l) => self.settings.display.layout = l,
             Command::LootThreshold(steps) => self.settings.display.step_loot_threshold(steps),
             Command::Volume(music, steps) => self.settings.step_volume(music, steps),
             Command::ToggleInvertDrag => {

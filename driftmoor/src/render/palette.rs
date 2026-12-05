@@ -45,6 +45,9 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::WarlordTassets => (135, 115, 85, 255),
         ItemId::WarlordGreatsword => (215, 205, 175, 255),
         ItemId::EmberCape => (245, 95, 25, 255),
+        ItemId::LeatherGloves => (118, 76, 42, 255),
+        ItemId::LeatherBoots => (104, 66, 36, 255),
+        ItemId::AmberAmulet => (205, 120, 30, 255),
         ItemId::MorvanesGreataxe => (95, 115, 85, 255),
         ItemId::MorvanesPlatebody => (95, 115, 85, 255),
         ItemId::UlrichsFlail => (155, 145, 115, 255),
@@ -132,6 +135,8 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::PotOfFlour => (240, 235, 225, 255),
         ItemId::BucketOfMilk => (245, 248, 255, 255),
         ItemId::Egg => (235, 215, 195, 255),
+        ItemId::Bucket => (150, 150, 160, 255),
+        ItemId::BucketOfWater => (80, 140, 225, 255),
     };
     Color::from_rgba(r, g, b, a)
 }
@@ -215,8 +220,6 @@ pub const RING_TREE: Color = rgba8(196, 170, 120, 255);
 pub const RING_OAK: Color = rgba8(180, 136, 84, 255);
 /// The cut face of a willow stump: pale with a green cast.
 pub const RING_WILLOW: Color = rgba8(186, 180, 128, 255);
-/// A rock with its ore mined out: plain grey stone, lighter than any mine floor.
-pub const EMPTY_ROCK: Color = rgba8(132, 130, 126, 255);
 /// A normal tree's canopy: darker than both grass and dark grass, so trees read in a forest.
 pub const LEAVES: Color = rgba8(30, 58, 28, 255);
 /// An oak's canopy: a touch warmer than a normal tree, still darker than dark grass.
@@ -247,22 +250,23 @@ pub const ANVIL_IRON: Color = rgba8(104, 106, 112, 255);
 pub const ANVIL_SHADE: Color = rgba8(70, 71, 76, 255);
 /// The polished face on top of an anvil.
 pub const ANVIL_FACE: Color = rgba8(146, 148, 152, 255);
-/// A stall's counter top.
-pub const STALL_TOP: Color = rgba8(150, 112, 70, 255);
-/// The silk stall's awning and its darkest bolts.
-pub const SILK_AWNING: Color = rgba8(132, 60, 132, 255);
-/// Rose silk on the stall.
-pub const SILK_ROSE: Color = rgba8(186, 110, 140, 255);
-/// Cream silk on the stall.
-pub const SILK_CREAM: Color = rgba8(214, 200, 170, 255);
 /// Soot-dark stone of a range or furnace.
 pub const HEARTH_STONE: Color = rgba8(78, 74, 70, 255);
+/// A mining rock's stone: a pale weathered grey, lighter than any floor a mine sits on.
+pub const ORE_STONE: Color = rgba8(146, 141, 132, 255);
+/// A mined-out rock: the same stone a shade duller.
+pub const ORE_STONE_SPENT: Color = rgba8(134, 130, 122, 255);
+/// The shadow a rock throws on the ground under it.
+pub const ROCK_SHADOW: Color = rgba8(0, 0, 0, 70);
+/// Ore chunks set into a rock.
+pub const COPPER_VEIN: Color = rgba8(200, 108, 52, 255);
+pub const TIN_VEIN: Color = rgba8(208, 216, 226, 255);
+pub const IRON_VEIN: Color = rgba8(150, 74, 54, 255);
+pub const COAL_VEIN: Color = rgba8(30, 29, 33, 255);
 /// Metal trim: chest bands, booth awnings, finials.
 pub const BRASS: Color = rgba8(192, 156, 74, 255);
 /// Dark iron: cart wheels, lever handles.
 pub const IRON_DARK: Color = rgba8(62, 62, 66, 255);
-/// The dark edge band of a castle wall.
-pub const CASTLE_EDGE: Color = rgba8(72, 70, 66, 255);
 /// Pale worked stone of an altar.
 pub const ALTAR_STONE: Color = rgba8(176, 170, 158, 255);
 /// The orb on top of the air runebinding altar.
@@ -321,20 +325,21 @@ mod tests {
         ("RING_TREE", RING_TREE, 0.65),
         ("RING_OAK", RING_OAK, 0.65),
         ("RING_WILLOW", RING_WILLOW, 0.65),
-        ("EMPTY_ROCK", EMPTY_ROCK, 0.65),
         ("BRICK", BRICK, 0.65),
         ("MORTAR", MORTAR, 0.65),
         ("HOB", HOB, 0.65),
         ("ANVIL_IRON", ANVIL_IRON, 0.65),
         ("ANVIL_SHADE", ANVIL_SHADE, 0.65),
         ("ANVIL_FACE", ANVIL_FACE, 0.65),
-        ("STALL_TOP", STALL_TOP, 0.65),
-        ("SILK_AWNING", SILK_AWNING, 0.65),
-        ("SILK_ROSE", SILK_ROSE, 0.65),
-        ("SILK_CREAM", SILK_CREAM, 0.65),
+        ("ORE_STONE", ORE_STONE, 0.65),
+        ("ORE_STONE_SPENT", ORE_STONE_SPENT, 0.65),
+        ("ROCK_SHADOW", ROCK_SHADOW, 0.65),
+        ("COPPER_VEIN", COPPER_VEIN, 0.75),
+        ("TIN_VEIN", TIN_VEIN, 0.65),
+        ("IRON_VEIN", IRON_VEIN, 0.65),
+        ("COAL_VEIN", COAL_VEIN, 0.65),
         ("BRASS", BRASS, 0.65),
         ("IRON_DARK", IRON_DARK, 0.65),
-        ("CASTLE_EDGE", CASTLE_EDGE, 0.65),
         ("ALTAR_STONE", ALTAR_STONE, 0.65),
         ("AIR_ORB", AIR_ORB, 0.65),
         ("HORN", HORN, 0.65),
@@ -382,16 +387,6 @@ mod tests {
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Swamp);
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Grass);
         assert!(luminance(FISHING_FOAM) > luminance(ground(Terrain::Water)) + 0.3);
-        // An empty rock is grey stone that still shows on every mine floor (issue #48).
-        assert!(saturation(EMPTY_ROCK) < 0.1, "an empty rock is grey");
-        for t in [
-            Terrain::Rock,
-            Terrain::CaveFloor,
-            Terrain::StoneFloor,
-            Terrain::DirtPath,
-        ] {
-            differs("EMPTY_ROCK", EMPTY_ROCK, t);
-        }
         // A stump's cut face reads against the grass it stands on.
         for (name, ring) in [
             ("RING_TREE", RING_TREE),

@@ -40,14 +40,7 @@ impl GameState {
         }
         for npc in &mut self.npcs {
             npc.prev_pos = npc.pos;
-            npc.hitsplats.retain_mut(|h| {
-                if h.ticks_remaining > 1 {
-                    h.ticks_remaining -= 1;
-                    true
-                } else {
-                    false
-                }
-            });
+            HitSplat::age(&mut npc.hitsplats, &mut npc.hp_bar_ticks);
             if npc.respawn_timer > 0 {
                 npc.respawn_timer -= 1;
                 if npc.respawn_timer == 0 {
@@ -66,11 +59,7 @@ impl GameState {
             if let Some(dmg) = npc.poison.tick() {
                 let dmg = dmg.min(npc.current_hp);
                 npc.current_hp -= dmg;
-                npc.hitsplats.push(HitSplat {
-                    damage: dmg,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Poison,
-                });
+                npc.hitsplats.push(HitSplat::new(dmg, SplatKind::Poison));
                 if npc.current_hp == 0 {
                     npc.die();
                     poison_deaths.push((npc.kind, npc.pos));
@@ -185,11 +174,7 @@ impl GameState {
                         }
                         total_dmg_to_player += dmg;
                         self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
-                        self.player_hitsplats.push(HitSplat {
-                            damage: dmg,
-                            ticks_remaining: 3,
-                            kind: SplatKind::Damage,
-                        });
+                        self.player_hitsplats.push(HitSplat::new(dmg, SplatKind::Damage));
                     }
                 } else if frozen {
                     // Frozen in place: can still fight back, but can't chase.
@@ -282,11 +267,7 @@ impl GameState {
                 total_dmg_to_player += bot_dmg;
                 self.attacked_by = Some(PendingInteraction::AttackBot(bot.id));
                 self.fighting = Some((PendingInteraction::AttackBot(bot.id), self.tick_count));
-                self.player_hitsplats.push(HitSplat {
-                    damage: bot_dmg,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                self.player_hitsplats.push(HitSplat::new(bot_dmg, SplatKind::Damage));
             }
         }
         total_dmg_to_player

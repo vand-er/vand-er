@@ -4,15 +4,16 @@
 
 use crate::render::text::{centred_x, measure, shadow_text, text};
 use crate::types::{Skill, SkillSet};
-use crate::ui::frame::{BRASS, HIGHLIGHT, INK, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK};
 use macroquad::prelude::*;
 use std::collections::HashMap;
 
 /// Seconds a drop takes to rise into the counter.
 const LIFE: f32 = 1.8;
-/// Where drops start, and the counter box they rise into (its top edge).
-const START_Y: f32 = VIEW_Y + 330.0;
-const COUNTER_Y: f32 = VIEW_Y + 190.0;
+/// Where drops start, and the counter box they rise into (its top edge), below the top of
+/// the game view's free area.
+const START_DY: f32 = 330.0;
+const COUNTER_DY: f32 = 190.0;
 const COUNTER_H: f32 = 22.0;
 /// A drop's line height; drops from later ticks start a line lower.
 const LINE: f32 = 22.0;
@@ -82,23 +83,25 @@ impl XpDrops {
             d.age += dt;
         }
         self.drops.retain(|d| d.age < LIFE);
-        let right = VIEW_X + VIEW_W - 10.0;
+        let free = frame::layout().free;
+        let right = free.x + free.w - 10.0;
+        let (start_y, counter_y) = (free.y + START_DY, free.y + COUNTER_DY);
         // The counter: total XP in a small box.
         let total = format!("XP {}", driftmoor_core::text::commas(skills.total_xp()));
         let w = measure(&total, 16.0);
         let (bx, bw) = (right - w - 8.0, w + 12.0);
         draw_rectangle(
             bx,
-            COUNTER_Y,
+            counter_y,
             bw,
             COUNTER_H,
             Color::new(0.06, 0.05, 0.04, 0.7),
         );
-        draw_rectangle_lines(bx, COUNTER_Y, bw, COUNTER_H, 1.0, BRASS);
+        draw_rectangle_lines(bx, counter_y, bw, COUNTER_H, 1.0, BRASS);
         shadow_text(
             &total,
             (right - w - 2.0).round(),
-            COUNTER_Y + 16.0,
+            counter_y + 16.0,
             16.0,
             INK,
         );
@@ -106,8 +109,8 @@ impl XpDrops {
         for (i, d) in self.drops.iter().enumerate() {
             let k = d.age / LIFE;
             // Newer drops start lower so they never overlap the ones above them.
-            let from = START_Y + (n - 1 - i) as f32 * LINE;
-            let to = COUNTER_Y + COUNTER_H + 14.0;
+            let from = start_y + (n - 1 - i) as f32 * LINE;
+            let to = counter_y + COUNTER_H + 14.0;
             let y = (from + (to - from) * k).round();
             // Fades over the last stretch into the box.
             let alpha = ((1.0 - k) / 0.25).min(1.0);

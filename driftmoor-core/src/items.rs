@@ -1628,6 +1628,79 @@ impl ItemId {
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
+            // https://oldschool.runescape.wiki/w/Bucket
+            ItemId::Bucket => ItemDef {
+                name: "Bucket",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 2,
+                bonus: EquipmentBonus::default(),
+            },
+            // https://oldschool.runescape.wiki/w/Bucket_of_water
+            ItemId::BucketOfWater => ItemDef {
+                name: "Bucket of water",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 6,
+                bonus: EquipmentBonus::default(),
+            },
+            ItemId::LeatherGloves => ItemDef {
+                name: "Leather gloves",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Hands),
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 6,
+                bonus: EquipmentBonus {
+                    defence_stab: 1,
+                    defence_slash: 1,
+                    defence_crush: 1,
+                    ..Default::default()
+                },
+            },
+            ItemId::LeatherBoots => ItemDef {
+                name: "Leather boots",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Feet),
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 6,
+                bonus: EquipmentBonus {
+                    defence_stab: 1,
+                    defence_slash: 1,
+                    defence_crush: 1,
+                    ..Default::default()
+                },
+            },
+            ItemId::AmberAmulet => ItemDef {
+                name: "Amber amulet",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Neck),
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 450,
+                bonus: EquipmentBonus {
+                    attack_stab: 3,
+                    attack_slash: 3,
+                    attack_crush: 3,
+                    prayer_bonus: 1,
+                    ..Default::default()
+                },
+            },
         }
     }
 }

@@ -48,7 +48,7 @@ installed it shrinks the `.wasm` too. Every release also carries a ready-made `d
 
 On itch.io: *Kind of project* **HTML**, upload the zip and tick **This file will be played in
 the browser**. Embed options: viewport **1020 × 671** (the game's fixed frame; a bigger
-viewport or fullscreen shows it centred), enable the **Fullscreen button**, and leave
+viewport or fullscreen shows it centred, or fills it in the Resizable layout), enable the **Fullscreen button**, and leave
 *SharedArrayBuffer support* off (not needed).
 
 In the browser, characters are saved in the browser's local storage for that site (clearing site
@@ -120,7 +120,11 @@ skilling or fighting, when the inventory fills (on by default) or when Hitpoints
 Dropped loot is labelled with its name, amount and value, coloured by worth (white, then blue from
 1,000 gp, green from 10,000 and orange from 100,000), and Take entries list the most valuable pile
 first. Right-click a pile to Highlight it (always shown, in pink) or Hide it (never drawn; its Take
-moves below Walk here). The Settings tab's Display page holds optional overlays. Respawn timers puts a pie over a depleted
+moves below Walk here). The Settings tab's Display page starts with the game client layout:
+Fixed keeps the classic 1020 × 671 frame (centred if the window is bigger), and Resizable lets the
+game view fill the window, however big, with the minimap top-right, the side panel bottom-right and
+the chat bottom-left. The layout stops shrinking at 1020 × 671, so a smaller window cuts off part
+of the interface. Below that are optional overlays. Respawn timers puts a pie over a depleted
 tree, rock or stall that empties as it grows back. Status bars draws Hitpoints and Prayer bars either
 side of the side panel; hovering food shows how much it would heal. XP globes puts a ring for each
 recently trained skill along the top of the view for ten seconds. Loot timers puts a pie over each
@@ -143,7 +147,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   table, each with its own level. The piece stands for a minute until a buyer carts it off.
 - **Herblore**: clean sagewort, mix it into a vial of water and finish it with a marsh beetle
   for a 3-dose Attack potion. Each dose boosts Attack by 3 + 10% (green in the Skills tab),
-  wearing off a level a minute.
+  wearing off a level a minute. Empty vials fill at a fountain (Ashford, Wellspring and a few
+  other town squares have one), one a tick; Millbrook's well fills buckets but is too deep for
+  a vial. Millbrook's general store sells buckets.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
   the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain: pick one in the spellbook, then click a target; each needs its Magic level and a miss splashes), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip, Warlord greatsword and Starmetal
@@ -162,7 +168,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
-  dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
+  dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
+  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. See
+  [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
@@ -178,8 +186,8 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Minimap**: turns with the camera (the compass shows north), with walls and fences as white
   lines, gates and doors as red ones, and a red flag where you are walking.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels and
-  icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances and
-  quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
+  icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances, wells
+  and fountains, and quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
   kind and flashes it on hover; the search box finds places, shops and stations. Right-click the
   map and pick Set route here to plan a walk there: dots mark the way on the ground, the minimap
   and the map until you arrive (Clear route removes it).
@@ -199,7 +207,16 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk to
   them for a gift, dismiss them, or let them wander off after a minute.
 - **Animations**: the player, NPCs and bots visibly walk, run, chop, mine, fish, cook, smith,
-  swing, shoot, cast, eat, pray and more; creatures attack and die.
+  swing, shoot, cast, eat, pray and more; creatures attack and die. Goblins, skeletons and
+  giants have their own bodies on the same rig: goblins are short and hunched with big heads
+  and long ears, skeletons are bare bones you can see the spine through, and giants are broad
+  with small heads and hide loincloths. No two goblins in a pack wear quite the same rags.
+- **Worn gear shows**: helms, platebodies, platelegs, capes, gloves, boots and amulets are
+  drawn on you and on the bots, so you can tell a bronze-clad beginner from a gilded fighter
+  in an Ember cape at a glance. A helm hides your hair. Bots dress for their job and level:
+  fighters in the best metal their Defence allows, woodcutters and miners in leather with
+  their axe or pickaxe, traders with an amber amulet. Leather gloves and boots are sold in
+  Ashford and Hrimstead, and amber amulets in Dunerest.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.
