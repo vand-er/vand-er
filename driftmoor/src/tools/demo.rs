@@ -591,7 +591,7 @@ impl Demo {
         let max_hp = g.skills.get_level(Skill::Hitpoints);
         g.player_hp = g.player_hp.max(max_hp * 2 / 3);
         g.help.guide_page = None;
-        g.run_energy = 100.0;
+        g.run_energy = crate::rules::energy::MAX;
         g.prayer_points = g.prayer_points.max(30.0_f32.min(g.skills.get_level(Skill::Prayer) as f32));
         while let Some(i) = self.says.iter().position(|s| s.0 <= t) {
             let (_, text) = self.says.remove(i);

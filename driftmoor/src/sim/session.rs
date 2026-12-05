@@ -15,7 +15,7 @@ impl GameState {
             pos: self.player_pos,
             current_hp: self.player_hp,
             prayer_points: self.prayer_points,
-            run_energy: self.run_energy,
+            run_energy: self.run_energy as f32 / 100.0,
             skills: self.skills.clone(),
             inventory: {
                 // A box trap that is still laid out goes back in the pack.
@@ -69,7 +69,7 @@ impl GameState {
         self.player_path.clear();
         self.player_hp = data.current_hp;
         self.prayer_points = data.prayer_points;
-        self.run_energy = data.run_energy;
+        self.run_energy = (data.run_energy.clamp(0.0, 100.0) * 100.0) as u32;
         self.skills = data.skills;
         self.xp_drops.reset(&self.skills);
         self.inventory = data.inventory;

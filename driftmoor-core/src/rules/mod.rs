@@ -5,6 +5,7 @@ pub mod aggression;
 pub mod attack_type;
 pub mod death;
 pub mod depletion;
+pub mod energy;
 pub mod gather_chance;
 pub mod hit_delay;
 pub mod multi;

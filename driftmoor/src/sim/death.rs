@@ -102,7 +102,7 @@ impl GameState {
         self.player_hp = self.skills.get_level(Skill::Hitpoints);
         self.prayer_points = self.skills.get_level(Skill::Prayer) as f32;
         self.spec.spec_energy = 100;
-        self.run_energy = 100.0;
+        self.run_energy = crate::rules::energy::MAX;
         self.active_prayers.clear();
         self.spec.poison.cure();
         self.log_game("You wake in Millbrook Castle.");

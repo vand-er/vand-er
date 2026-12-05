@@ -90,7 +90,7 @@ pub fn setup(g: &mut GameState, step: &str) {
         "idle" => Act::None,
         "walk" | "run" => {
             g.running = name == "run";
-            g.run_energy = 100.0;
+            g.run_energy = crate::rules::energy::MAX;
             g.player_path = g.world.find_path(home, TilePos::new(home.x + 9, home.y), false);
             Act::None
         }

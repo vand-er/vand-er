@@ -379,7 +379,7 @@ impl GameState {
         self.action.play(Act::Agility, Some(dest), 5);
         self.action.from = Some(start);
         self.agility_ticks = 4;
-        self.run_energy = (self.run_energy + 15.0).min(100.0);
+        self.run_energy = (self.run_energy + 1500).min(crate::rules::energy::MAX);
         self.log_game("You deftly walk across the slippery log balance.");
         self.grant_xp(Skill::Agility, 32);
     }

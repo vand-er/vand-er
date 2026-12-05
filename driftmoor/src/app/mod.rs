@@ -238,7 +238,7 @@ impl App {
                 skills: &state.skills,
                 current_hp: state.player_hp,
                 prayer_points: state.prayer_points,
-                run_energy: state.run_energy,
+                run_energy: state.run_energy as f32 / 100.0,
                 inventory: &state.inventory,
                 equipment: &state.equipment,
                 bank: &state.bank,

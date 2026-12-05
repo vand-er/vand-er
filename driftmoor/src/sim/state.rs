@@ -57,7 +57,8 @@ pub(crate) struct GameState {
     pub(crate) player_path: VecDeque<TilePos>,
     pub(crate) player_hp: u32,
     pub(crate) prayer_points: f32,
-    pub(crate) run_energy: f32,
+    /// Run energy in units: 10,000 is 100% (`rules::energy`).
+    pub(crate) run_energy: u32,
     pub(crate) running: bool,
     pub(crate) skills: SkillSet,
     pub(crate) inventory: Inventory,
@@ -310,7 +311,7 @@ impl GameState {
             player_path: VecDeque::new(),
             player_hp: 10,
             prayer_points: 1.0,
-            run_energy: 100.0,
+            run_energy: crate::rules::energy::MAX,
             running: true,
             skills: SkillSet::default(),
             inventory,

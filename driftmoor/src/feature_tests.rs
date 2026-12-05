@@ -782,9 +782,9 @@ fn thieving() -> Outcome {
 fn agility() -> Outcome {
     object_skill(
         ObjectKind::AgilityLogBalance,
-        |s| s.g.run_energy = 50.0,
+        |s| s.g.run_energy = 5000,
         Skill::Agility,
-        |s| s.g.run_energy > 50.0,
+        |s| s.g.run_energy > 5000,
         "no run energy restored",
     )
 }
@@ -1885,7 +1885,7 @@ fn respawn_restores_stats() -> Outcome {
     s.set_level(Skill::Prayer, 43);
     s.g.prayer_points = 0.0;
     s.g.spec.spec_energy = 0;
-    s.g.run_energy = 0.0;
+    s.g.run_energy = 0;
     stand_in_the_wild(&mut s)?;
     die(&mut s)?;
     check!(s.until(10, respawned), "didn't respawn");
@@ -1895,7 +1895,7 @@ fn respawn_restores_stats() -> Outcome {
         "special attack is {}",
         s.g.spec.spec_energy
     );
-    check!(s.g.run_energy == 100.0, "run energy is {}", s.g.run_energy);
+    check!(s.g.run_energy == 10_000, "run energy is {}", s.g.run_energy);
     Ok(())
 }
 
@@ -2954,6 +2954,44 @@ fn aimed_spells() -> Outcome {
             .any(|p| p.kind == driftmoor_core::projectiles::ProjectileKind::Splash),
         "no splash shown"
     );
+    Ok(())
+}
+
+/// Running drains 59 units a tick at Agility 1 and 40 at 99 (10,000 is 100%); walking or
+/// standing restores floor(Agility / 10) + 15 a tick (OSRS wiki: Energy).
+fn run_energy_formulas() -> Outcome {
+    use driftmoor_core::rules::energy::MAX;
+    let mut s = Sim::new();
+    // Back and forth along a straight run, so there is always a path.
+    let a = s.g.player_pos;
+    let b = tile_in_line(&s, a, 6)?;
+    for (agility, drain) in [(1, 59), (99, 40)] {
+        s.set_level(Skill::Agility, agility);
+        s.g.run_energy = MAX;
+        s.g.running = true;
+        s.act(Command::WalkHere(b));
+        let before = s.g.run_energy;
+        s.tick(1);
+        check!(
+            before - s.g.run_energy == drain,
+            "a running tick at Agility {} cost {} units",
+            agility,
+            before - s.g.run_energy
+        );
+        s.tp(a);
+        s.g.player_path.clear();
+    }
+    for (agility, regen) in [(1, 15), (50, 20), (99, 24)] {
+        s.set_level(Skill::Agility, agility);
+        s.g.run_energy = 0;
+        s.tick(10);
+        check!(
+            s.g.run_energy == 10 * regen,
+            "10 idle ticks at Agility {} restored {} units",
+            agility,
+            s.g.run_energy
+        );
+    }
     Ok(())
 }
 
@@ -4150,9 +4188,9 @@ fn aggressive_monsters() -> Outcome {
 
 fn run_energy_regenerates() -> Outcome {
     let mut s = Sim::new();
-    s.g.run_energy = 20.0;
+    s.g.run_energy = 2000;
     s.tick(20);
-    check!(s.g.run_energy > 20.0, "run energy didn't regenerate");
+    check!(s.g.run_energy > 2000, "run energy didn't regenerate");
     Ok(())
 }
 
@@ -5392,14 +5430,14 @@ fn bot_hp_regen_and_scaling() -> Outcome {
 fn run_single_tile() -> Outcome {
     let mut s = Sim::new();
     s.g.running = true;
-    s.g.run_energy = 50.0;
+    s.g.run_energy = 5000;
     let here = s.g.player_pos;
     let dest = far_walkable(&s, here, 1, 1)?;
     s.act(Command::WalkHere(dest));
     s.tick(1);
     check!(s.g.player_pos == dest, "didn't move to {:?}", dest);
     check!(
-        s.g.run_energy >= 50.0,
+        s.g.run_energy >= 5000,
         "1-tile move while running drained energy to {}",
         s.g.run_energy
     );
@@ -5541,6 +5579,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
+    ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

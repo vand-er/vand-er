@@ -2,6 +2,7 @@
 
 use crate::GameState;
 use crate::event::{Event, Sfx};
+use crate::rules::energy;
 use crate::special_combat::SPEC_REGEN_TICKS;
 use crate::types::{HitSplat, Prayer, Skill, SplatKind};
 
@@ -51,7 +52,7 @@ impl GameState {
 
     /// Walks one tile, or runs two while run is on and energy lasts.
     pub(super) fn move_player(&mut self) {
-        let steps = if self.running && self.run_energy >= 1.0 && !self.player_path.is_empty() {
+        let steps = if self.running && self.run_energy > 0 && !self.player_path.is_empty() {
             2
         } else {
             1
@@ -68,14 +69,15 @@ impl GameState {
                 }
             }
         }
-        // Only a real 2-tile running step costs energy.
+        // Only a real 2-tile running step costs energy; any other tick restores some.
+        let agility = self.skills.get_level(Skill::Agility);
         if tiles_moved == 2 {
-            self.run_energy = (self.run_energy - 0.65).max(0.0);
-            if self.run_energy <= 0.0 {
+            self.run_energy = self.run_energy.saturating_sub(energy::drain(0, agility));
+            if self.run_energy == 0 {
                 self.running = false;
             }
         } else {
-            self.run_energy = (self.run_energy + 0.35).min(100.0);
+            self.run_energy = (self.run_energy + energy::regen(agility)).min(energy::MAX);
         }
     }
 
