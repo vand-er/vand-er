@@ -6,6 +6,12 @@
 //! and a trinket. Every item obeys its own level requirement (`ItemDef::req_skill`),
 //! and the small choices (a helm or bare head, gloves, a gilded set) come from the
 //! bot's id, so the same bot always dresses the same.
+//!
+//! The fighters also dress for how they fight. A pure (Defence left at 1, see
+//! https://oldschool.runescape.wiki/w/Pure) wears no metal and no shield, just leather and
+//! a blade. A brawler fights with bare fists, which OSRS allows with nothing in the weapon
+//! slot (https://oldschool.runescape.wiki/w/Unarmed), so it wears gloves and keeps its
+//! hands free.
 
 use crate::bots::BotRole;
 use crate::types::{EquipSlot, ItemId, SkillSet};
@@ -53,6 +59,8 @@ pub fn bot_gear(id: usize, role: BotRole, skills: &SkillSet, shield: bool) -> Wo
         }
     };
     if is_fighter(role) {
+        let pure = skills.get_level(crate::types::Skill::Defence) <= 1;
+        let brawler = role == BotRole::RaiderBrawler;
         let gilded = roll(id, 1) < 0.5;
         let (helm, body, legs): (&[ItemId], &[ItemId], &[ItemId]) = if gilded {
             (
@@ -71,19 +79,26 @@ pub fn bot_gear(id: usize, role: BotRole, skills: &SkillSet, shield: bool) -> Wo
         let low = skills.get_level(crate::types::Skill::Defence) < 10;
         let pick =
             |set: &[ItemId], cheap: ItemId| if low { Some(cheap) } else { best(skills, set) };
-        if roll(id, 2) < 0.7 {
-            put(EquipSlot::Head, pick(helm, I::BronzeFullHelm));
+        if pure {
+            // Bare-headed, and leather or just the tunic on top.
+            if roll(id, 3) < 0.6 {
+                put(EquipSlot::Body, Some(I::LeatherBody));
+            }
+        } else {
+            if roll(id, 2) < 0.7 {
+                put(EquipSlot::Head, pick(helm, I::BronzeFullHelm));
+            }
+            let leather_top = low && roll(id, 3) < 0.5;
+            put(
+                EquipSlot::Body,
+                if leather_top {
+                    Some(I::LeatherBody)
+                } else {
+                    pick(body, I::BronzePlatebody)
+                },
+            );
+            put(EquipSlot::Legs, pick(legs, I::BronzePlatelegs));
         }
-        let leather_top = low && roll(id, 3) < 0.5;
-        put(
-            EquipSlot::Body,
-            if leather_top {
-                Some(I::LeatherBody)
-            } else {
-                pick(body, I::BronzePlatebody)
-            },
-        );
-        put(EquipSlot::Legs, pick(legs, I::BronzePlatelegs));
         let blades = [
             I::StarmetalScimitar,
             I::OrichalcumScimitar,
@@ -91,13 +106,15 @@ pub fn bot_gear(id: usize, role: BotRole, skills: &SkillSet, shield: bool) -> Wo
             I::SteelScimitar,
             I::IronScimitar,
         ];
-        let weapon = if low && roll(id, 4) < 0.5 {
+        let weapon = if brawler {
+            None
+        } else if low && !pure && roll(id, 4) < 0.5 {
             Some(I::BronzeSword)
         } else {
             best(skills, &blades)
         };
         put(EquipSlot::Weapon, weapon);
-        if shield {
+        if shield && !pure && !brawler {
             let shields = [I::StarmetalKiteshield, I::IronKiteshield];
             put(
                 EquipSlot::Shield,
@@ -115,7 +132,7 @@ pub fn bot_gear(id: usize, role: BotRole, skills: &SkillSet, shield: bool) -> Wo
         if skills.get_level(crate::types::Skill::Attack) >= 30 || roll(id, 5) < 0.25 {
             put(EquipSlot::Neck, Some(I::AmberAmulet));
         }
-        if roll(id, 6) < 0.5 {
+        if brawler || roll(id, 6) < 0.5 {
             put(EquipSlot::Hands, Some(I::LeatherGloves));
         }
         if roll(id, 7) < 0.75 {
@@ -212,5 +229,39 @@ mod tests {
         let sets: std::collections::HashSet<Vec<(EquipSlot, ItemId)>> =
             bots.iter().map(|b| b.worn.clone()).collect();
         assert!(sets.len() >= 18, "only {} distinct sets", sets.len());
+    }
+
+    #[test]
+    fn fighters_dress_for_how_they_fight() {
+        let bots = SimBot::spawn_mmo_population();
+        let has = |b: &SimBot, slot: EquipSlot| b.worn.iter().any(|w| w.0 == slot);
+        let mut pures = 0;
+        for b in bots.iter().filter(|b| is_fighter(b.role)) {
+            if b.role == BotRole::RaiderBrawler {
+                assert!(!has(b, EquipSlot::Weapon), "{} holds a weapon", b.name);
+                assert!(has(b, EquipSlot::Hands), "{} has bare knuckles", b.name);
+                assert!(!has(b, EquipSlot::Shield), "{} carries a shield", b.name);
+            }
+            if b.skills.get_level(crate::types::Skill::Defence) <= 1 {
+                pures += 1;
+                for slot in [EquipSlot::Head, EquipSlot::Legs, EquipSlot::Shield] {
+                    assert!(!has(b, slot), "the pure {} wears {slot:?}", b.name);
+                }
+                assert!(
+                    b.worn
+                        .iter()
+                        .all(|&(slot, i)| slot != EquipSlot::Body || i == ItemId::LeatherBody),
+                    "the pure {} wears metal",
+                    b.name
+                );
+            }
+        }
+        assert!(pures >= 3, "only {pures} pures");
+        // Not every fighter carries a sword: the brawlers fight bare-handed.
+        let unarmed = bots
+            .iter()
+            .filter(|b| is_fighter(b.role) && !has(b, EquipSlot::Weapon))
+            .count();
+        assert!(unarmed >= 2);
     }
 }

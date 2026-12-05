@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 11;
+pub const SAVE_VERSION: u32 = 13;
 
 fn default_true() -> bool {
     true
@@ -138,6 +138,17 @@ const STEPS: &[Step] = &[
     Step {
         to: 11,
         apply: |_| {},
+    },
+    // Version 12 made `settings.bot_names` a three-way choice (an older true or false
+    // still reads, as all or off) and added the chat modes and friends list.
+    Step {
+        to: 12,
+        apply: |_| {},
+    },
+    // Version 13 keeps XP in tenths, as OSRS does (older saves hold whole XP).
+    Step {
+        to: 13,
+        apply: |d| d.skills.whole_xp_to_tenths(),
     },
 ];
 

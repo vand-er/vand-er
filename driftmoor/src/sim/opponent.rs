@@ -41,6 +41,24 @@ impl GameState {
         })
     }
 
+    /// The bot the player is fighting (either way round), while the fight is recent.
+    pub(crate) fn bot_foe(&self) -> Option<usize> {
+        match self.fighting {
+            Some((PendingInteraction::AttackBot(id), tick))
+                if self.tick_count.saturating_sub(tick) <= OPPONENT_SHOW_TICKS =>
+            {
+                Some(id)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether "Hide bots" hides bot `id`: every bot but one fighting the player is not
+    /// drawn and cannot be clicked. https://github.com/runelite/runelite/wiki/Entity-Hider
+    pub(crate) fn bot_hidden(&self, id: usize) -> bool {
+        self.settings.hide_bots && self.bot_foe() != Some(id)
+    }
+
     /// Who the player is fighting, while the fight is recent and the target is alive.
     pub(crate) fn opponent(&self) -> Option<Opponent> {
         let (target, tick) = self.fighting.as_ref()?;

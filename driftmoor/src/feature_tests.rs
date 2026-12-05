@@ -161,7 +161,7 @@ impl Sim {
     }
 
     fn set_level(&mut self, s: Skill, lvl: u32) {
-        self.g.skills.xp.insert(s, SkillSet::xp_for_level(lvl));
+        self.g.skills.set_xp(s, SkillSet::xp_for_level(lvl));
         self.g.known_levels.insert(s, lvl);
         if s == Skill::Hitpoints {
             self.g.player_hp = lvl;
@@ -6971,6 +6971,110 @@ fn trading_post_modify_offer() -> Outcome {
     Ok(())
 }
 
+fn chat_public_and_trade_modes() -> Outcome {
+    use driftmoor_core::settings::{PublicFilter, TradeFilter};
+    let mut s = Sim::new();
+    let me = s.g.profile.clone();
+    let name = s.g.bots[0].name;
+    {
+        let GameState { bots, chat_log, .. } = &mut s.g;
+        bots[0].say("anyone up for a fight?", chat_log, false);
+        bots[0].say("selling oak logs 20 ea", chat_log, true);
+    }
+    s.tick(1);
+    let line = |s: &Sim, trade: bool| {
+        (s.g.chat_log.iter().rev())
+            .find(|m| m.sender.as_deref() == Some(name) && m.is_trade == trade)
+            .cloned()
+            .expect("the bot's line")
+    };
+    let (public, offer) = (line(&s, false), line(&s, true));
+    let shows = |s: &Sim, tab, m| s.g.settings.chat_shows(tab, m, &me);
+    check!(
+        shows(&s, ChatFilter::All, &public) && shows(&s, ChatFilter::Trade, &offer),
+        "public chat and trade offers are not shown by default"
+    );
+    s.act(Command::CyclePublicFilter);
+    check!(s.g.settings.public_filter == PublicFilter::Friends, "Public did not step to friends");
+    check!(!shows(&s, ChatFilter::Public, &public), "a stranger's line shows on friends");
+    check!(!s.g.settings.overhead_shows(name), "a stranger's overhead shows on friends");
+    s.act(Command::ToggleFriend(name.to_string()));
+    check!(shows(&s, ChatFilter::Public, &public), "a friend's line is hidden on friends");
+    s.act(Command::CyclePublicFilter);
+    s.act(Command::CyclePublicFilter);
+    check!(s.g.settings.public_filter == PublicFilter::Hide, "Public did not reach hide");
+    check!(
+        !shows(&s, ChatFilter::All, &public) && s.g.settings.overhead_shows(name),
+        "hide should keep chat overhead only"
+    );
+    s.act(Command::CycleTradeFilter);
+    s.act(Command::CycleTradeFilter);
+    check!(s.g.settings.trade_filter == TradeFilter::Off, "Trade did not reach off");
+    check!(!shows(&s, ChatFilter::Trade, &offer), "trade offers show with Trade off");
+    // The modes and the friend are kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session(me.clone(), Some(data));
+    check!(
+        s.g.settings.trade_filter == TradeFilter::Off
+            && s.g.settings.public_filter == PublicFilter::Hide
+            && s.g.settings.is_friend(name),
+        "chat modes or friends were not restored on login"
+    );
+    Ok(())
+}
+
+fn hide_bots_except_your_foe() -> Outcome {
+    use driftmoor_core::settings::NameLabels;
+    let mut s = Sim::new();
+    let (id, tile, name) = (s.g.bots[0].id, s.g.bots[0].pos, s.g.bots[0].name);
+    let menu = |s: &Sim| crate::input::menus::labels_at(&s.g, tile, false);
+    let trade = format!("Trade with {name}");
+    check!(menu(&s).contains(&trade), "no Trade with on the bot: {:?}", menu(&s));
+    check!(menu(&s).contains(&format!("Add friend {name}")), "no Add friend: {:?}", menu(&s));
+    s.act(Command::ToggleFriend(name.to_string()));
+    check!(menu(&s).contains(&format!("Remove friend {name}")), "no Remove friend: {:?}", menu(&s));
+    // Hidden bots are neither drawn nor clickable.
+    s.act(Command::ToggleHideBots);
+    check!(s.g.bot_hidden(id), "Hide bots did not hide the bot");
+    check!(!menu(&s).contains(&trade), "a hidden bot still has a menu: {:?}", menu(&s));
+    // ...except one fighting the player.
+    s.g.fighting = Some((PendingInteraction::AttackBot(id), s.g.tick_count));
+    check!(!s.g.bot_hidden(id), "the bot fighting you was hidden");
+    check!(menu(&s).contains(&trade), "the bot fighting you has no menu");
+    s.tick(crate::sim::opponent::OPPONENT_SHOW_TICKS as u32 + 2);
+    check!(s.g.bot_hidden(id), "the bot stayed shown after the fight ended");
+    // Name labels: off, friends, all.
+    check!(s.g.settings.bot_names == NameLabels::Off, "bot names are on by default");
+    s.act(Command::CycleBotNames);
+    check!(
+        s.g.settings.bot_names == NameLabels::Friends
+            && s.g.settings.bot_names.names(s.g.settings.is_friend(name))
+            && !s.g.settings.bot_names.names(false),
+        "Friends mode does not name only friends"
+    );
+    s.act(Command::CycleBotNames);
+    check!(s.g.settings.bot_names == NameLabels::All, "names did not step to all");
+    Ok(())
+}
+
+fn tile_outlines_and_destination_colour() -> Outcome {
+    use driftmoor_core::settings::{DisplayToggle, TileColour};
+    let mut s = Sim::new();
+    let d = s.g.settings.display;
+    check!(!d.hovered_tile && !d.true_tile, "tile outlines are on by default");
+    s.act(Command::ToggleDisplay(DisplayToggle::HoveredTile));
+    s.act(Command::ToggleDisplay(DisplayToggle::TrueTile));
+    s.act(Command::CycleDestinationColour);
+    let d = s.g.settings.display;
+    check!(d.hovered_tile && d.true_tile, "the outlines did not switch on");
+    check!(d.destination_colour == TileColour::Red, "the colour did not step: {:?}", d.destination_colour);
+    let data = s.g.save_data();
+    let me = s.g.profile.clone();
+    s.g.start_session(me, Some(data));
+    check!(s.g.settings.display == d, "tile options were not kept");
+    Ok(())
+}
+
 /// The axe and pickaxe drawn in the hands are the ones the chop and mine rules use: the
 /// best one carried that the player has the level for. https://oldschool.runescape.wiki/w/Axe
 fn held_tool_matches_the_one_used() -> Outcome {
@@ -7005,6 +7109,39 @@ fn held_tool_matches_the_one_used() -> Outcome {
     check!(
         s.g.tool_in_use(Skill::Fishing).is_none(),
         "fishing has no axe or pickaxe"
+    );
+    Ok(())
+}
+
+/// XP is kept to one decimal but shown whole: bones give 4.5 Prayer XP, so the first shows
+/// as 4 and the second brings it to 9; the tenths survive a save and reload
+/// (OSRS wiki: Experience).
+fn xp_keeps_tenths() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Bones, 2);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.xp(Skill::Prayer) == 4 && s.g.skills.get_xp_tenths(Skill::Prayer) == 45,
+        "one bone gave {} tenths, not 45",
+        s.g.skills.get_xp_tenths(Skill::Prayer)
+    );
+    s.tick(2);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.xp(Skill::Prayer) == 9,
+        "two bones showed {} XP, not 9",
+        s.xp(Skill::Prayer)
+    );
+    s.g.skills.add_xp_tenths(Skill::Prayer, 5);
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    s.g.start_session("Player".to_string(), Some(data));
+    check!(
+        s.g.skills.get_xp_tenths(Skill::Prayer) == 95,
+        "the tenths were lost on reload: {}",
+        s.g.skills.get_xp_tenths(Skill::Prayer)
     );
     Ok(())
 }
@@ -9739,6 +9876,9 @@ const SCENARIOS: &[Scenario] = &[
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
+    ("Chat", "Public and Trade modes step from their tabs, friends get through, and they are kept", chat_public_and_trade_modes),
+    ("Bots", "Hide bots hides every bot but one fighting you, menus included; names are off, friends or all", hide_bots_except_your_foe),
+    ("Display", "Hovered and true tile outlines start off and the destination colour steps", tile_outlines_and_destination_colour),
     ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
     ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
@@ -9846,6 +9986,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),
+    ("Skills", "XP is kept to one decimal and shown whole", xp_keeps_tenths),
     ("Combat", "Death and respawn", death_and_respawn),
     (
         "Economy",

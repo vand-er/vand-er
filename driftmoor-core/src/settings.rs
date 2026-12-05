@@ -54,6 +54,92 @@ pub enum ChatFilter {
     Trade,
 }
 
+/// Whose public chat shows: everyone's, friends' only, no one's (in the chat box or over
+/// heads), or no one's in the chat box while it still shows over heads. Your own always
+/// shows. https://oldschool.runescape.wiki/w/Chat_Interface#Public
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum PublicFilter {
+    #[default]
+    On,
+    Friends,
+    Off,
+    Hide,
+}
+
+impl PublicFilter {
+    pub fn next(self) -> Self {
+        match self {
+            PublicFilter::On => PublicFilter::Friends,
+            PublicFilter::Friends => PublicFilter::Off,
+            PublicFilter::Off => PublicFilter::Hide,
+            PublicFilter::Hide => PublicFilter::On,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            PublicFilter::On => "on",
+            PublicFilter::Friends => "friends",
+            PublicFilter::Off => "off",
+            PublicFilter::Hide => "hide",
+        }
+    }
+
+    /// Whether a line from someone (`friend` or not) goes in the chat box.
+    pub fn in_box(self, friend: bool) -> bool {
+        match self {
+            PublicFilter::On => true,
+            PublicFilter::Friends => friend,
+            PublicFilter::Off | PublicFilter::Hide => false,
+        }
+    }
+
+    /// Whether a line from someone shows over their head.
+    pub fn overhead(self, friend: bool) -> bool {
+        match self {
+            PublicFilter::On | PublicFilter::Hide => true,
+            PublicFilter::Friends => friend,
+            PublicFilter::Off => false,
+        }
+    }
+}
+
+/// Whose trade offers show: everyone's, friends' only, or no one's.
+/// https://oldschool.runescape.wiki/w/Chat_Interface#Trade/Group
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TradeFilter {
+    #[default]
+    On,
+    Friends,
+    Off,
+}
+
+impl TradeFilter {
+    pub fn next(self) -> Self {
+        match self {
+            TradeFilter::On => TradeFilter::Friends,
+            TradeFilter::Friends => TradeFilter::Off,
+            TradeFilter::Off => TradeFilter::On,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TradeFilter::On => "on",
+            TradeFilter::Friends => "friends",
+            TradeFilter::Off => "off",
+        }
+    }
+
+    pub fn shows(self, friend: bool) -> bool {
+        match self {
+            TradeFilter::On => true,
+            TradeFilter::Friends => friend,
+            TradeFilter::Off => false,
+        }
+    }
+}
+
 /// Where "Attack" goes in the menu for a monster or a player.
 /// https://oldschool.runescape.wiki/w/Update:Coal_%26_gem_bags_and_Attack_options
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -161,6 +247,41 @@ impl CameraOptions {
 pub const VOLUME_STEPS: u8 = 10;
 
 impl Settings {
+    pub fn is_friend(&self, name: &str) -> bool {
+        self.friends.iter().any(|f| f.eq_ignore_ascii_case(name))
+    }
+
+    /// Adds `name` to the friends list, or takes it off if it is there.
+    pub fn toggle_friend(&mut self, name: &str) {
+        if self.is_friend(name) {
+            self.friends.retain(|f| !f.eq_ignore_ascii_case(name));
+        } else {
+            self.friends.push(name.to_string());
+        }
+    }
+
+    /// Whether the chat box shows message `m` on filter tab `tab`, with the game, public
+    /// and trade modes applied. `me` is the player's name: your own lines always show.
+    pub fn chat_shows(&self, tab: ChatFilter, m: &crate::types::ChatMessage, me: &str) -> bool {
+        let Some(sender) = m.sender.as_deref() else {
+            return matches!(tab, ChatFilter::All | ChatFilter::Game)
+                && self.game_filter.shows(m.spam);
+        };
+        let (mine, friend) = (sender == me, self.is_friend(sender));
+        if m.is_trade {
+            matches!(tab, ChatFilter::All | ChatFilter::Trade)
+                && (mine || self.trade_filter.shows(friend))
+        } else {
+            matches!(tab, ChatFilter::All | ChatFilter::Public)
+                && (mine || self.public_filter.in_box(friend))
+        }
+    }
+
+    /// Whether `sender`'s public chat shows over their head.
+    pub fn overhead_shows(&self, sender: &str) -> bool {
+        self.public_filter.overhead(self.is_friend(sender))
+    }
+
     /// The option chosen as the left-click for `target`, if any.
     pub fn left_click_for(&self, target: &str) -> Option<&str> {
         (self.left_click.iter())
@@ -270,6 +391,12 @@ pub struct Settings {
     pub max_hit_trim: bool,
     /// Game messages: on, filtered (no repetitive skilling lines) or off.
     pub game_filter: GameFilter,
+    /// Public chat: on, friends, off or hide (overhead only).
+    pub public_filter: PublicFilter,
+    /// Trade offers: on, friends or off.
+    pub trade_filter: TradeFilter,
+    /// The friends list: names added from a bot's right-click menu.
+    pub friends: Vec<String>,
     /// Chat lines start with the play time they were said at.
     pub chat_timestamps: bool,
     /// A box with the opponent's name, level and Hitpoints while fighting.
@@ -280,8 +407,13 @@ pub struct Settings {
     pub xp_drops: bool,
     /// Minimap pixels per tile, in tenths: 46 shows about 19 tiles each way.
     pub minimap_zoom: u8,
-    /// Name and level labels over every bot (off: only the one you are fighting).
-    pub bot_names: bool,
+    /// Name and level labels over bots: none, friends only, or every bot. The one you
+    /// are fighting and the one under the mouse are always named. Older saves stored a
+    /// true/false here.
+    #[serde(deserialize_with = "name_labels_or_bool")]
+    pub bot_names: NameLabels,
+    /// Bots are not drawn and cannot be clicked, except one fighting the player.
+    pub hide_bots: bool,
     /// Bots' overhead chat.
     pub bot_chatter: bool,
     /// How many tiles around the player the world is drawn before it fades out.
@@ -302,6 +434,58 @@ pub struct Settings {
     pub alerts: Alerts,
     /// Display options on the Settings tab's second page.
     pub display: Display,
+}
+
+/// Which bots carry a name label over their head.
+/// https://github.com/runelite/runelite/wiki/Player-Indicators
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum NameLabels {
+    #[default]
+    Off,
+    Friends,
+    All,
+}
+
+impl NameLabels {
+    pub fn next(self) -> Self {
+        match self {
+            NameLabels::Off => NameLabels::Friends,
+            NameLabels::Friends => NameLabels::All,
+            NameLabels::All => NameLabels::Off,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            NameLabels::Off => "off",
+            NameLabels::Friends => "friends",
+            NameLabels::All => "all",
+        }
+    }
+
+    /// Whether a bot (a `friend` or not) is named by this setting alone.
+    pub fn names(self, friend: bool) -> bool {
+        match self {
+            NameLabels::Off => false,
+            NameLabels::Friends => friend,
+            NameLabels::All => true,
+        }
+    }
+}
+
+/// Reads `bot_names` as a `NameLabels`, or as the true/false older saves wrote.
+fn name_labels_or_bool<'de, D: serde::Deserializer<'de>>(d: D) -> Result<NameLabels, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Old(bool),
+        New(NameLabels),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::Old(true) => NameLabels::All,
+        Either::Old(false) => NameLabels::Off,
+        Either::New(n) => n,
+    })
 }
 
 /// Automatic screenshots: all off until switched on (Settings > Media).
@@ -356,6 +540,49 @@ pub struct Display {
     pub hide_loot_under: u32,
     /// The game client layout: the fixed frame, or a game view that fills the window.
     pub layout: ClientLayout,
+    /// An outline on the tile under the mouse.
+    pub hovered_tile: bool,
+    /// An outline on the tile the player really stands on (the model glides between tiles).
+    pub true_tile: bool,
+    /// The destination tile outline's colour.
+    pub destination_colour: TileColour,
+}
+
+/// A colour for a tile outline. Core names it; the renderer's palette draws it.
+/// https://github.com/runelite/runelite/wiki/Tile-Indicators
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TileColour {
+    #[default]
+    Yellow,
+    Red,
+    Green,
+    Cyan,
+    White,
+}
+
+impl TileColour {
+    pub const ALL: [TileColour; 5] = [
+        TileColour::Yellow,
+        TileColour::Red,
+        TileColour::Green,
+        TileColour::Cyan,
+        TileColour::White,
+    ];
+
+    pub fn next(self) -> Self {
+        let i = Self::ALL.iter().position(|&c| c == self).unwrap_or(0);
+        Self::ALL[(i + 1) % Self::ALL.len()]
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TileColour::Yellow => "yellow",
+            TileColour::Red => "red",
+            TileColour::Green => "green",
+            TileColour::Cyan => "cyan",
+            TileColour::White => "white",
+        }
+    }
 }
 
 /// The game client layout. Fixed keeps the classic frame at its design size (centred in a
@@ -391,6 +618,9 @@ impl Default for Display {
             quest_guidance: true,
             hide_loot_under: 0,
             layout: ClientLayout::Fixed,
+            hovered_tile: false,
+            true_tile: false,
+            destination_colour: TileColour::default(),
         }
     }
 }
@@ -404,16 +634,20 @@ pub enum DisplayToggle {
     GroundTimers,
     LootLabels,
     QuestGuidance,
+    HoveredTile,
+    TrueTile,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 6] = [
+    pub const ALL: [DisplayToggle; 8] = [
         DisplayToggle::RespawnTimers,
         DisplayToggle::StatusBars,
         DisplayToggle::XpGlobes,
         DisplayToggle::GroundTimers,
         DisplayToggle::LootLabels,
         DisplayToggle::QuestGuidance,
+        DisplayToggle::HoveredTile,
+        DisplayToggle::TrueTile,
     ];
 
     pub fn label(self) -> &'static str {
@@ -424,6 +658,8 @@ impl DisplayToggle {
             DisplayToggle::GroundTimers => "Loot timers",
             DisplayToggle::LootLabels => "Loot labels",
             DisplayToggle::QuestGuidance => "Quest guidance",
+            DisplayToggle::HoveredTile => "Hovered tile",
+            DisplayToggle::TrueTile => "True tile",
         }
     }
 }
@@ -437,6 +673,8 @@ impl Display {
             DisplayToggle::GroundTimers => self.ground_timers,
             DisplayToggle::LootLabels => self.loot_labels,
             DisplayToggle::QuestGuidance => self.quest_guidance,
+            DisplayToggle::HoveredTile => self.hovered_tile,
+            DisplayToggle::TrueTile => self.true_tile,
         }
     }
 
@@ -458,6 +696,8 @@ impl Display {
             DisplayToggle::GroundTimers => self.ground_timers = !self.ground_timers,
             DisplayToggle::LootLabels => self.loot_labels = !self.loot_labels,
             DisplayToggle::QuestGuidance => self.quest_guidance = !self.quest_guidance,
+            DisplayToggle::HoveredTile => self.hovered_tile = !self.hovered_tile,
+            DisplayToggle::TrueTile => self.true_tile = !self.true_tile,
         }
     }
 }
@@ -502,12 +742,16 @@ impl Default for Settings {
             keybinds: Default::default(),
             max_hit_trim: true,
             game_filter: GameFilter::default(),
+            public_filter: PublicFilter::default(),
+            trade_filter: TradeFilter::default(),
+            friends: Vec::new(),
             chat_timestamps: false,
             opponent_info: true,
             quick_prayers: Default::default(),
             xp_drops: true,
             minimap_zoom: MINIMAP_ZOOM.1,
-            bot_names: false,
+            bot_names: NameLabels::default(),
+            hide_bots: false,
             bot_chatter: true,
             view_distance: VIEW_DISTANCE.1,
             music_volume: VOLUME_STEPS,
@@ -572,6 +816,70 @@ mod tests {
             AttackOption::Hidden.placement(1, 99),
             AttackPlacement::Hidden
         );
+    }
+
+    #[test]
+    fn public_and_trade_modes_filter_the_chat_box() {
+        use crate::types::ChatMessage;
+        let said = |who: &str, trade: bool| ChatMessage {
+            sender: Some(who.to_string()),
+            text: "hi".to_string(),
+            is_trade: trade,
+            ..Default::default()
+        };
+        let mut s = Settings::default();
+        s.toggle_friend("Ash");
+        let (friend, stranger, me) = (said("Ash", false), said("Bree", false), said("Me", false));
+        assert!(s.chat_shows(ChatFilter::Public, &stranger, "Me"));
+        s.public_filter = PublicFilter::Friends;
+        assert!(s.chat_shows(ChatFilter::All, &friend, "Me"));
+        assert!(!s.chat_shows(ChatFilter::All, &stranger, "Me"));
+        assert!(!s.overhead_shows("Bree") && s.overhead_shows("ash"));
+        s.public_filter = PublicFilter::Hide;
+        assert!(!s.chat_shows(ChatFilter::Public, &friend, "Me"));
+        assert!(s.overhead_shows("Bree"), "hide keeps overhead chat");
+        assert!(
+            s.chat_shows(ChatFilter::Public, &me, "Me"),
+            "your own always shows"
+        );
+        s.public_filter = PublicFilter::Off;
+        assert!(!s.overhead_shows("Ash"));
+        let offer = said("Bree", true);
+        assert!(s.chat_shows(ChatFilter::Trade, &offer, "Me"));
+        assert!(!s.chat_shows(ChatFilter::Public, &offer, "Me"));
+        s.trade_filter = TradeFilter::Friends;
+        assert!(!s.chat_shows(ChatFilter::All, &offer, "Me"));
+        assert!(s.chat_shows(ChatFilter::Trade, &said("Ash", true), "Me"));
+        s.trade_filter = TradeFilter::Off;
+        assert!(!s.chat_shows(ChatFilter::Trade, &said("Ash", true), "Me"));
+        s.toggle_friend("ASH");
+        assert!(s.friends.is_empty());
+    }
+
+    #[test]
+    fn older_saves_true_or_false_bot_names_still_read() {
+        let on: Settings = serde_json::from_str(r#"{"bot_names": true}"#).unwrap();
+        assert_eq!(on.bot_names, NameLabels::All);
+        let off: Settings = serde_json::from_str(r#"{"bot_names": false}"#).unwrap();
+        assert_eq!(off.bot_names, NameLabels::Off);
+        let s = Settings {
+            bot_names: NameLabels::Friends,
+            ..Default::default()
+        };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.bot_names, NameLabels::Friends);
+        assert!(!NameLabels::Friends.names(false) && NameLabels::Friends.names(true));
+    }
+
+    #[test]
+    fn tile_outlines_are_off_and_the_destination_colour_cycles() {
+        let d = Display::default();
+        assert!(!d.hovered_tile && !d.true_tile);
+        let mut c = d.destination_colour;
+        for _ in 0..TileColour::ALL.len() {
+            c = c.next();
+        }
+        assert_eq!(c, d.destination_colour);
     }
 
     #[test]

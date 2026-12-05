@@ -249,7 +249,7 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    with each character. The plugin and QoL epics add their options here: the idle notifier's
    settings, for one. The settings tab shows the run and music toggles; the chat filter is set
    from the chat box with `Command::SetChatFilter`. `driftmoor-core/src/save.rs` owns the save
-   format: `SaveData`, `SAVE_VERSION` (now 6) and `STEPS`, one migration per version (0/1 to 2
+   format: `SaveData`, `SAVE_VERSION` (now 13) and `STEPS`, one migration per version (0/1 to 2
    moves small-map positions onto the continent; 3 adds settings). `save::from_json` reads any
    older version and refuses newer ones. `driftmoor/src/save.rs` only stores and lists the files.
    `driftmoor-core/tests/save_versions.rs` loads a real version 2 save

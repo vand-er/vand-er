@@ -80,6 +80,8 @@ fn opt(
 /// Builds the options for whatever is under the mouse and acts on a click.
 pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32) {
     let (mx, my) = mouse_position();
+    state.ui.hovered_bot = None;
+    state.ui.hovered_tile = None;
     let window_open = state.ui.bank_open
         || state.ui.shop_open
         || state.ui.market_open
@@ -94,6 +96,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     let Some(tile) = screen_ray_to_ground(cam, &state.world, mx, my) else {
         return;
     };
+    state.ui.hovered_tile = Some(tile);
     let hover = Hover {
         cam: Some(cam),
         tile,
@@ -102,6 +105,10 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         shift: is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift),
     };
     let options = menu_options(state, &hover);
+    // The bot under the mouse gets its name label.
+    state.ui.hovered_bot = (state.bots.iter())
+        .find(|b| !state.bot_hidden(b.id) && hover.picks(&state.world, b.prev_pos, b.pos))
+        .map(|b| b.id);
     state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_text());
     state.ui.hover_option = Some((options[0].clone(), options.len() - 1));
     if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
@@ -460,10 +467,8 @@ fn bot_options(
 ) {
     let can_fight = state.world.is_blightlands(state.player_pos) || state.cw.active;
     let my_level = state.skills.combat_level();
-    for bot in state
-        .bots
-        .iter()
-        .filter(|b| hover.picks(&state.world, b.prev_pos, b.pos))
+    for bot in (state.bots.iter())
+        .filter(|b| !state.bot_hidden(b.id) && hover.picks(&state.world, b.prev_pos, b.pos))
     {
         let level = bot.skills.combat_level();
         let name = bot.name;
@@ -481,6 +486,17 @@ fn bot_options(
         );
         right_click
             .push(opt("Follow ", name, WHITE, Command::FollowBot(bot.id)).level(level, my_level));
+        let label = if state.settings.is_friend(name) {
+            "Remove friend "
+        } else {
+            "Add friend "
+        };
+        right_click.push(opt(
+            label,
+            name,
+            WHITE,
+            Command::ToggleFriend(name.to_string()),
+        ));
     }
 }
 

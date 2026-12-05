@@ -545,10 +545,6 @@ pub const ULRICH_FLAIL: Color = rgba8(110, 110, 120, 255);
 pub const SKELETON_SWORD: Color = rgba8(200, 195, 180, 255);
 /// A giant's wooden club.
 pub const GIANT_CLUB: Color = rgba8(110, 80, 50, 255);
-/// A bot's skin.
-pub const BOT_SKIN: Color = rgba8(225, 185, 150, 255);
-/// A bot's hair; the red channel is lightened per bot.
-pub const BOT_HAIR: Color = rgba8(70, 50, 30, 255);
 /// The player's starting look.
 pub const PLAYER_SHIRT: Color = rgba8(45, 95, 50, 255);
 pub const PLAYER_LEGS: Color = rgba8(75, 55, 40, 255);
@@ -583,9 +579,7 @@ pub const FX_DRAGONFIRE: Color = colors::RED;
 /// Firework sparks, alternating.
 pub const FX_SPARK_GOLD: Color = colors::YELLOW;
 pub const FX_SPARK_RED: Color = colors::RED;
-/// The outline round the tile the player is walking to.
-pub const FX_PATH_MARKER: Color = colors::YELLOW;
-/// The dark edge under the walk-to outline.
+/// The dark edge under a tile outline (the walk destination, hovered and true tile).
 pub const FX_PATH_MARKER_EDGE: Color = Color::new(0.0, 0.0, 0.0, 0.6);
 /// The red a model flashes when it is hit.
 pub const FX_HIT_FLASH: Color = Color::new(0.95, 0.12, 0.1, 1.0);
@@ -610,6 +604,22 @@ pub const FX_SPLASH_OUTER: Color = rgba8(150, 175, 230, 255);
 pub const FX_SPLASH_INNER: Color = rgba8(220, 230, 255, 255);
 /// The puff a spell bursts in as it arrives (its alpha fades).
 pub const FX_SPELL_BURST: Color = rgba8(255, 245, 220, 255);
+/// The outline on the tile under the mouse (Hovered tile).
+pub const FX_HOVERED_TILE: Color = Color::new(0.92, 0.92, 0.92, 0.75);
+/// The outline on the tile the player really stands on (True tile).
+pub const FX_TRUE_TILE: Color = Color::new(0.35, 0.85, 1.0, 1.0);
+
+/// A tile outline colour chosen in the settings (the destination tile's).
+pub fn tile_colour(c: driftmoor_core::settings::TileColour) -> Color {
+    use driftmoor_core::settings::TileColour;
+    match c {
+        TileColour::Yellow => colors::YELLOW,
+        TileColour::Red => Color::new(1.0, 0.25, 0.2, 1.0),
+        TileColour::Green => Color::new(0.3, 0.95, 0.35, 1.0),
+        TileColour::Cyan => Color::new(0.3, 0.9, 0.95, 1.0),
+        TileColour::White => colors::WHITE,
+    }
+}
 
 // Overhead health bar (interface, not world art).
 
@@ -852,8 +862,6 @@ mod tests {
         ("ULRICH_FLAIL", ULRICH_FLAIL, 0.65),
         ("SKELETON_SWORD", SKELETON_SWORD, 0.65),
         ("GIANT_CLUB", GIANT_CLUB, 0.65),
-        ("BOT_SKIN", BOT_SKIN, 0.65),
-        ("BOT_HAIR", BOT_HAIR, 0.65),
         ("PLAYER_SHIRT", PLAYER_SHIRT, 0.65),
         ("PLAYER_LEGS", PLAYER_LEGS, 0.65),
         ("PLAYER_SKIN", PLAYER_SKIN, 0.65),

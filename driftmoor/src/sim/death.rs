@@ -90,8 +90,10 @@ impl GameState {
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops
-                    | Command::ToggleBotNames
+                    | Command::CycleBotNames
                     | Command::ToggleBotChatter
+                    | Command::ToggleHideBots
+                    | Command::CycleDestinationColour
                     | Command::ViewDistance(_)
                     | Command::ToggleAlert(_)
                     | Command::ToggleDisplay(_)
@@ -113,6 +115,9 @@ impl GameState {
                     | Command::CyclePlayerAttackOption
                     | Command::SetChatFilter(_)
                     | Command::CycleGameFilter
+                    | Command::CyclePublicFilter
+                    | Command::CycleTradeFilter
+                    | Command::ToggleFriend(_)
                     | Command::ToggleChatTimestamps
                     | Command::SwapInventorySlots(..)
             )

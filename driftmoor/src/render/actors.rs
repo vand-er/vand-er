@@ -430,7 +430,9 @@ pub(crate) fn draw_bots(
 ) {
     let (dt, tick_alpha, cam) = (s.dt, s.tick_alpha, &s.cam);
     for bot in &state.bots {
-        if !crate::render::scene::within_view(bot.pos, state.player_pos, s.view_r) {
+        if !crate::render::scene::within_view(bot.pos, state.player_pos, s.view_r)
+            || state.bot_hidden(bot.id)
+        {
             continue;
         }
         let bp = bot_world(&state.world, bot, tick_alpha);
@@ -475,16 +477,9 @@ pub(crate) fn draw_bots(
             let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
             (assets::anim::swing_for(weapon), s.min(0.9))
         });
-        let look = assets::armour::worn_look(
-            (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color)),
-            pal::BOT_SKIN,
-            Some(Color {
-                r: (70 + (bot.id % 5) as u8 * 30) as f32 / 255.0,
-                ..pal::BOT_HAIR
-            }),
-            bot.worn.iter().copied(),
-        );
-        let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
+        let clothes = (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color));
+        let look = assets::appearance::bot_look(&bot.appearance, clothes, bot.worn.iter().copied());
+        let pose = assets::anim::npc_pose(ba, act, attack, None, weapon.is_some(), dt);
         let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
         if act != Act::None {
             assets::anim::draw_fx(act, ba.t, &rig, face);
@@ -562,20 +557,24 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             &mut chats,
         );
     }
-    // Bots carry a name label only when the option is on, or while fighting the player.
-    let foe = match state.fighting {
-        Some((crate::PendingInteraction::AttackBot(id), _)) => Some(id),
-        _ => None,
-    };
+    // Bots carry a name label as the Bot names option says (all, friends or none), and
+    // always while fighting the player or under the mouse.
+    let foe = state.bot_foe();
+    let set = &state.settings;
     for bot in &state.bots {
-        if !crate::render::scene::within_view(bot.pos, state.player_pos, view_r) {
+        if !crate::render::scene::within_view(bot.pos, state.player_pos, view_r)
+            || state.bot_hidden(bot.id)
+        {
             continue;
         }
         let bp = bot_world(&state.world, bot, tick_alpha);
         let tag = format!("{} (level-{})", bot.name, bot.skills.combat_level());
-        let named = state.settings.bot_names || foe == Some(bot.id);
+        let named = set.bot_names.names(set.is_friend(bot.name))
+            || foe == Some(bot.id)
+            || state.ui.hovered_bot == Some(bot.id);
+        // Overhead chat follows the Bot chat switch and the Public chat mode.
         let chat = (bot.overhead_text.as_ref())
-            .filter(|_| state.settings.bot_chatter)
+            .filter(|_| set.bot_chatter && set.overhead_shows(bot.name))
             .map(|(s, left)| (s.as_str(), said(*left)));
         let hp_r = if bot.shows_hp_bar() {
             Some(bot.current_hp as f32 / bot.max_hp as f32)

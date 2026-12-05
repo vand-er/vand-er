@@ -56,6 +56,9 @@ pub struct SimBot {
     pub legs_color: Rgb,
     /// What the bot wears and wields (see `bot_gear`).
     pub worn: crate::bot_gear::Worn,
+    /// Build, skin, hair and beard under the gear, fixed by the bot's name
+    /// (`Appearance::for_bot`). Its clothes colours are the two above.
+    pub appearance: crate::appearance::Appearance,
 }
 
 impl SimBot {
@@ -353,22 +356,14 @@ impl SimBot {
             .map(
                 |(idx, (name, role, pos, att, str_l, def, shirt, legs, shield))| {
                     let mut skills = SkillSet::default();
-                    skills.xp.insert(Skill::Attack, SkillSet::xp_for_level(att));
-                    skills
-                        .xp
-                        .insert(Skill::Strength, SkillSet::xp_for_level(str_l));
-                    skills
-                        .xp
-                        .insert(Skill::Defence, SkillSet::xp_for_level(def));
+                    skills.set_xp(Skill::Attack, SkillSet::xp_for_level(att));
+                    skills.set_xp(Skill::Strength, SkillSet::xp_for_level(str_l));
+                    skills.set_xp(Skill::Defence, SkillSet::xp_for_level(def));
                     let hp_lvl = ((att + str_l + def) / 3).max(10);
-                    skills
-                        .xp
-                        .insert(Skill::Hitpoints, SkillSet::xp_for_level(hp_lvl));
-                    skills
-                        .xp
-                        .insert(Skill::Woodcutting, SkillSet::xp_for_level(45));
-                    skills.xp.insert(Skill::Fishing, SkillSet::xp_for_level(35));
-                    skills.xp.insert(Skill::Mining, SkillSet::xp_for_level(30));
+                    skills.set_xp(Skill::Hitpoints, SkillSet::xp_for_level(hp_lvl));
+                    skills.set_xp(Skill::Woodcutting, SkillSet::xp_for_level(45));
+                    skills.set_xp(Skill::Fishing, SkillSet::xp_for_level(35));
+                    skills.set_xp(Skill::Mining, SkillSet::xp_for_level(30));
 
                     let worn = crate::bot_gear::bot_gear(idx + 1, role, &skills, shield);
                     SimBot {
@@ -396,6 +391,7 @@ impl SimBot {
                         shirt_color: shirt,
                         legs_color: legs,
                         worn,
+                        appearance: crate::appearance::Appearance::for_bot(name),
                     }
                 },
             )
@@ -744,7 +740,8 @@ impl SimBot {
                                 self.level_up_firework_ticks = 6;
                                 self.say(&format!("gz me! {} str!", new_lvl), chat_log, false);
                             }
-                            self.skills.add_xp(Skill::Hitpoints, dmg + 1);
+                            // 1.33 Hitpoints XP per damage, kept in tenths.
+                            self.skills.add_xp_tenths(Skill::Hitpoints, dmg * 40 / 3);
                         }
                         if npc.current_hp == 0 {
                             npc.die();
