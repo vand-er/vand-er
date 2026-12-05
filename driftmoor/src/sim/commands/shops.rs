@@ -82,6 +82,14 @@ impl GameState {
         self.report_deal(deal);
     }
 
+    pub(super) fn market_modify(&mut self, idx: usize, qty: u32, price: u32) {
+        self.action.keep(Act::Bank, None, 3);
+        let deal = self
+            .market
+            .modify_offer(idx, qty, price, &mut self.inventory);
+        self.report_deal(deal);
+    }
+
     fn report_deal(&mut self, deal: Result<String, &'static str>) {
         match deal {
             Ok(msg) => {

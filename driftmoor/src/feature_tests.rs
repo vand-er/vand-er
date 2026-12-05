@@ -6678,6 +6678,79 @@ fn client_layout_switches_and_is_saved() -> Outcome {
     Ok(())
 }
 
+/// Modify offer changes an open Trading Post offer's quantity and price without aborting it:
+/// a buy gets its unfilled coins back and sets the new cost aside, a sell returns the items it
+/// no longer offers, and Collect on an unfilled offer leaves it alone (OSRS: Modify Offer,
+/// Poll 84, Jun 2025) (#59).
+fn trading_post_modify_offer() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Coins, 100_000);
+    let coins = s.count(ItemId::Coins);
+    let bones = ItemId::BigBones;
+    let low = guide(bones) / 2;
+    s.act(Command::MarketPlaceBuy(bones, 10, low));
+    s.tick(100);
+    // Clicking an unfilled offer collects nothing and keeps it.
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.g.market.offers.first().map(|o| (o.quantity_filled, o.quantity_total)) == Some((0, 10)),
+        "a click on a fresh offer changed it: {:?}",
+        s.g.market.offers.first()
+    );
+    // Modify opens the setup screen on the offer, with what is left and its price.
+    s.act(Command::MarketOpenModify(0));
+    let d = s.g.ui.market_buy.draft.ok_or("Modify opened no offer")?;
+    check!(
+        s.g.ui.market_buy.open && (d.item, d.quantity, d.price) == (bones, 10, low),
+        "Modify set up {d:?}"
+    );
+    // Fewer at a price over the guide: the old coins come back, the new cost is set aside.
+    let high = guide(bones) * 2;
+    s.act(Command::MarketModifySlot(0, 4, high));
+    check!(
+        s.count(ItemId::Coins) == coins - 4 * high,
+        "modify left {} coins, not {}",
+        s.count(ItemId::Coins),
+        coins - 4 * high
+    );
+    check!(
+        s.g.market.offers.len() == 1 && s.g.market.offers[0].price_each == high,
+        "the offer wasn't modified in place: {:?}",
+        s.g.market.offers
+    );
+    check!(
+        s.until(300, |g| g.market.offers[0].quantity_filled == 4),
+        "the modified offer never filled"
+    );
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(bones) == 4 && s.count(ItemId::Coins) == coins - 4 * guide(bones),
+        "collected {} bones and {} coins",
+        s.count(bones),
+        s.count(ItemId::Coins)
+    );
+    check!(s.g.market.offers.is_empty(), "the finished offer stayed");
+    // A modify the coins can't pay for changes nothing.
+    let before = s.count(ItemId::Coins);
+    s.act(Command::MarketPlaceBuy(bones, 1, low));
+    s.act(Command::MarketModifySlot(0, 1_000, 1_000));
+    check!(
+        s.count(ItemId::Coins) == before - low && s.g.market.offers[0].quantity_total == 1,
+        "an unaffordable modify went through"
+    );
+    s.act(Command::MarketAbortSlot(0));
+    // A sell offer: offering fewer gives the rest back.
+    s.act(Command::MarketPlaceSell(bones));
+    check!(s.count(bones) == 0, "the sell offer didn't take the bones");
+    s.act(Command::MarketModifySlot(0, 1, guide(bones) * 10));
+    check!(
+        s.count(bones) == 3 && s.g.market.offers[0].quantity_total == 1,
+        "modifying the sell offer returned {} bones",
+        s.count(bones)
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9401,6 +9474,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
     ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
     ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
+    ("Economy", "Modify an open Trading Post offer's quantity and price", trading_post_modify_offer),
     ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
     ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
     ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
