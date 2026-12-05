@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 3;
+pub const SAVE_VERSION: u32 = 4;
 
 fn default_true() -> bool {
     true
@@ -53,6 +53,12 @@ pub struct SaveData {
     /// Added in version 3; older saves get the defaults.
     #[serde(default)]
     pub settings: Settings,
+    /// Added in version 4: lost items waiting where the player died, and items from graves
+    /// that ran out.
+    #[serde(default)]
+    pub grave: Option<crate::rules::death::Grave>,
+    #[serde(default)]
+    pub death_storage: Vec<ItemStack>,
 }
 
 /// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
@@ -72,6 +78,11 @@ const STEPS: &[Step] = &[
     // Version 3 added `settings`.
     Step {
         to: 3,
+        apply: |_| {},
+    },
+    // Version 4 added `grave` and `death_storage`.
+    Step {
+        to: 4,
         apply: |_| {},
     },
 ];

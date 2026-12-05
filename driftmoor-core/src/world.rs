@@ -107,6 +107,8 @@ pub enum ObjectKind {
     Furnace,
     MarketBooth,
     CoalRock,
+    /// Where the player's lost items wait after a death (see `rules::death`).
+    Grave,
     /// A ladder, ship, spirit tree... see `World::stations`.
     Transport(TransportKind),
 }
@@ -201,6 +203,7 @@ impl ObjectKind {
             ObjectKind::AgilityLogBalance => "Log balance",
             ObjectKind::FarmingHerbPatch => "Herb patch",
             ObjectKind::CoalRock => "Coal rocks",
+            ObjectKind::Grave => "Grave",
             ObjectKind::Transport(t) => t.name(),
         }
     }
@@ -228,6 +231,7 @@ impl ObjectKind {
             ObjectKind::SilkStall => "Steal-from",
             ObjectKind::AgilityLogBalance => "Walk-across",
             ObjectKind::FarmingHerbPatch => "Plant",
+            ObjectKind::Grave => "Loot",
             ObjectKind::Transport(t) => t.action(),
         }
     }
@@ -240,6 +244,7 @@ impl ObjectKind {
                 | ObjectKind::Fire
                 | ObjectKind::AgilityLogBalance
                 | ObjectKind::FarmingHerbPatch
+                | ObjectKind::Grave
                 | ObjectKind::Transport(
                     TransportKind::Trapdoor
                         | TransportKind::FairyRing
@@ -881,6 +886,23 @@ impl World {
     }
 
     /// Lights a fire on a tile; it burns for about a minute.
+    /// Adds an object made during play (a grave); returns its id.
+    pub fn place_object(&mut self, kind: ObjectKind, pos: TilePos) -> usize {
+        let id = self.next_fire_id;
+        self.next_fire_id += 1;
+        self.objects.push(WorldObject {
+            id,
+            kind,
+            pos,
+            depleted_ticks: 0,
+        });
+        id
+    }
+
+    pub fn remove_object(&mut self, id: usize) {
+        self.objects.retain(|o| o.id != id);
+    }
+
     pub fn light_fire(&mut self, pos: TilePos) -> bool {
         if self.objects.iter().any(|o| o.pos == pos) {
             return false;

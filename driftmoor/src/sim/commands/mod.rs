@@ -15,6 +15,9 @@ use crate::sim::command::Command;
 
 impl GameState {
     pub(crate) fn apply_command(&mut self, command: Command) {
+        if self.ignored_while_dying(&command) {
+            return;
+        }
         match command {
             // Targeting: set what the player is walking to and why.
             Command::WalkHere(tile) => self.walk_here(tile),

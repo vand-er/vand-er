@@ -20,7 +20,9 @@ impl GameState {
         self.market.tick_market();
         self.tick_banner_clash();
 
-        // The player: timers, then movement (walk 1 tile, run 2), then the queued interaction.
+        // The player: a death playing out, timers, then movement (walk 1 tile, run 2), then
+        // the queued interaction.
+        self.tick_dying();
         self.tick_player_timers();
         self.move_player();
         self.tick_pending_interaction();
@@ -40,6 +42,7 @@ impl GameState {
         self.tick_random_events();
         self.tick_ember_pits();
         self.tick_box_trap();
+        self.tick_grave();
         if self.agility_ticks > 0 {
             self.agility_ticks -= 1;
         }

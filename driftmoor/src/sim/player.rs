@@ -1,10 +1,7 @@
 //! Player phases of the tick: timers, prayer drain, movement and run energy, hits landing, death.
 
 use crate::GameState;
-use crate::assets::anim::Act;
-use crate::banner_clash::BannerClashMatch;
 use crate::event::{Event, Sfx};
-use crate::legacy::legacy;
 use crate::special_combat::SPEC_REGEN_TICKS;
 use crate::types::{HitSplat, Prayer, Skill};
 
@@ -82,42 +79,22 @@ impl GameState {
         }
     }
 
-    /// Applies this tick's damage from NPCs and bots; handles death and respawn.
+    /// Applies this tick's damage from NPCs and bots; at 0 Hitpoints the death starts (see `death.rs`).
     pub(super) fn apply_damage_to_player(&mut self, total_dmg_to_player: u32) {
         let mut total_dmg_to_player = total_dmg_to_player;
         if self.creative {
             total_dmg_to_player = 0;
             self.player_hp = self.skills.get_level(Skill::Hitpoints);
         }
-        if total_dmg_to_player > 0 {
+        // A death already playing out can't be hit again.
+        if total_dmg_to_player > 0 && self.dying_ticks == 0 {
             self.emit(Event::Sound(Sfx::HitDamage));
             self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
             if self.player_hp == 0 {
-                self.log_game("Oh dear, you are dead! You respawn in Millbrook Castle.");
-                let died_at = self.player_pos;
-                self.action.play(Act::Death, Some(died_at), 6);
-                self.player_pos = legacy(25, 107);
-                self.player_prev_pos = self.player_pos;
-                self.player_path.clear();
-                self.pending_interaction = None;
-                self.attacked_by = None;
-                self.player_hp = self.skills.get_level(Skill::Hitpoints);
-                self.active_prayers.clear();
-                self.spec.player_poison_dmg = 0;
-                self.spec.poison_tick_counter = 0;
-                if self.pvm.ember_pit_wave > 0 {
-                    self.end_ember_pits();
-                    self.log_game("You were driven out of the Ember Pits.");
-                }
-                if self.cw.active {
-                    // Dying forfeits the match and drops any carried standard.
-                    self.cw = BannerClashMatch::default();
-                    self.log_game("You were knocked out of the Banner Clash match.");
-                }
+                self.start_dying();
             }
         }
     }
-
     /// Auto Retaliate: a player hit this tick while idle (not walking, nothing queued) targets
     /// the attacker, and swings on the next tick's interaction phase. Retaliating sets the
     /// attack delay to half the weapon's speed, rounded up.

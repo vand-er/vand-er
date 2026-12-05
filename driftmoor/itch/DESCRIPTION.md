@@ -65,6 +65,8 @@ in the Blightlands.
   arrows, 4 combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
   life-stealing Crimson Drain), 9 prayers, poison, and special attacks for the Venomfang
   dagger, Voidlash whip and Warlord greatsword.
+- **Death the modern way**: keep your 3 most valuable items; the rest wait 15 minutes in a
+  grave where you fell, then with the bankers. Die in the Blightlands and it all hits the floor.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps, plus
   Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:

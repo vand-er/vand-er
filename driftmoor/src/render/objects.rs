@@ -302,6 +302,16 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
         ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), BROWN),
         ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
         ObjectKind::Anvil => boxy(p, 0.40, vec3(0.70, 0.80, 0.40), rgb(55, 55, 62)),
+        ObjectKind::Grave => {
+            // A small headstone on a mound of fresh earth.
+            boxy(p, 0.05, vec3(0.55, 0.10, 0.80), rgb(92, 66, 44));
+            boxy(
+                p + vec3(0.0, 0.0, -0.32),
+                0.38,
+                vec3(0.50, 0.60, 0.14),
+                rgb(150, 150, 140),
+            );
+        }
     }
 }
 

@@ -79,3 +79,23 @@ fn a_save_from_a_newer_game_is_refused() {
     assert!(save::from_json(&raw).is_err());
 }
 
+#[test]
+fn a_grave_and_stored_items_are_kept_with_the_save() {
+    use driftmoor_core::rules::death::Grave;
+    use driftmoor_core::types::ItemStack;
+    let mut data = save::from_json(V2).unwrap();
+    assert_eq!(data.grave, None, "a version 2 save has no grave");
+    let logs = ItemStack {
+        id: ItemId::Logs,
+        amount: 3,
+    };
+    data.grave = Some(Grave {
+        pos: TilePos::new(700, 510),
+        items: vec![logs],
+        ticks_left: 900,
+    });
+    data.death_storage = vec![logs];
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert_eq!(back.grave, data.grave);
+    assert_eq!(back.death_storage, vec![logs]);
+}

@@ -1485,6 +1485,314 @@ fn ranged_accuracy() -> Outcome {
     Ok(())
 }
 
+/// Empties the inventory and takes off everything worn.
+fn strip(s: &mut Sim) {
+    s.g.inventory.slots.iter_mut().for_each(|slot| *slot = None);
+    s.g.equipment.worn.clear();
+}
+
+/// Stands the player beside a tree, away from towns and the Blightlands.
+fn stand_in_the_wild(s: &mut Sim) -> Result<TilePos, String> {
+    let (_, tree) = s.obj(ObjectKind::Tree)?;
+    s.tp_next_to(tree)?;
+    Ok(s.g.player_pos)
+}
+
+/// Lands a killing blow on the player next tick and waits for the death message.
+fn die(s: &mut Sim) -> Outcome {
+    s.g.pending_hits.push(crate::sim::hits::PendingHit {
+        target: crate::sim::hits::HitTarget::Player,
+        damage: 999,
+        land_tick: s.g.tick_count + 1,
+    });
+    check!(
+        s.until(3, |g| g.dying_ticks > 0),
+        "the killing blow didn't kill"
+    );
+    check!(s.log_has("Oh dear, you are dead!"), "no death message");
+    Ok(())
+}
+
+fn respawned(g: &GameState) -> bool {
+    g.dying_ticks == 0 && g.player_pos.chebyshev_distance(legacy(25, 107)) <= 1
+}
+
+/// Everything carried: inventory and worn items, as (item, amount) totals.
+fn carried(s: &Sim) -> Vec<ItemId> {
+    let mut all: Vec<ItemId> = s.g.inventory.slots.iter().flatten().map(|i| i.id).collect();
+    all.extend(s.g.equipment.worn.values().map(|i| i.id));
+    all.sort_by_key(|i| format!("{:?}", i));
+    all
+}
+
+fn sorted(mut v: Vec<ItemId>) -> Vec<ItemId> {
+    v.sort_by_key(|i| format!("{:?}", i));
+    v
+}
+
+fn death_plays_in_place() -> Outcome {
+    let mut s = Sim::new();
+    let here = stand_in_the_wild(&mut s)?;
+    die(&mut s)?;
+    // The death plays out on the spot; clicks are ignored and nothing more lands.
+    let away = TilePos::new(here.x + 3, here.y);
+    s.act(Command::WalkHere(away));
+    for t in 1..driftmoor_core::rules::death::DYING_TICKS {
+        check!(s.g.player_pos == here, "moved {} tick(s) into dying", t);
+        s.g.pending_hits.push(crate::sim::hits::PendingHit {
+            target: crate::sim::hits::HitTarget::Player,
+            damage: 5,
+            land_tick: s.g.tick_count + 1,
+        });
+        s.tick(1);
+    }
+    check!(
+        s.until(3, respawned),
+        "didn't respawn in Millbrook after the death played"
+    );
+    check!(
+        s.g.player_hp == s.g.skills.get_level(Skill::Hitpoints),
+        "respawned hurt ({} HP)",
+        s.g.player_hp
+    );
+    Ok(())
+}
+
+fn death_keeps_three_most_valuable() -> Outcome {
+    let mut s = Sim::new();
+    strip(&mut s);
+    s.equip(EquipSlot::Head, ItemId::StarmetalFullHelm, 1);
+    s.equip(EquipSlot::Weapon, ItemId::SteelScimitar, 1);
+    for id in [
+        ItemId::Logs,
+        ItemId::BronzeAxe,
+        ItemId::CobaltScimitar,
+        ItemId::Shortbow,
+    ] {
+        s.give(id, 1);
+    }
+    let here = stand_in_the_wild(&mut s)?;
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn");
+    let kept = sorted(vec![
+        ItemId::StarmetalFullHelm,
+        ItemId::SteelScimitar,
+        ItemId::CobaltScimitar,
+    ]);
+    check!(
+        carried(&s) == kept,
+        "kept {:?}, wanted {:?}",
+        carried(&s),
+        kept
+    );
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Head).map(|i| i.id) == Some(ItemId::StarmetalFullHelm),
+        "a kept worn item came off"
+    );
+    let Some(grave) = s.g.grave.as_ref() else {
+        return Err("no grave".into());
+    };
+    check!(
+        grave.pos == here,
+        "grave at {:?}, died at {:?}",
+        grave.pos,
+        here
+    );
+    let lost = sorted(grave.items.iter().map(|i| i.id).collect());
+    let want = sorted(vec![ItemId::Logs, ItemId::BronzeAxe, ItemId::Shortbow]);
+    check!(lost == want, "grave holds {:?}, wanted {:?}", lost, want);
+    check!(
+        s.g.world
+            .objects
+            .iter()
+            .any(|o| o.kind == ObjectKind::Grave && o.pos == here),
+        "no grave to click on"
+    );
+    Ok(())
+}
+
+fn grave_reclaim() -> Outcome {
+    let mut s = Sim::new();
+    strip(&mut s);
+    s.g.bank.push(ItemStack {
+        id: ItemId::Coins,
+        amount: 5000,
+    });
+    for _ in 0..3 {
+        s.give(ItemId::VoidlashWhip, 1);
+    }
+    s.give(ItemId::UlrichsFlail, 1);
+    s.give(ItemId::Logs, 1);
+    stand_in_the_wild(&mut s)?;
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn");
+    check!(s.count(ItemId::UlrichsFlail) == 0, "the flail wasn't lost");
+    let (gid, gpos) = s.obj(ObjectKind::Grave)?;
+    s.tp_next_to(gpos)?;
+    s.act(Command::InteractObject(gid));
+    check!(
+        s.until(10, |g| g.grave.is_none()),
+        "grave still there after looting it"
+    );
+    check!(
+        s.count(ItemId::UlrichsFlail) == 1 && s.count(ItemId::Logs) == 1,
+        "items not back from the grave"
+    );
+    let coins: u32 =
+        s.g.bank
+            .iter()
+            .filter(|b| b.id == ItemId::Coins)
+            .map(|b| b.amount)
+            .sum();
+    check!(
+        coins == 4000,
+        "paid {} for a 320k item (want 1000)",
+        5000 - coins
+    );
+    check!(
+        !s.g.world
+            .objects
+            .iter()
+            .any(|o| o.kind == ObjectKind::Grave),
+        "the grave object stayed"
+    );
+    Ok(())
+}
+
+fn grave_expires_to_storage() -> Outcome {
+    let mut s = Sim::new();
+    strip(&mut s);
+    for id in [
+        ItemId::Logs,
+        ItemId::BronzeAxe,
+        ItemId::CobaltScimitar,
+        ItemId::Shortbow,
+    ] {
+        s.give(id, 1);
+    }
+    stand_in_the_wild(&mut s)?;
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn");
+    // A second death adds to the same grave and restarts its timer.
+    s.give(ItemId::Hammer, 1);
+    s.give(ItemId::Beer, 1);
+    s.give(ItemId::Plank, 1);
+    s.give(ItemId::WillowLogs, 1);
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn the second time");
+    // First death: kept cobalt, shortbow, axe; lost logs. Second: kept cobalt, plank,
+    // shortbow; lost axe, hammer, beer, willow logs.
+    let n = s.g.grave.as_ref().map_or(0, |g| g.items.len());
+    check!(n == 5, "grave holds {} stacks after two deaths (want 5)", n);
+    check!(
+        s.g.grave.as_ref().is_some_and(|g| g.ticks_left > 1400),
+        "grave timer not refreshed"
+    );
+    s.g.grave.as_mut().unwrap().ticks_left = 2;
+    check!(s.until(5, |g| g.grave.is_none()), "the grave never expired");
+    check!(s.g.death_storage.len() == 5, "items not sent to storage");
+    let (bid, bpos) = s.npc(NpcKind::Banker)?;
+    s.tp_next_to(bpos)?;
+    s.act(Command::TalkNpc(bid));
+    check!(
+        s.until(10, |g| g.death_storage.is_empty()),
+        "the banker didn't hand back stored items"
+    );
+    check!(
+        s.g.bank.iter().any(|b| b.id == ItemId::BronzeAxe),
+        "stored items didn't reach the bank"
+    );
+    Ok(())
+}
+
+fn blightlands_death_drops_items() -> Outcome {
+    let mut s = Sim::new();
+    strip(&mut s);
+    for id in [
+        ItemId::Logs,
+        ItemId::BronzeAxe,
+        ItemId::CobaltScimitar,
+        ItemId::Shortbow,
+        ItemId::SteelScimitar,
+    ] {
+        s.give(id, 1);
+    }
+    let w = &s.g.world;
+    let spot = (0..30)
+        .flat_map(|dy| (0..60).map(move |dx| (dx, dy)))
+        .map(|(dx, dy)| {
+            TilePos::new(
+                crate::world::BLIGHT_WEST + 40 + dx,
+                crate::world::BLIGHT_DITCH_Y - 4 - dy,
+            )
+        })
+        .find(|&t| w.is_blightlands(t) && w.is_tile_walkable(t))
+        .ok_or("no walkable Blightlands tile")?;
+    s.tp(spot);
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn");
+    check!(s.g.grave.is_none(), "a Blightlands death made a grave");
+    for id in [ItemId::Logs, ItemId::BronzeAxe] {
+        check!(
+            s.g.world
+                .ground_items
+                .iter()
+                .any(|gi| gi.stack.id == id && gi.pos == spot),
+            "{:?} not dropped where the player fell",
+            id
+        );
+    }
+    check!(carried(&s).len() == 3, "kept {:?}", carried(&s));
+    Ok(())
+}
+
+fn minigame_death_is_safe() -> Outcome {
+    let mut s = Sim::new();
+    let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
+    s.tp_next_to(epos)?;
+    s.act(Command::InteractObject(ent));
+    s.tick(1);
+    check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
+    strip(&mut s);
+    for id in [
+        ItemId::Logs,
+        ItemId::BronzeAxe,
+        ItemId::CobaltScimitar,
+        ItemId::Shortbow,
+        ItemId::SteelScimitar,
+    ] {
+        s.give(id, 1);
+    }
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn");
+    check!(
+        carried(&s).len() == 5,
+        "lost items in a safe minigame: {:?}",
+        carried(&s)
+    );
+    check!(s.g.grave.is_none(), "a safe death made a grave");
+    Ok(())
+}
+
+fn respawn_restores_stats() -> Outcome {
+    let mut s = Sim::new();
+    s.set_level(Skill::Prayer, 43);
+    s.g.prayer_points = 0.0;
+    s.g.spec.spec_energy = 0;
+    s.g.run_energy = 0.0;
+    stand_in_the_wild(&mut s)?;
+    die(&mut s)?;
+    check!(s.until(10, respawned), "didn't respawn");
+    check!(s.g.prayer_points == 43.0, "prayer is {}", s.g.prayer_points);
+    check!(
+        s.g.spec.spec_energy == 100,
+        "special attack is {}",
+        s.g.spec.spec_energy
+    );
+    check!(s.g.run_energy == 100.0, "run energy is {}", s.g.run_energy);
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -1494,10 +1802,7 @@ fn death_and_respawn() -> Outcome {
         g.chat_log.iter().any(|m| m.text.contains("you are dead"))
     });
     check!(s.log_has("you are dead"), "player didn't die");
-    check!(
-        s.g.player_pos.chebyshev_distance(legacy(25, 107)) <= 1,
-        "didn't respawn in Millbrook"
-    );
+    check!(s.until(10, respawned), "didn't respawn in Millbrook");
     check!(s.g.player_hp > 1, "HP not restored on respawn");
     Ok(())
 }
@@ -3061,6 +3366,7 @@ fn death_cures_poison() -> Outcome {
         s.g.spec.player_poison_dmg = 3;
     }
     check!(died, "never died");
+    check!(s.until(10, respawned), "didn't respawn");
     check!(
         s.g.spec.player_poison_dmg == 0,
         "still poisoned ({}) after dying and respawning",
@@ -3947,6 +4253,13 @@ const SCENARIOS: &[Scenario] = &[
         equipment_and_requirements,
     ),
     ("Combat", "Eating heals", eating_heals),
+    ("Combat", "Death plays out where you fell", death_plays_in_place),
+    ("Combat", "Death keeps the 3 most valuable items", death_keeps_three_most_valuable),
+    ("Combat", "A grave gives items back, for a fee over 100k", grave_reclaim),
+    ("Combat", "An unvisited grave sends items to storage", grave_expires_to_storage),
+    ("Combat", "A Blightlands death drops items on the floor", blightlands_death_drops_items),
+    ("Combat", "Minigame deaths are safe", minigame_death_is_safe),
+    ("Combat", "Respawning restores prayer, special and run", respawn_restores_stats),
     (
         "Combat",
         "Arrows land after the bow hit delay",

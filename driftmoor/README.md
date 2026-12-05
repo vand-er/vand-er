@@ -85,6 +85,10 @@ done steps ticked and struck through, the current one highlighted with a hint. C
 - **Combat**: accuracy and max-hit rolls from levels and gear, four melee styles, bows and
   arrows, spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword.
+- **Death**: you keep your 3 most valuable items. The rest wait in a grave where you fell for
+  15 minutes (items worth 100k or more cost a small fee to take back), then any banker holds
+  them. In the Blightlands they drop on the floor for whoever gets there first. Minigame deaths
+  are safe.
 - **A whole continent** (1400 x 1040 tiles plus an underground band of dungeons), laid out the
   way a classic-MMO veteran expects: starter castle town in the south, the great walled city
   to the north, the Blightlands (PvP, levels 1-56) over the ditch, the white city and the bay

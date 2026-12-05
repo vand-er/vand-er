@@ -22,7 +22,7 @@ impl GameState {
     }
 
     /// Every item stacks in the bank, so a deposit joins any existing stack of that item.
-    fn add_to_bank(&mut self, stack: ItemStack) {
+    pub(crate) fn add_to_bank(&mut self, stack: ItemStack) {
         if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
             existing.amount += stack.amount;
         } else {

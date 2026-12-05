@@ -234,6 +234,7 @@ impl GameState {
         match npc.kind {
             NpcKind::Pell => self.talk_to_herald(),
             NpcKind::Banker => {
+                self.collect_death_storage();
                 self.ui.bank_open = true;
                 self.window_anchor = Some(self.player_pos);
             }

@@ -39,6 +39,8 @@ impl GameState {
             shop_index: self.shop_index,
             guide_seen: self.help.guide_seen,
             settings: self.settings.clone(),
+            grave: self.grave.clone(),
+            death_storage: self.death_storage.clone(),
         }
     }
 
@@ -47,9 +49,10 @@ impl GameState {
         save::save_profile(&self.profile, &self.save_data())
     }
 
-    /// Autosave: quiet unless it fails; skipped mid-trade (items are in escrow).
+    /// Autosave: quiet unless it fails; skipped mid-trade and while dying.
     pub(crate) fn autosave(&mut self) {
-        if self.active_trade.is_none() {
+        // Mid-trade the items are in escrow; mid-death they are not lost yet.
+        if self.active_trade.is_none() && self.dying_ticks == 0 {
             if let Err(e) = self.save_profile() {
                 self.log_game(format!("Autosave failed: {}", e));
             }
@@ -104,6 +107,8 @@ impl GameState {
         self.ui.context_menu = None;
         self.help.guide_seen = data.guide_seen;
         self.settings = data.settings;
+        self.death_storage = data.death_storage;
+        self.set_grave(data.grave);
         self.help.guide_page = if data.guide_seen { None } else { Some(0) };
     }
 

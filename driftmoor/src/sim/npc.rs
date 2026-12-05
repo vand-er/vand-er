@@ -16,6 +16,8 @@ impl GameState {
             self.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id),
             Some(ItemId::AntiDragonShield)
         );
+        // A dying player draws no new attackers.
+        let dying = self.dying_ticks > 0;
         let mut total_dmg_to_player = 0;
         let mut poisoned_now = false;
         let mut poison_deaths: Vec<(NpcKind, TilePos)> = Vec::new();
@@ -70,7 +72,7 @@ impl GameState {
                 npc.frozen_ticks -= 1;
             }
             let stats = npc.kind.stats();
-            if stats.aggressive && npc.pos.chebyshev_distance(player_pos) <= 5 {
+            if stats.aggressive && !dying && npc.pos.chebyshev_distance(player_pos) <= 5 {
                 npc.target_player = true;
             }
             if npc.target_player {

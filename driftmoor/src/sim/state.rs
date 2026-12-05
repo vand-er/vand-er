@@ -86,6 +86,14 @@ pub(crate) struct GameState {
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
     pub(crate) hp_bar_ticks: u8,
+    /// Ticks left of the death playing out on the spot; the player respawns when it ends.
+    pub(crate) dying_ticks: u8,
+    /// Items lost on the last deaths outside the Blightlands, waiting where the player fell.
+    pub(crate) grave: Option<driftmoor_core::rules::death::Grave>,
+    /// The world object that shows the grave.
+    pub(crate) grave_obj: Option<usize>,
+    /// Items from graves nobody came back to; any banker hands them over, for a fee.
+    pub(crate) death_storage: Vec<ItemStack>,
     pub(crate) pending_interaction: Option<PendingInteraction>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
     pub(crate) player_overhead: Option<(String, u8)>,
@@ -313,6 +321,10 @@ impl GameState {
             attacked_by: None,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
+            dying_ticks: 0,
+            grave: None,
+            grave_obj: None,
+            death_storage: Vec::new(),
             pending_interaction: None,
             player_hitsplats: Vec::new(),
             player_overhead: None,
