@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stop a commit when the local OSRS wiki copy (vand-er/osrs-wiki-local, cloned next to this
+# repo) has drifted from the live wiki, so it gets refreshed before agents rely on it.
+# Enable once per clone:  git config core.hooksPath .githooks
+# Skipped quietly when there's no copy next to this repo.
+wiki="$(git rev-parse --show-toplevel)/../osrs-wiki-local"
+[ -f "$wiki/tools/check_drift.py" ] || exit 0
+exec python3 "$wiki/tools/check_drift.py"

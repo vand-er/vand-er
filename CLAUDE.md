@@ -53,3 +53,7 @@ Single-context: one root `CONTEXT.md` plus `docs/adr/`, created lazily. See `doc
 ## OSRS reference
 
 A local Markdown copy of the OSRS wiki lives in the private repo `vand-er/osrs-wiki-local` (see its CLAUDE.md). Use it to check OSRS rules before building a mechanic.
+
+The pre-commit hook (`.githooks/pre-commit`; enable with `git config core.hooksPath .githooks`)
+runs that repo's drift check when it's cloned next to this one, and stops the commit if the copy is
+stale. Fix it with the `refresh-osrs-wiki` skill in that repo, not by skipping the hook.
