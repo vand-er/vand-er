@@ -279,6 +279,8 @@ pub struct Look {
     pub variant: u8,
     /// Worn armour, cape and jewellery.
     pub gear: super::armour::Gear,
+    /// Hair style, beard, boots and build (humans only).
+    pub style: super::appearance::Style,
 }
 
 // ---------------------------------------------------------------------------

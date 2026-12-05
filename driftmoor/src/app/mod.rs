@@ -168,6 +168,7 @@ impl App {
                 choice = Some(login::LoginChoice::Play {
                     name: "Tourist".to_string(),
                     data: None,
+                    look: None,
                 });
             }
         }
@@ -175,10 +176,14 @@ impl App {
             choice = Some(login::LoginChoice::Play {
                 name: d.name(),
                 data: None,
+                look: None,
             });
         }
-        if let Some(login::LoginChoice::Play { name, data }) = choice {
+        if let Some(login::LoginChoice::Play { name, data, look }) = choice {
             state.start_session(name, data);
+            if let Some(look) = look {
+                state.appearance = look;
+            }
             // A fresh character (or the same one, re-logged) starts its animation afresh.
             self.anims = Animators::new();
             self.login = None;

@@ -490,10 +490,8 @@ pub(crate) fn draw_bots(
 pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Scene) {
     let (dt, player_world, player_act, showing_death) =
         (s.dt, s.player_world, s.player_act, s.showing_death);
-    let look = assets::armour::worn_look(
-        (Color::from_rgba(45, 95, 50, 255), Color::from_rgba(75, 55, 40, 255)),
-        Color::from_rgba(230, 190, 155, 255),
-        Some(Color::from_rgba(95, 62, 32, 255)),
+    let look = assets::appearance::look_for(
+        &state.appearance,
         state.equipment.worn.iter().map(|(slot, w)| (*slot, w.id)),
     );
     let pose_act = if player_act == Act::Death && !showing_death {

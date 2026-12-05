@@ -40,6 +40,7 @@ const ANIM_STEPS: &[&str] = crate::tools::anim_tour::STEPS;
 const STEPS: &[&str] = &[
     "login",
     "login-new-name",
+    "login-look",
     "login-delete",
     "guide",
     "guide-skilling",
@@ -68,6 +69,8 @@ const STEPS: &[&str] = &[
     "bank-search",
     "skill-guide",
     "shop",
+    "makeover",
+    "tailor",
     "trading-post",
     "trading-post-search",
     "trading-post-buy",
@@ -227,6 +230,18 @@ impl Tour {
                 screen.show_list();
             }
             "login-new-name" => screen.show_new_name("Rowan", Some("A character called Rowan already exists.")),
+            "login-look" => {
+                let look = driftmoor_core::appearance::Appearance {
+                    build: driftmoor_core::appearance::Build::Slight,
+                    hair_style: 5,
+                    hair: 4,
+                    top: 5,
+                    bottoms: 3,
+                    shoes: 2,
+                    ..Default::default()
+                };
+                screen.show_creator("Rowan", look, 0.9);
+            }
             "login-delete" => screen.show_delete_confirm(),
             _ => {}
         }
@@ -248,6 +263,7 @@ impl Tour {
         g.ui.shop_open = false;
         g.ui.market_open = false;
         g.ui.leaderboard_open = false;
+        g.ui.makeover = None;
         g.ui.context_menu = None;
         g.settings.chat_filter = ChatFilter::All;
         g.ui.active_tab = SidebarTab::Inventory;
@@ -436,6 +452,40 @@ impl Tour {
                 g.ui.level_up_popup = Some((Skill::Woodcutting, 15));
             }
             "shop" => g.ui.shop_open = true,
+            "makeover" => {
+                g.appearance = driftmoor_core::appearance::Appearance {
+                    hair_style: 2,
+                    beard: 3,
+                    hair: 1,
+                    top: 2,
+                    ..Default::default()
+                };
+                g.open_makeover();
+                if let Some(c) = g.ui.makeover.as_mut() {
+                    c.hold(0.6);
+                }
+            }
+            "tailor" => {
+                // The tailor in Millbrook, and a player in a look of their own beside her.
+                g.appearance = driftmoor_core::appearance::Appearance {
+                    build: driftmoor_core::appearance::Build::Slight,
+                    skin: 4,
+                    hair_style: 3,
+                    hair: 0,
+                    top: 3,
+                    bottoms: 2,
+                    shoes: 2,
+                    ..Default::default()
+                };
+                if let Some(n) = g.npcs.iter().find(|n| n.kind == crate::combat::NpcKind::Tailor) {
+                    let p = crate::types::TilePos::new(n.pos.x + 1, n.pos.y);
+                    g.teleport_player(p);
+                }
+                g.cam_yaw = 0.5;
+                g.cam_dist = 5.5;
+                g.cam_dist_target = 5.5;
+                g.cam_pitch = 0.45;
+            }
             "trading-post" => {
                 g.inventory.add_or_overflow(ItemId::Coins, 100_000);
                 let price = crate::economy::TradingPost::market_guide_price(ItemId::Shrimps);
