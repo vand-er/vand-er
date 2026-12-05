@@ -66,7 +66,11 @@ yaw 0.78, pitch 0.72, dist 20.0, target 20.0, drag None.
   does (yaw goes up). Dragging down (dy > 0) raises the camera like the Up arrow. The old
   behaviour was "grab the world" (`yaw - dx`, `pitch - dy`).
 - Clicking the compass sets `ui.reset_camera` (`ui/minimap.rs`). `App::draw_interface` (`app/mod.rs`) then sets
-  `cam_yaw = 0.78` ("Face north").
+  `cam_yaw = camera::NORTH_YAW` (pi/2: north at the top of the screen). It used to be 0.78, the
+  starting yaw, which left north 45 degrees off; the game still starts at 0.78.
+- Right-clicking the compass offers Look North/East/South/West (`Command::LookDirection`,
+  `camera::look_yaw`): north pi/2, east pi, south 3pi/2, west 0 (2pi). The unit test
+  `look_directions_put_that_point_at_the_top` pins these against the compass needle maths.
 
 ### Stuck-drag fix
 - In Rust (`main.rs` ~3165-3169), `cam_drag_from = None` runs when the middle button is not down OR

@@ -410,10 +410,9 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &s
 pub fn compass(cx: f32, cy: f32, cam_yaw: f32) {
     draw_circle(cx, cy, 20.0, BRASS_DARK);
     draw_circle(cx, cy, 18.0, Color::new(0.9, 0.85, 0.72, 1.0));
-    // The eye sits at (cos yaw, sin yaw) from the player, so world north (-z) appears on
-    // screen in direction (cos yaw, -sin yaw).
-    let a = -cam_yaw;
-    let (s, c) = a.sin_cos();
+    // World north (-z) on screen: see `camera::north_on_screen`.
+    let north = crate::render::camera::north_on_screen(cam_yaw);
+    let (c, s) = (north.x, north.y);
     let tip = vec2(cx + c * 14.0, cy + s * 14.0);
     let tail = vec2(cx - c * 14.0, cy - s * 14.0);
     let side = vec2(-s, c) * 4.0;

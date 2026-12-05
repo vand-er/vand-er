@@ -35,6 +35,19 @@ pub(super) fn draw_minimap(
         ui.hover_text = "Face north".to_string();
         if left_clicked {
             ui.reset_camera = true;
+        } else if input.right_clicked && !input.menu_open {
+            let options = ["North", "East", "South", "West"]
+                .iter()
+                .enumerate()
+                .map(|(i, d)| MenuOption {
+                    label: format!("Look {d}"),
+                    target_name: String::new(),
+                    target_color: INK,
+                    target_level: None,
+                    action: Command::LookDirection(i as u8),
+                })
+                .collect();
+            super::quantity::open_menu(ui, input, options);
         }
     }
     let on_map = (mouse - vec2(map_cx, map_cy)).length() <= map_r;

@@ -311,7 +311,7 @@ impl App {
             state.xp_drops.draw(dt);
         }
         if std::mem::take(&mut state.ui.reset_camera) {
-            state.cam_yaw = 0.78;
+            state.cam_yaw = crate::render::camera::NORTH_YAW;
         }
     }
 }

@@ -48,9 +48,36 @@ pub fn drag_rotate(yaw: f32, pitch: f32, dx: f32, dy: f32) -> (f32, f32) {
     (yaw + dx * DRAG_YAW_PER_PX, clamp_pitch(pitch + dy * DRAG_PITCH_PER_PX))
 }
 
+/// The yaw that puts world north at the top of the screen (the eye sits at
+/// (cos yaw, sin yaw) from the player, so north shows in direction (cos yaw, -sin yaw)).
+pub const NORTH_YAW: f32 = std::f32::consts::FRAC_PI_2;
+
+/// The yaw that looks toward compass point `dir` (0 north, 1 east, 2 south, 3 west):
+/// each turns the view a quarter clockwise. https://oldschool.runescape.wiki/w/Compass
+pub fn look_yaw(dir: u8) -> f32 {
+    NORTH_YAW + (dir % 4) as f32 * std::f32::consts::FRAC_PI_2
+}
+
+/// Where on screen (y down) world north points at this yaw: the compass needle.
+pub fn north_on_screen(yaw: f32) -> Vec2 {
+    vec2(yaw.cos(), -yaw.sin())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn look_directions_put_that_point_at_the_top() {
+        let up = vec2(0.0, -1.0);
+        // Rotating north to each point on the screen: east is a quarter clockwise.
+        let points = [up, vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 0.0)];
+        for (dir, north) in points.iter().enumerate() {
+            let got = north_on_screen(look_yaw(dir as u8));
+            assert!((got - *north).length() < 1e-4, "dir {dir}: north at {got}");
+        }
+        assert!((north_on_screen(NORTH_YAW) - up).length() < 1e-4);
+    }
 
     #[test]
     fn zoom_is_clamped() {
