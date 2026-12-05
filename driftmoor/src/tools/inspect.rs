@@ -579,8 +579,8 @@ pub fn listing(s: &Snapshot, r: Rect, warns: &[Warning]) -> String {
         let _ = writeln!(t, "  {},{}  {} ({:?})", l.pos.x, l.pos.y, l.name, l.kind);
     }
     let _ = writeln!(t, "\n== Region names");
-    for (q, name) in w.region_names.iter().filter(|(q, _)| r.contains(*q)) {
-        let _ = writeln!(t, "  {},{}  {}", q.x, q.y, name);
+    for n in w.region_names.iter().filter(|n| r.contains(n.pos)) {
+        let _ = writeln!(t, "  {},{}  {} (reach {})", n.pos.x, n.pos.y, n.name, n.reach);
     }
     let _ = writeln!(t, "\n== Transport stations");
     for st in w.stations.iter().filter(|st| r.contains(st.pos)) {

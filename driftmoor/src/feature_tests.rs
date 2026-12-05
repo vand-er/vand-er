@@ -4898,7 +4898,7 @@ fn dungeons_hide_the_surface() -> Outcome {
         s.g.world
             .region_names
             .iter()
-            .any(|(p, n)| *n == name && p.y < crate::worldgen::DUNGEON_Y);
+            .any(|r| r.name == name && r.pos.y < crate::worldgen::DUNGEON_Y);
     check!(
         !surface_name,
         "the dungeon is named after the surface place {name}"
@@ -5710,6 +5710,57 @@ fn keys_rebind_and_follow_the_character() -> Outcome {
     );
     s.act(Command::ResetKeys);
     check!(b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4", "reset failed");
+    Ok(())
+}
+
+fn region_names_have_bounds() -> Outcome {
+    let s = Sim::new();
+    let w = &s.g.world;
+    // A small place inside a town takes its own name; the town keeps the rest.
+    let market = TilePos::new(773, 590);
+    let fenwick = TilePos::new(745, 598);
+    check!(
+        w.current_region(market) == "Fenwick market",
+        "the market reads {}",
+        w.current_region(market)
+    );
+    check!(
+        w.current_region(fenwick).starts_with("Fenwick")
+            && w.current_region(fenwick) != "Fenwick market",
+        "Fenwick reads {}",
+        w.current_region(fenwick)
+    );
+    // Open country far from every name is just Driftmoor, not the nearest town.
+    let far = (40..crate::worldgen::DUNGEON_Y - 40)
+        .step_by(20)
+        .flat_map(|y| (40..1360).step_by(20).map(move |x| TilePos::new(x, y)))
+        .find(|&p| {
+            w.is_tile_walkable(p)
+                && !w.is_blightlands(p)
+                && w.region_names.iter().all(|r| {
+                    (r.pos.x - p.x).abs().max((r.pos.y - p.y).abs()) > r.reach + 20
+                })
+        });
+    let Some(far) = far else {
+        return Err("no open country found".into());
+    };
+    check!(
+        w.current_region(far) == "Driftmoor",
+        "open country at {far:?} reads {}",
+        w.current_region(far)
+    );
+    // Walking straight across the castle river by the cow field the name changes at
+    // most once each way, rather than flipping tile by tile.
+    let mut changes = 0;
+    let mut last = w.current_region(TilePos::new(845, 570));
+    for x in 846..=880 {
+        let name = w.current_region(TilePos::new(x, 570));
+        if name != last {
+            changes += 1;
+            last = name;
+        }
+    }
+    check!(changes <= 2, "the name changed {changes} times crossing the river");
     Ok(())
 }
 
@@ -8190,6 +8241,11 @@ const SCENARIOS: &[Scenario] = &[
         pathfinding_long_distance,
     ),
     ("Core", "Home Teleport", home_teleport),
+    (
+        "Core",
+        "Region names cover bounded areas; the smallest wins",
+        region_names_have_bounds,
+    ),
     (
         "Core",
         "Region names (Millbrook, Ashford, Blightlands)",

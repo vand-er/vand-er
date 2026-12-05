@@ -111,6 +111,32 @@ pub enum LabelKind {
     Boss,
 }
 
+/// A place name and the square it covers: every tile within `reach` tiles of `pos`
+/// (counting diagonals as one) is in it. Where squares overlap, the smallest wins.
+/// https://oldschool.runescape.wiki/w/Music (areas are bounded, not "nearest name")
+#[derive(Debug, Clone, Copy)]
+pub struct RegionName {
+    pub pos: TilePos,
+    pub reach: i32,
+    pub name: &'static str,
+}
+
+impl RegionName {
+    pub fn contains(&self, p: TilePos) -> bool {
+        (p.x - self.pos.x).abs().max((p.y - self.pos.y).abs()) <= self.reach
+    }
+}
+
+/// How far a name reaches: a small place by default, more for towns and cities.
+pub const REGION_REACH: i32 = 18;
+fn label_reach(kind: LabelKind) -> i32 {
+    match kind {
+        LabelKind::City => 45,
+        LabelKind::Town => 30,
+        _ => 22,
+    }
+}
+
 /// A name shown on the world map.
 #[derive(Debug, Clone)]
 pub struct MapLabel {
@@ -132,7 +158,7 @@ pub struct Builder {
     pub shops: Vec<ShopDef>,
     pub stations: Vec<Station>,
     pub item_spawns: Vec<ItemSpawn>,
-    pub regions: Vec<(TilePos, &'static str)>,
+    pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
@@ -749,15 +775,23 @@ impl Builder {
             timer: 0,
         });
     }
-    /// A region name (the nearest name wins in the top-left corner of the screen).
+    /// A region name for the tiles around `p` (see `RegionName`).
     pub fn region(&mut self, name: &'static str, p: TilePos) {
-        self.regions.push((p, name));
+        self.region_reach(name, p, REGION_REACH);
+    }
+    /// A region name reaching `reach` tiles from `p`.
+    pub fn region_reach(&mut self, name: &'static str, p: TilePos, reach: i32) {
+        self.regions.push(RegionName {
+            pos: p,
+            reach,
+            name,
+        });
     }
     /// A name on the world map (also used as a region name).
     pub fn label(&mut self, name: &'static str, p: TilePos, kind: LabelKind) {
         self.labels.push(MapLabel { name, pos: p, kind });
         if kind != LabelKind::Boss {
-            self.regions.push((p, name));
+            self.region_reach(name, p, label_reach(kind));
         }
     }
     /// A transport stop. `arrive` is where travellers appear (kept open).
@@ -818,10 +852,10 @@ impl Builder {
         self.station(kind_b, b, b_arrive, name_b, network, 0);
         // A stop's name is where it leads, so the stair down names the dungeon below.
         if b.y >= DUNGEON_Y && a.y < DUNGEON_Y {
-            self.regions.push((b_arrive, name_a));
+            self.region(name_a, b_arrive);
         }
         if a.y >= DUNGEON_Y && b.y < DUNGEON_Y {
-            self.regions.push((a_arrive, name_b));
+            self.region(name_b, a_arrive);
         }
     }
 
@@ -914,7 +948,7 @@ pub struct Built {
     pub shops: Vec<ShopDef>,
     pub stations: Vec<Station>,
     pub item_spawns: Vec<ItemSpawn>,
-    pub regions: Vec<(TilePos, &'static str)>,
+    pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
 }
 

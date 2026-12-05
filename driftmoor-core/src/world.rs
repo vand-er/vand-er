@@ -387,7 +387,7 @@ pub struct World {
     pub objects: Vec<WorldObject>,
     pub ground_items: Vec<GroundItem>,
     pub next_ground_id: usize,
-    pub region_names: Vec<(TilePos, &'static str)>,
+    pub region_names: Vec<crate::worldgen::RegionName>,
     /// Tiles blocked by objects, rebuilt every tick (pathfinding hot path).
     pub blocked: Vec<bool>,
     /// Tiles whose object blocks line of sight, rebuilt with `blocked`.
@@ -1238,25 +1238,27 @@ impl World {
                 .iter()
                 .any(|&(dx, dy)| self.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy)))
     }
+    /// The name of the place at `pos`: on the surface, the smallest named area holding
+    /// it (open country is just "Driftmoor"); underground, the nearest name in the same
+    /// dungeon block.
     pub fn current_region(&self, pos: TilePos) -> &'static str {
         if self.is_blightlands(pos) {
             return "Blightlands (PvP Danger!)";
         }
-        // Only names in the same part of the map: a dungeon never takes a town's name.
-        let fallback = if pos.y >= crate::worldgen::DUNGEON_Y {
-            "Underground"
-        } else {
-            "Driftmoor"
-        };
-        self.region_names
+        let names = self
+            .region_names
             .iter()
-            .filter(|(rpos, _)| crate::worldgen::same_area(*rpos, pos))
-            .min_by_key(|(rpos, _)| pos.manhattan_distance(*rpos))
-            .filter(|(rpos, _)| {
-                pos.y < crate::worldgen::DUNGEON_Y || pos.manhattan_distance(*rpos) <= 120
-            })
-            .map(|(_, name)| *name)
-            .unwrap_or(fallback)
+            .filter(|r| crate::worldgen::same_area(r.pos, pos));
+        if pos.y < crate::worldgen::DUNGEON_Y {
+            return names
+                .filter(|r| r.contains(pos))
+                .min_by_key(|r| (r.reach, pos.manhattan_distance(r.pos)))
+                .map_or("Driftmoor", |r| r.name);
+        }
+        names
+            .min_by_key(|r| pos.manhattan_distance(r.pos))
+            .filter(|r| pos.manhattan_distance(r.pos) <= 120)
+            .map_or("Underground", |r| r.name)
     }
     /// A* over 8 directions (no corner cutting), for bots and NPCs. Gives up after
     /// exploring 60,000 tiles.
