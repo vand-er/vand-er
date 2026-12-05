@@ -2,6 +2,7 @@
 //! The game binary (`driftmoor`) draws it and feeds it input. See docs/adr/0001 and
 //! driftmoor/docs/architecture.md.
 
+pub mod appearance;
 pub mod bank_tabs;
 pub mod banner_clash;
 pub mod bot_gear;
@@ -13,6 +14,7 @@ pub mod combat;
 pub mod creatures;
 pub mod economy;
 pub mod event;
+pub mod heightfield;
 pub mod items;
 pub mod keep;
 pub mod keybinds;
@@ -30,6 +32,7 @@ pub mod rules;
 pub mod rng;
 pub mod save;
 pub mod settings;
+pub mod signposts;
 pub mod skilling_expanded;
 pub mod special_combat;
 pub mod spells;

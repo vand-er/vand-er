@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 11;
+pub const SAVE_VERSION: u32 = 12;
 
 fn default_true() -> bool {
     true
@@ -74,6 +74,10 @@ pub struct SaveData {
     /// Added in version 9: the fairy rings visited, for the travel log.
     #[serde(default)]
     pub fairy_log: Vec<String>,
+    /// Added in version 11: the character's look (older saves get the look every
+    /// character had before).
+    #[serde(default)]
+    pub appearance: crate::appearance::Appearance,
 }
 
 /// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
@@ -130,9 +134,14 @@ const STEPS: &[Step] = &[
         to: 10,
         apply: |_| {},
     },
-    // Version 11 keeps XP in tenths, as OSRS does (older saves hold whole XP).
+    // Version 11 added `appearance`.
     Step {
         to: 11,
+        apply: |_| {},
+    },
+    // Version 12 keeps XP in tenths, as OSRS does (older saves hold whole XP).
+    Step {
+        to: 12,
         apply: |d| d.skills.whole_xp_to_tenths(),
     },
 ];

@@ -696,7 +696,7 @@ pub struct ChatMessage {
 pub struct SkillSet {
     /// XP in tenths: OSRS keeps XP as a fixed-point number with one decimal (oak logs give
     /// 37.5) but only ever shows whole XP. https://oldschool.runescape.wiki/w/Experience
-    /// Saved under `xp` (whole XP before save version 11). Ordered, so a save always lists
+    /// Saved under `xp` (whole XP before save version 12). Ordered, so a save always lists
     /// the skills the same way.
     #[serde(rename = "xp")]
     tenths: BTreeMap<Skill, u32>,
@@ -805,7 +805,7 @@ impl SkillSet {
         (new_lvl > old_lvl).then_some(new_lvl)
     }
 
-    /// Turns XP saved as whole numbers (saves before version 11) into tenths.
+    /// Turns XP saved as whole numbers (saves before version 12) into tenths.
     pub fn whole_xp_to_tenths(&mut self) {
         for xp in self.tenths.values_mut() {
             *xp = xp.saturating_mul(10).min(MAX_XP_TENTHS);

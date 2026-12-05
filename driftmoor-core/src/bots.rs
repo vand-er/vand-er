@@ -56,6 +56,9 @@ pub struct SimBot {
     pub legs_color: Rgb,
     /// What the bot wears and wields (see `bot_gear`).
     pub worn: crate::bot_gear::Worn,
+    /// Build, skin, hair and beard under the gear, fixed by the bot's name
+    /// (`Appearance::for_bot`). Its clothes colours are the two above.
+    pub appearance: crate::appearance::Appearance,
 }
 
 impl SimBot {
@@ -388,6 +391,7 @@ impl SimBot {
                         shirt_color: shirt,
                         legs_color: legs,
                         worn,
+                        appearance: crate::appearance::Appearance::for_bot(name),
                     }
                 },
             )

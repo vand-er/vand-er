@@ -2,9 +2,10 @@
 //! starts, ends and how far along it is.
 
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::render::camera::tile_to_world_vec3;
+use crate::render::camera::{tile_ground, tile_to_world_vec3};
 use crate::render::palette as pal;
 use crate::types::TilePos;
+use crate::world::World;
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
@@ -25,9 +26,14 @@ fn launch_point(p: &Projectile) -> Vec3 {
 }
 
 /// Where the projectile is and the way it is heading (along its arc), at `progress`.
-pub(crate) fn flight(p: &Projectile) -> (Vec3, Vec3) {
-    let a = launch_point(p);
-    let b = vec3(p.end_pos.x as f32 + 0.5, 0.95, p.end_pos.y as f32 + 0.5);
+/// `ground` is the height of the ground at its start and end tiles.
+pub(crate) fn flight(p: &Projectile, ground: (f32, f32)) -> (Vec3, Vec3) {
+    let a = launch_point(p) + vec3(0.0, ground.0, 0.0);
+    let b = vec3(
+        p.end_pos.x as f32 + 0.5,
+        0.95 + ground.1,
+        p.end_pos.y as f32 + 0.5,
+    );
     let t = p.progress.clamp(0.0, 1.0);
     let pi = std::f32::consts::PI;
     let pos = a.lerp(b, t) + vec3(0.0, (t * pi).sin() * ARC, 0.0);
@@ -47,9 +53,17 @@ fn shaft(from: Vec3, dir: Vec3, len: f32, size: f32, col: Color) {
     }
 }
 
-pub fn draw_projectile(p: &Projectile) {
-    let (pos, dir) = flight(p);
-    let b = vec3(p.end_pos.x as f32 + 0.5, 0.95, p.end_pos.y as f32 + 0.5);
+pub fn draw_projectile(world: &World, p: &Projectile) {
+    let ground = (
+        tile_ground(world, p.start_pos).y,
+        tile_ground(world, p.end_pos).y,
+    );
+    let (pos, dir) = flight(p, ground);
+    let b = vec3(
+        p.end_pos.x as f32 + 0.5,
+        0.95 + ground.1,
+        p.end_pos.y as f32 + 0.5,
+    );
     let t = p.progress.clamp(0.0, 1.0);
     match p.kind {
         ProjectileKind::FrostStorm => {
@@ -151,18 +165,20 @@ pub(crate) fn draw_firework(pos: Vec3) {
 
 /// A flat outline on the ground round the tile the player is walking to (it never hides
 /// the feet of whoever stands there, unlike a box).
-pub(crate) fn draw_path_marker(path: &VecDeque<TilePos>) {
+pub(crate) fn draw_path_marker(world: &World, path: &VecDeque<TilePos>) {
     if let Some(&dest) = path.back() {
-        let c = tile_to_world_vec3(dest) + vec3(0.0, 0.02, 0.0);
+        let c = tile_to_world_vec3(dest);
+        // The ground is straight along each side of a tile, so the corners are enough.
+        let lift = |x: f32, z: f32| vec3(x, world.height_at(x, z) + 0.02, z);
         for (h, col) in [
             (0.48, pal::FX_PATH_MARKER_EDGE),
             (0.45, pal::FX_PATH_MARKER),
         ] {
             let corners = [
-                c + vec3(-h, 0.0, -h),
-                c + vec3(h, 0.0, -h),
-                c + vec3(h, 0.0, h),
-                c + vec3(-h, 0.0, h),
+                lift(c.x - h, c.z - h),
+                lift(c.x + h, c.z - h),
+                lift(c.x + h, c.z + h),
+                lift(c.x - h, c.z + h),
             ];
             for i in 0..4 {
                 draw_line_3d(corners[i], corners[(i + 1) % 4], col);
@@ -183,7 +199,7 @@ mod tests {
 
     #[test]
     fn projectiles_leave_the_hand_or_mouth_and_face_their_flight() {
-        let (start, dir) = flight(&shot(ProjectileKind::Arrow, 0.0));
+        let (start, dir) = flight(&shot(ProjectileKind::Arrow, 0.0), (0.0, 0.0));
         assert!(
             start.x > 10.5 && start.y > 0.8,
             "an arrow leaves the hand, ahead of the body"
@@ -192,9 +208,9 @@ mod tests {
             dir.x > 0.8 && dir.y > 0.0,
             "it points at the target, climbing"
         );
-        let (_, dir) = flight(&shot(ProjectileKind::Arrow, 0.9));
+        let (_, dir) = flight(&shot(ProjectileKind::Arrow, 0.9), (0.0, 0.0));
         assert!(dir.x > 0.5 && dir.y < 0.0, "and dips as it lands");
-        let (fire, _) = flight(&shot(ProjectileKind::Dragonfire, 0.0));
+        let (fire, _) = flight(&shot(ProjectileKind::Dragonfire, 0.0), (0.0, 0.0));
         assert!(
             fire.x > 13.0 && fire.y > 2.0,
             "dragonfire leaves Vyrnax's mouth"

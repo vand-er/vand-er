@@ -3,6 +3,7 @@
 
 use crate::combat::NpcKind;
 use crate::types::{ItemId, Rgb};
+use driftmoor_core::appearance as look;
 use macroquad::color::colors;
 use macroquad::prelude::Color;
 
@@ -185,6 +186,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::Visitor(_) => ((200, 160, 60, 255), (225, 185, 150, 255)),
         NpcKind::Shopkeeper => ((120, 80, 45, 255), (225, 185, 150, 255)),
         NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
+        NpcKind::Tailor => ((150, 50, 70, 255), (200, 150, 115, 255)),
     };
     let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
     (rgba(body), rgba(head))
@@ -290,6 +292,66 @@ pub const EYE_RED: Color = rgba8(168, 40, 34, 255);
 /// The trousers of a named NPC.
 pub const TROUSERS: Color = rgba8(66, 62, 58, 255);
 
+// ---------------------------------------------------------------------------------------
+// A player's chosen look (`driftmoor_core::appearance`). Each table is sized by the core's
+// count, so a choice can never be missing its colour. Index 0 (and skin and hair 2) are
+// the look every character had before looks were chosen.
+
+/// Pale to deep brown.
+pub const SKIN: [Color; look::SKIN_TONES as usize] = [
+    rgba8(250, 215, 185, 255),
+    rgba8(240, 202, 168, 255),
+    PLAYER_SKIN,
+    rgba8(205, 155, 115, 255),
+    rgba8(172, 122, 86, 255),
+    rgba8(132, 88, 60, 255),
+    rgba8(96, 64, 44, 255),
+];
+/// Black, browns, auburn, ginger, straw, ash, grey and white.
+pub const HAIR: [Color; look::HAIR_COLOURS as usize] = [
+    rgba8(32, 27, 24, 255),
+    rgba8(62, 42, 26, 255),
+    PLAYER_HAIR,
+    rgba8(132, 58, 30, 255),
+    rgba8(184, 98, 42, 255),
+    rgba8(204, 172, 98, 255),
+    rgba8(146, 136, 116, 255),
+    rgba8(170, 170, 166, 255),
+    rgba8(226, 222, 212, 255),
+];
+/// Dyed wool: green, blue, red, mustard, purple, teal, brown, grey, undyed and black.
+pub const TOPS: [Color; look::TOP_COLOURS as usize] = [
+    PLAYER_SHIRT,
+    rgba8(50, 74, 138, 255),
+    rgba8(138, 42, 40, 255),
+    rgba8(176, 140, 52, 255),
+    rgba8(94, 56, 118, 255),
+    rgba8(40, 108, 108, 255),
+    rgba8(110, 76, 46, 255),
+    rgba8(96, 96, 100, 255),
+    rgba8(196, 186, 156, 255),
+    rgba8(42, 40, 44, 255),
+];
+/// Brown, slate, navy, olive, tan, maroon, black and moss.
+pub const BOTTOMS: [Color; look::BOTTOM_COLOURS as usize] = [
+    PLAYER_LEGS,
+    rgba8(62, 62, 68, 255),
+    rgba8(40, 46, 76, 255),
+    rgba8(82, 86, 46, 255),
+    rgba8(150, 120, 80, 255),
+    rgba8(96, 36, 40, 255),
+    rgba8(36, 34, 36, 255),
+    rgba8(56, 76, 56, 255),
+];
+/// Dark brown, black, tan, grey and oxblood leather.
+pub const SHOES: [Color; look::SHOE_COLOURS as usize] = [
+    rgba8(41, 30, 22, 255),
+    rgba8(28, 26, 26, 255),
+    rgba8(122, 86, 50, 255),
+    rgba8(86, 86, 86, 255),
+    rgba8(92, 36, 30, 255),
+];
+
 // Trees and plants.
 
 /// A spirit tree's trunk.
@@ -327,8 +389,6 @@ pub const OBELISK: Color = rgba8(70, 60, 80, 255);
 pub const OBELISK_GEM: Color = rgba8(150, 90, 220, 255);
 /// The swirl inside a portal's stone frame.
 pub const PORTAL: Color = rgba8(120, 80, 220, 200);
-/// An anvil.
-pub const ANVIL: Color = rgba8(55, 55, 62, 255);
 /// A minecart's iron body.
 pub const MINECART: Color = rgba8(90, 90, 95, 255);
 /// A headstone.
@@ -344,8 +404,6 @@ pub const ROCK_GROUND: Color = Color::new(0.33, 0.31, 0.28, 1.0);
 pub const BANK_BOOTH: Color = rgba8(130, 90, 45, 255);
 /// A market (Trading Post) booth.
 pub const MARKET_BOOTH: Color = rgba8(45, 85, 145, 255);
-/// A silk stall.
-pub const SILK_STALL: Color = rgba8(145, 55, 145, 255);
 /// The chest in a crypt.
 pub const CRYPT_CHEST: Color = rgba8(115, 85, 145, 255);
 /// The fiery pool at the mouth of the Ember Pits.
@@ -483,10 +541,6 @@ pub const ULRICH_FLAIL: Color = rgba8(110, 110, 120, 255);
 pub const SKELETON_SWORD: Color = rgba8(200, 195, 180, 255);
 /// A giant's wooden club.
 pub const GIANT_CLUB: Color = rgba8(110, 80, 50, 255);
-/// A bot's skin.
-pub const BOT_SKIN: Color = rgba8(225, 185, 150, 255);
-/// A bot's hair; the red channel is lightened per bot.
-pub const BOT_HAIR: Color = rgba8(70, 50, 30, 255);
 /// The player's starting look.
 pub const PLAYER_SHIRT: Color = rgba8(45, 95, 50, 255);
 pub const PLAYER_LEGS: Color = rgba8(75, 55, 40, 255);
@@ -626,6 +680,18 @@ pub const STALL_STRAW: Color = rgba8(200, 182, 118, 255);
 pub const STALL_HESSIAN: Color = rgba8(150, 124, 86, 255);
 pub const STALL_CLAY: Color = rgba8(176, 96, 58, 255);
 pub const STALL_CLAY_PALE: Color = rgba8(206, 170, 120, 255);
+// Signposts: a weathered post on a heap of stones, pale boards with painted names.
+pub const SIGNPOST_POST: Color = rgba8(96, 70, 46, 255);
+pub const SIGNPOST_POST_DARK: Color = rgba8(72, 52, 34, 255);
+/// Board colours: weathered pale wood, a little different post to post.
+pub const SIGNPOST_BOARDS: [Color; 3] = [
+    rgba8(196, 170, 124, 255),
+    rgba8(182, 152, 104, 255),
+    rgba8(204, 184, 146, 255),
+];
+pub const SIGNPOST_PAINT: Color = rgba8(58, 42, 30, 255);
+pub const SIGNPOST_STONE: Color = rgba8(128, 124, 116, 255);
+pub const SIGNPOST_STONE_DARK: Color = rgba8(104, 100, 94, 255);
 pub const WARES_SILK_BOLTS: [Color; 3] = [
     rgba8(160, 70, 170, 255),
     rgba8(60, 140, 150, 255),
@@ -713,12 +779,18 @@ mod tests {
         ("OBELISK", OBELISK, 0.65),
         ("OBELISK_GEM", OBELISK_GEM, 0.65),
         ("PORTAL", PORTAL, 0.65),
-        ("ANVIL", ANVIL, 0.65),
         ("MINECART", MINECART, 0.65),
         ("GRAVESTONE", GRAVESTONE, 0.65),
         ("GRAVE_EARTH", GRAVE_EARTH, 0.65),
         ("ROCK_GROUND", ROCK_GROUND, 0.65),
-        ("SILK_STALL", SILK_STALL, 0.65),
+        ("SIGNPOST_POST", SIGNPOST_POST, 0.65),
+        ("SIGNPOST_POST_DARK", SIGNPOST_POST_DARK, 0.65),
+        ("SIGNPOST_BOARDS[0]", SIGNPOST_BOARDS[0], 0.65),
+        ("SIGNPOST_BOARDS[1]", SIGNPOST_BOARDS[1], 0.65),
+        ("SIGNPOST_BOARDS[2]", SIGNPOST_BOARDS[2], 0.65),
+        ("SIGNPOST_PAINT", SIGNPOST_PAINT, 0.65),
+        ("SIGNPOST_STONE", SIGNPOST_STONE, 0.65),
+        ("SIGNPOST_STONE_DARK", SIGNPOST_STONE_DARK, 0.65),
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
@@ -770,8 +842,6 @@ mod tests {
         ("ULRICH_FLAIL", ULRICH_FLAIL, 0.65),
         ("SKELETON_SWORD", SKELETON_SWORD, 0.65),
         ("GIANT_CLUB", GIANT_CLUB, 0.65),
-        ("BOT_SKIN", BOT_SKIN, 0.65),
-        ("BOT_HAIR", BOT_HAIR, 0.65),
         ("PLAYER_SHIRT", PLAYER_SHIRT, 0.65),
         ("PLAYER_LEGS", PLAYER_LEGS, 0.65),
         ("PLAYER_SKIN", PLAYER_SKIN, 0.65),
@@ -856,6 +926,7 @@ mod tests {
     const WORLD_FILES: &[(&str, &str)] = &[
         ("render/objects.rs", include_str!("objects.rs")),
         ("render/market_stalls.rs", include_str!("market_stalls.rs")),
+        ("render/signposts.rs", include_str!("signposts.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
@@ -873,6 +944,10 @@ mod tests {
             include_str!("../assets/creature_models.rs"),
         ),
         ("assets/bodies.rs", include_str!("../assets/bodies.rs")),
+        (
+            "assets/appearance.rs",
+            include_str!("../assets/appearance.rs"),
+        ),
     ];
 
     /// A world file's source without its test module, whose made-up colours draw nothing.
@@ -930,13 +1005,14 @@ mod tests {
         const MARKER: &str = "// palette: computed";
         const COMPUTED: &[(&str, usize)] = &[
             ("render/objects.rs", 1),
-            ("render/terrain.rs", 2),
+            ("render/terrain.rs", 3),
             ("render/actors.rs", 2),
             ("render/water_features.rs", 1),
             ("render/rocks.rs", 1),
             ("render/lit.rs", 4),
             ("assets/creature_models.rs", 1),
             ("assets/bodies.rs", 1),
+            ("assets/appearance.rs", 2),
         ];
         /// Whether `code` builds a colour: `Color::new(`, `from_rgba(`, or a bare `rgb(` or
         /// `rgba(` call (`pal::rgb(` turns stored appearance data into a colour, so it is fine).

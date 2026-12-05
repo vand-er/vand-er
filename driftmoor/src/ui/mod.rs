@@ -13,6 +13,7 @@ mod journal;
 mod lamp;
 pub mod layout;
 mod make_menu;
+pub mod makeover;
 pub(crate) mod map_icons;
 pub mod market;
 mod menu;
@@ -183,6 +184,8 @@ pub struct UiState {
     pub quick_prayer_setup: bool,
     /// The lamp's skill picker is showing.
     pub lamp_open: bool,
+    /// The tailor's makeover window, while open.
+    pub makeover: Option<makeover::Creator>,
     /// A chest's loot, shown until closed.
     pub reward: Option<reward::Reward>,
     /// The fairy ring dial window: the station it was opened at and the dials' setting.
@@ -262,6 +265,7 @@ impl UiState {
             || self.shop_open
             || self.market_open
             || self.lamp_open
+            || self.makeover.is_some()
             || self.reward.is_some()
             || self.fairy_dial.is_some()
             || self.context_menu.is_some()
@@ -309,6 +313,7 @@ impl Default for UiState {
             quest_journal: None,
             quick_prayer_setup: false,
             lamp_open: false,
+            makeover: None,
             reward: None,
             fairy_dial: None,
             skill_guide: None,
@@ -618,6 +623,11 @@ pub fn draw_hud_and_handle_ui(
     }
     if ui.lamp_open {
         lamp::draw_lamp(&input, &mut action);
+    }
+    if let Some(c) = ui.makeover.as_mut()
+        && let Some(cmd) = makeover::draw_window(c, mouse, left_clicked)
+    {
+        action = Some(cmd);
     }
     if ui.fairy_dial.is_some() {
         fairy_ring::draw(ui, v.fairy_log, &input, &mut action);

@@ -1,5 +1,6 @@
 //! Saves from older versions of the game still load, and saves round-trip unchanged.
-//! `fixtures/save_v2.json` was written by the game when saves were at version 2.
+//! `fixtures/save_v2.json` was written by the game when saves were at version 2, and
+//! `fixtures/save_v11.json` at version 11 (the first with a chosen look).
 
 use driftmoor_core::legacy::legacy;
 use driftmoor_core::save::{self, SAVE_VERSION};
@@ -7,6 +8,7 @@ use driftmoor_core::settings::{ChatFilter, Settings};
 use driftmoor_core::types::{ItemId, Skill, TilePos};
 
 const V2: &str = include_str!("fixtures/save_v2.json");
+const V11: &str = include_str!("fixtures/save_v11.json");
 
 /// The fixture with some of its fields replaced.
 fn v2_with(edit: impl FnOnce(&mut serde_json::Value)) -> String {
@@ -132,15 +134,43 @@ fn bank_notes_are_kept_and_older_stacks_load_as_items() {
 }
 
 #[test]
-fn whole_xp_from_before_version_11_becomes_tenths() {
+fn a_version_10_save_loads_with_the_old_look() {
+    use driftmoor_core::appearance::Appearance;
+    let json = v2_with(|v| v["version"] = 10.into());
+    let data = save::from_json(&json).unwrap();
+    assert_eq!(data.version, SAVE_VERSION);
+    assert_eq!(data.appearance, Appearance::default());
+}
+
+#[test]
+fn a_version_11_save_keeps_its_look() {
+    use driftmoor_core::appearance::{Appearance, Build};
+    let data = save::from_json(V11).unwrap();
+    let look = Appearance {
+        build: Build::Slight,
+        skin: 5,
+        hair_style: 5,
+        hair: 4,
+        beard: 0,
+        top: 3,
+        bottoms: 2,
+        shoes: 4,
+    };
+    assert_eq!(data.appearance, look);
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert_eq!(back.appearance, look);
+}
+
+#[test]
+fn whole_xp_from_before_version_12_becomes_tenths() {
     // The fixture has 2,000 Woodcutting XP and 1,154 Hitpoints XP (level 10).
     let data = save::from_json(V2).unwrap();
     assert_eq!(data.skills.get_xp(Skill::Woodcutting), 2000);
     assert_eq!(data.skills.get_xp_tenths(Skill::Woodcutting), 20_000);
     assert_eq!(data.skills.get_level(Skill::Hitpoints), 10);
-    // A version 10 save is scaled too, up to the 200M cap.
+    // A version 11 save is scaled too, up to the 200M cap.
     let raw = v2_with(|v| {
-        v["version"] = 10.into();
+        v["version"] = 11.into();
         v["skills"]["xp"]["Attack"] = 200_000_000.into();
     });
     let ten = save::from_json(&raw).unwrap();

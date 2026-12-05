@@ -57,14 +57,19 @@ in the Blightlands.
   on sticks, not a pale man in a shirt.
 - **You can see what people wear.** Helms, platebodies, platelegs, capes, gloves, boots
   and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
-  in starmetal look nothing alike.
+  in starmetal look nothing alike. The bots aren't one face recoloured either: each has
+  its own build, skin, hair and beard, the pures wear no metal, and the brawlers fight
+  with their fists.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
-  can share one computer and each start from zero.
+  can share one computer and each start from zero. You pick each one's build, skin, hair,
+  beard and clothes when you make them, and the tailor in Millbrook changes it later for free.
 
 ### Features
 
 - **Classic click-to-move play**: left-click does the default action, right-click opens
   the full menu (including Examine), and clicking the minimap walks you there.
+- **Signposts** at the road junctions. Read one and it tells you which town is up each
+  road, so you can find your way without opening the map.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on the weapon,
   bows and arrows, 4 aimed combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
   life-stealing Crimson Drain), 9 prayers, poison, and special attacks for the Venomfang
@@ -150,6 +155,9 @@ screenshots of level-ups, quests and boss kills.
 
 - Every character is its own profile. The login screen lists your characters, shows each
   one's combat and total level, and lets you create or delete them.
+- A new character gets a look of their own: build, skin, hair style and colour, beard, and
+  tunic, trouser and boot colours, picked on a figure you can turn. Odile the Tailor in
+  Millbrook changes it any time, free.
 - New characters start from zero: every skill at level 1 (Hitpoints 10), a small starter
   kit, an empty bank and a short guide in Millbrook. Several people can share one install
   and each play their own run.

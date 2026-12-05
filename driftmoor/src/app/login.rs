@@ -4,19 +4,24 @@ use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK, SLATE_DARK, SLATE_LIGHT};
 use crate::save::{self, MAX_NAME_LEN, ProfileSummary, SaveData};
 use crate::world::World;
 use crate::render::text::{centred_shadow, measure, shadow_text, text as plain_text};
+use crate::ui::makeover::Creator;
+use driftmoor_core::appearance::Appearance;
 use macroquad::prelude::*;
 
 /// Character rows visible at once (the wheel scrolls the rest).
 const VISIBLE_ROWS: usize = 6;
 
 pub enum LoginChoice {
-    /// Play this character; `data` is None for a new one.
-    Play { name: String, data: Option<SaveData> },
+    /// Play this character; `data` is None for a new one, which comes with the `look`
+    /// picked in the creator.
+    Play { name: String, data: Option<SaveData>, look: Option<Appearance> },
 }
 
 enum Mode {
     List,
     NewName { input: String, error: Option<String> },
+    /// The character creator, for a new character already named.
+    Look { name: String, creator: Creator },
     ConfirmDelete(String),
 }
 
@@ -69,6 +74,13 @@ impl LoginScreen {
     /// For the visual tour: show the name box with some text typed in.
     pub fn show_new_name(&mut self, input: &str, error: Option<&str>) {
         self.mode = Mode::NewName { input: input.to_string(), error: error.map(str::to_string) };
+    }
+
+    /// For the visual tour: show the creator for `name`, held still at `yaw`.
+    pub fn show_creator(&mut self, name: &str, look: Appearance, yaw: f32) {
+        let mut creator = Creator::new(look);
+        creator.hold(yaw);
+        self.mode = Mode::Look { name: name.to_string(), creator };
     }
 
     /// For the visual tour: show the delete confirmation for the first character.
@@ -155,7 +167,7 @@ impl LoginScreen {
                     } else if clicked && hover {
                         match save::load_profile(&p.name) {
                             Ok(data) => {
-                                choice = Some(LoginChoice::Play { name: p.name.clone(), data: Some(data) })
+                                choice = Some(LoginChoice::Play { name: p.name.clone(), data: Some(data), look: None })
                             }
                             Err(e) => self.message = Some(format!("Couldn't load {}: {}", p.name, e)),
                         }
@@ -227,11 +239,42 @@ impl LoginScreen {
                         Ok(name) if save::profile_exists(&name) => {
                             *error = Some(format!("A character called {} already exists.", name))
                         }
-                        Ok(name) => choice = Some(LoginChoice::Play { name, data: None }),
+                        Ok(name) => {
+                            // Each name starts from its own look; Shuffle and the rows go from there.
+                            let seed = name.bytes().fold(7u64, |h, b| h.wrapping_mul(131).wrapping_add(b as u64));
+                            next_mode = Some(Mode::Look { name, creator: Creator::new(Appearance::from_seed(seed)) });
+                        }
                         Err(e) => *error = Some(e),
                     }
                 } else if back {
                     next_mode = Some(Mode::List);
+                }
+            }
+            Mode::Look { name, creator } => {
+                centred_shadow(&format!("How does {name} look?"), panel.x + panel.w / 2.0, panel.y + 31.0, 24.0, HIGHLIGHT);
+                let rows_h = crate::ui::makeover::rows_height();
+                let preview = Rect::new(panel.x + 18.0, panel.y + 54.0, 170.0, rows_h + 20.0);
+                let rows = Rect::new(panel.x + 202.0, panel.y + 60.0, panel.w - 220.0, rows_h);
+                creator.draw(preview, rows, mouse, clicked);
+                centred_shadow(
+                    "Drag the figure to turn it. A tailor in Millbrook can change this later.",
+                    panel.x + panel.w / 2.0,
+                    panel.y + panel.h - 64.0,
+                    14.0,
+                    INK,
+                );
+                let by = panel.y + panel.h - 50.0;
+                let w3 = (panel.w - 48.0) / 3.0;
+                let bx = |i: f32| panel.x + 16.0 + i * (w3 + 8.0);
+                if button("Back", Rect::new(bx(0.0), by, w3, 34.0), mouse, clicked) || is_key_pressed(KeyCode::Escape) {
+                    next_mode = Some(Mode::NewName { input: name.clone(), error: None });
+                } else if button("Shuffle", Rect::new(bx(1.0), by, w3, 34.0), mouse, clicked) {
+                    creator.shuffle(get_time().to_bits());
+                } else if button("Begin", Rect::new(bx(2.0), by, w3, 34.0), mouse, clicked)
+                    || is_key_pressed(KeyCode::Enter)
+                    || is_key_pressed(KeyCode::KpEnter)
+                {
+                    choice = Some(LoginChoice::Play { name: name.clone(), data: None, look: Some(creator.look) });
                 }
             }
             Mode::ConfirmDelete(name) => {
