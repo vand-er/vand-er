@@ -1,0 +1,3485 @@
+{
+  "version": 14,
+  "shops": [
+    {
+      "name": "Millbrook General Store",
+      "stock": [
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "BronzeSword",
+          "amount": 4
+        },
+        {
+          "id": "IronScimitar",
+          "amount": 2
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 1
+        },
+        {
+          "id": "WoodenShield",
+          "amount": 4
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 2
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 2
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 2
+        },
+        {
+          "id": "Shortbow",
+          "amount": 6
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 750
+        },
+        {
+          "id": "AirRune",
+          "amount": 300
+        },
+        {
+          "id": "MindRune",
+          "amount": 300
+        },
+        {
+          "id": "WaterRune",
+          "amount": 200
+        },
+        {
+          "id": "EarthRune",
+          "amount": 200
+        },
+        {
+          "id": "FireRune",
+          "amount": 200
+        },
+        {
+          "id": "Shrimps",
+          "amount": 25
+        },
+        {
+          "id": "Egg",
+          "amount": 5
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "GrimySagewort",
+          "amount": 15
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 15
+        },
+        {
+          "id": "RawEssence",
+          "amount": 50
+        },
+        {
+          "id": "BoxTrap",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Plank",
+          "amount": 25
+        },
+        {
+          "id": "SagewortSeed",
+          "amount": 15
+        },
+        {
+          "id": "Spade",
+          "amount": 10
+        },
+        {
+          "id": "ClueScroll",
+          "amount": 3
+        },
+        {
+          "id": "Feather",
+          "amount": 500
+        },
+        {
+          "id": "Antipoison",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Millbrook Tools",
+      "stock": [
+        {
+          "id": "BronzeAxe",
+          "amount": 10
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 10
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 10
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "Hammer",
+          "amount": 10
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Millbrook General Store",
+      "stock": [
+        {
+          "id": "PotOfFlour",
+          "amount": 10
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        },
+        {
+          "id": "Egg",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Fenwick Seeds and Tools",
+      "stock": [
+        {
+          "id": "Spade",
+          "amount": 10
+        },
+        {
+          "id": "SagewortSeed",
+          "amount": 25
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Fenwick General Store",
+      "stock": [
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        },
+        {
+          "id": "Logs",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Drowsy Heron",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford Runes",
+      "stock": [
+        {
+          "id": "AirRune",
+          "amount": 500
+        },
+        {
+          "id": "MindRune",
+          "amount": 500
+        },
+        {
+          "id": "WaterRune",
+          "amount": 300
+        },
+        {
+          "id": "EarthRune",
+          "amount": 300
+        },
+        {
+          "id": "FireRune",
+          "amount": 300
+        },
+        {
+          "id": "DeathRune",
+          "amount": 50
+        },
+        {
+          "id": "BloodRune",
+          "amount": 30
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford Archery",
+      "stock": [
+        {
+          "id": "Shortbow",
+          "amount": 10
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 1000
+        },
+        {
+          "id": "Feather",
+          "amount": 200
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Rusty Tankard",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 40
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford Swords",
+      "stock": [
+        {
+          "id": "BronzeSword",
+          "amount": 10
+        },
+        {
+          "id": "IronScimitar",
+          "amount": 5
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 3
+        },
+        {
+          "id": "CobaltScimitar",
+          "amount": 2
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford General Store",
+      "stock": [
+        {
+          "id": "PotOfFlour",
+          "amount": 10
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "Hammer",
+          "amount": 10
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford Armoury",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 3
+        },
+        {
+          "id": "WoodenShield",
+          "amount": 5
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford Clothes and Leather",
+      "stock": [
+        {
+          "id": "LeatherBody",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 10
+        },
+        {
+          "id": "Wool",
+          "amount": 20
+        },
+        {
+          "id": "Cowhide",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashford Apothecary",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Champions' Armoury",
+      "stock": [
+        {
+          "id": "IronKiteshield",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 3
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Edgemere General Store",
+      "stock": [
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Whitehold Shield Smith",
+      "stock": [
+        {
+          "id": "WoodenShield",
+          "amount": 10
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The White Hart",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Whitehold General Store",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 5
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hammer and Mace Armoury",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Rimwick Crafting Supplies",
+      "stock": [
+        {
+          "id": "Needle",
+          "amount": 10
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Wool",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Saltmouth Blades",
+      "stock": [
+        {
+          "id": "BronzeSword",
+          "amount": 10
+        },
+        {
+          "id": "IronScimitar",
+          "amount": 5
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 2
+        },
+        {
+          "id": "Shortbow",
+          "amount": 3
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 200
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Rusty Anchor",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Saltmouth Fishing Supplies",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 10
+        },
+        {
+          "id": "Feather",
+          "amount": 500
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Harbour Provisions",
+      "stock": [
+        {
+          "id": "Shrimps",
+          "amount": 20
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Druidmere Herbalist",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "SagewortSeed",
+          "amount": 10
+        },
+        {
+          "id": "CleanSagewort",
+          "amount": 5
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 3
+        },
+        {
+          "id": "Antipoison",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Thornhold Armour",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 2
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 2
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 2
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Pickaxe Pete's",
+      "stock": [
+        {
+          "id": "BronzePickaxe",
+          "amount": 10
+        },
+        {
+          "id": "StarmetalPickaxe",
+          "amount": 1
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hearthcoast Fishing Supplies",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 10
+        },
+        {
+          "id": "Feather",
+          "amount": 500
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 20
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hearthcoast Bowyer",
+      "stock": [
+        {
+          "id": "Shortbow",
+          "amount": 6
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 1000
+        },
+        {
+          "id": "Feather",
+          "amount": 200
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Candles and Crafts",
+      "stock": [
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Wool",
+          "amount": 20
+        },
+        {
+          "id": "LeatherBody",
+          "amount": 3
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "Cowhide",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hearthcoast General Store",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 5
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 10
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 10
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Woodsman's Rest",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 50
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 20
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Seer's Rest General Store",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 10
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hemmerby Bait and Tackle",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 10
+        },
+        {
+          "id": "Feather",
+          "amount": 300
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Treehold Provisions",
+      "stock": [
+        {
+          "id": "Baguette",
+          "amount": 20
+        },
+        {
+          "id": "Beer",
+          "amount": 20
+        },
+        {
+          "id": "Egg",
+          "amount": 10
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ardenmoor General Store",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ardenmoor Bakery",
+      "stock": [
+        {
+          "id": "Baguette",
+          "amount": 30
+        },
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ardenmoor Armoury",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 3
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 3
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 2
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 2
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 2
+        },
+        {
+          "id": "WoodenShield",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Witchhaven Fish Stall",
+      "stock": [
+        {
+          "id": "RawShrimps",
+          "amount": 20
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Salty Gull",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 40
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Khazmouth Chandlery",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Plank",
+          "amount": 20
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Dancing Ogre",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 40
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Yarrowfort Runes",
+      "stock": [
+        {
+          "id": "AirRune",
+          "amount": 1000
+        },
+        {
+          "id": "MindRune",
+          "amount": 1000
+        },
+        {
+          "id": "WaterRune",
+          "amount": 500
+        },
+        {
+          "id": "EarthRune",
+          "amount": 500
+        },
+        {
+          "id": "FireRune",
+          "amount": 500
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Skjoldvik Fishmonger",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 20
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Skjoldvik Trading Hut",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Logs",
+          "amount": 20
+        },
+        {
+          "id": "Beer",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hjalmar's Helms and Mail",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 3
+        },
+        {
+          "id": "WoodenShield",
+          "amount": 5
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 2
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 3
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 2
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 2
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hrimstead Furs and Provisions",
+      "stock": [
+        {
+          "id": "LeatherBody",
+          "amount": 3
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 15
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Logs",
+          "amount": 30
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Isles Village Store",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 3
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 3
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ashwatch Provisions",
+      "stock": [
+        {
+          "id": "Shrimps",
+          "amount": 20
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 15
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 3
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Brigand's Bargains (no haggling)",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 1
+        },
+        {
+          "id": "Knife",
+          "amount": 1
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 1
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 1
+        },
+        {
+          "id": "Spade",
+          "amount": 1
+        },
+        {
+          "id": "Hammer",
+          "amount": 1
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 2
+        },
+        {
+          "id": "Shrimps",
+          "amount": 4
+        },
+        {
+          "id": "Beer",
+          "amount": 6
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Warded Satchel",
+      "stock": [
+        {
+          "id": "AirRune",
+          "amount": 500
+        },
+        {
+          "id": "MindRune",
+          "amount": 300
+        },
+        {
+          "id": "WaterRune",
+          "amount": 300
+        },
+        {
+          "id": "EarthRune",
+          "amount": 300
+        },
+        {
+          "id": "FireRune",
+          "amount": 300
+        },
+        {
+          "id": "DeathRune",
+          "amount": 60
+        },
+        {
+          "id": "BloodRune",
+          "amount": 30
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sandport Healer",
+      "stock": [
+        {
+          "id": "Antipoison",
+          "amount": 10
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "CleanSagewort",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sandport Scimitars",
+      "stock": [
+        {
+          "id": "IronScimitar",
+          "amount": 10
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 6
+        },
+        {
+          "id": "CobaltScimitar",
+          "amount": 3
+        },
+        {
+          "id": "OrichalcumScimitar",
+          "amount": 2
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sandport Legguards",
+      "stock": [
+        {
+          "id": "BronzePlatelegs",
+          "amount": 5
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 4
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sandport General Store",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "Needle",
+          "amount": 3
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sandport Kebabs",
+      "stock": [
+        {
+          "id": "Kebab",
+          "amount": 30
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sandring Infirmary",
+      "stock": [
+        {
+          "id": "Antipoison",
+          "amount": 10
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 5
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Desert Pass Outpost",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 40
+        },
+        {
+          "id": "Kebab",
+          "amount": 15
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Dunerest Market",
+      "stock": [
+        {
+          "id": "Kebab",
+          "amount": 20
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "Beer",
+          "amount": 10
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Dunerest Silks and Sundries",
+      "stock": [
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "LeatherBody",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Dunerest General Store",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Brigand Camp Bar",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 20
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Brigand Camp Trader",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Knife",
+          "amount": 3
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 3
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 100
+        },
+        {
+          "id": "Shortbow",
+          "amount": 2
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Wellspring General Store",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 30
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Wellspring Provisions",
+      "stock": [
+        {
+          "id": "Kebab",
+          "amount": 20
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        },
+        {
+          "id": "Beer",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Wellspring Herbalist",
+      "stock": [
+        {
+          "id": "Antipoison",
+          "amount": 10
+        },
+        {
+          "id": "CleanSagewort",
+          "amount": 10
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Sunhollow General Store",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hollowmere General Store",
+      "stock": [
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 3
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 3
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Howling Moon",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Hollowmere Furs and Hides",
+      "stock": [
+        {
+          "id": "LeatherBody",
+          "amount": 10
+        },
+        {
+          "id": "Cowhide",
+          "amount": 30
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ghostharbour General Store",
+      "stock": [
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 3
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 3
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Spectral Sundries",
+      "stock": [
+        {
+          "id": "Bones",
+          "amount": 20
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        },
+        {
+          "id": "Plank",
+          "amount": 20
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Drowned Lantern",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Bogmoor Survivors' Supplies",
+      "stock": [
+        {
+          "id": "Antipoison",
+          "amount": 10
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Plank",
+          "amount": 20
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Rotbridge Stores",
+      "stock": [
+        {
+          "id": "Stake",
+          "amount": 20
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Leaking Tankard",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 20
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Nightspire Provisioner",
+      "stock": [
+        {
+          "id": "IronScimitar",
+          "amount": 5
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 3
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 3
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Rusty Hook",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 30
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Corsair Chandlery",
+      "stock": [
+        {
+          "id": "IronScimitar",
+          "amount": 5
+        },
+        {
+          "id": "Shortbow",
+          "amount": 3
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 200
+        },
+        {
+          "id": "Plank",
+          "amount": 20
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Fossil Isle Camp Stores",
+      "stock": [
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 5
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Salted Gull",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 20
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Brimharbour Nets and Tackle",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 10
+        },
+        {
+          "id": "Feather",
+          "amount": 300
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Brimharbour Blades",
+      "stock": [
+        {
+          "id": "BronzeSword",
+          "amount": 5
+        },
+        {
+          "id": "IronScimitar",
+          "amount": 4
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 2
+        },
+        {
+          "id": "WoodenShield",
+          "amount": 5
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 2
+        },
+        {
+          "id": "AntiDragonShield",
+          "amount": 3
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Palmreach Supplies",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 3
+        },
+        {
+          "id": "Hammer",
+          "amount": 3
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Driftwood Tap",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 20
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Vinewood Woodsman's Store",
+      "stock": [
+        {
+          "id": "BronzeAxe",
+          "amount": 10
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 10
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Logs",
+          "amount": 20
+        },
+        {
+          "id": "Plank",
+          "amount": 10
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        },
+        {
+          "id": "Baguette",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Kraal Trading Post",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Kraal Herbalist",
+      "stock": [
+        {
+          "id": "Antipoison",
+          "amount": 10
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "GrimySagewort",
+          "amount": 5
+        },
+        {
+          "id": "SagewortSeed",
+          "amount": 5
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Riverside Tackle",
+      "stock": [
+        {
+          "id": "SmallFishingNet",
+          "amount": 10
+        },
+        {
+          "id": "Feather",
+          "amount": 300
+        },
+        {
+          "id": "RawShrimps",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Atoll Provisions",
+      "stock": [
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Beer",
+          "amount": 10
+        },
+        {
+          "id": "Antipoison",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Spellbark Hut",
+      "stock": [
+        {
+          "id": "AirRune",
+          "amount": 500
+        },
+        {
+          "id": "WaterRune",
+          "amount": 500
+        },
+        {
+          "id": "EarthRune",
+          "amount": 500
+        },
+        {
+          "id": "FireRune",
+          "amount": 500
+        },
+        {
+          "id": "MindRune",
+          "amount": 500
+        },
+        {
+          "id": "DeathRune",
+          "amount": 50
+        },
+        {
+          "id": "BloodRune",
+          "amount": 30
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Spirewright Runes",
+      "stock": [
+        {
+          "id": "AirRune",
+          "amount": 2000
+        },
+        {
+          "id": "MindRune",
+          "amount": 2000
+        },
+        {
+          "id": "WaterRune",
+          "amount": 1000
+        },
+        {
+          "id": "EarthRune",
+          "amount": 1000
+        },
+        {
+          "id": "FireRune",
+          "amount": 1000
+        },
+        {
+          "id": "DeathRune",
+          "amount": 150
+        },
+        {
+          "id": "BloodRune",
+          "amount": 80
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Glade Herbalist",
+      "stock": [
+        {
+          "id": "GrimySagewort",
+          "amount": 20
+        },
+        {
+          "id": "CleanSagewort",
+          "amount": 10
+        },
+        {
+          "id": "SagewortSeed",
+          "amount": 30
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 50
+        },
+        {
+          "id": "AttackPotion",
+          "amount": 5
+        },
+        {
+          "id": "Antipoison",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Crystalspire Armoury",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 4
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 3
+        },
+        {
+          "id": "IronKiteshield",
+          "amount": 3
+        },
+        {
+          "id": "WoodenShield",
+          "amount": 5
+        },
+        {
+          "id": "IronScimitar",
+          "amount": 3
+        },
+        {
+          "id": "SteelScimitar",
+          "amount": 2
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Silverleaf Provisions",
+      "stock": [
+        {
+          "id": "CookedMeat",
+          "amount": 20
+        },
+        {
+          "id": "Shrimps",
+          "amount": 20
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Beer",
+          "amount": 10
+        },
+        {
+          "id": "Egg",
+          "amount": 10
+        },
+        {
+          "id": "PotOfFlour",
+          "amount": 10
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Crystalspire General Store",
+      "stock": [
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 5
+        },
+        {
+          "id": "Needle",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        },
+        {
+          "id": "BoxTrap",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Starbough Fletchery",
+      "stock": [
+        {
+          "id": "Shortbow",
+          "amount": 5
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 1000
+        },
+        {
+          "id": "Feather",
+          "amount": 500
+        },
+        {
+          "id": "Logs",
+          "amount": 50
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Leafhaven Stores",
+      "stock": [
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 3
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 2
+        },
+        {
+          "id": "BronzeAxe",
+          "amount": 5
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 3
+        },
+        {
+          "id": "SmallFishingNet",
+          "amount": 3
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Greenstring Bowyer",
+      "stock": [
+        {
+          "id": "Shortbow",
+          "amount": 8
+        },
+        {
+          "id": "BronzeArrow",
+          "amount": 1500
+        },
+        {
+          "id": "Feather",
+          "amount": 300
+        },
+        {
+          "id": "Logs",
+          "amount": 30
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Leafhaven Larder",
+      "stock": [
+        {
+          "id": "CookedMeat",
+          "amount": 15
+        },
+        {
+          "id": "Shrimps",
+          "amount": 15
+        },
+        {
+          "id": "Baguette",
+          "amount": 8
+        },
+        {
+          "id": "Beer",
+          "amount": 8
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Stonebarrel Brewery",
+      "stock": [
+        {
+          "id": "Beer",
+          "amount": 60
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Pickforge Tools",
+      "stock": [
+        {
+          "id": "BronzePickaxe",
+          "amount": 10
+        },
+        {
+          "id": "StarmetalPickaxe",
+          "amount": 2
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Mossbread Pantry",
+      "stock": [
+        {
+          "id": "Baguette",
+          "amount": 20
+        },
+        {
+          "id": "CookedMeat",
+          "amount": 20
+        },
+        {
+          "id": "Kebab",
+          "amount": 10
+        },
+        {
+          "id": "Shrimps",
+          "amount": 15
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Ironbeard Armoury",
+      "stock": [
+        {
+          "id": "BronzeFullHelm",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatebody",
+          "amount": 5
+        },
+        {
+          "id": "BronzePlatelegs",
+          "amount": 5
+        },
+        {
+          "id": "IronFullHelm",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatebody",
+          "amount": 3
+        },
+        {
+          "id": "IronPlatelegs",
+          "amount": 3
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Deepvein Ore Exchange",
+      "stock": [
+        {
+          "id": "CopperOre",
+          "amount": 40
+        },
+        {
+          "id": "TinOre",
+          "amount": 40
+        },
+        {
+          "id": "IronOre",
+          "amount": 25
+        },
+        {
+          "id": "Coal",
+          "amount": 40
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Underhill General Goods",
+      "stock": [
+        {
+          "id": "Tinderbox",
+          "amount": 5
+        },
+        {
+          "id": "Hammer",
+          "amount": 5
+        },
+        {
+          "id": "Knife",
+          "amount": 5
+        },
+        {
+          "id": "Spade",
+          "amount": 3
+        },
+        {
+          "id": "BronzePickaxe",
+          "amount": 5
+        },
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Coal",
+          "amount": 20
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "Glimmerwing Sundries",
+      "stock": [
+        {
+          "id": "VialOfWater",
+          "amount": 10
+        },
+        {
+          "id": "Tinderbox",
+          "amount": 3
+        },
+        {
+          "id": "Knife",
+          "amount": 3
+        },
+        {
+          "id": "Egg",
+          "amount": 10
+        },
+        {
+          "id": "BucketOfMilk",
+          "amount": 5
+        },
+        {
+          "id": "Baguette",
+          "amount": 10
+        }
+      ],
+      "base": []
+    },
+    {
+      "name": "The Dewdrop Runery",
+      "stock": [
+        {
+          "id": "AirRune",
+          "amount": 500
+        },
+        {
+          "id": "MindRune",
+          "amount": 500
+        },
+        {
+          "id": "WaterRune",
+          "amount": 300
+        },
+        {
+          "id": "EarthRune",
+          "amount": 300
+        },
+        {
+          "id": "FireRune",
+          "amount": 300
+        },
+        {
+          "id": "DeathRune",
+          "amount": 50
+        },
+        {
+          "id": "BloodRune",
+          "amount": 25
+        }
+      ],
+      "base": []
+    }
+  ],
+  "shop_index": 0,
+  "player_name": "Player",
+  "pos": {
+    "x": 700,
+    "y": 500
+  },
+  "current_hp": 10,
+  "prayer_points": 1.0,
+  "run_energy": 100.0,
+  "skills": {
+    "xp": {
+      "Attack": 0,
+      "Hitpoints": 11540,
+      "Mining": 0,
+      "Strength": 0,
+      "Agility": 0,
+      "Smithing": 0,
+      "Defence": 0,
+      "Herblore": 0,
+      "Fishing": 0,
+      "Ranged": 0,
+      "Thieving": 0,
+      "Cooking": 0,
+      "Prayer": 0,
+      "Crafting": 0,
+      "Firemaking": 0,
+      "Magic": 0,
+      "Fletching": 0,
+      "Woodcutting": 20000,
+      "Runebinding": 0,
+      "Slayer": 0,
+      "Farming": 0,
+      "Construction": 0,
+      "Hunter": 0
+    },
+    "boosts": {}
+  },
+  "inventory": {
+    "slots": [
+      {
+        "id": "BronzeAxe",
+        "amount": 1
+      },
+      {
+        "id": "BronzePickaxe",
+        "amount": 1
+      },
+      {
+        "id": "SmallFishingNet",
+        "amount": 1
+      },
+      {
+        "id": "Tinderbox",
+        "amount": 1
+      },
+      {
+        "id": "Shortbow",
+        "amount": 1
+      },
+      {
+        "id": "BronzeArrow",
+        "amount": 30
+      },
+      {
+        "id": "AirRune",
+        "amount": 30
+      },
+      {
+        "id": "MindRune",
+        "amount": 15
+      },
+      {
+        "id": "WaterRune",
+        "amount": 6
+      },
+      {
+        "id": "EarthRune",
+        "amount": 4
+      },
+      {
+        "id": "Baguette",
+        "amount": 1
+      },
+      {
+        "id": "Baguette",
+        "amount": 1
+      },
+      {
+        "id": "Shrimps",
+        "amount": 1
+      },
+      {
+        "id": "Shrimps",
+        "amount": 1
+      },
+      {
+        "id": "Shrimps",
+        "amount": 1
+      },
+      {
+        "id": "Coins",
+        "amount": 25
+      },
+      {
+        "id": "BronzeAxe",
+        "amount": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "equipment": {
+    "worn": {
+      "Weapon": {
+        "id": "BronzeSword",
+        "amount": 1
+      },
+      "Shield": {
+        "id": "WoodenShield",
+        "amount": 1
+      }
+    }
+  },
+  "bank": [
+    {
+      "id": "Shrimps",
+      "amount": 25
+    }
+  ],
+  "market": {
+    "offers": []
+  },
+  "combat_style": "Aggressive",
+  "quests": {
+    "harvest_feast": "NotStarted",
+    "wyrmbane": "NotStarted",
+    "night_watch": "NotStarted",
+    "wool_for_the_weaver": "NotStarted",
+    "star_crossed_letters": "NotStarted",
+    "the_sealed_letter": "NotStarted",
+    "goblin_truce": "NotStarted"
+  },
+  "clues": {
+    "current_step_idx": 0,
+    "steps_remaining": 2
+  },
+  "pvm": {
+    "slayer_task": null,
+    "slayer_streak": 0,
+    "crypt_kills": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "ember_pit_wave": 0,
+    "boss_kc": {},
+    "loot": {
+      "sources": []
+    },
+    "respawn": {
+      "point": 0,
+      "unlocked": []
+    }
+  },
+  "keep": {
+    "keep_kc": 0
+  },
+  "shop": {
+    "name": "Millbrook General Store",
+    "stock": [
+      {
+        "id": "BronzeAxe",
+        "amount": 5
+      },
+      {
+        "id": "BronzePickaxe",
+        "amount": 5
+      },
+      {
+        "id": "SmallFishingNet",
+        "amount": 5
+      },
+      {
+        "id": "Tinderbox",
+        "amount": 10
+      },
+      {
+        "id": "BronzeSword",
+        "amount": 4
+      },
+      {
+        "id": "IronScimitar",
+        "amount": 2
+      },
+      {
+        "id": "SteelScimitar",
+        "amount": 1
+      },
+      {
+        "id": "WoodenShield",
+        "amount": 4
+      },
+      {
+        "id": "IronFullHelm",
+        "amount": 2
+      },
+      {
+        "id": "IronPlatebody",
+        "amount": 2
+      },
+      {
+        "id": "IronPlatelegs",
+        "amount": 2
+      },
+      {
+        "id": "Shortbow",
+        "amount": 6
+      },
+      {
+        "id": "BronzeArrow",
+        "amount": 750
+      },
+      {
+        "id": "AirRune",
+        "amount": 300
+      },
+      {
+        "id": "MindRune",
+        "amount": 300
+      },
+      {
+        "id": "WaterRune",
+        "amount": 200
+      },
+      {
+        "id": "EarthRune",
+        "amount": 200
+      },
+      {
+        "id": "FireRune",
+        "amount": 200
+      },
+      {
+        "id": "Shrimps",
+        "amount": 25
+      },
+      {
+        "id": "Egg",
+        "amount": 5
+      },
+      {
+        "id": "BucketOfMilk",
+        "amount": 5
+      },
+      {
+        "id": "PotOfFlour",
+        "amount": 5
+      },
+      {
+        "id": "Knife",
+        "amount": 5
+      },
+      {
+        "id": "Needle",
+        "amount": 5
+      },
+      {
+        "id": "GrimySagewort",
+        "amount": 15
+      },
+      {
+        "id": "VialOfWater",
+        "amount": 15
+      },
+      {
+        "id": "RawEssence",
+        "amount": 50
+      },
+      {
+        "id": "BoxTrap",
+        "amount": 5
+      },
+      {
+        "id": "Hammer",
+        "amount": 5
+      },
+      {
+        "id": "Plank",
+        "amount": 25
+      },
+      {
+        "id": "SagewortSeed",
+        "amount": 15
+      },
+      {
+        "id": "Spade",
+        "amount": 10
+      },
+      {
+        "id": "ClueScroll",
+        "amount": 3
+      },
+      {
+        "id": "Feather",
+        "amount": 500
+      },
+      {
+        "id": "Antipoison",
+        "amount": 10
+      }
+    ],
+    "base": []
+  },
+  "guide_seen": false,
+  "settings": {
+    "music_muted": false,
+    "chat_filter": "All",
+    "auto_retaliate": true,
+    "npc_attack": "DependsOnLevel",
+    "player_attack": "DependsOnLevel",
+    "shift_drop": true,
+    "direct_chat": false,
+    "bank_placeholders": false,
+    "bank_withdraw_noted": false,
+    "bank_last_x": 0,
+    "loadouts": [],
+    "left_click": [],
+    "markers": {
+      "tiles": [],
+      "objects": [],
+      "npcs": [],
+      "items": []
+    },
+    "auto_shots": {
+      "level_ups": false,
+      "quests": false,
+      "boss_kills": false
+    },
+    "keybinds": {
+      "keys": {},
+      "wasd_camera": false
+    },
+    "max_hit_trim": true,
+    "game_filter": "Filtered",
+    "public_filter": "On",
+    "trade_filter": "On",
+    "friends": [],
+    "chat_timestamps": false,
+    "opponent_info": true,
+    "quick_prayers": [],
+    "spell_filter": false,
+    "xp_drops": true,
+    "minimap_zoom": 46,
+    "bot_names": "Off",
+    "hide_bots": false,
+    "bot_chatter": true,
+    "view_distance": 26,
+    "music_volume": 10,
+    "sfx_volume": 10,
+    "camera": {
+      "invert_drag": false,
+      "zoom_speed": 3,
+      "far_zoom": false
+    },
+    "loot_highlight": [],
+    "loot_hidden": [],
+    "make_amount": 0,
+    "alerts": {
+      "idle": false,
+      "inventory_full": true,
+      "low_hp": false
+    },
+    "display": {
+      "respawn_timers": true,
+      "status_bars": false,
+      "xp_globes": false,
+      "ground_timers": false,
+      "loot_labels": true,
+      "quest_guidance": true,
+      "hide_loot_under": 0,
+      "layout": "Fixed",
+      "hovered_tile": false,
+      "true_tile": false,
+      "destination_colour": "Yellow"
+    }
+  },
+  "grave": null,
+  "death_storage": [],
+  "home_teleport_cooldown": 0,
+  "herb_patches": [],
+  "minigame_teleport_cooldown": 0,
+  "bank_tabs": {
+    "items": []
+  },
+  "fairy_log": [],
+  "appearance": {
+    "build": "Slight",
+    "skin": 5,
+    "hair_style": 5,
+    "hair": 4,
+    "beard": 0,
+    "top": 3,
+    "bottoms": 2,
+    "shoes": 4
+  },
+  "thread_used": 0
+}

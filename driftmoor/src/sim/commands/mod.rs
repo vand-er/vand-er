@@ -172,6 +172,7 @@ impl GameState {
             Command::Examine(text) => self.log_game(text),
             Command::ToggleLeaderboard => self.toggle_leaderboard(),
             Command::ToggleMuteMusic => self.toggle_music(),
+            Command::PlayTrack(t) => self.pick_track(t),
             Command::ToggleAutoRetaliate => {
                 self.settings.auto_retaliate = !self.settings.auto_retaliate
             }

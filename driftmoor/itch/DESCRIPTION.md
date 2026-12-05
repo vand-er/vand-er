@@ -118,6 +118,10 @@ in the Blightlands.
 - **Overflow protection**: items that don't fit in your inventory drop at your feet
   instead of vanishing.
 - **F1 help**: every control and a short getting-started guide, available at any time.
+- **12 music tracks that unlock as you explore.** Each kingdom has its own tune (a waltz
+  for the mill towns, bells for Whitehold, drums in the jungle), plus the moor, the caves,
+  the Blightlands and the boss arenas. Walk somewhere new and its track unlocks and fades in;
+  the music tab lists them with a counter and plays any you've heard.
 - **Procedural music and sound effects.**
 
 ### Controls

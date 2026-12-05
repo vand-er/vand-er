@@ -138,6 +138,12 @@ pub(crate) struct GameState {
     pub(crate) fairy_log: Vec<String>,
     /// Items sewn on the current spool of thread (`rules::crafting`); saved.
     pub(crate) thread_used: u8,
+    /// Music tracks unlocked so far; saved.
+    pub(crate) music: driftmoor_core::music::MusicLog,
+    /// The track of the area the player stood in last tick (None until the first tick).
+    pub(crate) music_area: Option<driftmoor_core::music::TrackId>,
+    /// A track picked from the music list, played instead of the area's (Manual mode).
+    pub(crate) music_pick: Option<driftmoor_core::music::TrackId>,
     /// The character's look under their armour (saved).
     pub(crate) appearance: driftmoor_core::appearance::Appearance,
     /// Herb patches with something growing (saved).
@@ -252,8 +258,8 @@ pub(crate) fn starter_kit() -> (Inventory, Equipment, Vec<ItemStack>) {
 
 impl GameState {
     pub(crate) async fn new() -> Self {
-        let sfx = SoundBank::load().await;
-        sfx.start_music();
+        let mut sfx = SoundBank::load().await;
+        sfx.music.play(driftmoor_core::music::MOOR);
         Self::with_sound(sfx)
     }
 
@@ -424,6 +430,9 @@ impl GameState {
             bank_tabs: Default::default(),
             fairy_log: Vec::new(),
             thread_used: 0,
+            music: Default::default(),
+            music_area: None,
+            music_pick: None,
             appearance: Default::default(),
             herb_patches: Vec::new(),
             quest_points_seen: 0,
@@ -489,14 +498,16 @@ impl GameState {
     /// Presentation side: plays the sounds the simulation asked for since the last frame.
     pub(crate) fn play_events(&mut self) {
         use driftmoor_core::settings::Settings;
-        self.sfx
-            .set_music_volume(Settings::gain(self.settings.music_volume));
         let sfx_gain = Settings::gain(self.settings.sfx_volume);
+        self.sfx.music.update(
+            macroquad::time::get_frame_time(),
+            Settings::gain(self.settings.music_volume),
+        );
         for e in std::mem::take(&mut self.events) {
             match e {
                 Event::Sound(s) => self.sfx.play(s, sfx_gain),
-                Event::Music(true) => self.sfx.start_music(),
-                Event::Music(false) => self.sfx.stop_music(),
+                Event::Music(on) => self.sfx.music.set_enabled(on),
+                Event::Track(t) => self.sfx.music.play(t),
                 Event::Alert => self.ui.alert_flash = Some(macroquad::time::get_time()),
                 Event::Screenshot(shot) => {
                     if self.settings.auto_shots.wants(shot) {

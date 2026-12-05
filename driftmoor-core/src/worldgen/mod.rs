@@ -123,6 +123,23 @@ pub struct RegionName {
     pub pos: TilePos,
     pub reach: i32,
     pub name: &'static str,
+    /// The kingdom pass that named it (None for station names), which picks its music.
+    pub realm: Option<Realm>,
+}
+
+/// The kingdom a named place belongs to. Each has its own music track (`crate::music`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Realm {
+    Misthalin,
+    Asgarnia,
+    Kandarin,
+    Fremennik,
+    Wilderness,
+    Desert,
+    Morytania,
+    Karamja,
+    Tirannwn,
+    Underworld,
 }
 
 impl RegionName {
@@ -165,6 +182,8 @@ pub struct Builder {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// The kingdom whose places are being named (see `RegionName::realm`).
+    pub realm: Option<Realm>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// Lone peaks that raise the ground under them (`heights::Peak`).
     pub peaks: Vec<heights::Peak>,
@@ -210,6 +229,7 @@ impl Builder {
             regions: Vec::new(),
             labels: Vec::new(),
             signposts: Vec::new(),
+            realm: None,
             shortcuts: Vec::new(),
             peaks: Vec::new(),
             protected: vec![false; n],
@@ -928,6 +948,7 @@ impl Builder {
             pos: p,
             reach,
             name,
+            realm: self.realm,
         });
     }
     /// A name on the world map (also used as a region name).

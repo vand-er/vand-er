@@ -1,6 +1,8 @@
 use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound};
 use std::f32::consts::PI;
 
+pub mod music;
+
 /// All sounds are optional: without an audio device (or in headless tests) the game runs silently.
 pub struct SoundBank {
     pub hit_dmg: Option<Sound>,
@@ -10,13 +12,11 @@ pub struct SoundBank {
     pub coin_jingle: Option<Sound>,
     pub alert: Option<Sound>,
     pub reward: Option<Sound>,
-    pub bgm_theme: Option<Sound>,
-    /// The music gain last applied (0..=1), so it is only set when it changes.
-    music_gain: std::cell::Cell<f32>,
+    /// The music tracks and the fade between them.
+    pub music: music::MusicPlayer,
 }
 
-/// Full-volume levels of the music and the sound effects.
-const MUSIC_VOLUME: f32 = 0.22;
+/// Full-volume level of the sound effects (the music's is in `music`).
 const SFX_VOLUME: f32 = 0.45;
 
 fn build_wav_mono_16bit(sample_rate: u32, samples: &[f32]) -> Vec<u8> {
@@ -117,73 +117,8 @@ impl SoundBank {
         .await
         .ok();
 
-        // Original pastoral theme in G major (8 bars, loops)
-        const G3: f32 = 196.00;
-        const A3: f32 = 220.00;
-        const B3: f32 = 246.94;
-        const C4: f32 = 261.63;
-        const D4: f32 = 293.66;
-        const E4: f32 = 329.63;
-        const FS4: f32 = 369.99;
-        const G4: f32 = 392.00;
-        const A4: f32 = 440.00;
-        const B4: f32 = 493.88;
-        let q = 0.30;
-        let theme_notes = [
-            (G4, q),
-            (B4, q),
-            (A4, q),
-            (G4, q),
-            (E4, q * 2.0),
-            (D4, q * 2.0),
-            (C4, q),
-            (E4, q),
-            (D4, q),
-            (B3, q),
-            (A3, q * 2.0),
-            (G3, q * 2.0),
-            (B3, q),
-            (D4, q),
-            (G4, q),
-            (FS4, q),
-            (E4, q),
-            (FS4, q),
-            (G4, q * 2.0),
-            (A4, q),
-            (G4, q),
-            (E4, q),
-            (C4, q),
-            (D4, q * 3.0),
-            (0.0, q),
-            (G4, q),
-            (B4, q),
-            (A4, q),
-            (G4, q),
-            (E4, q * 2.0),
-            (C4, q * 2.0),
-            (D4, q),
-            (FS4, q),
-            (A4, q),
-            (FS4, q),
-            (E4, q * 2.0),
-            (D4, q * 2.0),
-            (B3, q),
-            (C4, q),
-            (D4, q),
-            (E4, q),
-            (FS4, q),
-            (A4, q),
-            (G4, q * 2.0),
-            (D4, q),
-            (B3, q),
-            (A3, q),
-            (FS4 / 2.0, q),
-            (G3, q * 3.0),
-            (0.0, q * 2.0),
-        ];
-        let bgm_theme = load_sound_from_bytes(&synth_tone_seq(&theme_notes, 0.22))
-            .await
-            .ok();
+        // The music: one track per area (`driftmoor_core::music`).
+        let music = music::MusicPlayer::load().await;
 
         Self {
             hit_dmg,
@@ -193,8 +128,7 @@ impl SoundBank {
             coin_jingle,
             alert,
             reward,
-            bgm_theme,
-            music_gain: std::cell::Cell::new(1.0),
+            music,
         }
     }
 
@@ -209,37 +143,7 @@ impl SoundBank {
             coin_jingle: None,
             alert: None,
             reward: None,
-            bgm_theme: None,
-            music_gain: std::cell::Cell::new(1.0),
-        }
-    }
-
-    pub fn start_music(&self) {
-        if let Some(theme) = &self.bgm_theme {
-            play_sound(
-                theme,
-                PlaySoundParams {
-                    looped: true,
-                    volume: MUSIC_VOLUME * self.music_gain.get(),
-                },
-            );
-        }
-    }
-
-    pub fn stop_music(&self) {
-        if let Some(theme) = &self.bgm_theme {
-            macroquad::audio::stop_sound(theme);
-        }
-    }
-
-    /// Sets the music's volume (0..=1 of full), also for the track already playing.
-    pub fn set_music_volume(&self, gain: f32) {
-        if gain == self.music_gain.get() {
-            return;
-        }
-        self.music_gain.set(gain);
-        if let Some(theme) = &self.bgm_theme {
-            macroquad::audio::set_sound_volume(theme, MUSIC_VOLUME * gain);
+            music: music::MusicPlayer::silent(),
         }
     }
 
