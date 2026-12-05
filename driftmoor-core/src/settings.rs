@@ -113,7 +113,17 @@ impl AttackOption {
 /// https://oldschool.runescape.wiki/w/Update:New_Client_Features:_Milestone_2
 pub const MINIMAP_ZOOM: (u8, u8, u8) = (25, 46, 70);
 
+/// How far the world is drawn, in tiles: (nearest, default, furthest).
+pub const VIEW_DISTANCE: (u8, u8, u8) = (20, 26, 60);
+
 impl Settings {
+    /// The view distance after `steps` presses of + (positive) or - (negative), 2 tiles each.
+    pub fn step_view_distance(&mut self, steps: i8) {
+        let (lo, _, hi) = VIEW_DISTANCE;
+        let d = self.view_distance as i32 + steps as i32 * 2;
+        self.view_distance = d.clamp(lo as i32, hi as i32) as u8;
+    }
+
     /// The minimap zoom after `steps` wheel notches (positive zooms in).
     pub fn zoom_minimap(&mut self, steps: i8) {
         let (lo, _, hi) = MINIMAP_ZOOM;
@@ -153,6 +163,8 @@ pub struct Settings {
     pub bot_names: bool,
     /// Bots' overhead chat.
     pub bot_chatter: bool,
+    /// How many tiles around the player the world is drawn before it fades out.
+    pub view_distance: u8,
 }
 
 impl Default for Settings {
@@ -173,6 +185,7 @@ impl Default for Settings {
             minimap_zoom: MINIMAP_ZOOM.1,
             bot_names: false,
             bot_chatter: true,
+            view_distance: VIEW_DISTANCE.1,
         }
     }
 }
@@ -196,6 +209,18 @@ mod tests {
             s.zoom_minimap(1);
         }
         assert_eq!(s.minimap_zoom, MINIMAP_ZOOM.2);
+    }
+
+    #[test]
+    fn view_distance_steps_between_its_limits() {
+        let mut s = Settings::default();
+        assert_eq!(s.view_distance, 26);
+        s.step_view_distance(1);
+        assert_eq!(s.view_distance, 28);
+        s.step_view_distance(-100);
+        assert_eq!(s.view_distance, VIEW_DISTANCE.0);
+        s.step_view_distance(100);
+        assert_eq!(s.view_distance, VIEW_DISTANCE.2);
     }
 
     #[test]

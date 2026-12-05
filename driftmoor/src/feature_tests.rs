@@ -4892,6 +4892,27 @@ fn dungeons_hide_the_surface() -> Outcome {
     Ok(())
 }
 
+fn view_distance_setting() -> Outcome {
+    let mut s = Sim::new();
+    check!(
+        s.g.settings.view_distance == 26,
+        "the default view distance isn't 26 tiles"
+    );
+    s.act(Command::ViewDistance(2));
+    check!(
+        s.g.settings.view_distance == 30,
+        "+ twice didn't draw 4 tiles further"
+    );
+    for _ in 0..40 {
+        s.act(Command::ViewDistance(-1));
+    }
+    check!(
+        s.g.settings.view_distance == 20,
+        "the view distance went below 20"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7519,6 +7540,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
     ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
     ("World", "A dungeon never shows or takes the name of the surface beside it", dungeons_hide_the_surface),
+    ("Interface", "The Settings tab's view distance steps between 20 and 60 tiles", view_distance_setting),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

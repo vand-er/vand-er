@@ -113,6 +113,7 @@ impl GameState {
             Command::ToggleXpDrops => self.settings.xp_drops = !self.settings.xp_drops,
             Command::ToggleBotNames => self.settings.bot_names = !self.settings.bot_names,
             Command::ToggleBotChatter => self.settings.bot_chatter = !self.settings.bot_chatter,
+            Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
             Command::LookDirection(dir) => self.cam_yaw = crate::render::camera::look_yaw(dir),
             Command::ZoomMinimap(steps) => self.settings.zoom_minimap(steps),
             Command::ResetXpTracker => self.xp_tracker.reset(&self.skills),

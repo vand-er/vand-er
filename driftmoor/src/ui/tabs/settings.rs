@@ -119,4 +119,17 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
             *action = Some(cmd);
         }
     }
+    // How far the world is drawn: - and + either side of the distance.
+    let row = y + 72.0 + 5.0 * 31.0;
+    let small = 34.0;
+    let less = Rect::new(px, row, small, 28.0);
+    let more = Rect::new(px + pw - small, row, small, 28.0);
+    let label = format!("View distance: {}", v.settings.view_distance);
+    centered(&label, px + pw / 2.0, row + 19.0, 15.0, INK);
+    if text_button_small("-", less, input) {
+        *action = Some(Command::ViewDistance(-1));
+    }
+    if text_button_small("+", more, input) {
+        *action = Some(Command::ViewDistance(1));
+    }
 }

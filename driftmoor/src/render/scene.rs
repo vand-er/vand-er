@@ -31,7 +31,8 @@ pub(crate) struct Scene {
 /// Is `pos` inside the drawn square around the player, and in the same part of the map
 /// (surface or one dungeon)? Anything else is skipped, as the terrain under it is not drawn.
 pub(crate) fn within_view(pos: TilePos, player: TilePos, view_r: i32) -> bool {
-    pos.chebyshev_distance(player) <= view_r && crate::worldgen::same_area(pos, player)
+    let (dx, dy) = (pos.x - player.x, pos.y - player.y);
+    dx * dx + dy * dy <= view_r * view_r && crate::worldgen::same_area(pos, player)
 }
 
 impl Scene {
@@ -94,8 +95,13 @@ impl Scene {
             )),
             ..Default::default()
         };
-        // A bare demo frame is wider and sees further.
-        let view_r = if frame::full_view() { 40 } else { 26 };
+        // The player's view distance; a bare demo frame is wider and sees at least 40.
+        let view_r = state.settings.view_distance as i32;
+        let view_r = if frame::full_view() {
+            view_r.max(40)
+        } else {
+            view_r
+        };
         Scene {
             cam,
             player_world,
@@ -117,14 +123,15 @@ pub(crate) fn draw_world(
     demo: Option<&Demo>,
 ) {
     let (cam, view_r) = (&s.cam, s.view_r);
-    // Daylight sky above ground; darkness in the dungeons.
-    if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
-        clear_background(Color::from_rgba(8, 7, 6, 255));
+    // Daylight sky above ground; darkness in the dungeons. The ground fades into it.
+    let fog = if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
+        Color::from_rgba(8, 7, 6, 255)
     } else {
-        clear_background(Color::from_rgba(112, 150, 196, 255));
-    }
+        Color::from_rgba(112, 150, 196, 255)
+    };
+    clear_background(fog);
     set_camera(cam);
-    draw_terrain(&state.world, state.player_pos, view_r);
+    draw_terrain(&state.world, state.player_pos, view_r, fog);
     draw_path_marker(&state.player_path);
     draw_objects(&state.world, state.player_pos, view_r);
     draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
@@ -150,7 +157,8 @@ mod tests {
     #[test]
     fn things_past_the_drawn_terrain_are_culled() {
         let me = TilePos { x: 100, y: 100 };
-        assert!(within_view(TilePos { x: 126, y: 80 }, me, 26));
+        assert!(within_view(TilePos { x: 118, y: 82 }, me, 26));
+        assert!(!within_view(TilePos { x: 126, y: 80 }, me, 26), "the drawn area is round");
         assert!(!within_view(TilePos { x: 127, y: 100 }, me, 26));
         assert!(!within_view(TilePos { x: 100, y: 60 }, me, 26));
     }
