@@ -320,6 +320,13 @@ impl App {
         if !view_covered {
             state.xp_drops.draw(dt);
         }
+        state.xp_globes.check(&state.skills);
+        state.xp_globes.age(dt);
+        if state.settings.display.xp_globes && !view_covered {
+            state
+                .xp_globes
+                .draw(&state.skills, Vec2::from(mouse_position()));
+        }
         if std::mem::take(&mut state.ui.reset_camera) {
             state.cam_yaw = crate::render::camera::NORTH_YAW;
         }

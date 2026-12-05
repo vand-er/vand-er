@@ -23,7 +23,7 @@ use crate::types::{
 use crate::ui::UiState;
 use crate::rules::hunter;
 use crate::world::{ObjectKind, TrapState, World};
-use crate::{assets, ui::help, random_events, special_combat, ui::xp_drops};
+use crate::{assets, ui::help, random_events, special_combat, ui::xp_drops, ui::xp_globes};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
@@ -198,6 +198,7 @@ pub(crate) struct GameState {
     pub(crate) tick_count: u64,
     /// "+25 Woodcutting XP" drops floating over the game view.
     pub(crate) xp_drops: xp_drops::XpDrops,
+    pub(crate) xp_globes: xp_globes::XpGlobes,
     /// XP gained per skill this session, with rates (the XP tracker tab).
     pub(crate) xp_tracker: driftmoor_core::trackers::XpTracker,
 }
@@ -440,6 +441,7 @@ impl GameState {
             action: assets::anim::ActionState::default(),
             tick_count: 0,
             xp_drops: xp_drops::XpDrops::default(),
+            xp_globes: xp_globes::XpGlobes::default(),
             xp_tracker: Default::default(),
             known_levels: Skill::ALL
                 .iter()

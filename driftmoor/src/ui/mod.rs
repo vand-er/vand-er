@@ -21,6 +21,7 @@ mod tabs;
 mod trade;
 pub mod world_map;
 pub mod xp_drops;
+pub mod xp_globes;
 
 pub use world_map::{WorldMapView, build_world_map};
 

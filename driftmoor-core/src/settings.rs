@@ -179,6 +179,8 @@ pub struct Display {
     pub respawn_timers: bool,
     /// Hitpoints and Prayer bars down the sides of the side panel.
     pub status_bars: bool,
+    /// A progress ring along the top of the view for each recently trained skill.
+    pub xp_globes: bool,
 }
 
 impl Default for Display {
@@ -186,6 +188,7 @@ impl Default for Display {
         Self {
             respawn_timers: true,
             status_bars: false,
+            xp_globes: false,
         }
     }
 }
@@ -195,15 +198,21 @@ impl Default for Display {
 pub enum DisplayToggle {
     RespawnTimers,
     StatusBars,
+    XpGlobes,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 2] = [DisplayToggle::RespawnTimers, DisplayToggle::StatusBars];
+    pub const ALL: [DisplayToggle; 3] = [
+        DisplayToggle::RespawnTimers,
+        DisplayToggle::StatusBars,
+        DisplayToggle::XpGlobes,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             DisplayToggle::RespawnTimers => "Respawn timers",
             DisplayToggle::StatusBars => "Status bars",
+            DisplayToggle::XpGlobes => "XP globes",
         }
     }
 }
@@ -213,6 +222,7 @@ impl Display {
         match t {
             DisplayToggle::RespawnTimers => self.respawn_timers,
             DisplayToggle::StatusBars => self.status_bars,
+            DisplayToggle::XpGlobes => self.xp_globes,
         }
     }
 
@@ -220,6 +230,7 @@ impl Display {
         match t {
             DisplayToggle::RespawnTimers => self.respawn_timers = !self.respawn_timers,
             DisplayToggle::StatusBars => self.status_bars = !self.status_bars,
+            DisplayToggle::XpGlobes => self.xp_globes = !self.xp_globes,
         }
     }
 }
