@@ -54,7 +54,7 @@ in the Blightlands.
   The ships are moored at the piers with a ramp down to the quay, sails half reefed, a
   crate or two on deck, and no two harbours with the same paintwork. Gliders sit on wooden
   launch platforms.
-- **Every action is animated.** **41 distinct action animations** for you, the NPCs and
+- **Every action is animated.** **42 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
   screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
@@ -230,7 +230,7 @@ and hear is generated in code.*
 - 3 random events, including a genie with an XP lamp.
 - A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
-- 41 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
+- 42 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
 - No asset files: every model, icon, sound and tune is made in code. Item icons are rendered from the items' own ground models.
 - Per-character profiles, so several people can each start from zero.
 - Autosaves every minute, on logout and when you close the window.
@@ -304,7 +304,7 @@ and hear is generated in code.*
 | Trading Post offers fill over time; buy any item by search at your price; bot trade haggling | `driftmoor-core/src/economy.rs` `tick_market`, `fill_odds`; `driftmoor-core/src/buy_offer.rs`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
 | 43 towns/cities, 30+ dungeons, 100+ shops (109), 132 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 132 Bank booth objects |
-| 41 animated actions | `src/anim.rs` `enum Act` (42 variants including `None`) |
+| 42 animated actions | `src/anim.rs` `enum Act` (43 variants including `None`) |
 | Autosave every 60 s | `src/main.rs` `AUTOSAVE_SECS = 60.0`; `README.md` |
 | Profile folders | `README.md`; `src/save.rs` |
 | No asset files, procedural audio | `README.md`; `src/audio/mod.rs` |
