@@ -43,6 +43,7 @@ const STEPS: &[&str] = &[
     "quest-tracker",
     "quest-journal",
     "inventory",
+    "ward-poison-maxhit",
     "combat",
     "skills",
     "quests",
@@ -269,7 +270,23 @@ impl Tour {
                 g.ui.quest_journal = None;
                 g.teleport_player(home);
             }
-            "combat" => g.ui.active_tab = SidebarTab::Combat,
+            "combat" => {
+                g.active_prayers.clear();
+                g.spec.poison.cure();
+                g.player_hitsplats.clear();
+                g.ui.active_tab = SidebarTab::Combat;
+            }
+            "ward-poison-maxhit" => {
+                // The overhead Ward badge, the green poisoned Hitpoints orb and a
+                // gold-trimmed max-hit splat, all at once.
+                g.active_prayers.insert(crate::types::Prayer::WardMelee);
+                g.spec.poison.inflict(3);
+                g.player_hitsplats.push(crate::types::HitSplat {
+                    damage: 14,
+                    ticks_remaining: 200,
+                    kind: crate::types::SplatKind::MaxHit,
+                });
+            }
             "skills" => g.ui.active_tab = SidebarTab::Skills,
             "quests" => g.ui.active_tab = SidebarTab::Quests,
             "equipment" => g.ui.active_tab = SidebarTab::Equipment,
