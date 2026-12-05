@@ -1463,6 +1463,31 @@ fn poison() -> Outcome {
     Ok(())
 }
 
+/// Each visible worn item changes how the character is drawn
+/// (https://oldschool.runescape.wiki/w/Equipment).
+fn worn_gear_shows() -> Outcome {
+    use crate::assets::armour::gear_of;
+    let mut s = Sim::new();
+    let shown = |s: &Sim| gear_of(s.g.equipment.worn.values().map(|w| w.id));
+    check!(shown(&s).helm.is_none() && shown(&s).gloves.is_none(), "a fresh player already wears a helm or gloves");
+    for id in [ItemId::BronzeFullHelm, ItemId::LeatherGloves, ItemId::LeatherBoots, ItemId::AmberAmulet] {
+        s.give(id, 1);
+        let slot = s.slot(id)?;
+        s.act(Command::UseInventorySlot(slot));
+    }
+    let g = shown(&s);
+    check!(g.helm.is_some(), "the helm doesn't show");
+    check!(g.gloves.is_some() && g.boots.is_some(), "gloves or boots don't show");
+    check!(g.amulet.is_some(), "the amulet doesn't show");
+    s.act(Command::UnequipSlot(EquipSlot::Head));
+    check!(shown(&s).helm.is_none(), "the helm still shows after taking it off");
+    check!(
+        s.g.bots.iter().all(|b| !gear_of(b.worn.iter().map(|w| w.1)).eq(&crate::assets::armour::Gear::NONE)),
+        "a bot wears nothing that shows"
+    );
+    Ok(())
+}
+
 fn equipment_and_requirements() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::IronScimitar, 1);
@@ -9396,6 +9421,11 @@ const SCENARIOS: &[Scenario] = &[
         "Combat",
         "Equip/unequip and gear requirements",
         equipment_and_requirements,
+    ),
+    (
+        "Combat",
+        "Worn helm, gloves, boots and amulet show on the player; bots wear gear too",
+        worn_gear_shows,
     ),
     ("Combat", "Eating heals", eating_heals),
     ("Combat", "Death plays out where you fell", death_plays_in_place),

@@ -19,6 +19,7 @@ pub const STEPS: &[&str] = &[
     "board@0.45", "thieve@0.45", "farm@1.3", "laytrap@0.5", "dig@0.6", "runebind@0.9", "push@0.45",
     "loot@0.7", "read@0.5", "rub@0.5", "equip@0.45", "death@0.6", "death@1.5", "hurt", "npc-attack",
     "npc-death", "npc-flinch", "creature-attack", "bots", "bodies", "bodies-attack", "bodies-close",
+    "armour", "armour-back", "armour-close",
 ];
 
 fn parse(step: &str) -> (&str, Option<f32>) {
@@ -220,6 +221,10 @@ pub fn setup(g: &mut GameState, step: &str) {
             line_up_bodies(g);
             Act::None
         }
+        "armour" | "armour-back" | "armour-close" => {
+            line_up_armour(g);
+            Act::None
+        }
         "bots" => {
             if let Some(b) = g.bots.iter().find(|b| b.target_obj_id.is_some() || b.target_npc_id.is_some()) {
                 let p = TilePos::new(b.pos.x + 2, b.pos.y + 1);
@@ -242,6 +247,15 @@ pub fn setup(g: &mut GameState, step: &str) {
     let d = (face.x - g.player_pos.x, face.y - g.player_pos.y);
     if d != (0, 0) {
         g.cam_yaw = (d.0 as f32).atan2(-(d.1 as f32)) + 0.25;
+    }
+    if name.starts_with("armour") {
+        g.cam_yaw = match name {
+            "armour-back" => std::f32::consts::PI + 0.35,
+            _ => 0.35,
+        };
+        g.cam_dist = if name == "armour-close" { 4.5 } else { 8.0 };
+        g.cam_dist_target = g.cam_dist;
+        g.cam_pitch = if name == "armour-close" { 0.3 } else { 0.5 };
     }
     if name.starts_with("bodies") {
         // Face the row square on, from a little above.
@@ -331,11 +345,69 @@ pub fn every_frame(g: &mut GameState, step: &str, frame: u32) {
                 }
             }
         }
+        "armour" | "armour-back" | "armour-close" => hold_armour_row(g, frame),
         "npc-death" if frame == 14 => {
             if let Some(i) = near(g, NpcKind::Goblin) {
                 g.npcs[i].die();
             }
         }
         _ => {}
+    }
+}
+
+/// The bots the "armour" step lines up beside the player, by name: a spread of gear
+/// from a bronze-clad beginner to a gilded fighter in a cape.
+const ARMOUR_ROW: [(&str, i32); 6] = [
+    ("Moorlord_Aldric", -5),
+    ("xX_SlayerGod_Xx", -3),
+    ("GoblinBane", -1),
+    ("CowhideKing", 2),
+    ("wc_lvl_78_plz", 4),
+    ("MageBanker", 6),
+];
+
+/// Dresses the player in one of everything that shows (helm, body, legs, cape, gloves,
+/// boots, amulet) and stands a row of bots in their own gear beside them.
+fn line_up_armour(g: &mut GameState) {
+    use ItemId as I;
+    for (slot, id) in [
+        (EquipSlot::Head, I::StarmetalFullHelmG),
+        (EquipSlot::Body, I::StarmetalPlatebodyG),
+        (EquipSlot::Legs, I::StarmetalPlatelegsG),
+        (EquipSlot::Cape, I::EmberCape),
+        (EquipSlot::Hands, I::LeatherGloves),
+        (EquipSlot::Feet, I::LeatherBoots),
+        (EquipSlot::Neck, I::AmberAmulet),
+        (EquipSlot::Weapon, I::StarmetalScimitar),
+        (EquipSlot::Shield, I::StarmetalKiteshield),
+    ] {
+        g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
+    }
+    let open = |g: &GameState, c: TilePos| (-6..=7).all(|dy| (-1..=5).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))));
+    let start = g.player_pos;
+    let spot = (0..20)
+        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))))
+        .find(|c| open(g, *c))
+        .unwrap_or(start);
+    g.teleport_player(spot);
+    let p = g.player_pos;
+    g.npcs.retain(|n| n.pos.chebyshev_distance(p) > 10);
+    hold_armour_row(g, 0);
+}
+
+/// Keeps the "armour" row standing still in its places. For the first frames each bot
+/// seems to have just stepped east, so they all turn to face the same way as the player.
+fn hold_armour_row(g: &mut GameState, frame: u32) {
+    let p = g.player_pos;
+    for (name, dy) in ARMOUR_ROW {
+        if let Some(b) = g.bots.iter_mut().find(|b| b.name == name) {
+            let at = TilePos::new(p.x, p.y + dy);
+            b.pos = at;
+            b.prev_pos = if frame < 10 { TilePos::new(at.x - 1, at.y) } else { at };
+            b.path.clear();
+            b.target_npc_id = None;
+            b.target_obj_id = None;
+            b.overhead_text = None;
+        }
     }
 }

@@ -55,6 +55,9 @@ in the Blightlands.
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
   screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
   on sticks, not a pale man in a shirt.
+- **You can see what people wear.** Helms, platebodies, platelegs, capes, gloves, boots
+  and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
+  in starmetal look nothing alike.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero.
 
