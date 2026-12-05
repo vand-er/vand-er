@@ -19,6 +19,8 @@ use crate::world::Terrain;
 
 /// The tallest a rolling hill gets, in tiles.
 pub const HILL: f32 = 2.0;
+/// Half-width, in tiles, of the window a tile's share of hill (`roll`) is averaged over.
+const ROLL_R: i32 = 2;
 /// Tiles over which the ground rises from level (beside water or a building) to full hills.
 const RAMP: f32 = 5.0;
 /// The highest a mountain rises above the land under it, in tiles.
@@ -393,6 +395,37 @@ pub fn build_shaped(
         if lone { d.max(POOL_DROP) } else { d }
     };
 
+    // How much hill each tile carries, averaged over the open ground within `ROLL_R` tiles,
+    // so the hills settle gradually where sand or marsh meets grass instead of in a step.
+    let mut roll_sat = vec![[0.0f64; 2]; ((w + 1) * (h + 1)) as usize];
+    for y in 0..h {
+        let mut row = [0.0f64; 2];
+        for x in 0..w {
+            let t = tiles[(y * w + x) as usize];
+            if !level(t) {
+                row[0] += roll(t) as f64;
+                row[1] += 1.0;
+            }
+            let above = roll_sat[(y * (w + 1) + x + 1) as usize];
+            roll_sat[((y + 1) * (w + 1) + x + 1) as usize] = [above[0] + row[0], above[1] + row[1]];
+        }
+    }
+    let rolled: Vec<f32> = (0..tiles.len())
+        .map(|i| {
+            let (x, y) = ((i as i32) % w, (i as i32) / w);
+            if level(tiles[i]) {
+                return 0.0;
+            }
+            let (x0, y0) = ((x - ROLL_R).max(0), (y - ROLL_R).max(0));
+            let (x1, y1) = ((x + ROLL_R + 1).min(w), (y + ROLL_R + 1).min(h));
+            let s = |x: i32, y: i32| roll_sat[(y * (w + 1) + x) as usize];
+            let (a, b, c, d) = (s(x1, y1), s(x0, y1), s(x1, y0), s(x0, y0));
+            let sum = a[0] - b[0] - c[0] + d[0];
+            let n = a[1] - b[1] - c[1] + d[1];
+            (sum / n.max(1.0)) as f32
+        })
+        .collect();
+
     let ground = Heightfield::from_fn(w, h, |cx, cy| {
         if cy >= surface_h {
             return 0.0;
@@ -404,7 +437,7 @@ pub fn build_shaped(
                 near = near_level[i];
                 base = plateau[i];
             }
-            carry += roll(tiles[i]);
+            carry += rolled[i];
             n += 1.0;
         }
         if n == 0.0 {

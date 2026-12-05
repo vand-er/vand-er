@@ -1,6 +1,7 @@
 //! The lay of the land: the continent and its islands, seas, rivers, mountain ranges,
 //! biomes, the Blightlands, and the trunk roads that link the kingdoms.
 
+use super::heights::value_noise;
 use super::{Builder, at, hash, is_soft};
 use crate::types::{MAP_WIDTH, SURFACE_H, TilePos};
 use crate::world::{ObjectKind, Terrain};
@@ -177,19 +178,24 @@ pub fn paint(b: &mut Builder) {
     b.blob(at(2450, 3450), 50, 55, Terrain::DarkGrass, true);
     b.blob(at(3205, 3175), 34, 20, Terrain::Swamp, true);
     b.blob(at(2565, 2925), 30, 22, Terrain::Swamp, true);
-    // The frozen north and the troll highlands.
-    for y in at(0, 3985).y..=at(0, 3690).y {
+    // The frozen north: its southern edge wanders with the lie of the land instead of
+    // running along a line.
+    let snow_line = at(0, 3690).y;
+    for y in at(0, 3985).y..=snow_line + SNOW_REACH as i32 {
         for x in at(2600, 0).x..=at(2945, 0).x {
-            let p = TilePos::new(x, y);
-            let edge = at(0, 3690).y - y;
-            if edge > 24 || hash(x, y) % 24 < edge as u32 {
-                b.ground(p, Terrain::Snow);
+            let north = (snow_line - y) as f32;
+            if north + SNOW_REACH * wobble(x, y, 0x5e0) > 0.0 {
+                b.ground(TilePos::new(x, y), Terrain::Snow);
             }
         }
     }
-    for y in at(0, 3760).y..=at(0, 3580).y {
-        for x in at(2820, 0).x..=at(2945, 0).x {
-            if hash(x * 3, y) % 3 == 0 {
+    // The troll highlands: drifts of snow lying in patches, thinning out at the edges.
+    let (hx0, hy0, hx1, hy1) = (at(2820, 0).x, at(0, 3760).y, at(2945, 0).x, at(0, 3580).y);
+    for y in hy0..=hy1 {
+        for x in hx0..=hx1 {
+            let inside = (x - hx0).min(hx1 - x).min(y - hy0).min(hy1 - y) as f32;
+            let thin = 0.42 + 0.3 * (1.0 - (inside / 14.0).min(1.0));
+            if drift(x, y) > thin {
                 b.ground(TilePos::new(x, y), Terrain::Snow);
             }
         }
@@ -201,6 +207,12 @@ pub fn paint(b: &mut Builder) {
     for y in a.y..=c.y {
         for x in a.x..=c.x {
             let p = TilePos::new(x, y);
+            // Along the open east side the ash gives out raggedly into the grass a few
+            // tiles short of the line (the ditch in the south stays straight, as a ditch).
+            let east = (c.x - x) as f32;
+            if east < 3.0 + 3.0 * wobble(x, y, 0xa54) {
+                continue;
+            }
             if b.get(p) != Some(Terrain::Water) {
                 b.set(p, Terrain::BlightAsh);
             }
@@ -304,7 +316,18 @@ pub fn paint(b: &mut Builder) {
         &[at(2339, 3290)],
     );
     // The wall of peaks west of the Blightlands.
-    b.ridge(&[at(2940, 3522), at(2940, 3985)], 6, &[]);
+    b.ridge(
+        &[
+            at(2940, 3522),
+            at(2936, 3600),
+            at(2943, 3690),
+            at(2937, 3790),
+            at(2942, 3890),
+            at(2940, 3985),
+        ],
+        6,
+        &[],
+    );
     // The troll highlands: craggy outcrops.
     for (cx, cy, rx, ry) in [
         (2840, 3620, 10, 8),
@@ -465,7 +488,11 @@ pub fn in_haunted_lands(pos: TilePos) -> bool {
 /// Whether the middle of tile `pos` is inside the polygon `pts` (even-odd rule, the
 /// same test `paint_ground_polygon` fills by).
 fn inside_polygon(pts: &[TilePos], pos: TilePos) -> bool {
-    let (fx, fy) = (pos.x as f32 + 0.5, pos.y as f32 + 0.5);
+    inside_polygon_at(pts, pos.x as f32 + 0.5, pos.y as f32 + 0.5)
+}
+
+/// Whether the point (fx, fy) is inside the polygon `pts` (even-odd rule).
+fn inside_polygon_at(pts: &[TilePos], fx: f32, fy: f32) -> bool {
     let mut inside = false;
     for i in 0..pts.len() {
         let (a, c) = (pts[i], pts[(i + 1) % pts.len()]);
@@ -480,29 +507,57 @@ fn inside_polygon(pts: &[TilePos], pos: TilePos) -> bool {
     inside
 }
 
-/// Paint ground (not water) inside a polygon.
+/// Paint ground (not water) inside a polygon whose edges wander up to `BORDER_WARP`
+/// tiles either way, so a biome's border follows no ruler.
 fn paint_ground_polygon(b: &mut Builder, pts: &[TilePos], t: Terrain) {
-    let y0 = pts.iter().map(|p| p.y).min().unwrap().max(0);
-    let y1 = pts.iter().map(|p| p.y).max().unwrap().min(SURFACE_H - 1);
+    let r = BORDER_WARP.ceil() as i32;
+    let y0 = (pts.iter().map(|p| p.y).min().unwrap() - r).max(0);
+    let y1 = (pts.iter().map(|p| p.y).max().unwrap() + r).min(SURFACE_H - 1);
+    let x0 = pts.iter().map(|p| p.x).min().unwrap() - r;
+    let x1 = pts.iter().map(|p| p.x).max().unwrap() + r;
+    // Where the polygon meets the sea its edge stays put, so no strip of the old ground is
+    // left along the shore.
+    let r = BORDER_WARP as i32 + 1;
+    let by_sea = |b: &Builder, x: i32, y: i32| {
+        (1..=r).any(|d| {
+            [(d, 0), (-d, 0), (0, d), (0, -d)]
+                .iter()
+                .any(|&(dx, dy)| b.get(TilePos::new(x + dx, y + dy)) == Some(Terrain::Water))
+        })
+    };
     for y in y0..=y1 {
-        let fy = y as f32 + 0.5;
-        let mut xs: Vec<f32> = Vec::new();
-        for i in 0..pts.len() {
-            let (a, c) = (pts[i], pts[(i + 1) % pts.len()]);
-            let (ay, cy) = (a.y as f32, c.y as f32);
-            if (ay <= fy && cy > fy) || (cy <= fy && ay > fy) {
-                xs.push(a.x as f32 + (fy - ay) / (cy - ay) * (c.x - a.x) as f32);
-            }
-        }
-        xs.sort_by(|a, c| a.partial_cmp(c).unwrap());
-        for pair in xs.chunks(2) {
-            if let [xa, xb] = pair {
-                for x in xa.round() as i32..xb.round() as i32 {
-                    b.ground(TilePos::new(x, y), t);
-                }
+        for x in x0..=x1 {
+            let p = TilePos::new(x, y);
+            if inside_warped(pts, x, y) || (inside_polygon(pts, p) && by_sea(b, x, y)) {
+                b.ground(p, t);
             }
         }
     }
+}
+
+/// How far, in tiles, a painted biome border may wander from its drawn line.
+const BORDER_WARP: f32 = 7.0;
+/// How far the frozen north's southern edge wanders either way, in tiles.
+const SNOW_REACH: f32 = 13.0;
+
+/// Low-frequency wobble in -1..1 at tile (x, y): broad bends with smaller kinks on them.
+fn wobble(x: i32, y: i32, salt: i32) -> f32 {
+    let (fx, fy) = (x as f32, y as f32);
+    let n = 0.7 * value_noise(fx, fy, 26.0, salt) + 0.3 * value_noise(fx, fy, 8.0, salt + 3);
+    ((n * 2.0 - 1.0) * 1.6).clamp(-1.0, 1.0)
+}
+
+/// How deep the snow drifts at (x, y), 0..1, in patches a dozen tiles across.
+fn drift(x: i32, y: i32) -> f32 {
+    let (fx, fy) = (x as f32, y as f32);
+    0.75 * value_noise(fx, fy, 11.0, 0xd71) + 0.25 * value_noise(fx, fy, 4.0, 0xd75)
+}
+
+/// Whether tile (x, y), pushed about by the border wobble, lies inside the polygon `pts`.
+fn inside_warped(pts: &[TilePos], x: i32, y: i32) -> bool {
+    let dx = BORDER_WARP * wobble(x, y, 0xb0d);
+    let dy = BORDER_WARP * wobble(x, y, 0xb1e);
+    inside_polygon_at(pts, x as f32 + 0.5 + dx, y as f32 + 0.5 + dy)
 }
 
 /// Final touches: beaches along the coasts, then scattered trees and boulders.
@@ -586,5 +641,70 @@ mod tests {
             pts.iter().map(|p| p.y).sum::<i32>() / pts.len() as i32,
         );
         assert!(in_haunted_lands(mid));
+    }
+
+    /// The frozen north's southern edge, row by row: the southernmost snow in each column
+    /// of open ground between the fjords and the Blightlands.
+    fn snow_edge(world: &crate::world::World) -> Vec<i32> {
+        (at(2640, 0).x..at(2800, 0).x)
+            .filter_map(|x| {
+                (0..at(0, 3600).y)
+                    .rev()
+                    .find(|&y| world.get_terrain(TilePos::new(x, y)) == Terrain::Snow)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_snowfields_end_in_a_wandering_edge_not_a_ruled_or_speckled_one() {
+        let world = crate::world::World::new();
+        // The edge bends: over a stretch of 128 columns it wanders more than a dozen tiles.
+        let edge = snow_edge(&world);
+        assert!(edge.len() > 100);
+        let (lo, hi) = (edge.iter().min().unwrap(), edge.iter().max().unwrap());
+        assert!(hi - lo > 12, "edge runs {lo}..{hi}");
+        // No lone flecks of snow in the grass or of grass in the snow round the north and
+        // the troll highlands.
+        let snow = |x: i32, y: i32| world.get_terrain(TilePos::new(x, y)) == Terrain::Snow;
+        let open = |x: i32, y: i32| {
+            matches!(
+                world.get_terrain(TilePos::new(x, y)),
+                Terrain::Snow | Terrain::Grass | Terrain::DarkGrass
+            )
+        };
+        let (mut flecks, mut tiles) = (0, 0);
+        for y in at(0, 3760).y..=at(0, 3580).y {
+            for x in at(2600, 0).x..=at(2945, 0).x {
+                if !open(x, y) {
+                    continue;
+                }
+                tiles += 1;
+                let like = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .filter(|(dx, dy)| snow(x + dx, y + dy) == snow(x, y))
+                    .count();
+                flecks += (like == 0) as i32;
+            }
+        }
+        assert!(flecks * 200 < tiles, "{flecks} flecks in {tiles} tiles");
+    }
+
+    #[test]
+    fn painted_borders_wander_off_their_lines_but_keep_the_middle() {
+        let desert: Vec<TilePos> = [(3160, 2800), (3530, 2800), (3530, 3150), (3160, 3150)]
+            .iter()
+            .map(|&(x, y)| at(x, y))
+            .collect();
+        // Along the straight west side some tiles inside the line are left out and some
+        // outside are taken in, by up to BORDER_WARP tiles.
+        let x = desert[0].x;
+        let (mut out, mut taken) = (0, 0);
+        for y in desert[2].y..desert[0].y {
+            out += !inside_warped(&desert, x + 2, y) as i32;
+            taken += inside_warped(&desert, x - 2, y) as i32;
+            assert!(inside_warped(&desert, x + BORDER_WARP as i32 + 1, y));
+            assert!(!inside_warped(&desert, x - BORDER_WARP as i32 - 1, y));
+        }
+        assert!(out > 10 && taken > 10, "{out} left out, {taken} taken in");
     }
 }

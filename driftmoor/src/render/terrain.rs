@@ -34,6 +34,9 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
     let time = get_time() as f32;
     let mut lit = LitBatch::new();
     lit.fog = fog;
+    // Each corner between open ground is blended once and shared by its four tiles.
+    let span = max_x - min_x + 2;
+    let mut tints: Vec<Option<Color>> = vec![None; (span * (max_y - min_y + 2)).max(0) as usize];
     for ty in min_y..=max_y {
         for tx in min_x..=max_x {
             let pos = TilePos::new(tx, ty);
@@ -64,7 +67,8 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                             !matches!(t, Terrain::Water | Terrain::Bridge)
                         })
                     } else if blends(terrain) {
-                        corner_color(world, base, cx, cy, blends)
+                        let k = ((cy - min_y) * span + (cx - min_x)) as usize;
+                        *tints[k].get_or_insert_with(|| biome_corner(world, base, cx, cy))
                     } else {
                         corner_color(world, base, cx, cy, |_| false)
                     };
@@ -142,11 +146,39 @@ fn corner_color(
             n += 1.0;
         }
     }
-    let avg = if n > 0.0 {
-        sum / n
-    } else {
-        vec3(base.r, base.g, base.b)
-    };
+    corner_tint(if n > 0.0 { Some(sum / n) } else { None }, base, cx, cy)
+}
+
+/// How far, in tiles either side of a corner, open ground blends its colour: a band a few
+/// tiles wide where two kinds of ground meet, so snow, sand and ash fade into the grass
+/// instead of stopping at a tile edge.
+const BLEND_R: i32 = 2;
+
+/// The colour of the corner (cx, cy) of open ground: the blending ground within `BLEND_R`
+/// tiles, the four tiles touching it counting three times as much as the ring round them,
+/// with the same gentle variation as `corner_color`.
+pub(crate) fn biome_corner(world: &World, base: Color, cx: i32, cy: i32) -> Color {
+    let (mut sum, mut n) = (Vec3::ZERO, 0.0);
+    for dy in -BLEND_R..BLEND_R {
+        for dx in -BLEND_R..BLEND_R {
+            let t = world.get_terrain(TilePos::new(cx + dx, cy + dy));
+            if blends(t)
+                && let Some(c) = ground_color(t)
+            {
+                let near = (-1..=0).contains(&dx) && (-1..=0).contains(&dy);
+                let w = if near { 3.0 } else { 1.0 };
+                sum += vec3(c.r, c.g, c.b) * w;
+                n += w;
+            }
+        }
+    }
+    corner_tint(if n > 0.0 { Some(sum / n) } else { None }, base, cx, cy)
+}
+
+/// A corner's blended colour `avg` (or `base` if nothing blended), with a gentle
+/// low-frequency variation so large fields are not flat.
+fn corner_tint(avg: Option<Vec3>, base: Color, cx: i32, cy: i32) -> Color {
+    let avg = avg.unwrap_or(vec3(base.r, base.g, base.b));
     let (x, y) = (cx as f32, cy as f32);
     let wobble = 1.0 + 0.04 * ((x * 0.37 + y * 0.21).sin() * (x * 0.13 - y * 0.29).cos());
     // palette: computed (the blended corner)
@@ -554,8 +586,9 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 #[cfg(test)]
 mod tests {
     use super::{
-        block_height, block_span, draw_standing_stone, fog_amount, is_cliff, mountain, open_faces,
-        ripple, slope_light, standing_stone, tile_triangles, water_tone,
+        biome_corner, block_height, block_span, draw_standing_stone, fog_amount, ground_color,
+        is_cliff, mountain, open_faces, ripple, slope_light, standing_stone, tile_triangles,
+        water_tone,
     };
     use crate::render::lit::{Faces, LitBatch};
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
@@ -708,6 +741,39 @@ mod tests {
             .expect("a lone rock");
         assert!(!mountain(&world, lone));
         assert!(block_height(&world, lone).is_some());
+    }
+
+    #[test]
+    fn grass_a_tile_off_the_snow_is_already_frosted() {
+        let world = World::new();
+        let at = |x: i32, y: i32| world.get_terrain(TilePos::new(x, y));
+        let grass = ground_color(Terrain::Grass).unwrap();
+        // A corner whose own four tiles are grass, with snow one tile further out.
+        let mut checked = 0;
+        for cy in 220..300 {
+            for cx in 380..520 {
+                let own = [(-1, -1), (0, -1), (-1, 0), (0, 0)]
+                    .iter()
+                    .all(|(dx, dy)| at(cx + dx, cy + dy) == Terrain::Grass);
+                let ring_snow = (-2..2)
+                    .flat_map(|dy| (-2..2).map(move |dx| (dx, dy)))
+                    .filter(|&(dx, dy)| at(cx + dx, cy + dy) == Terrain::Snow)
+                    .count();
+                let all_grass = (-2..2)
+                    .flat_map(|dy| (-2..2).map(move |dx| (dx, dy)))
+                    .all(|(dx, dy)| at(cx + dx, cy + dy) == Terrain::Grass);
+                let c = biome_corner(&world, grass, cx, cy);
+                if own && ring_snow >= 3 {
+                    // Paler (bluer) than the grass round it, but still more green than snow.
+                    assert!(c.b > grass.b * 1.2, "{cx},{cy}: {c:?}");
+                    assert!(c.g > c.b, "{cx},{cy}: {c:?}");
+                    checked += 1;
+                } else if all_grass {
+                    assert!((c.b - grass.b).abs() < 0.03, "{cx},{cy}: {c:?}");
+                }
+            }
+        }
+        assert!(checked > 20, "{checked} corners by the snow");
     }
 
     #[test]

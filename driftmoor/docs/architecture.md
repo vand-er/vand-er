@@ -153,6 +153,20 @@ round an altar. Lone rock on snow is drawn as a standing stone (`terrain::standi
 tapered blue-grey slab with snow on its head, `pal::STANDING_STONE`). Trees on snow above
 `trees::TREE_LINE` (2.5) are bare, and bare trees in snow carry snow on their branches.
 
+Biome borders (#195) follow no ruler. In `worldgen::base`, `paint_ground_polygon` tests each
+tile at a point pushed up to `BORDER_WARP` (7) tiles by low-frequency noise (`wobble`, built
+on `heights::value_noise`), except along the sea, so the desert, the haunted lands and the
+elven woods have wandering edges. The frozen north ends where `wobble` bends its snow line
+(up to 13 tiles either way), the troll highlands carry snow in noise drifts (`drift`) that
+thin out at the edges, and the Blightlands' ash gives out raggedly a few tiles short of its
+open east side (its rule rectangle and the ditch are unchanged). `Builder::blob` uses smooth
+noise too, so lakes, swamps and outcrops have bending edges instead of single-tile specks.
+How much a tile rolls into hills is averaged over 5x5 tiles, so heights settle where sand or
+marsh meets grass. In `render::terrain`, open ground that blends takes its corner colour from
+`biome_corner`: the blending ground within `BLEND_R` (2) tiles, the four touching tiles
+weighted 3 to 1, computed once per corner per frame. Grass a tile or two from snow is
+already frosted, and sand and ash fade in over a few tiles.
+
 Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
 its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies
 deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the banks slope in and

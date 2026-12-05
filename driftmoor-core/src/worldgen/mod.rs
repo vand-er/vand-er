@@ -324,11 +324,13 @@ impl Builder {
             }
         }
     }
-    /// A rough, noisy blob (natural-looking lakes, swamps, rocky outcrops).
+    /// A rough blob with a bending edge (natural-looking lakes, swamps, rocky outcrops).
     pub fn blob(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain, only_ground: bool) {
         for y in c.y - ry - 2..=c.y + ry + 2 {
             for x in c.x - rx - 2..=c.x + rx + 2 {
-                let n = (hash(x, y) % 100) as f32 / 100.0;
+                // Smooth noise a few tiles across, so the edge bends instead of fraying
+                // into single-tile specks.
+                let n = heights::value_noise(x as f32, y as f32, 4.0, c.x ^ (c.y << 8));
                 let d = ((x - c.x) as f32 / rx.max(1) as f32).powi(2)
                     + ((y - c.y) as f32 / ry.max(1) as f32).powi(2);
                 if d + n * 0.3 < 1.0 {
