@@ -95,14 +95,25 @@ pub(super) fn draw(
             *action = Some(cmd);
         }
     }
-    let r = Rect::new(px, row_y(2.0), pw, 28.0);
-    let label = if v.settings.shift_drop {
-        "Shift-click drop: on"
-    } else {
-        "Shift-click drop: off"
-    };
-    if text_button_small(label, r, input) {
-        *action = Some(Command::ToggleShiftDrop);
+    // Shift-click drop, and typing straight into the chat line.
+    let pairs = [
+        (
+            v.settings.shift_drop,
+            "Shift drop",
+            Command::ToggleShiftDrop,
+        ),
+        (
+            v.settings.direct_chat,
+            "Direct chat",
+            Command::ToggleDirectChat,
+        ),
+    ];
+    for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (half + 6.0), row_y(2.0), half, 28.0);
+        let label = format!("{name}: {}", if on { "on" } else { "off" });
+        if text_button_small(&label, r, input) {
+            *action = Some(cmd);
+        }
     }
     // Two smaller toggles share the last row.
     let row = row_y(3.0);

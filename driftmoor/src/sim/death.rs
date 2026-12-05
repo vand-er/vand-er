@@ -73,6 +73,7 @@ impl GameState {
                     | Command::ToggleAutoRetaliate
                     | Command::CycleNpcAttackOption
                     | Command::ToggleShiftDrop
+                    | Command::ToggleDirectChat
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops

@@ -29,6 +29,11 @@ pub(crate) fn handle(state: &mut GameState, dt: f32) {
     } else if state.ui.typing_chat {
         chat::type_chars(state);
     } else {
+        // With direct chat on, keys type into the chat line, except while the Make menu
+        // takes Space and the digits.
+        if state.settings.direct_chat && state.ui.make_menu.is_none() {
+            chat::type_chars(state);
+        }
         keys::camera_keys(state, dt);
     }
     keys::mouse_camera(state, dt);

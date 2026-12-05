@@ -5,9 +5,9 @@ use crate::{GameState, tools};
 use macroquad::prelude::*;
 
 /// Enter opens the chat box, or sends what was typed (a creative-mode command, or a chat
-/// line that nearby bots may answer).
+/// line that nearby bots may answer). With direct chat on, the line is always open.
 pub(crate) fn enter_pressed(state: &mut GameState) {
-    if state.ui.typing_chat {
+    if state.ui.typing_chat || state.settings.direct_chat {
         let text = state.ui.chat_input.trim().to_string();
         if state.creative && tools::creative::chat_command(state, &text) {
             // A creative-mode command, not chat.

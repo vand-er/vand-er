@@ -64,23 +64,24 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Arrow keys | Rotate / tilt the camera |
 | Middle mouse drag | Rotate (drag sideways) / tilt (drag up and down) the camera |
 | Mouse wheel / + - / PgUp PgDn | Smooth zoom, from close-up to a whole town (the wheel only zooms over the 3D view) |
-| Run orb / R | Toggle running (needs 1% energy) |
+| Run orb / R or F2 | Toggle running (needs 1% energy) |
 | Hitpoints orb | Drink an antipoison while poisoned (the orb turns green) |
 | Prayer orb | Turn your quick-prayers on, or every prayer off; right-click to choose them |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | Right-click an item > Use | Then click another item (knife on logs) or an object (raw food on a fire, ore on a furnace) |
 | Make menu: click, Space or 1-9 | Make that product, 1, 5, 10 or All of it (the amount is remembered); Esc closes |
-| W / globe by the minimap | World map |
+| W or F3 / globe by the minimap | World map |
 | Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?"). Lines starting with `!` get an answer from the game: `!lvl <skill>`, `!total`, `!qp`, `!kc <boss>`, `!price <item>` |
+| Settings > Direct chat | Keys type straight into the chat line and Enter sends; R, W, F, M and H then work only as F2, F3, F4, F6 and F7 |
 | Compass | Click to face north; right-click to look north, east, south or west |
 | Mouse wheel over the minimap | Zoom the minimap (remembered) |
 | Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
-| H | Leaderboard |
-| M | Music on/off |
+| H or F7 | Leaderboard |
+| M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |

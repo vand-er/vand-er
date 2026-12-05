@@ -106,17 +106,18 @@ in the Blightlands.
 | Middle mouse drag | Rotate the camera |
 | Mouse wheel | Smooth zoom |
 | Arrow keys | Turn and tilt the camera |
-| R / run orb | Toggle running (needs 1% energy) |
+| R or F2 / run orb | Toggle running (needs 1% energy) |
 | Hitpoints orb | Drink an antipoison while poisoned (the orb turns green) |
 | Prayer orb | Turn your quick-prayers on, or every prayer off; right-click to choose them |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | Right-click an item > Use | Then click another item (knife on logs) or an object (raw food on a fire, ore on a furnace) |
 | Make menu: click, Space or 1-9 | Make that product, 1, 5, 10 or All of it (the amount is remembered); Esc closes |
-| W / globe by the minimap | World map |
+| W or F3 / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions; `!lvl`, `!kc`, `!price` and friends answer too) |
-| H | Leaderboard |
-| M | Music on/off |
+| Settings > Direct chat | Type straight into chat; the letter hotkeys move to F2-F7 |
+| H or F7 | Leaderboard |
+| M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |

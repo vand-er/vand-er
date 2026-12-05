@@ -78,6 +78,8 @@ pub enum Command {
     /// Step the monster Attack option to its next choice.
     CycleNpcAttackOption,
     ToggleShiftDrop,
+    /// Type straight into the chat line, or only after Enter.
+    ToggleDirectChat,
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
     ToggleXpDrops,

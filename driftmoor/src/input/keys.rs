@@ -5,6 +5,13 @@ use crate::ui::{self, in_game_view};
 use crate::{GameState, render, types};
 use macroquad::prelude::*;
 
+/// A letter hotkey and the F-key that always does the same: the letter works only while
+/// keys aren't typing (with direct chat on, they always are).
+fn hotkey(state: &GameState, letter: KeyCode, f_key: KeyCode) -> bool {
+    is_key_pressed(f_key)
+        || (!state.ui.typing() && !state.settings.direct_chat && is_key_pressed(letter))
+}
+
 /// Save, load, help, Escape, run, map, mute and the leaderboard.
 pub(crate) fn hotkeys(state: &mut GameState) {
     if is_key_pressed(KeyCode::F5) {
@@ -24,20 +31,20 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             || state.ui.world_map.take().is_some();
         if closed {
             // That was the topmost thing.
-        } else if state.ui.typing_chat {
+        } else if state.ui.typing_chat || !state.ui.chat_input.is_empty() {
             state.ui.typing_chat = false;
             state.ui.chat_input.clear();
         } else {
             state.close_windows();
         }
     }
-    if !state.ui.typing() && is_key_pressed(KeyCode::R) {
+    if hotkey(state, KeyCode::R, KeyCode::F2) {
         state.apply_command(Command::ToggleRun);
     }
-    if !state.ui.typing() && is_key_pressed(KeyCode::W) {
+    if hotkey(state, KeyCode::W, KeyCode::F3) {
         ui::WorldMapView::toggle(&mut state.ui.world_map, state.player_pos);
     }
-    if !state.ui.typing() && is_key_pressed(KeyCode::F) {
+    if hotkey(state, KeyCode::F, KeyCode::F4) {
         // On the world map: the whole continent at once, and back.
         let home = vec2(
             state.player_pos.x as f32,
@@ -47,10 +54,10 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             map.toggle_whole(home);
         }
     }
-    if !state.ui.typing() && is_key_pressed(KeyCode::M) {
+    if hotkey(state, KeyCode::M, KeyCode::F6) {
         state.apply_command(Command::ToggleMuteMusic);
     }
-    if !state.ui.typing() && is_key_pressed(KeyCode::H) {
+    if hotkey(state, KeyCode::H, KeyCode::F7) {
         state.apply_command(Command::ToggleLeaderboard);
     }
 }

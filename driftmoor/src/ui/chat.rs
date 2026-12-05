@@ -10,8 +10,12 @@ pub(super) fn draw_chat(
     action: &mut Option<Command>,
 ) {
     let HudView {
-        chat_log, settings, ..
+        chat_log,
+        settings,
+        player_name: name,
+        ..
     } = *v;
+    let direct_chat = settings.direct_chat;
     let shown = settings.chat_filter;
     let Input {
         mouse,
@@ -145,22 +149,28 @@ pub(super) fn draw_chat(
         1.0,
         BRASS_DARK,
     );
-    let prompt = if ui.typing_chat {
-        format!("You: {}*", ui.chat_input)
-    } else {
-        "You: (press Enter to chat)".to_string()
-    };
+    let prompt = chat_prompt(name, &ui.chat_input, ui.typing_chat || direct_chat);
     text(
         &prompt,
         CHAT_X + 8.0,
         fy + 16.0,
         16.0,
-        if ui.typing_chat {
+        if ui.typing_chat || direct_chat {
             Color::new(0.55, 0.8, 1.0, 1.0)
         } else {
             Color::new(0.65, 0.68, 0.62, 1.0)
         },
     );
+}
+
+/// The chat input line: the player's name, then what is being typed and a cursor, or how
+/// to start typing.
+fn chat_prompt(name: &str, input: &str, open: bool) -> String {
+    if open {
+        format!("{name}: {input}*")
+    } else {
+        format!("{name}: (press Enter to chat)")
+    }
 }
 
 /// One wrapped line of chat: the sender's name on the first line only.
@@ -278,4 +288,18 @@ pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
         ink,
     );
     line("Click here to continue", h * 0.84, 16.0, blue);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chat_prompt;
+
+    #[test]
+    fn the_prompt_names_the_player() {
+        assert_eq!(
+            chat_prompt("Rowan", "", false),
+            "Rowan: (press Enter to chat)"
+        );
+        assert_eq!(chat_prompt("Rowan", "hi", true), "Rowan: hi*");
+    }
 }

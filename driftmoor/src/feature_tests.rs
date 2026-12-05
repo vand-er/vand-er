@@ -5504,6 +5504,36 @@ fn player_paths_take_fewest_ticks() -> Outcome {
     Ok(())
 }
 
+fn direct_chat_sends_without_opening() -> Outcome {
+    let mut s = Sim::new();
+    check!(!s.g.settings.direct_chat, "direct chat should start off");
+    // Off: the first Enter only opens the chat line.
+    s.g.ui.chat_input = "stray".into();
+    crate::input::chat::enter_pressed(&mut s.g);
+    check!(s.g.ui.typing_chat, "Enter didn't open the chat line");
+    s.g.ui.typing_chat = false;
+    s.act(Command::ToggleDirectChat);
+    check!(s.g.settings.direct_chat, "the toggle didn't turn direct chat on");
+    check!(s.g.ui.chat_input.is_empty(), "turning it on kept a half-typed line");
+    // On: what was typed goes out on the first Enter, and the line stays open.
+    s.g.ui.chat_input = "anyone fishing?".into();
+    crate::input::chat::enter_pressed(&mut s.g);
+    let me = s.g.profile.clone();
+    check!(
+        s.g.chat_log
+            .iter()
+            .any(|m| m.sender.as_deref() == Some(me.as_str()) && m.text == "anyone fishing?"),
+        "the typed line wasn't sent"
+    );
+    check!(
+        s.g.ui.chat_input.is_empty() && !s.g.ui.typing_chat,
+        "the chat line wasn't cleared after sending"
+    );
+    s.act(Command::ToggleDirectChat);
+    check!(!s.g.settings.direct_chat, "the toggle didn't turn it back off");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8146,6 +8176,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
+    ("Chat", "Direct chat: Enter sends a typed line without opening the chat first", direct_chat_sends_without_opening),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

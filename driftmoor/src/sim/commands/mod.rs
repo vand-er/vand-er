@@ -126,6 +126,11 @@ impl GameState {
                 self.settings.npc_attack = self.settings.npc_attack.next()
             }
             Command::ToggleShiftDrop => self.settings.shift_drop = !self.settings.shift_drop,
+            Command::ToggleDirectChat => {
+                self.settings.direct_chat = !self.settings.direct_chat;
+                self.ui.typing_chat = false;
+                self.ui.chat_input.clear();
+            }
             Command::ToggleMaxHitTrim => self.settings.max_hit_trim = !self.settings.max_hit_trim,
             Command::ToggleXpDrops => self.settings.xp_drops = !self.settings.xp_drops,
             Command::ToggleBotNames => self.settings.bot_names = !self.settings.bot_names,

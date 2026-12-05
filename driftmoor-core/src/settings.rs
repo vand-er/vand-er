@@ -228,6 +228,9 @@ pub struct Settings {
     pub player_attack: AttackOption,
     /// Shift + left-click drops an inventory item.
     pub shift_drop: bool,
+    /// Keys type straight into the chat line (Enter sends); the letter hotkeys then work
+    /// only through their F-keys.
+    pub direct_chat: bool,
     /// Max hits get a gold-trimmed hitsplat.
     pub max_hit_trim: bool,
     /// Game messages: on, filtered (no repetitive skilling lines) or off.
@@ -392,6 +395,7 @@ impl Default for Settings {
             npc_attack: AttackOption::default(),
             player_attack: AttackOption::default(),
             shift_drop: true,
+            direct_chat: false,
             max_hit_trim: true,
             game_filter: GameFilter::default(),
             chat_timestamps: false,
