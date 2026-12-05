@@ -76,7 +76,7 @@ fn roll(t: Terrain) -> f32 {
 }
 
 /// Value noise in 0..1 on a lattice `cell` tiles wide, smoothly interpolated.
-fn value_noise(x: f32, y: f32, cell: f32, salt: i32) -> f32 {
+pub(crate) fn value_noise(x: f32, y: f32, cell: f32, salt: i32) -> f32 {
     let (gx, gy) = (x / cell, y / cell);
     let (ix, iy) = (gx.floor() as i32, gy.floor() as i32);
     let (fx, fy) = (gx - ix as f32, gy - iy as f32);
@@ -162,19 +162,56 @@ fn mountain(depth: f32, cx: i32, cy: i32) -> f32 {
     (CRAG + (PEAK - CRAG) * t * crest + 0.35 * jag).clamp(CRAG * 0.8, PEAK)
 }
 
+/// A lone peak standing out of the land, like a snowy mountain on its own in the downs:
+/// every corner within the ellipse `rx` x `ry` tiles round (`x`, `y`) rises, in a rounded
+/// dome with a flat-ish summit, by up to `height` tiles, whatever lies on it. Roads and open
+/// ground on it climb with it, and rock on it stands out as crags on its flanks. Level
+/// ground (water, floors) on a peak does not rise, so a peak keeps clear of them.
+/// https://oldschool.runescape.wiki/w/Ice_Mountain
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Peak {
+    pub x: f32,
+    pub y: f32,
+    pub rx: f32,
+    pub ry: f32,
+    pub height: f32,
+}
+
+impl Peak {
+    /// How far corner (cx, cy) is raised by this peak: `height` at the middle, settling
+    /// smoothly to 0 at its rim, which wavers so the foot is not a drawn ellipse.
+    pub fn lift(&self, cx: i32, cy: i32) -> f32 {
+        let (dx, dy) = (
+            (cx as f32 - self.x) / self.rx,
+            (cy as f32 - self.y) / self.ry,
+        );
+        let waver = 1.0 + 0.22 * (value_noise(cx as f32, cy as f32, 6.0, SALT + 29) - 0.5);
+        let d = (dx * dx + dy * dy).sqrt() * waver;
+        if d >= 1.0 {
+            return 0.0;
+        }
+        self.height * (1.0 - ramp(d, 1.0))
+    }
+}
+
 /// A smooth 0..1 ramp over `len` tiles.
 fn ramp(near: f32, len: f32) -> f32 {
     let t = (near / len).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// The heights for a finished map of `MAP_WIDTH` x `MAP_HEIGHT` tiles. The dungeons
-/// below the surface stay flat.
-pub fn build(tiles: &[Terrain]) -> Heightfield {
-    build_sized(tiles, MAP_WIDTH, MAP_HEIGHT, SURFACE_H)
+/// The heights for a finished map of `MAP_WIDTH` x `MAP_HEIGHT` tiles with its lone
+/// `peaks`. The dungeons below the surface stay flat.
+pub fn build(tiles: &[Terrain], peaks: &[Peak]) -> Heightfield {
+    build_shaped(tiles, MAP_WIDTH, MAP_HEIGHT, SURFACE_H, peaks)
 }
 
-/// `build` for any `w` x `h` map whose rows from `surface_h` down are level.
+/// `build` for any `w` x `h` map whose rows from `surface_h` down are level, with no peaks.
+pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightfield {
+    build_shaped(tiles, w, h, surface_h, &[])
+}
+
+/// `build_sized` with lone `peaks` raising the ground under them.
 ///
 /// Each corner is the sum of three parts. Rolling hills on open land. Mountains on corners
 /// ringed by rock, from a crag at the rock's edge up to `PEAK` deep inside it. Foothills: a
@@ -182,8 +219,15 @@ pub fn build(tiles: &[Terrain]) -> Heightfield {
 /// mountain and through its passes at a walking grade instead of running flat between rock
 /// walls. Level ground (water, floors, walls, bridges) is flat at the height of its lowest
 /// foothill, which is 0 away from the mountains, and the land around it settles to that
-/// height: hills and foothills over a few tiles, rock faces over a tile or two.
-pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightfield {
+/// height: hills and foothills over a few tiles, rock faces over a tile or two. A peak
+/// lifts the soft part, so everything on it climbs.
+pub fn build_shaped(
+    tiles: &[Terrain],
+    w: i32,
+    h: i32,
+    surface_h: i32,
+    peaks: &[Peak],
+) -> Heightfield {
     debug_assert_eq!(tiles.len(), (w * h) as usize);
     let (cw, ch) = (w + 1, h + 1);
     let tile = |x: i32, y: i32| {
@@ -369,7 +413,8 @@ pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightf
         if near <= 0.0 {
             return base;
         }
-        let soft = HILL * (carry / n) * hills(cx, cy) + foot(cx, cy);
+        let lift: f32 = peaks.iter().map(|p| p.lift(cx, cy)).sum();
+        let soft = HILL * (carry / n) * hills(cx, cy) + foot(cx, cy) + lift;
         let rock = mount[(cy * cw + cx) as usize];
         base + ramp(near, RAMP) * (soft - base) + ramp(near, MOUNT_RAMP) * rock
     });
@@ -627,11 +672,89 @@ mod tests {
         }
     }
 
+    /// The height of Frostpeak, the one lone peak on the map.
+    const FROSTPEAK: f32 = 5.5;
+
+    #[test]
+    fn a_lone_peak_rises_in_a_dome_that_can_be_walked_up() {
+        let (w, h) = (60, 60);
+        let tiles = vec![Terrain::Grass; (w * h) as usize];
+        let peak = Peak {
+            x: 30.5,
+            y: 30.5,
+            rx: 15.0,
+            ry: 14.0,
+            height: 5.5,
+        };
+        let flat = build_sized(&tiles, w, h, h + 1);
+        let f = build_shaped(&tiles, w, h, h + 1, &[peak]);
+        let rise = |x: i32, y: i32| f.corner(x, y) - flat.corner(x, y);
+        // Full height in the middle, nothing beyond the rim, and it falls all the way.
+        assert!((rise(30, 30) - 5.5).abs() < 0.2, "{}", rise(30, 30));
+        for (x, y) in [(30, 10), (30, 50), (8, 30), (52, 30), (5, 5)] {
+            assert_eq!(rise(x, y), 0.0, "{x},{y} lies beyond the rim");
+        }
+        let mut last = f32::MAX;
+        for d in 0..18 {
+            let r = rise(30 + d, 30);
+            assert!(r <= last + 1e-4, "falls steadily outwards at {d}");
+            last = r;
+        }
+        // A walker can climb it from any side: no step steeper than the walking grade.
+        for y in 0..h {
+            for x in 0..w {
+                let c = f.corner(x, y);
+                assert!((f.corner(x + 1, y) - c).abs() < 0.8, "{x},{y}");
+                assert!((f.corner(x, y + 1) - c).abs() < 0.8, "{x},{y}");
+            }
+        }
+    }
+
+    #[test]
+    fn frostpeak_is_a_snowy_summit_with_crags_and_grass_below() {
+        let world = crate::world::World::new();
+        let summit = crate::types::TilePos::new(678, 401);
+        let ground = |x: i32, y: i32| world.height_at(x as f32 + 0.5, y as f32 + 0.5);
+        let terrain = |x: i32, y: i32| world.get_terrain(crate::types::TilePos::new(x, y));
+        // No house on the top any more; an altar in a ring of standing stones.
+        for y in summit.y - 12..=summit.y + 12 {
+            for x in summit.x - 12..=summit.x + 12 {
+                assert!(
+                    !matches!(terrain(x, y), Terrain::HouseWall | Terrain::WoodFloor),
+                    "{x},{y}"
+                );
+            }
+        }
+        assert_eq!(
+            world.object_at(summit).map(|o| o.kind),
+            Some(crate::world::ObjectKind::Altar)
+        );
+        // The summit stands well above the land round it, under snow.
+        let top = ground(summit.x, summit.y);
+        assert!(top > 4.5, "summit at {top}");
+        assert_eq!(terrain(summit.x + 1, summit.y + 1), Terrain::Snow);
+        // Walking down the path, the ground falls; the foot is grass, not snow.
+        assert!(ground(676, 410) < top - 1.5);
+        let (mut snow, mut grass) = (0, 0);
+        for (x, y) in [(678, 384), (660, 401), (698, 401), (678, 420), (664, 389)] {
+            snow += (terrain(x, y) == Terrain::Snow) as i32;
+            grass += (terrain(x, y) == Terrain::Grass) as i32;
+        }
+        assert_eq!(snow, 0);
+        assert!(grass >= 3);
+        // Grey crags stand on its flanks, below the snowy top.
+        let crags = (summit.y - 13..=summit.y + 13)
+            .flat_map(|y| (summit.x - 15..=summit.x + 15).map(move |x| (x, y)))
+            .filter(|&(x, y)| in_mountain(&terrain, x, y, SURFACE_H))
+            .count();
+        assert!(crags > 30, "{crags} crag tiles");
+    }
+
     #[test]
     fn the_real_world_has_hills_mountains_and_flat_water() {
         let world = crate::world::World::new();
         let f = &world.heights;
-        assert!(f.max() > CRAG + 1.0 && f.max() <= HILL + PEAK + FOOT * PEAK);
+        assert!(f.max() > CRAG + 1.0 && f.max() <= HILL + PEAK + FOOT * PEAK + FROSTPEAK);
         let (mut water, mut low_water) = (0, 0);
         for y in (0..SURFACE_H).step_by(7) {
             for x in (0..MAP_WIDTH).step_by(7) {

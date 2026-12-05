@@ -126,6 +126,14 @@ const STEPS: &[&str] = &[
     "shot:630,650,18,0.78,water-diagonal",
     "shot:640,670,16,0.78,water-bridge",
     "shot:630,650,7,2.4,water-close",
+    // Frostpeak's snowy summit, wide and close.
+    "shot:678,404,26,0.78,frostpeak",
+    "shot:678,402,11,0.78,frostpeak-close",
+    // Biome borders: the frozen north, the troll highlands, the Blightlands, the desert.
+    "shot:470,240,24,0.78,border-snow",
+    "shot:575,300,24,0.78,border-troll",
+    "shot:800,378,24,0.78,border-blight",
+    "shot:852,724,24,0.78,border-desert",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",

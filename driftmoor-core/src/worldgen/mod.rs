@@ -164,6 +164,8 @@ pub struct Builder {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// Lone peaks that raise the ground under them (`heights::Peak`).
+    pub peaks: Vec<heights::Peak>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
 }
@@ -204,6 +206,7 @@ impl Builder {
             regions: Vec::new(),
             labels: Vec::new(),
             signposts: Vec::new(),
+            peaks: Vec::new(),
             protected: vec![false; n],
         }
     }
@@ -297,6 +300,17 @@ impl Builder {
                 }
             }
         }
+    }
+    /// A lone peak: the ground within `rx` x `ry` tiles of `c` rises in a rounded dome to
+    /// `height` tiles at the middle, whatever lies on it (see `heights::Peak`).
+    pub fn peak(&mut self, c: TilePos, rx: f32, ry: f32, height: f32) {
+        self.peaks.push(heights::Peak {
+            x: c.x as f32 + 0.5,
+            y: c.y as f32 + 0.5,
+            rx,
+            ry,
+            height,
+        });
     }
     /// An ellipse over natural ground only.
     pub fn ellipse_ground(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain) {
@@ -1026,7 +1040,7 @@ impl Builder {
             })
             .collect();
         Built {
-            heights: heights::build(&self.tiles),
+            heights: heights::build(&self.tiles, &self.peaks),
             tiles: self.tiles,
             objects: self.objects,
             next_obj: self.next_obj,

@@ -315,9 +315,8 @@ pub fn paint(b: &mut Builder) {
     ] {
         b.blob(at(cx, cy), rx, ry, Terrain::Rock, false);
     }
-    // The ice mountain north of the white kingdom.
-    b.blob(at(3008, 3486), 12, 10, Terrain::Rock, false);
-    b.ellipse_ground(at(3008, 3486), 18, 16, Terrain::Snow);
+    // The ice mountain north of the white kingdom is Frostpeak, a lone peak shaped with
+    // its summit in `regions::asgarnia`.
     // Fjord peaks.
     b.ridge(
         &[at(2765, 3660), at(2785, 3760), at(2830, 3850)],

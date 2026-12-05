@@ -45,6 +45,9 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                 && world.heights.water_level(tx, ty).is_some();
             let ground_col = if under_water {
                 Some(pal::WATER_BED)
+            } else if terrain == Terrain::Rock && standing_stone(world, pos) {
+                // A standing stone stands in the snow round it.
+                ground_color(Terrain::Snow)
             } else {
                 ground_color(terrain)
             };
@@ -451,6 +454,7 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
             let scale = crate::render::seed::Seeded::tile(pos.x ^ 0x2c1f, pos.y).range(1.4, 1.8);
             crate::render::rocks::boulder(lit, center, scale, pal::CLIFF);
         }
+        Terrain::Rock if standing_stone(world, pos) => draw_standing_stone(world, pos, lit),
         // Rock outcrops stand a little apart, so each reads as its own boulder.
         Terrain::Rock => solid(lit, world, pos, 0.96, col),
         Terrain::Bridge => draw_deck(world, pos, col, lit),
@@ -464,6 +468,50 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
         }
         _ => {}
     }
+}
+
+/// Whether the rock on `pos` is a standing stone: a lone rock (no rock round it) on snow,
+/// like the ring on Frostpeak's summit.
+fn standing_stone(world: &World, pos: TilePos) -> bool {
+    let at = |dx: i32, dy: i32| world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy));
+    let lone =
+        (-1..=1).all(|dy| (-1..=1).all(|dx| (dx, dy) == (0, 0) || at(dx, dy) != Terrain::Rock));
+    lone && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .iter()
+        .any(|&(dx, dy)| at(dx, dy) == Terrain::Snow)
+}
+
+/// A standing stone: a rough slab, narrower at the top, turned and leaning a little by the
+/// tile's seed, with snow lying on its head. It stands on the tile's lowest corner.
+fn draw_standing_stone(world: &World, pos: TilePos, lit: &mut LitBatch) {
+    let mut s = crate::render::seed::Seeded::tile(pos.x ^ 0x51a7, pos.y);
+    let corners = world.heights.tile_corners(pos.x, pos.y);
+    let low = corners.iter().copied().fold(f32::MAX, f32::min);
+    let base = vec3(pos.x as f32 + 0.5, low, pos.y as f32 + 0.5);
+    let m = Mat4::from_translation(base)
+        * Mat4::from_rotation_y(s.range(0.0, std::f32::consts::TAU))
+        * Mat4::from_rotation_z(s.range(-0.07, 0.07))
+        * Mat4::from_rotation_x(s.range(-0.05, 0.05));
+    let rise = world.height_at(base.x, base.z) - low;
+    let (w, d) = (s.range(0.56, 0.7), s.range(0.34, 0.42));
+    let h = rise + s.range(1.7, 2.3);
+    let lower = h * 0.62;
+    let stone = pal::STANDING_STONE;
+    lit.cube_in(&m, vec3(0.0, lower / 2.0, 0.0), vec3(w, lower, d), stone);
+    let top = h - lower;
+    let shoulder = s.range(-0.06, 0.06);
+    lit.cube_in(
+        &m,
+        vec3(shoulder, lower + top / 2.0, 0.0),
+        vec3(w * 0.8, top, d * 0.86),
+        stone,
+    );
+    lit.cube_in(
+        &m,
+        vec3(shoulder, h + 0.04, 0.0),
+        vec3(w * 0.84, 0.1, d * 0.9),
+        pal::SNOW_CAP,
+    );
 }
 
 /// The deck of a bridge over water (`Heightfield::deck`): a plank slab at the level of
@@ -506,10 +554,10 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 #[cfg(test)]
 mod tests {
     use super::{
-        block_height, block_span, fog_amount, is_cliff, mountain, open_faces, ripple, slope_light,
-        tile_triangles, water_tone,
+        block_height, block_span, draw_standing_stone, fog_amount, is_cliff, mountain, open_faces,
+        ripple, slope_light, standing_stone, tile_triangles, water_tone,
     };
-    use crate::render::lit::Faces;
+    use crate::render::lit::{Faces, LitBatch};
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
     use crate::world::{Terrain, World};
     use driftmoor_core::heightfield::Heightfield;
@@ -660,6 +708,33 @@ mod tests {
             .expect("a lone rock");
         assert!(!mountain(&world, lone));
         assert!(block_height(&world, lone).is_some());
+    }
+
+    #[test]
+    fn frostpeaks_ring_is_standing_stones_in_the_snow() {
+        let world = World::new();
+        let summit = TilePos::new(678, 401);
+        let ring: Vec<TilePos> = (-3..=3)
+            .flat_map(|dy| (-3..=3).map(move |dx| TilePos::new(summit.x + dx, summit.y + dy)))
+            .filter(|&p| world.get_terrain(p) == Terrain::Rock)
+            .collect();
+        assert!(ring.len() >= 6, "{} stones", ring.len());
+        for &p in &ring {
+            assert!(standing_stone(&world, p), "{p:?}");
+            // Built of slabs (a stone, its head and its snow), not one plain box.
+            let mut b = LitBatch::new();
+            draw_standing_stone(&world, p, &mut b);
+            assert!(b.faces() >= 15);
+        }
+        // Rock away from snow is not.
+        let lone = (0..crate::types::SURFACE_H)
+            .flat_map(|y| (0..MAP_WIDTH).map(move |x| TilePos::new(x, y)))
+            .find(|&p| {
+                world.get_terrain(p) == Terrain::Rock
+                    && !mountain(&world, p)
+                    && !standing_stone(&world, p)
+            });
+        assert!(lone.is_some());
     }
 
     #[test]
