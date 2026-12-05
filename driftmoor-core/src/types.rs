@@ -189,6 +189,12 @@ impl Prayer {
         }
     }
 
+    /// The Ward shown over the head while it is on (protection prayers draw an overhead
+    /// icon). https://oldschool.runescape.wiki/w/Protect_from_Magic
+    pub fn overhead(active: &ActivePrayers) -> Option<Prayer> {
+        active.iter().copied().find(|p| p.group() == 3)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Prayer::HardyHide => "Hardy Hide",
@@ -511,5 +517,24 @@ impl SkillSet {
 
     pub fn total_level(&self) -> u32 {
         Skill::ALL.iter().map(|&s| self.get_level(s)).sum()
+    }
+}
+
+#[cfg(test)]
+mod prayer_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_ward_shows_overhead() {
+        let mut on = ActivePrayers::new();
+        assert_eq!(Prayer::overhead(&on), None);
+        on.insert(Prayer::StoneHide);
+        assert_eq!(
+            Prayer::overhead(&on),
+            None,
+            "a stat prayer has no overhead icon"
+        );
+        on.insert(Prayer::WardMissiles);
+        assert_eq!(Prayer::overhead(&on), Some(Prayer::WardMissiles));
     }
 }

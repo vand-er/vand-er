@@ -588,4 +588,50 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         &state.player_hitsplats,
         player_hp_bar,
     );
+    if let Some(ward) = crate::types::Prayer::overhead(&state.active_prayers) {
+        let chat = state.player_overhead.is_some();
+        draw_ward_overhead(cam, player_world, ward, chat);
+    }
+}
+
+/// An original icon over the head while a Ward is on: a blue spark for Magic, a green
+/// arrowhead for Missiles and a red pair of crossed blades for Melee. It sits above the
+/// health bar, and above the overhead chat line when there is one.
+fn draw_ward_overhead(cam: &Camera3D, world_pos: Vec3, ward: crate::types::Prayer, chat: bool) {
+    use crate::types::Prayer;
+    let Some(head) = world_to_screen(cam, world_pos + vec3(0.0, 1.85, 0.0)) else {
+        return;
+    };
+    let (x, y) = (head.x, head.y - if chat { 50.0 } else { 28.0 });
+    if !in_game_view(x, y) {
+        return;
+    }
+    let rim = Color::from_rgba(40, 30, 20, 230);
+    draw_circle(x, y, 11.0, rim);
+    match ward {
+        Prayer::WardMagic => {
+            let c = Color::from_rgba(110, 170, 255, 255);
+            draw_circle(x, y, 9.0, Color::from_rgba(25, 45, 90, 255));
+            for k in 0..4 {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4 * 2.0;
+                let (dx, dy) = (a.cos() * 8.0, a.sin() * 8.0);
+                draw_line(x - dx, y - dy, x + dx, y + dy, 2.0, c);
+            }
+            draw_circle(x, y, 3.0, WHITE);
+        }
+        Prayer::WardMissiles => {
+            draw_circle(x, y, 9.0, Color::from_rgba(25, 70, 30, 255));
+            let c = Color::from_rgba(120, 220, 110, 255);
+            draw_triangle(vec2(x, y - 8.0), vec2(x - 6.0, y + 1.0), vec2(x + 6.0, y + 1.0), c);
+            draw_line(x, y, x, y + 8.0, 2.5, c);
+        }
+        _ => {
+            draw_circle(x, y, 9.0, Color::from_rgba(90, 25, 20, 255));
+            let c = Color::from_rgba(240, 120, 100, 255);
+            draw_line(x - 6.0, y - 6.0, x + 6.0, y + 6.0, 2.5, c);
+            draw_line(x + 6.0, y - 6.0, x - 6.0, y + 6.0, 2.5, c);
+            draw_line(x - 6.0, y + 2.0, x - 2.0, y + 6.0, 2.0, c);
+            draw_line(x + 6.0, y + 2.0, x + 2.0, y + 6.0, 2.0, c);
+        }
+    }
 }
