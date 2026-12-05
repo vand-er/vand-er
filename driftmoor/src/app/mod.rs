@@ -343,7 +343,7 @@ impl App {
             state.xp_drops.reset(&state.skills);
         }
         if !view_covered {
-            state.xp_drops.draw(dt);
+            state.xp_drops.draw(dt, &state.skills);
         }
         state.xp_globes.check(&state.skills);
         state.xp_globes.age(dt);

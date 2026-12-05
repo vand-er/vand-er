@@ -126,16 +126,17 @@ Wool for the Weaver (1), Star-Crossed Letters (5), The Sealed Letter (1), Goblin
 Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at step 2 of 3.
 
 ## XP drops (`src/ui/xp_drops.rs`)
-- Text like "+25 Woodcutting XP" floats up the right edge of the game view and fades. It fires for
-  any XP gain, whatever its source. `LIFE = 1.8` s, `RISE = 90` px, 18 px text. The box is
-  right-aligned at `VIEW_X+VIEW_W-10`, base y `VIEW_Y+300`, and stacks 24 px per drop.
-- `XpDrops { known: HashMap<Skill,u32>, drops: Vec<(Skill, xp, t)> }`. `check(&skills)` diffs
-  against `known`, and gains for one skill within 0.15 s merge into a single line. `reset(&skills)`
-  re-baselines with no drops. `draw(dt)` ages and renders them.
+- Each check (one per frame, so one per tick of gains) makes one drop: the skills that gained,
+  as small coloured two-letter badges (`skill_badge`, `badge_look`), then "+N" for the combined XP.
+  Drops rise from `START_Y = VIEW_Y+330` into a total-XP counter box at `COUNTER_Y = VIEW_Y+190`
+  on the right edge and fade as they reach it. `LIFE = 1.8` s (#120).
+- `XpDrops { known: HashMap<Skill,u32>, drops: Vec<Drop{skills, xp, age}> }`. `check(&skills)`
+  diffs against `known`. `reset(&skills)` re-baselines with no drops. `draw(dt, &skills)` ages
+  and renders the drops and the counter.
 - Wiring: field `GameState.xp_drops` (`main.rs:169`), `reset` after loading a save (`main.rs:440`),
   `check` every frame and `draw` unless `view_covered` (`main.rs` ~3977-3979).
 - There is no settings toggle or env var. To disable it, skip the `draw` call.
-- Test: `xp_drops::tests::gains_make_drops_and_loads_do_not`.
+- Tests: `xp_drops::tests::gains_make_drops_and_loads_do_not`, `every_skill_has_its_own_badge`.
 
 ## World map whole-map mode (`b1275e2`)
 - `ui::WorldMapView { zoom, center, drag_from }` (`ui.rs:116`). `MAP_BAR_H = 26` title bar.
