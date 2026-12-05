@@ -229,7 +229,12 @@ impl GameState {
     /// Runs every bot's turn. Returns the damage bots dealt to the player this tick.
     pub(super) fn tick_bots(&mut self) -> u32 {
         let mut total_dmg_to_player = 0;
+        let trading = self.active_trade.as_ref().map(|t| t.bot_id);
         for bot in &mut self.bots {
+            // A bot in a trade window with the player waits for it to finish.
+            if trading == Some(bot.id) {
+                continue;
+            }
             let bot_dmg = bot.tick(
                 &mut self.world,
                 &mut self.npcs,

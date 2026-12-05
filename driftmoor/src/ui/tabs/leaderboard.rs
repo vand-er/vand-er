@@ -4,7 +4,12 @@ use super::*;
 
 /// The hiscores of you and the bots.
 pub(super) fn draw(_ui: &mut UiState, v: &HudView) {
-    let HudView { bots, skills, .. } = *v;
+    let HudView {
+        bots,
+        skills,
+        player_name,
+        ..
+    } = *v;
     let px = PANEL_INNER_X;
     let py = PANEL_Y + 6.0;
     text("Leaderboard", px, py + 16.0, 19.0, HIGHLIGHT);
@@ -15,7 +20,7 @@ pub(super) fn draw(_ui: &mut UiState, v: &HudView) {
         13.0,
         BRASS,
     );
-    let rows = crate::trade::build_leaderboard(skills, bots);
+    let rows = crate::trade::build_leaderboard(player_name, skills, bots);
     let me = rows
         .iter()
         .find(|r| r.is_player)

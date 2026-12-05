@@ -38,8 +38,13 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         } else {
             lvl
         };
-        let short: String = skill.name().chars().take(9).collect();
-        text(&short, x + 4.0, y + 14.0, 13.0, HIGHLIGHT);
+        // The whole name, in a smaller size when it would not fit.
+        let name = skill.name();
+        let mut size = 13u16;
+        while size > 9 && measure_text(name, None, size, 1.0).width > r.w - 8.0 {
+            size -= 1;
+        }
+        text(name, x + 4.0, y + 14.0, size as f32, HIGHLIGHT);
         text(&format!("{}/{}", cur, lvl), x + 4.0, y + 32.0, 17.0, INK);
         if r.contains(mouse) {
             let xp = skills.get_xp(skill);

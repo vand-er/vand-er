@@ -81,7 +81,11 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         state.ui.armed_spell = None;
         super::apply_click(state, primary);
     } else if is_mouse_button_pressed(MouseButton::Right) {
-        let menu_h = 24.0 + 22.0 * options.len().max(8) as f32;
+        // A list taller than the view keeps its first options.
+        let mut options = options;
+        let fits = ((frame::VIEW_H - 24.0) / 22.0) as usize;
+        options.truncate(fits.max(1));
+        let menu_h = 24.0 + 22.0 * options.len() as f32;
         state.ui.context_menu = Some(RightClickMenu {
             x: mx.min(frame::VIEW_X + frame::VIEW_W - 252.0),
             y: my

@@ -3743,6 +3743,27 @@ fn fishing_spots_move() -> Outcome {
     Ok(())
 }
 
+/// A trade closes when the player and the bot end up more than 4 tiles apart, a teleport
+/// included, and the offer comes back (#257).
+fn trade_closes_when_apart() -> Outcome {
+    let mut s = Sim::new();
+    s.tp_next_to(s.g.bots[0].pos)?;
+    s.act(Command::TradeWithBot(s.g.bots[0].id));
+    check!(s.g.active_trade.is_some(), "the trade didn't open");
+    let coins = s.count(ItemId::Coins);
+    let slot = s.slot(ItemId::Coins)?;
+    s.act(Command::TradeOfferInvSlot(slot, 10));
+    let far = TilePos::new(s.g.bots[0].pos.x + 30, s.g.bots[0].pos.y);
+    s.g.player_pos = far;
+    s.tick(1);
+    check!(s.g.active_trade.is_none(), "the trade survived a teleport");
+    check!(
+        s.count(ItemId::Coins) == coins,
+        "the offered coins didn't come back"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -4397,14 +4418,15 @@ fn blightlands_pvp() -> Outcome {
 
 fn leaderboard() -> Outcome {
     let mut s = Sim::new();
-    let rows = crate::trade::build_leaderboard(&s.g.skills, &s.g.bots);
+    let rows = crate::trade::build_leaderboard(&s.g.profile, &s.g.skills, &s.g.bots);
     check!(
         rows.len() == s.g.bots.len() + 1,
         "leaderboard doesn't list everyone"
     );
     check!(
-        rows.iter().any(|r| r.is_player),
-        "player missing from the leaderboard"
+        rows.iter()
+            .any(|r| r.is_player && r.name.starts_with(s.g.profile.as_str())),
+        "the player isn't on the leaderboard by name (#270)"
     );
     check!(
         rows.windows(2)
@@ -6339,6 +6361,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
     ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
     ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
+    ("Economy", "Trades close when the traders move apart", trade_closes_when_apart),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),

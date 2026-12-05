@@ -230,6 +230,7 @@ impl App {
             None
         } else {
             let v = HudView {
+                player_name: &state.profile,
                 models,
                 world: &state.world,
                 player_pos: state.player_pos,

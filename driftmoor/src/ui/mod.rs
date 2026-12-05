@@ -187,6 +187,8 @@ fn modal(title: &str, w: f32, h: f32, mouse: Vec2, clicked: bool) -> (f32, f32, 
 /// Everything the interface shows, borrowed from the game for one frame.
 #[derive(Clone, Copy)]
 pub struct HudView<'a> {
+    /// The character's name.
+    pub player_name: &'a str,
     pub models: &'a ItemModels,
     pub world: &'a World,
     pub player_pos: TilePos,

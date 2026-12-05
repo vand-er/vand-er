@@ -5,7 +5,6 @@ use crate::types::{ItemId, ItemStack, SkillSet};
 
 #[derive(Debug, Clone)]
 pub struct TradeSession {
-    #[allow(dead_code)]
     pub bot_id: usize,
     pub bot_name: String,
     pub player_offer: Vec<ItemStack>,
@@ -148,10 +147,14 @@ pub struct LeaderboardRow {
     pub is_player: bool,
 }
 
-pub fn build_leaderboard(player_skills: &SkillSet, bots: &[SimBot]) -> Vec<LeaderboardRow> {
+pub fn build_leaderboard(
+    player_name: &str,
+    player_skills: &SkillSet,
+    bots: &[SimBot],
+) -> Vec<LeaderboardRow> {
     let mut entries: Vec<(String, u32, u32, bool)> = Vec::with_capacity(bots.len() + 1);
     entries.push((
-        "Player (You)".to_string(),
+        format!("{player_name} (you)"),
         player_skills.total_level(),
         player_skills.combat_level(),
         true,

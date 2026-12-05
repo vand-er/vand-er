@@ -188,5 +188,20 @@ impl GameState {
         {
             self.close_windows();
         }
+        // A trade ends when the two of them are more than 4 tiles apart (a teleport too).
+        if let Some(t) = &self.active_trade {
+            let near = self
+                .bots
+                .iter()
+                .find(|b| b.id == t.bot_id)
+                .is_some_and(|b| b.pos.chebyshev_distance(self.player_pos) <= TRADE_REACH);
+            if !near && let Some(t) = self.active_trade.take() {
+                t.cancel(&mut self.inventory);
+                self.log_game("The trade was cancelled: you moved too far apart.");
+            }
+        }
     }
 }
+
+/// How far apart the player and a bot can be while trading.
+const TRADE_REACH: i32 = 4;
