@@ -91,13 +91,11 @@ impl TradeSession {
         }
     }
 
-    pub fn add_player_item(&mut self, inv_idx: usize, inv: &mut Inventory) {
+    /// Offers up to `amount` of the item in inventory slot `inv_idx` (from every slot
+    /// holding it).
+    pub fn add_player_item(&mut self, inv_idx: usize, amount: u32, inv: &mut Inventory) {
         if let Some(stack) = inv.slots.get(inv_idx).and_then(|s| *s) {
-            let take_amt = if stack.id == ItemId::Coins {
-                stack.amount.min(100)
-            } else {
-                1
-            };
+            let take_amt = amount.min(inv.count(stack.id));
             if inv.remove_amount(stack.id, take_amt) {
                 if let Some(existing) = self.player_offer.iter_mut().find(|s| s.id == stack.id) {
                     existing.amount += take_amt;

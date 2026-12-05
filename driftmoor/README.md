@@ -107,7 +107,8 @@ changes where Attack goes, for monsters and for players.
   (law runes) in the spellbook, which land a moment after the cast. Home Teleport is free but
   takes about 15 seconds, breaks if you're hit or move, and then needs 30 minutes to recharge.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
-- **Economy**: bank (scroll with the wheel), general stores whose prices follow their stock
+- **Economy**: bank (scroll with the wheel; withdraw and deposit 1, 5, 10 or All, or
+  All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price).
 - **Quests**: The Harvest Feast (Baker Hilda), Wyrmbane (the Guildmaster; slay Vyrnax),
   plus Slayer tasks from Master Orrin.

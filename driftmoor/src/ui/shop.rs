@@ -13,12 +13,14 @@ pub(super) fn draw_shop(
     let Input {
         mouse,
         left_clicked,
+        right_clicked,
+        menu_open,
         ..
     } = *input;
     let cols = 9;
     let cell = 54.0;
     let rows = shop.stock.len().div_ceil(cols);
-    let (bw, bh) = (500.0, 28.0 + 14.0 + rows as f32 * (cell + 12.0));
+    let (bw, bh) = (500.0, 28.0 + 14.0 + rows as f32 * (cell + 12.0) + 34.0);
     let (bx, by, close) = modal(&shop.name, bw, bh, mouse, left_clicked);
     if close {
         *action = Some(Command::CloseShop);
@@ -38,7 +40,12 @@ pub(super) fn draw_shop(
             );
             ui.hovered_item = Some(def.name.to_string());
             if left_clicked {
-                *action = Some(Command::ShopBuyIndex(i));
+                *action = Some(Command::ShopBuyIndex(i, ui.shop_quantity));
+            } else if right_clicked && !menu_open {
+                let options = quantity::options("Buy", def.name, &quantity::SHOP, None, |n| {
+                    Command::ShopBuyIndex(i, n)
+                });
+                quantity::open_menu(ui, input, options);
             }
         }
         item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
@@ -50,4 +57,11 @@ pub(super) fn draw_shop(
             Color::new(0.5, 1.0, 0.5, 1.0),
         );
     }
+    quantity::row(
+        bx + 8.0,
+        by + bh - 28.0 - 32.0,
+        &quantity::SHOP,
+        &mut ui.shop_quantity,
+        input,
+    );
 }

@@ -7,15 +7,15 @@ use crate::event::{Event, Sfx};
 use crate::types::ItemId;
 
 impl GameState {
-    pub(super) fn shop_buy(&mut self, idx: usize) {
+    pub(super) fn shop_buy(&mut self, idx: usize, amount: u32) {
         self.action.keep(Act::Bank, None, 3);
-        let deal = self.shop.buy_from_shop(idx, &mut self.inventory);
+        let deal = self.shop.buy_from_shop(idx, amount, &mut self.inventory);
         self.report_deal(deal);
     }
 
-    pub(super) fn shop_sell(&mut self, idx: usize) {
+    pub(super) fn shop_sell(&mut self, idx: usize, amount: u32) {
         self.action.keep(Act::Bank, None, 3);
-        let deal = self.shop.sell_to_shop(idx, &mut self.inventory);
+        let deal = self.shop.sell_to_shop(idx, amount, &mut self.inventory);
         self.report_deal(deal);
     }
 

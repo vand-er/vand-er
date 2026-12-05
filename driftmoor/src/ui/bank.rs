@@ -13,6 +13,8 @@ pub(super) fn draw_bank(
     let Input {
         mouse,
         left_clicked,
+        right_clicked,
+        menu_open,
         ..
     } = *input;
     let (bw, bh) = (500.0, 380.0);
@@ -46,10 +48,17 @@ pub(super) fn draw_bank(
         let r = Rect::new(x, y, cell - 2.0, cell - 2.0);
         if r.contains(mouse) {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
-            ui.hover_text = format!("Withdraw {}", stack.id.def().name);
-            ui.hovered_item = Some(stack.id.def().name.to_string());
+            let name = stack.id.def().name;
+            ui.hover_text = format!("Withdraw {name} / right-click for more options");
+            ui.hovered_item = Some(name.to_string());
             if left_clicked {
-                *action = Some(Command::WithdrawBankIndex(i));
+                *action = Some(Command::WithdrawBankIndex(i, ui.bank_quantity));
+            } else if right_clicked && !menu_open {
+                let options =
+                    quantity::options("Withdraw", name, &quantity::BANK, Some(stack.amount), |n| {
+                        Command::WithdrawBankIndex(i, n)
+                    });
+                quantity::open_menu(ui, input, options);
             }
         }
         item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
@@ -72,6 +81,13 @@ pub(super) fn draw_bank(
     if left_clicked && dep.contains(mouse) {
         *action = Some(Command::DepositAll);
     }
+    quantity::row(
+        bx + 200.0,
+        by + bh - 68.0 + 3.0,
+        &quantity::BANK,
+        &mut ui.bank_quantity,
+        input,
+    );
     if max_scroll > 0 {
         text(
             &format!(
@@ -79,10 +95,10 @@ pub(super) fn draw_bank(
                 ui.bank_scroll + 1,
                 max_scroll + 1
             ),
-            bx + 210.0,
-            by + bh - 46.0,
+            bx + bw - 230.0,
+            by - 9.0,
             15.0,
-            INK,
+            HIGHLIGHT,
         );
     }
 }

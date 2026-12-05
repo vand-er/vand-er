@@ -28,7 +28,7 @@ impl GameState {
             Command::TakeGroundItem(id) => self.queue_take_ground_item(id),
             // Trading with bots.
             Command::TradeWithBot(id) => self.offer_trade(id),
-            Command::TradeOfferInvSlot(idx) => self.trade_offer_slot(idx),
+            Command::TradeOfferInvSlot(idx, n) => self.trade_offer_slot(idx, n),
             Command::TradeAccept => self.accept_trade(),
             Command::TradeDecline => self.decline_trade(),
             // Inventory and equipment.
@@ -39,13 +39,13 @@ impl GameState {
             Command::CloseLamp => self.ui.lamp_open = false,
             Command::DismissNpc(id) => self.dismiss_visitor(id),
             // Bank.
-            Command::DepositInventorySlot(idx) => self.deposit_slot(idx),
-            Command::WithdrawBankIndex(idx) => self.withdraw(idx),
+            Command::DepositInventorySlot(idx, n) => self.deposit_slot(idx, n),
+            Command::WithdrawBankIndex(idx, n) => self.withdraw(idx, n),
             Command::DepositAll => self.deposit_all(),
             Command::CloseBank => self.ui.bank_open = false,
             // Shop and Trading Post.
-            Command::ShopBuyIndex(idx) => self.shop_buy(idx),
-            Command::ShopSellSlot(idx) => self.shop_sell(idx),
+            Command::ShopBuyIndex(idx, n) => self.shop_buy(idx, n),
+            Command::ShopSellSlot(idx, n) => self.shop_sell(idx, n),
             Command::CloseShop => self.ui.shop_open = false,
             Command::MarketPlaceBuy(item, qty) => self.market_buy(item, qty),
             Command::MarketPlaceSell(item) => self.market_sell(item),

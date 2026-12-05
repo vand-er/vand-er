@@ -304,7 +304,7 @@ impl Tour {
                     .iter()
                     .position(|s| s.map(|s| s.id) == Some(ItemId::Coins))
                 {
-                    g.apply_command(Command::TradeOfferInvSlot(slot));
+                    g.apply_command(Command::TradeOfferInvSlot(slot, u32::MAX));
                 }
             }
             "context-menu" => {

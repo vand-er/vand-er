@@ -85,7 +85,7 @@ mod tests {
         let mut inv = Inventory::default();
         inv.add_or_overflow(ItemId::Coins, 1000);
         let mut shop = GeneralStore::default();
-        assert!(shop.buy_from_shop(0, &mut inv).is_ok());
+        assert!(shop.buy_from_shop(0, 1, &mut inv).is_ok());
         assert!(inv.contains(ItemId::BronzeAxe));
 
         let mut market = TradingPost::default();

@@ -8,7 +8,8 @@ use driftmoor_core::settings::ChatFilter;
 #[derive(Debug, Clone)]
 pub enum Command {
     TradeWithBot(usize),
-    TradeOfferInvSlot(usize),
+    /// Offer up to this many of the item in an inventory slot.
+    TradeOfferInvSlot(usize, u32),
     TradeAccept,
     TradeDecline,
     ToggleLeaderboard,
@@ -21,12 +22,16 @@ pub enum Command {
     UseInventorySlot(usize),
     DropInventorySlot(usize),
     UnequipSlot(EquipSlot),
-    DepositInventorySlot(usize),
-    WithdrawBankIndex(usize),
+    /// Deposit up to this many of the item in an inventory slot (`u32::MAX` for all).
+    DepositInventorySlot(usize, u32),
+    /// Withdraw up to this many of a bank line (`u32::MAX` for all).
+    WithdrawBankIndex(usize, u32),
     DepositAll,
     CloseBank,
-    ShopBuyIndex(usize),
-    ShopSellSlot(usize),
+    /// Buy up to this many of a shop line.
+    ShopBuyIndex(usize, u32),
+    /// Sell up to this many of the item in an inventory slot.
+    ShopSellSlot(usize, u32),
     CloseShop,
     MarketPlaceBuy(ItemId, u32),
     MarketPlaceSell(ItemId),

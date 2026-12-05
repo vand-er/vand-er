@@ -38,23 +38,24 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         ui.hovered_item = Some(def.name.to_string());
         ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
         if left_clicked {
-            *action = Some(primary(ui, trading, idx, stack.id));
+            *action = Some(primary(ui, v, trading, idx, stack.id));
         } else if right_clicked && !menu_open {
-            open_item_menu(ui, trading, idx, stack.id, input);
+            open_item_menu(ui, v, trading, idx, stack.id, input);
         }
     }
 }
 
 /// What a left-click does with the item in slot `idx`, given the windows that are open.
-fn primary(ui: &UiState, trading: bool, idx: usize, item: ItemId) -> Command {
+/// In a shop it only tells you the price: selling is on the right-click menu.
+fn primary(ui: &UiState, v: &HudView, trading: bool, idx: usize, item: ItemId) -> Command {
     if trading {
-        Command::TradeOfferInvSlot(idx)
+        Command::TradeOfferInvSlot(idx, 1)
     } else if ui.shop_open {
-        Command::ShopSellSlot(idx)
+        Command::Examine(shop_value(v, item))
     } else if ui.market_open {
         Command::MarketPlaceSell(item)
     } else if ui.bank_open {
-        Command::DepositInventorySlot(idx)
+        Command::DepositInventorySlot(idx, ui.bank_quantity)
     } else {
         Command::UseInventorySlot(idx)
     }
@@ -71,7 +72,11 @@ fn hover_label(
     if trading {
         format!("Offer {}", def.name)
     } else if ui.shop_open {
-        format!("Sell {} ({} gp)", def.name, shop.sell_price(item))
+        format!(
+            "Value {} ({} gp) / right-click to sell",
+            def.name,
+            shop.sell_price(item)
+        )
     } else if ui.market_open {
         format!("Sell {} on the Trading Post", def.name)
     } else if ui.bank_open {
@@ -85,28 +90,88 @@ fn hover_label(
     }
 }
 
-/// Every option for the item, as in the game view (drop is never a misclick).
-fn open_item_menu(ui: &mut UiState, trading: bool, idx: usize, item: ItemId, input: &Input) {
+/// What the open shop pays for one `item`.
+fn shop_value(v: &HudView, item: ItemId) -> String {
     let name = item.def().name;
+    if item == ItemId::Coins {
+        return "You can't sell coins to a shop!".to_string();
+    }
+    format!(
+        "{}: the shop will buy it for {} coins.",
+        name,
+        v.shop.sell_price(item)
+    )
+}
+
+/// Every option for the item, as in the game view (drop is never a misclick). In the bank,
+/// a shop or a trade the menu lists every amount instead.
+fn open_item_menu(
+    ui: &mut UiState,
+    v: &HudView,
+    trading: bool,
+    idx: usize,
+    item: ItemId,
+    input: &Input,
+) {
+    let name = item.def().name;
+    let count = v.inventory.count(item);
+    let amounts = if trading {
+        Some(quantity::options(
+            "Offer",
+            name,
+            &quantity::TRADE,
+            Some(count),
+            |n| Command::TradeOfferInvSlot(idx, n),
+        ))
+    } else if ui.shop_open {
+        let mut o = quantity::options("Sell", name, &quantity::SHOP, None, |n| {
+            Command::ShopSellSlot(idx, n)
+        });
+        o.insert(
+            0,
+            item_option("Value ", name, Command::Examine(shop_value(v, item))),
+        );
+        Some(o)
+    } else if ui.bank_open {
+        Some(quantity::options(
+            "Deposit",
+            name,
+            &quantity::BANK,
+            Some(count),
+            |n| Command::DepositInventorySlot(idx, n),
+        ))
+    } else {
+        None
+    };
+    if let Some(mut options) = amounts {
+        options.push(item_option(
+            "Examine ",
+            name,
+            Command::Examine(crate::ui::help::item_examine(item)),
+        ));
+        quantity::open_menu(ui, input, options);
+        return;
+    }
     let first = ui.hover_text.split(" / ").next().unwrap_or_default();
     let verb = first.strip_suffix(name).unwrap_or(first).to_string();
-    let option = |label: &str, action: Command| MenuOption {
+    let options = vec![
+        item_option(&verb, name, primary(ui, v, trading, idx, item)),
+        item_option("Drop ", name, Command::DropInventorySlot(idx)),
+        item_option(
+            "Examine ",
+            name,
+            Command::Examine(crate::ui::help::item_examine(item)),
+        ),
+    ];
+    quantity::open_menu(ui, input, options);
+}
+
+/// One line of an item's right-click menu.
+fn item_option(label: &str, name: &str, action: Command) -> MenuOption {
+    MenuOption {
         label: label.to_string(),
         target_name: name.to_string(),
         target_color: Color::new(1.0, 0.56, 0.25, 1.0),
         action,
-    };
-    let options = vec![
-        option(&verb, primary(ui, trading, idx, item)),
-        option("Drop ", Command::DropInventorySlot(idx)),
-        option(
-            "Examine ",
-            Command::Examine(crate::ui::help::item_examine(item)),
-        ),
-    ];
-    ui.context_menu = Some(RightClickMenu {
-        x: input.mx.min(FRAME_W - 252.0),
-        y: input.my.min(FRAME_H - 24.0 - 22.0 * options.len() as f32),
-        options,
-    });
+    }
 }

@@ -14,6 +14,7 @@ mod menu;
 mod minimap;
 mod orbs;
 mod overlays;
+mod quantity;
 mod shop;
 mod tabs;
 mod trade;
@@ -68,6 +69,10 @@ pub struct UiState {
     /// True while the leaderboard tab is showing (H toggles it).
     pub leaderboard_open: bool,
     pub bank_scroll: usize,
+    /// How many items a left-click in the bank moves (`u32::MAX` for all).
+    pub bank_quantity: u32,
+    /// How many items a left-click in a shop buys.
+    pub shop_quantity: u32,
     /// Inventory slot under the mouse, for the item tooltip.
     pub hovered_item: Option<String>,
     /// Set when the compass is clicked; the camera turns back to its default heading.
@@ -96,6 +101,8 @@ impl Default for UiState {
             hover_text: "Walk here".to_string(),
             leaderboard_open: false,
             bank_scroll: 0,
+            bank_quantity: 1,
+            shop_quantity: 1,
             hovered_item: None,
             reset_camera: false,
             world_map: None,

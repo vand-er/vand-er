@@ -267,37 +267,57 @@ impl GeneralStore {
             .retain(|s| s.amount > 0 || base.iter().any(|b| b.id == s.id));
     }
 
+    /// Buys up to `amount` of stock line `stock_idx`, one at a time at the price of the
+    /// moment (each one bought raises the next price). Stops early when the stock, the coins
+    /// or the inventory run out; it is only an error when not even one could be bought.
     pub fn buy_from_shop(
         &mut self,
         stock_idx: usize,
+        amount: u32,
         inv: &mut Inventory,
     ) -> Result<String, &'static str> {
         if stock_idx >= self.stock.len() {
             return Err("Invalid shop item.");
         }
         let item = self.stock[stock_idx].id;
-        let price = self.buy_price(item);
-        if self.stock[stock_idx].amount == 0 {
-            return Err("The shop has run out of stock.");
+        let (mut bought, mut spent) = (0, 0);
+        let mut why = "";
+        while bought < amount {
+            let price = self.buy_price(item);
+            if self.stock[stock_idx].amount == 0 {
+                why = "The shop has run out of stock.";
+                break;
+            }
+            if inv.count(ItemId::Coins) < price {
+                why = "You don't have enough coins.";
+                break;
+            }
+            if !inv.add(item, 1) {
+                why = "You don't have enough inventory space.";
+                break;
+            }
+            inv.remove_amount(ItemId::Coins, price);
+            self.stock[stock_idx].amount -= 1;
+            bought += 1;
+            spent += price;
         }
-        if inv.count(ItemId::Coins) < price {
-            return Err("You don't have enough coins.");
+        if bought == 0 {
+            return Err(why);
         }
-        if !inv.add(item, 1) {
-            return Err("You don't have enough inventory space.");
-        }
-        inv.remove_amount(ItemId::Coins, price);
-        self.stock[stock_idx].amount -= 1;
         Ok(format!(
-            "You bought 1x {} for {} coins.",
+            "You bought {}x {} for {} coins.",
+            bought,
             item.def().name,
-            price
+            spent
         ))
     }
 
+    /// Sells up to `amount` of the item in inventory slot `inv_idx` (from any slot holding
+    /// it), one at a time at the price of the moment.
     pub fn sell_to_shop(
         &mut self,
         inv_idx: usize,
+        amount: u32,
         inv: &mut Inventory,
     ) -> Result<String, &'static str> {
         let stack = inv
@@ -308,21 +328,35 @@ impl GeneralStore {
         if stack.id == ItemId::Coins {
             return Err("You can't sell coins to a shop!");
         }
-        let sell_price = self.sell_price(stack.id);
-        inv.remove_one_at(inv_idx);
-        inv.add_or_overflow(ItemId::Coins, sell_price);
-        if let Some(existing) = self.stock.iter_mut().find(|s| s.id == stack.id) {
-            existing.amount += 1;
-        } else {
-            self.stock.push(ItemStack {
-                id: stack.id,
-                amount: 1,
-            });
+        let (mut sold, mut earned) = (0, 0);
+        while sold < amount {
+            let slot = if inv.slots[inv_idx].is_some_and(|s| s.id == stack.id) {
+                Some(inv_idx)
+            } else {
+                inv.slots
+                    .iter()
+                    .position(|s| s.is_some_and(|s| s.id == stack.id))
+            };
+            let Some(slot) = slot else { break };
+            let price = self.sell_price(stack.id);
+            inv.remove_one_at(slot);
+            inv.add_or_overflow(ItemId::Coins, price);
+            if let Some(existing) = self.stock.iter_mut().find(|s| s.id == stack.id) {
+                existing.amount += 1;
+            } else {
+                self.stock.push(ItemStack {
+                    id: stack.id,
+                    amount: 1,
+                });
+            }
+            sold += 1;
+            earned += price;
         }
         Ok(format!(
-            "You sold 1x {} for {} coins.",
+            "You sold {}x {} for {} coins.",
+            sold,
             stack.id.def().name,
-            sell_price
+            earned
         ))
     }
 }

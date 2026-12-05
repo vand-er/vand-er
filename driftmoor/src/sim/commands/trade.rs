@@ -28,9 +28,9 @@ impl GameState {
         }
     }
 
-    pub(super) fn trade_offer_slot(&mut self, idx: usize) {
+    pub(super) fn trade_offer_slot(&mut self, idx: usize, amount: u32) {
         if let Some(trade) = &mut self.active_trade {
-            trade.add_player_item(idx, &mut self.inventory);
+            trade.add_player_item(idx, amount, &mut self.inventory);
         }
     }
 

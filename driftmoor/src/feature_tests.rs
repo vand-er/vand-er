@@ -2387,7 +2387,7 @@ fn shop_prices_follow_stock() -> Outcome {
         value
     );
     let coins = s.count(ItemId::Coins);
-    s.act(Command::ShopBuyIndex(idx));
+    s.act(Command::ShopBuyIndex(idx, 1));
     check!(
         coins - s.count(ItemId::Coins) == value,
         "the first one cost the wrong amount"
@@ -2404,7 +2404,7 @@ fn shop_prices_follow_stock() -> Outcome {
         s.give(item, 1);
         let coins = s.count(ItemId::Coins);
         let slot = s.slot(item)?;
-        s.act(Command::ShopSellSlot(slot));
+        s.act(Command::ShopSellSlot(slot, 1));
         paid.push(s.count(ItemId::Coins) - coins);
     }
     let want = vec![v * 40 / 100, v * 37 / 100, v * 34 / 100];
@@ -2425,7 +2425,7 @@ fn shops_restock() -> Outcome {
             .ok_or("shop has no steel scimitar")?;
     let usual = s.g.shop.stock[idx].amount;
     for _ in 0..usual {
-        s.act(Command::ShopBuyIndex(idx));
+        s.act(Command::ShopBuyIndex(idx, 1));
     }
     check!(
         s.g.shop.stock[idx].amount == 0,
@@ -2433,7 +2433,7 @@ fn shops_restock() -> Outcome {
     );
     s.give(ItemId::StarmetalScimitar, 1);
     let slot = s.slot(ItemId::StarmetalScimitar)?;
-    s.act(Command::ShopSellSlot(slot));
+    s.act(Command::ShopSellSlot(slot, 1));
     s.tick(RESTOCK_TICKS as u32 + 1);
     let held = |s: &Sim, id| {
         s.g.shop
@@ -3275,6 +3275,79 @@ fn no_logout_in_combat() -> Outcome {
     Ok(())
 }
 
+/// Bank, shop and trade clicks move 1, 5, 10, All or All-but-1, as far as there is room
+/// (#170, #18, #58).
+fn quantities() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.bank = vec![ItemStack {
+        id: ItemId::Logs,
+        amount: 30,
+    }];
+    let banked = |s: &Sim| {
+        s.g.bank
+            .iter()
+            .find(|b| b.id == ItemId::Logs)
+            .map_or(0, |b| b.amount)
+    };
+    s.act(Command::WithdrawBankIndex(0, u32::MAX));
+    check!(
+        s.count(ItemId::Logs) == 28 && banked(&s) == 2,
+        "Withdraw-All should fill the 28 slots and leave 2 ({} held, {} banked)",
+        s.count(ItemId::Logs),
+        banked(&s)
+    );
+    let slot = s.slot(ItemId::Logs)?;
+    s.act(Command::DepositInventorySlot(slot, 5));
+    check!(
+        s.count(ItemId::Logs) == 23 && banked(&s) == 7,
+        "Deposit-5 moved the wrong amount"
+    );
+    let slot = s.slot(ItemId::Logs)?;
+    s.act(Command::DepositInventorySlot(
+        slot,
+        s.count(ItemId::Logs) - 1,
+    ));
+    check!(
+        s.count(ItemId::Logs) == 1,
+        "Deposit-All-but-1 should keep one"
+    );
+    // The shop: Buy-5 buys five, Sell-10 sells what there is.
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Coins, 10_000);
+    let idx =
+        s.g.shop
+            .stock
+            .iter()
+            .position(|st| st.amount >= 5 && !st.id.def().stackable)
+            .ok_or("no shop line with 5 in stock")?;
+    let item = s.g.shop.stock[idx].id;
+    s.act(Command::ShopBuyIndex(idx, 5));
+    check!(s.count(item) == 5, "Buy-5 bought {}", s.count(item));
+    check!(
+        s.log_has("You bought 5x"),
+        "the buy wasn't reported as one deal"
+    );
+    let slot = s.slot(item)?;
+    s.act(Command::ShopSellSlot(slot, 10));
+    check!(s.count(item) == 0, "Sell-10 should sell all five");
+    check!(
+        s.log_has("You sold 5x"),
+        "the sale wasn't reported as one deal"
+    );
+    // The trade window: Offer-10 coins.
+    s.tp_next_to(s.g.bots[0].pos)?;
+    s.act(Command::TradeWithBot(s.g.bots[0].id));
+    let slot = s.slot(ItemId::Coins)?;
+    let coins = s.count(ItemId::Coins);
+    s.act(Command::TradeOfferInvSlot(slot, 10));
+    check!(
+        s.count(ItemId::Coins) == coins - 10,
+        "Offer-10 didn't offer 10 coins"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -3316,7 +3389,7 @@ fn banking() -> Outcome {
             .unwrap_or(0);
     check!(coins_in_bank > 0, "starting bank has no coins");
     let slot = s.slot(ItemId::Coins)?;
-    s.act(Command::DepositInventorySlot(slot));
+    s.act(Command::DepositInventorySlot(slot, u32::MAX));
     check!(s.count(ItemId::Coins) == 0, "deposit didn't remove coins");
     let idx =
         s.g.bank
@@ -3324,7 +3397,7 @@ fn banking() -> Outcome {
             .position(|b| b.id == ItemId::Coins)
             .ok_or("coins missing from bank")?;
     let total = s.g.bank[idx].amount;
-    s.act(Command::WithdrawBankIndex(idx));
+    s.act(Command::WithdrawBankIndex(idx, u32::MAX));
     check!(
         s.count(ItemId::Coins) == total,
         "stackable withdraw should take the whole stack"
@@ -3346,12 +3419,12 @@ fn general_store() -> Outcome {
             .position(|st| st.id == ItemId::Knife)
             .ok_or("shop has no knife")?;
     let coins = s.count(ItemId::Coins);
-    s.act(Command::ShopBuyIndex(idx));
+    s.act(Command::ShopBuyIndex(idx, 1));
     check!(s.count(ItemId::Knife) == 1, "couldn't buy a knife");
     check!(s.count(ItemId::Coins) < coins, "knife was free");
     let coins = s.count(ItemId::Coins);
     let slot = s.slot(ItemId::Knife)?;
-    s.act(Command::ShopSellSlot(slot));
+    s.act(Command::ShopSellSlot(slot, 1));
     check!(
         s.count(ItemId::Knife) == 0 && s.count(ItemId::Coins) > coins,
         "couldn't sell the knife back"
@@ -3411,7 +3484,7 @@ fn bot_trading() -> Outcome {
     s.act(Command::TradeWithBot(bot));
     check!(s.g.active_trade.is_some(), "trade window didn't open");
     let slot = s.slot(ItemId::Coins)?;
-    s.act(Command::TradeOfferInvSlot(slot));
+    s.act(Command::TradeOfferInvSlot(slot, 100));
     s.act(Command::TradeDecline);
     check!(s.g.active_trade.is_none(), "decline didn't close the trade");
     check!(
@@ -3434,7 +3507,7 @@ fn bot_trading() -> Outcome {
             break;
         }
         let slot = s.slot(ItemId::Coins)?;
-        s.act(Command::TradeOfferInvSlot(slot));
+        s.act(Command::TradeOfferInvSlot(slot, 100));
     }
     s.act(Command::TradeAccept);
     check!(s.g.active_trade.is_none(), "fair trade wasn't completed");
@@ -4171,7 +4244,7 @@ fn no_trade_dupe_on_load() -> Outcome {
     s.tp_next_to(s.g.bots[0].pos)?;
     s.act(Command::TradeWithBot(s.g.bots[0].id));
     let slot = s.slot(ItemId::Coins)?;
-    s.act(Command::TradeOfferInvSlot(slot));
+    s.act(Command::TradeOfferInvSlot(slot, 100));
     s.load();
     s.act(Command::TradeDecline);
     check!(
@@ -5001,7 +5074,7 @@ fn bot_trade_market_arbitrage() -> Outcome {
     s.act(Command::TradeWithBot(bid));
     check!(s.g.active_trade.is_some(), "trade didn't open");
     let slot = s.slot(ItemId::Coins)?;
-    s.act(Command::TradeOfferInvSlot(slot));
+    s.act(Command::TradeOfferInvSlot(slot, 100));
     s.act(Command::TradeAccept);
     if s.g.active_trade.is_some() {
         // The bot refuses a lowball offer: nothing to flip.
@@ -5169,7 +5242,7 @@ fn shop_stock_persists_and_unique() -> Outcome {
     s.g.inventory = crate::items::Inventory::default();
     s.give(ItemId::StarmetalScimitar, 1);
     let slot = s.slot(ItemId::StarmetalScimitar)?;
-    s.act(Command::ShopSellSlot(slot));
+    s.act(Command::ShopSellSlot(slot, 1));
     s.act(Command::SaveGame);
     let mut t = Sim::new();
     t.load();
@@ -5874,6 +5947,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
     ("Movement", "Walking away drops the old facing target", walking_away_drops_the_target),
     ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
+    ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

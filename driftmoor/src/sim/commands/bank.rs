@@ -5,10 +5,22 @@ use crate::assets::anim::Act;
 use crate::types::{INVENTORY_SIZE, ItemStack};
 
 impl GameState {
-    pub(super) fn deposit_slot(&mut self, idx: usize) {
+    /// Deposits up to `amount` of the item in slot `idx`, from every slot that holds it.
+    pub(super) fn deposit_slot(&mut self, idx: usize, amount: u32) {
         self.action.keep(Act::Bank, None, 3);
-        if let Some(stack) = self.inventory.slots[idx].take() {
-            self.add_to_bank(stack);
+        let Some(id) = self
+            .inventory
+            .slots
+            .get(idx)
+            .copied()
+            .flatten()
+            .map(|s| s.id)
+        else {
+            return;
+        };
+        let amount = amount.min(self.inventory.count(id));
+        if amount > 0 && self.inventory.remove_amount(id, amount) {
+            self.add_to_bank(ItemStack { id, amount });
         }
     }
 
@@ -30,26 +42,25 @@ impl GameState {
         }
     }
 
-    pub(super) fn withdraw(&mut self, bidx: usize) {
+    /// Withdraws up to `amount` of bank line `bidx`: as many as there are and as fit.
+    pub(super) fn withdraw(&mut self, bidx: usize, amount: u32) {
         self.action.keep(Act::Bank, None, 3);
-        if bidx >= self.bank.len() {
+        let Some(line) = self.bank.get(bidx).copied() else {
+            return;
+        };
+        let mut amount = amount.min(line.amount);
+        if !line.id.def().stackable {
+            // Each unstackable item takes a slot of its own.
+            amount = amount.min(self.inventory.free_slots() as u32);
+        }
+        if amount == 0 || !self.inventory.add(line.id, amount) {
+            self.log_game("You don't have enough inventory space.");
             return;
         }
-        let id = self.bank[bidx].id;
-        if id.def().stackable {
-            // Stackable items (coins, runes, arrows) come out as a whole stack.
-            let amount = self.bank[bidx].amount;
-            if self.inventory.add(id, amount) {
-                self.bank.remove(bidx);
-            } else {
-                self.log_game("You don't have enough inventory space.");
-            }
-        } else if self.inventory.add(id, 1) {
-            if self.bank[bidx].amount > 1 {
-                self.bank[bidx].amount -= 1;
-            } else {
-                self.bank.remove(bidx);
-            }
+        if line.amount > amount {
+            self.bank[bidx].amount -= amount;
+        } else {
+            self.bank.remove(bidx);
         }
     }
 }
