@@ -993,6 +993,11 @@ impl World {
     pub fn height_at(&self, x: f32, z: f32) -> f32 {
         self.heights.height_at(x, z)
     }
+    /// The height of what stands at (x, z) stands on: the ground, the water over it or a
+    /// bridge deck (`Heightfield::surface_at`). Actors, objects and markers use this.
+    pub fn surface_at(&self, x: f32, z: f32) -> f32 {
+        self.heights.surface_at(x, z)
+    }
 
     pub fn get_terrain(&self, pos: TilePos) -> Terrain {
         if !in_map(pos.x, pos.y) {

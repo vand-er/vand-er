@@ -9,13 +9,24 @@
 
 /// Heights at the (w + 1) x (h + 1) corners of a w x h tile map, in tiles. Corner (cx, cy)
 /// is the north-west corner of tile (cx, cy), at world (x = cx, z = cy).
+///
+/// Besides the ground it holds two flat surfaces that stand above the ground in places:
+/// the level of the water on and beside water tiles (the ground under it is the bed and
+/// the banks, which slope down into it), and the decks of bridges.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Heightfield {
     w: i32,
     h: i32,
     corners: Vec<f32>,
     max: f32,
+    /// The water level over each tile, or `NO_WATER` where there is none.
+    water: Vec<f32>,
+    /// The deck height of each bridge tile over water.
+    decks: std::collections::BTreeMap<(i32, i32), f32>,
 }
+
+/// The `water` entry of a tile without water.
+const NO_WATER: f32 = f32::NEG_INFINITY;
 
 impl Heightfield {
     /// Flat ground at height 0 for a `w` x `h` tile map.
@@ -25,6 +36,8 @@ impl Heightfield {
             h,
             corners: vec![0.0; ((w + 1) * (h + 1)) as usize],
             max: 0.0,
+            water: vec![NO_WATER; (w * h) as usize],
+            decks: Default::default(),
         }
     }
 
@@ -37,7 +50,61 @@ impl Heightfield {
             }
         }
         let max = corners.iter().copied().fold(0.0, f32::max);
-        Self { w, h, corners, max }
+        Self {
+            w,
+            h,
+            corners,
+            max,
+            water: vec![NO_WATER; (w * h) as usize],
+            decks: Default::default(),
+        }
+    }
+
+    /// Sets the water level over each tile (None where there is no water) and the deck
+    /// height of each bridge tile (None for every other tile).
+    pub fn with_surfaces(
+        mut self,
+        mut water: impl FnMut(i32, i32) -> Option<f32>,
+        mut deck: impl FnMut(i32, i32) -> Option<f32>,
+    ) -> Self {
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let i = (y * self.w + x) as usize;
+                self.water[i] = water(x, y).unwrap_or(NO_WATER);
+                if let Some(d) = deck(x, y) {
+                    self.decks.insert((x, y), d);
+                    self.max = self.max.max(d);
+                }
+                self.max = self.max.max(self.water[i]);
+            }
+        }
+        self
+    }
+
+    /// The level of the water over tile (x, y), if it has any: water tiles and the banks
+    /// around them, whose ground dips below it near the water.
+    pub fn water_level(&self, x: i32, y: i32) -> Option<f32> {
+        if x < 0 || y < 0 || x >= self.w || y >= self.h {
+            return None;
+        }
+        let l = self.water[(y * self.w + x) as usize];
+        (l != NO_WATER).then_some(l)
+    }
+
+    /// The deck height of bridge tile (x, y), if it is a bridge over water.
+    pub fn deck(&self, x: i32, y: i32) -> Option<f32> {
+        self.decks.get(&(x, y)).copied()
+    }
+
+    /// What stands on point (x, z) stands on: a bridge deck, the water, or the ground,
+    /// whichever is on top. A fishing spot floats; a bed under the water is never stood on.
+    pub fn surface_at(&self, x: f32, z: f32) -> f32 {
+        let (tx, ty) = (x.floor() as i32, z.floor() as i32);
+        if let Some(d) = self.deck(tx, ty) {
+            return d;
+        }
+        let ground = self.height_at(x, z);
+        self.water_level(tx, ty).map_or(ground, |l| ground.max(l))
     }
 
     /// The height at corner (cx, cy); corners off the map take the nearest edge corner.
@@ -92,7 +159,8 @@ impl Heightfield {
         }
     }
 
-    /// Where a ray from `origin` along `dir` first meets the ground, or None if it never does
+    /// Where a ray from `origin` along `dir` first meets the surface (`surface_at`: the
+    /// ground, the water or a bridge deck), or None if it never does
     /// within `max_t` (in units of `dir`). Marches in short steps from where the ray drops
     /// below the highest corner, then refines by bisection, so a click on a slope lands on
     /// the tile under the mouse rather than where the ray would cross height 0.
@@ -104,7 +172,7 @@ impl Heightfield {
                 origin[2] + dir[2] * t,
             ]
         };
-        let below = |p: [f32; 3]| p[1] <= self.height_at(p[0], p[2]);
+        let below = |p: [f32; 3]| p[1] <= self.surface_at(p[0], p[2]);
         // Skip the empty air above the highest point of the map.
         let mut t = 0.0;
         if origin[1] > self.max {
@@ -209,6 +277,29 @@ mod tests {
         assert!((down[1] - f.height_at(1.5, 1.5)).abs() < 1e-3);
         // Looking up never hits.
         assert!(f.ray_hit([1.0, 6.0, 1.0], [0.0, 1.0, 0.0], 100.0).is_none());
+    }
+
+    #[test]
+    fn water_and_decks_stand_above_the_ground_under_them() {
+        // A 4 x 1 strip sloping down to a bed at -0.6 at its east end, with water at -0.3
+        // over the two eastern tiles and a deck at 0 over the last one.
+        let f = Heightfield::from_fn(4, 1, |cx, _| -0.2 * cx as f32 + 0.2).with_surfaces(
+            |x, _| (x >= 2).then_some(-0.3),
+            |x, _| (x == 3).then_some(0.0),
+        );
+        assert_eq!(f.water_level(1, 0), None);
+        assert_eq!(f.water_level(2, 0), Some(-0.3));
+        assert_eq!(f.water_level(9, 0), None);
+        // Dry ground is the ground; where the bank dips under the water, the water.
+        assert_eq!(f.surface_at(1.5, 0.5), f.height_at(1.5, 0.5));
+        assert!((f.surface_at(2.2, 0.5) - (-0.24)).abs() < 1e-5);
+        assert_eq!(f.surface_at(2.8, 0.5), -0.3);
+        // The deck is stood on, high above the water.
+        assert_eq!(f.deck(3, 0), Some(0.0));
+        assert_eq!(f.surface_at(3.5, 0.5), 0.0);
+        // A click from above lands on the water, not on the bed under it.
+        let hit = f.ray_hit([2.8, 5.0, 0.5], [0.0, -1.0, 0.0], 100.0).unwrap();
+        assert!((hit[1] + 0.3).abs() < 1e-3, "{hit:?}");
     }
 
     #[test]

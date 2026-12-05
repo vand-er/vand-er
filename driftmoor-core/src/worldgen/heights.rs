@@ -1,12 +1,16 @@
 //! Ground heights from the finished terrain: gentle rolling hills on open land that settle
 //! flat around water, buildings, floors and walls, so rivers sit at the lowest level and
 //! towns stand on level ground; and mountains where the rock is, with foothills at their feet
-//! and roads that climb through the passes. Pure and deterministic: the same tiles always
+//! and roads that climb through the passes. Water lies a little below its banks, which
+//! slope down to it, over a bed below that; bridges over it carry flat decks. Pure and deterministic: the same tiles always
 //! give the same heights, so they are rebuilt with the world instead of being saved.
 //!
 //! OSRS mountains are raised height-map ground with steep rock faces, and paths climb their
 //! slopes to the passes and plateaus.
 //! https://oldschool.runescape.wiki/w/White_Wolf_Mountain
+//!
+//! OSRS water sits a little below its banks, and its shores run on diagonals (tile
+//! overlays are cut along the diagonal), not in square steps.
 
 use super::hash;
 use crate::heightfield::Heightfield;
@@ -29,6 +33,17 @@ const FOOT: f32 = 0.45;
 const FOOT_R: i32 = 4;
 /// Tiles over which a mountain settles to the level of water, floors or walls beside it.
 const MOUNT_RAMP: f32 = 1.5;
+/// How far the water lies below the level ground around it (its banks and bridge decks).
+pub const WATER_SINK: f32 = 0.3;
+/// How far a corner drops below its level, by how many of the tiles that meet at it are
+/// wet (out of 4): a bank corner with one wet tile stays up, a straight shore (2) dips just
+/// under the water, a corner with 3 wet tiles lies deeper and open water (4) is the bed.
+/// So the waterline crosses each shore tile where the ground meets the water's level: a
+/// diagonal shore cuts the corners of its tiles in one straight line, not a staircase.
+const BANK_DROP: [f32; 5] = [0.0, 0.0, 0.35, 0.5, 0.7];
+/// How far the corners of a pool with no wet neighbour on any side (a lone water tile)
+/// drop, so its water still shows.
+const POOL_DROP: f32 = 0.4;
 /// Salt for the height noise, so it does not repeat the decoration noise.
 const SALT: i32 = 0x48_45;
 
@@ -264,7 +279,77 @@ pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightf
         .collect();
     chamfer(&mut near_level, &mut plateau, w, h);
 
-    Heightfield::from_fn(w, h, |cx, cy| {
+    // Water on the surface, and the bridge tiles beside it: both are wet (their corners
+    // drop to the bed), and the bridges carry decks at the level of their banks.
+    let surface_tile = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h.min(surface_h);
+    let water_at = |x: i32, y: i32| surface_tile(x, y) && tile(x, y) == Terrain::Water;
+    let by_water = |x: i32, y: i32| (-1..=1).any(|dy| (-1..=1).any(|dx| water_at(x + dx, y + dy)));
+    let wet: Vec<bool> = (0..tiles.len())
+        .map(|i| {
+            let (x, y) = ((i as i32) % w, (i as i32) / w);
+            water_at(x, y) || (surface_tile(x, y) && tiles[i] == Terrain::Bridge && by_water(x, y))
+        })
+        .collect();
+    // The level of the water over each tile at or beside it: its banks' level less the sink.
+    let water_level = |x: i32, y: i32| -> Option<f32> {
+        if !surface_tile(x, y) {
+            return None;
+        }
+        let mut level = None::<f32>;
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if water_at(x + dx, y + dy) {
+                    let l = plateau[((y + dy) * w + x + dx) as usize] - WATER_SINK;
+                    level = Some(level.map_or(l, |m| m.max(l)));
+                }
+            }
+        }
+        level
+    };
+    let deck = |x: i32, y: i32| -> Option<f32> {
+        let i = (y * w + x) as usize;
+        (wet[i] && tiles[i] == Terrain::Bridge).then(|| plateau[i])
+    };
+    // How many of the (up to 4) tiles at a corner are wet, scaled to 4 at the map's rim.
+    let wet_share = |cx: i32, cy: i32| -> usize {
+        let (mut n, mut n_wet) = (0, 0);
+        for i in corner_tiles(cx, cy) {
+            n += 1;
+            n_wet += wet[i] as usize;
+        }
+        if n == 0 {
+            0
+        } else {
+            ((n_wet * 4 + n / 2) / n).min(4)
+        }
+    };
+    // A wet tile none of whose corners is shared with more wet ground: a lone pool.
+    let pool = |i: usize| {
+        let (x, y) = ((i as i32) % w, (i as i32) / w);
+        [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)]
+            .into_iter()
+            .all(|(cx, cy)| wet_share(cx, cy) <= 1)
+    };
+    // How far a corner drops into the water: by its share of wet tiles (deeper for a lone
+    // pool), except where a bridge meets dry land, which stays up to carry the deck's end.
+    let bank_drop = |cx: i32, cy: i32| -> f32 {
+        let (mut bridge, mut dry, mut lone) = (false, false, false);
+        for i in corner_tiles(cx, cy) {
+            if wet[i] {
+                bridge |= tiles[i] == Terrain::Bridge;
+                lone |= pool(i);
+            } else {
+                dry = true;
+            }
+        }
+        if bridge && dry {
+            return 0.0;
+        }
+        let d = BANK_DROP[wet_share(cx, cy)];
+        if lone { d.max(POOL_DROP) } else { d }
+    };
+
+    let ground = Heightfield::from_fn(w, h, |cx, cy| {
         if cy >= surface_h {
             return 0.0;
         }
@@ -287,7 +372,9 @@ pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightf
         let soft = HILL * (carry / n) * hills(cx, cy) + foot(cx, cy);
         let rock = mount[(cy * cw + cx) as usize];
         base + ramp(near, RAMP) * (soft - base) + ramp(near, MOUNT_RAMP) * rock
-    })
+    });
+    Heightfield::from_fn(w, h, |cx, cy| ground.corner(cx, cy) - bank_drop(cx, cy))
+        .with_surfaces(water_level, deck)
 }
 
 #[cfg(test)]
@@ -325,9 +412,20 @@ mod tests {
     fn water_and_floors_are_level_and_open_land_rolls() {
         let tiles = map();
         let f = build_sized(&tiles, 40, 30, 24);
-        for (x, y) in [(3, 3), (5, 5), (7, 7), (30, 4), (34, 8), (10, 26)] {
+        for (x, y) in [(3, 3), (7, 7), (30, 4), (34, 8), (10, 26)] {
             assert_eq!(f.corner(x, y), 0.0, "corner {x},{y} is level");
         }
+        // The pond's bed lies under its water, which lies below the banks.
+        assert_eq!(f.corner(5, 5), -BANK_DROP[4]);
+        assert_eq!(f.water_level(4, 4), Some(-WATER_SINK));
+        assert_eq!(f.water_level(2, 2), Some(-WATER_SINK), "over the bank");
+        assert_eq!(f.water_level(10, 10), None);
+        // A lone water tile still holds water: its corners sink below the level.
+        let mut tiles = tiles;
+        tiles[15 * 40 + 36] = Terrain::Water;
+        let f = build_sized(&tiles, 40, 30, 24);
+        let c = f.tile_corners(36, 15);
+        assert!(c.iter().all(|&v| v < -WATER_SINK), "{c:?}");
         let mut open = Vec::new();
         for cy in 12..22 {
             for cx in 12..26 {
@@ -444,6 +542,91 @@ mod tests {
         );
     }
 
+    /// A 30 x 30 meadow whose north-west half is a lake with a staircase shore (tile (x, y)
+    /// is water where x + y < 30) and a river 3 wide along x 20..23 south of y 18, with a
+    /// bridge across it on row 24.
+    fn shore_map() -> (Vec<Terrain>, i32, i32) {
+        let (w, h) = (30, 30);
+        let mut t = vec![Terrain::Grass; (w * h) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                if x + y < 30 || ((20..23).contains(&x) && y >= 18) {
+                    t[i] = Terrain::Water;
+                }
+                if y == 24 && (20..23).contains(&x) {
+                    t[i] = Terrain::Bridge;
+                }
+            }
+        }
+        (t, w, h)
+    }
+
+    #[test]
+    fn a_diagonal_shore_meets_the_water_in_a_straight_line() {
+        let (tiles, w, h) = shore_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        let level = -WATER_SINK;
+        // Where the ground crosses the water's level along each tile edge, away from the
+        // map's rim and the river.
+        let mut line = Vec::new();
+        for cy in 8..17 {
+            for cx in 8..19 {
+                for (nx, ny) in [(cx + 1, cy), (cx, cy + 1)] {
+                    let (a, b) = (f.corner(cx, cy), f.corner(nx, ny));
+                    if (a < level) != (b < level) {
+                        let t = (level - a) / (b - a);
+                        let x = cx as f32 + t * (nx - cx) as f32;
+                        let z = cy as f32 + t * (ny - cy) as f32;
+                        line.push(x + z);
+                    }
+                }
+            }
+        }
+        assert!(line.len() >= 8, "{line:?}");
+        // Every crossing lies on one line x + z = c: a straight diagonal, not a staircase.
+        let c = line[0];
+        assert!(line.iter().all(|&v| (v - c).abs() < 1e-4), "{line:?}");
+        assert!(
+            (29.0..31.0).contains(&c),
+            "the shore follows the tiles: {c}"
+        );
+        // The first dry tile slopes in under the water at its corner by the lake but is
+        // dry where one stands on it, and the bed lies well under the water.
+        let bank = f.tile_corners(20, 10);
+        assert!(
+            bank[0] < level && bank[1..].iter().all(|&v| v > level),
+            "{bank:?}"
+        );
+        assert!(f.height_at(20.5, 10.5) > level);
+        assert!(f.corner(5, 5) < level - 0.3);
+    }
+
+    #[test]
+    fn a_bridge_deck_stands_above_the_water_and_meets_its_banks() {
+        let (tiles, w, h) = shore_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        for x in 20..23 {
+            assert_eq!(f.deck(x, 24), Some(0.0), "deck at {x}");
+            assert_eq!(f.surface_at(x as f32 + 0.5, 24.5), 0.0);
+        }
+        assert_eq!(f.deck(10, 24), None);
+        // The river under it is below the deck, and its banks meet the deck's ends flush.
+        assert_eq!(f.water_level(21, 22), Some(-WATER_SINK));
+        assert_eq!(f.surface_at(21.5, 22.5), -WATER_SINK);
+        for cy in [24, 25] {
+            assert_eq!(f.corner(20, cy), 0.0);
+            assert_eq!(f.corner(23, cy), 0.0);
+        }
+        // The bank tiles beside the river stay above the water.
+        for y in 18..30 {
+            for x in [19, 23] {
+                let c = f.tile_corners(x, y);
+                assert!(c.iter().all(|&v| v >= -BANK_DROP[2]), "{x},{y}: {c:?}");
+            }
+        }
+    }
+
     #[test]
     fn the_real_world_has_hills_mountains_and_flat_water() {
         let world = crate::world::World::new();
@@ -455,9 +638,11 @@ mod tests {
                 let pos = crate::types::TilePos::new(x, y);
                 if world.get_terrain(pos) == Terrain::Water {
                     water += 1;
+                    // The water is flat over the tile and covers at least part of it.
+                    let level = f.water_level(x, y).expect("water has a level");
                     let c = f.tile_corners(x, y);
-                    assert!(c.iter().all(|&h| h == c[0]), "water at {x},{y}: {c:?}");
-                    low_water += (c[0] == 0.0) as i32;
+                    assert!(c.iter().any(|&h| h < level), "water at {x},{y}: {c:?}");
+                    low_water += (level == -WATER_SINK) as i32;
                 }
             }
         }
