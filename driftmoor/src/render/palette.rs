@@ -4,6 +4,7 @@
 use crate::combat::NpcKind;
 use crate::types::{ItemId, Rgb};
 use driftmoor_core::appearance as look;
+use driftmoor_core::worldgen::style::Style;
 use macroquad::color::colors;
 use macroquad::prelude::Color;
 
@@ -458,6 +459,97 @@ pub const BALLOON_SILK: Color = rgba8(200, 60, 60, 255);
 /// The red tiled eave along the top of a house wall.
 pub const HOUSE_EAVE: Color = Color::new(0.5, 0.18, 0.12, 1.0);
 
+// Regional styles (#104): each kingdom's walls, roofs and ground tint.
+
+/// How a region roofs its houses. Today it shapes the eave along a house wall's top; the
+/// roofs over whole buildings use it too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoofKind {
+    /// Fired clay tiles: a thin eave that juts out.
+    Tiled,
+    /// Split stone slates: like tiles, a touch thicker.
+    Slate,
+    /// Bundled reed or palm: a deep, shaggy eave.
+    Thatch,
+    /// Turf laid over logs: a thick, low eave.
+    Turf,
+    /// A flat roof: no overhang, the wall runs straight up into a parapet.
+    Flat,
+}
+
+/// A region's look (`driftmoor_core::worldgen::style::Style`): its house walls, roofs and
+/// how its open ground is tinted (multiplied into the ground's colour, per channel).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StyleLook {
+    pub wall: Color,
+    pub roof: Color,
+    pub roof_kind: RoofKind,
+    pub ground_tint: [f32; 3],
+}
+
+/// The look of each regional style. All original palettes.
+pub fn style_look(style: Style) -> StyleLook {
+    let look = |wall, roof, roof_kind, ground_tint| StyleLook {
+        wall,
+        roof,
+        roof_kind,
+        ground_tint,
+    };
+    match style {
+        Style::Heartland | Style::Underground => {
+            look(HOUSE_WALL, HOUSE_EAVE, RoofKind::Tiled, [1.0, 1.0, 1.0])
+        }
+        Style::WhiteKingdom => look(
+            rgba8(214, 212, 204, 255),
+            rgba8(74, 86, 108, 255),
+            RoofKind::Slate,
+            [0.98, 1.0, 1.02],
+        ),
+        Style::Westland => look(
+            rgba8(196, 172, 128, 255),
+            rgba8(150, 124, 70, 255),
+            RoofKind::Thatch,
+            [0.95, 1.04, 0.94],
+        ),
+        Style::Fjord => look(
+            rgba8(108, 80, 56, 255),
+            rgba8(82, 104, 60, 255),
+            RoofKind::Turf,
+            [0.94, 0.98, 1.06],
+        ),
+        Style::Desert => look(
+            rgba8(212, 178, 124, 255),
+            rgba8(190, 156, 106, 255),
+            RoofKind::Flat,
+            [1.08, 1.0, 0.86],
+        ),
+        Style::Haunted => look(
+            rgba8(122, 116, 108, 255),
+            rgba8(64, 56, 70, 255),
+            RoofKind::Slate,
+            [0.9, 0.88, 0.94],
+        ),
+        Style::Elven => look(
+            rgba8(200, 210, 200, 255),
+            rgba8(58, 112, 108, 255),
+            RoofKind::Tiled,
+            [0.96, 1.03, 1.0],
+        ),
+        Style::Jungle => look(
+            rgba8(156, 128, 80, 255),
+            rgba8(170, 146, 78, 255),
+            RoofKind::Thatch,
+            [0.94, 1.06, 0.9],
+        ),
+        Style::Blight => look(
+            rgba8(92, 84, 80, 255),
+            rgba8(46, 38, 36, 255),
+            RoofKind::Slate,
+            [1.0, 1.0, 1.0],
+        ),
+    }
+}
+
 // Wells and fountains.
 
 /// Stone sets for wells and fountains: (block, coping).
@@ -490,8 +582,7 @@ pub const WELL_WATER_DEEP: Color = rgba8(22, 34, 52, 255);
 /// A fountain's falling spray.
 pub const FOUNTAIN_SPRAY: Color = Color::new(0.72, 0.86, 1.0, 0.7);
 
-// Terrain: each tile kind's base colour. `render::terrain::terrain_color` adds the
-// checker pattern.
+// Terrain: each tile kind's base colour, looked up by `render::terrain::terrain_color`.
 
 pub const GRASS: Color = Color::new(0.24, 0.44, 0.17, 1.0);
 pub const DIRT_PATH: Color = Color::new(0.48, 0.39, 0.27, 1.0);
@@ -988,6 +1079,40 @@ mod tests {
     }
 
     #[test]
+    fn every_region_builds_in_its_own_muted_colours() {
+        use driftmoor_core::worldgen::style::Style::*;
+        let styles = [
+            Heartland,
+            WhiteKingdom,
+            Westland,
+            Fjord,
+            Desert,
+            Haunted,
+            Elven,
+            Jungle,
+            Blight,
+        ];
+        for (i, &a) in styles.iter().enumerate() {
+            let la = style_look(a);
+            // Roofs may be a little richer (the red clay tiles are).
+            for (c, max_sat) in [(la.wall, 0.65), (la.roof, 0.8)] {
+                assert!(saturation(c) <= max_sat, "{a:?} {c:?}");
+                assert!(c.r.max(c.g).max(c.b) <= 0.95, "{a:?} {c:?}");
+            }
+            assert!(la.ground_tint.iter().all(|t| (0.85..=1.1).contains(t)));
+            for &b in &styles[i + 1..] {
+                let lb = style_look(b);
+                let d =
+                    |x: Color, y: Color| (x.r - y.r).abs() + (x.g - y.g).abs() + (x.b - y.b).abs();
+                assert!(
+                    d(la.wall, lb.wall) + d(la.roof, lb.roof) > 0.15,
+                    "{a:?} and {b:?} look alike"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn world_colours_are_muted_earth_tones() {
         for &(name, c, max_sat) in WORLD {
             let s = saturation(c);
@@ -1001,7 +1126,7 @@ mod tests {
     fn trees_and_fishing_spots_stand_out_from_the_ground() {
         use crate::render::terrain::terrain_color;
         use crate::world::Terrain;
-        let ground = |t| terrain_color(t, 0.0);
+        let ground = terrain_color;
         let differs = |name: &str, c: Color, t: Terrain| {
             let d = (luminance(c) - luminance(ground(t))).abs();
             assert!(d >= 0.04, "{name} is too close to {t:?} ({d:.3})");

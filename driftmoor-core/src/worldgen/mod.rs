@@ -18,6 +18,7 @@ pub mod base;
 pub mod heights;
 pub mod legacy_stamp;
 pub mod regions;
+pub mod style;
 pub mod transport;
 
 use crate::combat::NpcKind;

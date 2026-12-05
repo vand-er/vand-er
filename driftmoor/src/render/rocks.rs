@@ -214,7 +214,7 @@ mod tests {
             Terrain::DarkGrass,
         ] {
             assert!(
-                lum(pal::ORE_STONE_SPENT) > lum(terrain_color(t, 0.0)) + 0.08,
+                lum(pal::ORE_STONE_SPENT) > lum(terrain_color(t)) + 0.08,
                 "stone is no lighter than {t:?}"
             );
         }

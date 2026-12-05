@@ -185,6 +185,23 @@ and each triangle drifts slowly in brightness (`ripple`). It is opaque on purpos
 sort, and the WebGL canvas stays opaque. Bridge decks over water are lit slabs
 (`draw_deck`), with no rails or ramps yet (#75/#196).
 
+Regions have their own look (#104). `worldgen::style::style_at(pos)` names a tile's
+`Style` (Heartland, WhiteKingdom, Westland, Fjord, Desert, Haunted, Elven, Jungle, Blight,
+Underground) from the kingdoms' atlas lines; core stores no colours. `render::palette::style_look`
+turns a style into a `StyleLook`: house wall and roof colours, a `RoofKind` (tiled, slate,
+thatch, turf, flat) that shapes the eave on a house wall's top today and is there for whole
+roofs, and a ground tint. `render::ground::StyleField` samples the tint once per 8x8 block
+and interpolates between block centres, so it fades in over a few tiles; the ground mesh and
+the minimap both use it (one field per frame).
+
+The ground has no checkerboard (#56). Each corner's colour is multiplied by
+`ground::ground_noise`, smooth value noise within 5% either way, and `ground::cut_corner`
+cuts a path's bends on the diagonal: a path tile with open ground on two sides that share
+a corner gives that half of the tile to the grass, and grass with path on two such sides
+gives its half to the path, so a 45-degree road runs as one straight edge. A cut tile is
+drawn as four triangles round its middle, which lies on the fold, so its surface (and
+`height_at`) is unchanged. Shores are straight through the water's level (above).
+
 ### Two doors in and out
 
 - **In:** every way a player or bot changes the world is a `Command`. UI clicks, key presses,

@@ -138,8 +138,8 @@ pub(super) fn draw_minimap(
 }
 
 /// The brass ring, the ground around the player one square per tile (turned with the
-/// camera), walls and fences as white lines, gates and doors as red ones, and dots for
-/// ground items (red), NPCs (yellow) and bots (white).
+/// camera, open ground in its region's tint), walls and fences as white lines, gates and
+/// doors as red ones, and dots for ground items (red), NPCs (yellow) and bots (white).
 fn draw_disc(v: &HudView) {
     let HudView {
         world,
@@ -162,6 +162,7 @@ fn draw_disc(v: &HudView) {
     let tile = |dx: i32, dy: i32| TilePos::new(player_pos.x + dx, player_pos.y + dy);
     let shown = |p: TilePos| crate::worldgen::same_area(p, player_pos);
     let terrain = |p: TilePos| world.get_terrain(p);
+    let mut styles = crate::render::ground::StyleField::default();
     // Ground: each tile a square turned with the camera (a touch oversized so no seams
     // show). A wall or fence takes the colour of the ground beside it; its line comes after.
     for dy in -scan..=scan {
@@ -183,7 +184,13 @@ fn draw_disc(v: &HudView) {
                     }
                 }
                 let (r, g, b) = t.map_rgb();
-                Color::from_rgba(r, g, b, 255)
+                let col = Color::from_rgba(r, g, b, 255);
+                // Open ground takes its region's tint, as in the 3D view.
+                if crate::render::terrain::blends(t) {
+                    styles.tinted(col, p.x, p.y)
+                } else {
+                    col
+                }
             };
             let h = 0.53;
             let (a, b, cc, d) = (

@@ -106,7 +106,7 @@ const MAINLAND: &[(i32, i32)] = &[
 ];
 
 /// The jungle isle south of the bay.
-const JUNGLE_ISLE: &[(i32, i32)] = &[
+pub(crate) const JUNGLE_ISLE: &[(i32, i32)] = &[
     (2745, 3230),
     (2810, 3245),
     (2870, 3215),
@@ -121,6 +121,25 @@ const JUNGLE_ISLE: &[(i32, i32)] = &[
     (2740, 2990),
     (2735, 3100),
 ];
+
+/// The desert, fenced off from the green lands (atlas coordinates).
+pub(crate) const DESERT: &[(i32, i32)] = &[
+    (3268, 3330),
+    (3400, 3330),
+    (3420, 3200),
+    (3530, 3150),
+    (3530, 2690),
+    (3160, 2690),
+    (3150, 2800),
+    (3155, 2950),
+    (3200, 3050),
+    (3250, 3120),
+    (3262, 3150),
+    (3268, 3150),
+];
+
+/// The elven forest west of the Arandar range (atlas coordinates).
+pub(crate) const ELVEN: &[(i32, i32)] = &[(2160, 3020), (2335, 3020), (2345, 3440), (2160, 3440)];
 
 /// The Blightlands, in atlas coordinates.
 pub const BLIGHT: (i32, i32, i32, i32) = (2946, 3521, 3392, 3985);
@@ -146,33 +165,14 @@ pub fn paint(b: &mut Builder) {
 
     // ------------------------------------------------------------ biomes
     // The desert, fenced off from the green lands.
-    let desert: Vec<TilePos> = [
-        (3268, 3330),
-        (3400, 3330),
-        (3420, 3200),
-        (3530, 3150),
-        (3530, 2690),
-        (3160, 2690),
-        (3150, 2800),
-        (3155, 2950),
-        (3200, 3050),
-        (3250, 3120),
-        (3262, 3150),
-        (3268, 3150),
-    ]
-    .iter()
-    .map(|&(x, y)| at(x, y))
-    .collect();
+    let desert: Vec<TilePos> = DESERT.iter().map(|&(x, y)| at(x, y)).collect();
     paint_ground_polygon(b, &desert, Terrain::Sand);
     // The haunted lands east of the holy river: dark grass and two great swamps.
     paint_ground_polygon(b, &haunted_lands(), Terrain::DarkGrass);
     b.blob(at(3460, 3395), 36, 48, Terrain::Swamp, true);
     b.blob(at(3525, 3215), 48, 26, Terrain::Swamp, true);
     // Elven forest west of the Arandar range; the gnome woods; the swamp south of the castle.
-    let elven: Vec<TilePos> = [(2160, 3020), (2335, 3020), (2345, 3440), (2160, 3440)]
-        .iter()
-        .map(|&(x, y)| at(x, y))
-        .collect();
+    let elven: Vec<TilePos> = ELVEN.iter().map(|&(x, y)| at(x, y)).collect();
     paint_ground_polygon(b, &elven, Terrain::DarkGrass);
     b.blob(at(2215, 3080), 30, 22, Terrain::Swamp, true);
     b.blob(at(2450, 3450), 50, 55, Terrain::DarkGrass, true);
@@ -467,7 +467,7 @@ const TRUNK_ROADS: &[&[(i32, i32)]] = &[
 ];
 
 /// The haunted lands east of the holy river, in atlas coordinates.
-const HAUNTED_LANDS: [(i32, i32); 5] = [
+pub(crate) const HAUNTED_LANDS: [(i32, i32); 5] = [
     (3402, 3600),
     (3740, 3600),
     (3740, 3150),
