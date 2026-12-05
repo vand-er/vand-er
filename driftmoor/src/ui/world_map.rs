@@ -206,9 +206,12 @@ fn pan_and_zoom(map: &mut WorldMapView, view: Rect, mouse: Vec2, min_zoom: f32) 
     };
 }
 
-/// Place names, more of them the further in the map is zoomed.
+/// Place names, more of them the further in the map is zoomed. Bigger places win: a
+/// label that would overlap one already placed is left out.
 fn draw_labels(world: &World, view: Rect, zoom: f32, to_screen: &dyn Fn(Vec2) -> Vec2) {
     use crate::worldgen::LabelKind;
+    // (rank, name, where, size, colour): rank 0 is a city.
+    let mut cands = Vec::new();
     for l in &world.labels {
         let show = match l.kind {
             LabelKind::City => true,
@@ -225,17 +228,62 @@ fn draw_labels(world: &World, view: Rect, zoom: f32, to_screen: &dyn Fn(Vec2) ->
         }
         // Zoomed right out, city names shrink so they don't cover each other.
         let small = zoom < 0.6;
-        let (size, col) = match l.kind {
+        let (rank, size, col) = match l.kind {
             LabelKind::City => (
+                0,
                 if small { 14.0 } else { 18.0 },
                 Color::new(1.0, 0.95, 0.7, 1.0),
             ),
-            LabelKind::Town => (15.0, WHITE),
-            LabelKind::Area => (13.0, Color::new(0.85, 0.95, 0.85, 1.0)),
-            LabelKind::Dungeon => (13.0, Color::new(1.0, 0.75, 0.5, 1.0)),
-            LabelKind::Boss => (12.0, Color::new(1.0, 0.45, 0.4, 1.0)),
+            LabelKind::Town => (1, 15.0, WHITE),
+            LabelKind::Area => (2, 13.0, Color::new(0.85, 0.95, 0.85, 1.0)),
+            LabelKind::Dungeon => (3, 13.0, Color::new(1.0, 0.75, 0.5, 1.0)),
+            LabelKind::Boss => (4, 12.0, Color::new(1.0, 0.45, 0.4, 1.0)),
         };
-        centered(l.name, p.x, p.y, size, col);
+        let w = measure_text(l.name, None, size as u16, 1.0).width;
+        let r = Rect::new(p.x - w / 2.0, p.y - size * 0.75, w, size);
+        cands.push((rank, r, l.name, size, col));
+    }
+    let rects: Vec<(u8, Rect)> = cands.iter().map(|c| (c.0, c.1)).collect();
+    for i in place_labels(&rects) {
+        let (_, r, name, size, col) = cands[i];
+        let (x, y) = (r.x.round(), (r.y + size * 0.75).round());
+        draw_text(name, x + 1.0, y + 1.0, size, BLACK);
+        draw_text(name, x, y, size, col);
+    }
+}
+
+/// Which labels to draw: by rank (lowest first, ties in list order), skipping any that
+/// would overlap one already placed (with a little room round each).
+fn place_labels(labels: &[(u8, Rect)]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..labels.len()).collect();
+    order.sort_by_key(|&i| labels[i].0);
+    let mut placed: Vec<Rect> = Vec::new();
+    let mut out = Vec::new();
+    for i in order {
+        let r = labels[i].1;
+        let padded = Rect::new(r.x - 3.0, r.y - 2.0, r.w + 6.0, r.h + 4.0);
+        if placed.iter().all(|p| !p.overlaps(&padded)) {
+            placed.push(r);
+            out.push(i);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::*;
+
+    #[test]
+    fn bigger_places_win_overlaps() {
+        let labels = [
+            (2, Rect::new(10.0, 10.0, 60.0, 13.0)),  // an area
+            (0, Rect::new(20.0, 12.0, 80.0, 18.0)),  // a city on top of it
+            (1, Rect::new(200.0, 10.0, 50.0, 15.0)), // a town well away
+        ];
+        let mut shown = place_labels(&labels);
+        shown.sort();
+        assert_eq!(shown, vec![1, 2]);
     }
 }
 
