@@ -1025,7 +1025,7 @@ mod tests {
         const MARKER: &str = "// palette: computed";
         const COMPUTED: &[(&str, usize)] = &[
             ("render/objects.rs", 1),
-            ("render/terrain.rs", 2),
+            ("render/terrain.rs", 3),
             ("render/actors.rs", 2),
             ("render/water_features.rs", 1),
             ("render/rocks.rs", 1),

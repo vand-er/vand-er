@@ -2,7 +2,7 @@
 
 use crate::combat::Npc;
 use crate::render::camera::{
-    interp_tile_vec3, screen_pick, screen_ray_to_ground, tile_to_world_vec3,
+    interp_tile_vec3, on_ground, screen_pick, screen_ray_to_ground, tile_ground,
 };
 use crate::sim::command::Command;
 use crate::types::TilePos;
@@ -10,6 +10,7 @@ use crate::ui::{MenuOption, RightClickMenu, in_game_view};
 use crate::{GameState, ui::frame, ui::help};
 use driftmoor_core::settings::AttackPlacement;
 use driftmoor_core::spells::CombatSpell;
+use driftmoor_core::world::World;
 use macroquad::prelude::*;
 
 /// What the mouse is over in the 3D view.
@@ -26,25 +27,25 @@ struct Hover<'a> {
 impl Hover<'_> {
     /// Is a figure moving from `prev` to `pos` under the mouse?
     /// A monster is picked on any tile of its footprint, or by its drawn body.
-    fn picks_npc(&self, n: &crate::combat::Npc) -> bool {
+    fn picks_npc(&self, world: &World, n: &crate::combat::Npc) -> bool {
         n.footprint().contains(self.tile)
             || self.cam.is_some_and(|cam| {
                 let size = n.kind.size() as f32;
                 screen_pick(
                     cam,
-                    crate::render::actors::npc_world(n, self.tick_alpha),
+                    crate::render::actors::npc_world(world, n, self.tick_alpha),
                     1.7 * size.max(1.0),
                     self.mouse,
                 )
             })
     }
 
-    fn picks(&self, prev: TilePos, pos: TilePos) -> bool {
+    fn picks(&self, world: &World, prev: TilePos, pos: TilePos) -> bool {
         pos == self.tile
             || self.cam.is_some_and(|cam| {
                 screen_pick(
                     cam,
-                    interp_tile_vec3(prev, pos, self.tick_alpha),
+                    on_ground(world, interp_tile_vec3(prev, pos, self.tick_alpha)),
                     1.7,
                     self.mouse,
                 )
@@ -92,7 +93,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     if !in_game_view(mx, my) || window_open || state.help.blocks_mouse(vec2(mx, my)) {
         return;
     }
-    let Some(tile) = screen_ray_to_ground(cam, mx, my) else {
+    let Some(tile) = screen_ray_to_ground(cam, &state.world, mx, my) else {
         return;
     };
     state.ui.hovered_tile = Some(tile);
@@ -106,7 +107,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     let options = menu_options(state, &hover);
     // The bot under the mouse gets its name label.
     state.ui.hovered_bot = (state.bots.iter())
-        .find(|b| !state.bot_hidden(b.id) && hover.picks(b.prev_pos, b.pos))
+        .find(|b| !state.bot_hidden(b.id) && hover.picks(&state.world, b.prev_pos, b.pos))
         .map(|b| b.id);
     state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_text());
     state.ui.hover_option = Some((options[0].clone(), options.len() - 1));
@@ -283,7 +284,7 @@ fn marker_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     for npc in state
         .npcs
         .iter()
-        .filter(|n| n.is_alive() && hover.picks_npc(n))
+        .filter(|n| n.is_alive() && hover.picks_npc(&state.world, n))
     {
         let name = npc.kind.stats().name;
         let label = if markers.npc_tagged(name) {
@@ -327,7 +328,7 @@ fn picked_object<'a>(
             o.pos.chebyshev_distance(hover.tile) <= 3
                 && o.kind.blocks_movement()
                 && hover.cam.is_some_and(|cam| {
-                    screen_pick(cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
+                    screen_pick(cam, tile_ground(&state.world, o.pos), 1.2, hover.mouse)
                 })
         })
     })
@@ -367,7 +368,11 @@ fn spell_options(state: &GameState, hover: &Hover, spell: CombatSpell) -> Vec<Me
     let mut options: Vec<MenuOption> = state
         .npcs
         .iter()
-        .filter(|n| n.is_alive() && n.kind.stats().attackable && hover.picks(n.prev_pos, n.pos))
+        .filter(|n| {
+            n.is_alive()
+                && n.kind.stats().attackable
+                && hover.picks(&state.world, n.prev_pos, n.pos)
+        })
         .map(|n| {
             let stats = n.kind.stats();
             opt(
@@ -406,7 +411,7 @@ fn npc_options(
     examines: &mut Vec<MenuOption>,
 ) {
     let my_level = state.skills.combat_level();
-    let hit = |n: &&Npc| n.is_alive() && hover.picks_npc(n);
+    let hit = |n: &&Npc| n.is_alive() && hover.picks_npc(&state.world, n);
     for npc in state.npcs.iter().filter(hit) {
         let stats = npc.kind.stats();
         examines.push(opt(
@@ -462,8 +467,8 @@ fn bot_options(
 ) {
     let can_fight = state.world.is_blightlands(state.player_pos) || state.cw.active;
     let my_level = state.skills.combat_level();
-    for bot in
-        (state.bots.iter()).filter(|b| !state.bot_hidden(b.id) && hover.picks(b.prev_pos, b.pos))
+    for bot in (state.bots.iter())
+        .filter(|b| !state.bot_hidden(b.id) && hover.picks(&state.world, b.prev_pos, b.pos))
     {
         let level = bot.skills.combat_level();
         let name = bot.name;
