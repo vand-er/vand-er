@@ -118,6 +118,25 @@ pub(crate) fn ore_rock(b: &mut LitBatch, p: Vec3, ore: Option<Color>) {
     }
 }
 
+/// A bare boulder of `col` stone at `p`, `scale` times a mining rock's size and sunk a
+/// little into the ground so it sits on a slope: the outcrops on a mountainside. Like an ore
+/// rock its lumps and turn come from the tile.
+pub(crate) fn boulder(b: &mut LitBatch, p: Vec3, scale: f32, col: Color) {
+    let mut s = Seeded::at(p);
+    let yaw = s.range(0.0, std::f32::consts::TAU);
+    let lumps = lumps(&mut s);
+    let saved = b.frame;
+    b.frame = Mat4::from_translation(p - vec3(0.0, 0.12 * scale, 0.0))
+        * Mat4::from_rotation_y(yaw)
+        * Mat4::from_scale(vec3(scale, scale * 0.8, scale));
+    for l in &lumps {
+        // palette: computed (each lump's tone)
+        let c = Color::new(col.r * l.tone, col.g * l.tone, col.b * l.tone, 1.0);
+        b.ellipsoid(l.center, l.radii, c);
+    }
+    b.frame = saved;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

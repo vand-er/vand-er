@@ -17,4 +17,5 @@ pub mod signposts;
 pub mod terrain;
 pub mod text;
 pub mod trees;
+pub mod vessels;
 pub mod water_features;

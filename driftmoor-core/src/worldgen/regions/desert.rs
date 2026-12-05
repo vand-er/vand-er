@@ -254,6 +254,7 @@ fn sandport(b: &mut Builder) {
             (ItemId::BronzePickaxe, 5),
             (ItemId::Spade, 3),
             (ItemId::Needle, 3),
+            (ItemId::Thread, 20),
             (ItemId::SmallFishingNet, 3),
         ],
     );
@@ -410,6 +411,7 @@ fn dunerest(b: &mut Builder) {
         t(964, 827),
         &[
             (ItemId::Needle, 5),
+            (ItemId::Thread, 20),
             (ItemId::Knife, 5),
             (ItemId::Tinderbox, 5),
             (ItemId::LeatherBody, 3),

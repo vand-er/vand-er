@@ -118,6 +118,10 @@ const STEPS: &[&str] = &[
     // Rolling hills on open land (terrain height).
     "shot:700,460,22,0.78,hills",
     "shot:700,465,7,2.4,hills-close",
+    // Mountains as raised ground: a road through a pass, crags, a desert hill.
+    "shot:552,398,22,0.78,mountain-pass",
+    "shot:576,264,24,0.78,mountain-crags",
+    "shot:968,752,20,0.78,mountain-desert",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",
@@ -125,6 +129,12 @@ const STEPS: &[&str] = &[
     // Signposts at road junctions: a four-way outside Ashford and a fork by Coalcart Mine.
     "shot:807,451,3,-0.6,signpost",
     "shot:365,405,5,NaN,signpost-fork",
+    // Ships moored at Hearthcoast's pier and at Corsair Isle, a glider platform in the
+    // fields, and a river landing with no ship in.
+    "shot:505,463,20,1.2,ship",
+    "shot:1219,832,16,0.5,ship-corsair",
+    "shot:928,453,10,2.4,glider",
+    "shot:990,435,5,NaN,landing",
     "blightlands",
     "ember-pits",
     "dragon-lair",

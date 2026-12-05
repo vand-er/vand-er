@@ -49,6 +49,8 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::LeatherGloves => (118, 76, 42, 255),
         ItemId::LeatherBoots => (104, 66, 36, 255),
         ItemId::AmberAmulet => (205, 120, 30, 255),
+        ItemId::Leather => (150, 100, 58, 255),
+        ItemId::Thread => (225, 222, 210, 255),
         ItemId::MorvanesGreataxe => (95, 115, 85, 255),
         ItemId::MorvanesPlatebody => (95, 115, 85, 255),
         ItemId::UlrichsFlail => (155, 145, 115, 255),
@@ -187,6 +189,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::Shopkeeper => ((120, 80, 45, 255), (225, 185, 150, 255)),
         NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
         NpcKind::Tailor => ((150, 50, 70, 255), (200, 150, 115, 255)),
+        NpcKind::Tanner => ((95, 70, 45, 255), (210, 160, 120, 255)),
     };
     let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
     (rgba(body), rgba(head))
@@ -395,8 +398,12 @@ pub const MINECART: Color = rgba8(90, 90, 95, 255);
 pub const GRAVESTONE: Color = rgba8(150, 150, 140, 255);
 /// The fresh earth mound of a grave.
 pub const GRAVE_EARTH: Color = rgba8(92, 66, 44, 255);
-/// The ground round a solid rock outcrop, where corners blend.
-pub const ROCK_GROUND: Color = Color::new(0.33, 0.31, 0.28, 1.0);
+/// The weathered slopes and tops of a mountain.
+pub const MOUNTAIN: Color = rgba8(118, 110, 98, 255);
+/// A mountain's steep rock faces, the crags at its edges.
+pub const CLIFF: Color = rgba8(92, 84, 75, 255);
+/// The bare boulders that stand out on a mountainside.
+pub const CRAG_STONE: Color = rgba8(124, 117, 106, 255);
 
 // Buildings, furniture and transport.
 
@@ -706,6 +713,35 @@ pub const SIGNPOST_BOARDS: [Color; 3] = [
 pub const SIGNPOST_PAINT: Color = rgba8(58, 42, 30, 255);
 pub const SIGNPOST_STONE: Color = rgba8(128, 124, 116, 255);
 pub const SIGNPOST_STONE_DARK: Color = rgba8(104, 100, 94, 255);
+// Moored ships, the cutters, empty landings and glider platforms (render/vessels.rs).
+/// Hull timber, a different stain ship to ship.
+pub const HULL_WOOD: [Color; 3] = [
+    rgba8(112, 76, 46, 255),
+    rgba8(96, 68, 44, 255),
+    rgba8(124, 88, 54, 255),
+];
+/// The tarred keel, stem and the wale strakes.
+pub const HULL_TAR: Color = rgba8(58, 44, 34, 255);
+/// The painted band along a hull, and the pennant and sail stripe that match it.
+pub const HULL_PAINT: [Color; 4] = [
+    rgba8(150, 70, 56, 255),
+    rgba8(62, 92, 116, 255),
+    rgba8(74, 106, 70, 255),
+    rgba8(190, 158, 76, 255),
+];
+pub const DECK: Color = rgba8(170, 130, 84, 255);
+pub const DECK_SEAM: Color = rgba8(128, 94, 60, 255);
+/// A patch sewn on an old sail.
+pub const SAIL_PATCH: Color = rgba8(206, 194, 166, 255);
+pub const ROPE: Color = rgba8(150, 126, 88, 255);
+pub const CARGO_CRATE: Color = rgba8(150, 112, 66, 255);
+pub const CARGO_BARREL: Color = rgba8(118, 80, 48, 255);
+/// The stern lantern's glass.
+pub const LANTERN_GLASS: Color = rgba8(240, 200, 110, 255);
+/// The painted wing tips, nose and fin of a glider.
+pub const GLIDER_TRIM: Color = rgba8(172, 78, 64, 255);
+/// A glider's wing ribs and spars.
+pub const GLIDER_RIB: Color = rgba8(120, 88, 56, 255);
 pub const WARES_SILK_BOLTS: [Color; 3] = [
     rgba8(160, 70, 170, 255),
     rgba8(60, 140, 150, 255),
@@ -766,6 +802,9 @@ mod tests {
         ("ORE_STONE", ORE_STONE, 0.65),
         ("ORE_STONE_SPENT", ORE_STONE_SPENT, 0.65),
         ("ROCK_SHADOW", ROCK_SHADOW, 0.65),
+        ("MOUNTAIN", MOUNTAIN, 0.65),
+        ("CLIFF", CLIFF, 0.65),
+        ("CRAG_STONE", CRAG_STONE, 0.65),
         ("COPPER_VEIN", COPPER_VEIN, 0.75),
         ("TIN_VEIN", TIN_VEIN, 0.65),
         ("IRON_VEIN", IRON_VEIN, 0.65),
@@ -796,7 +835,6 @@ mod tests {
         ("MINECART", MINECART, 0.65),
         ("GRAVESTONE", GRAVESTONE, 0.65),
         ("GRAVE_EARTH", GRAVE_EARTH, 0.65),
-        ("ROCK_GROUND", ROCK_GROUND, 0.65),
         ("SIGNPOST_POST", SIGNPOST_POST, 0.65),
         ("SIGNPOST_POST_DARK", SIGNPOST_POST_DARK, 0.65),
         ("SIGNPOST_BOARDS[0]", SIGNPOST_BOARDS[0], 0.65),
@@ -805,6 +843,23 @@ mod tests {
         ("SIGNPOST_PAINT", SIGNPOST_PAINT, 0.65),
         ("SIGNPOST_STONE", SIGNPOST_STONE, 0.65),
         ("SIGNPOST_STONE_DARK", SIGNPOST_STONE_DARK, 0.65),
+        ("HULL_WOOD[0]", HULL_WOOD[0], 0.65),
+        ("HULL_WOOD[1]", HULL_WOOD[1], 0.65),
+        ("HULL_WOOD[2]", HULL_WOOD[2], 0.65),
+        ("HULL_TAR", HULL_TAR, 0.65),
+        ("HULL_PAINT[0]", HULL_PAINT[0], 0.65),
+        ("HULL_PAINT[1]", HULL_PAINT[1], 0.65),
+        ("HULL_PAINT[2]", HULL_PAINT[2], 0.65),
+        ("HULL_PAINT[3]", HULL_PAINT[3], 0.65),
+        ("DECK", DECK, 0.65),
+        ("DECK_SEAM", DECK_SEAM, 0.65),
+        ("SAIL_PATCH", SAIL_PATCH, 0.65),
+        ("ROPE", ROPE, 0.65),
+        ("CARGO_CRATE", CARGO_CRATE, 0.65),
+        ("CARGO_BARREL", CARGO_BARREL, 0.65),
+        ("LANTERN_GLASS", LANTERN_GLASS, 0.75),
+        ("GLIDER_TRIM", GLIDER_TRIM, 0.65),
+        ("GLIDER_RIB", GLIDER_RIB, 0.65),
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
@@ -941,6 +996,7 @@ mod tests {
         ("render/objects.rs", include_str!("objects.rs")),
         ("render/market_stalls.rs", include_str!("market_stalls.rs")),
         ("render/signposts.rs", include_str!("signposts.rs")),
+        ("render/vessels.rs", include_str!("vessels.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
@@ -1022,7 +1078,7 @@ mod tests {
             ("render/terrain.rs", 3),
             ("render/actors.rs", 2),
             ("render/water_features.rs", 1),
-            ("render/rocks.rs", 1),
+            ("render/rocks.rs", 2),
             ("render/lit.rs", 4),
             ("assets/creature_models.rs", 1),
             ("assets/bodies.rs", 1),

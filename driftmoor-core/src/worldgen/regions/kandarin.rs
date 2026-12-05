@@ -235,6 +235,7 @@ fn hearthcoast(b: &mut Builder) {
         "Candles and Crafts",
         &[
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Knife, 5),
             (I::Wool, 20),
             (I::LeatherBody, 3),
