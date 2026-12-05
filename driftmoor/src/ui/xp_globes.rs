@@ -2,6 +2,7 @@
 //! with the progress to the next level. A globe stays for ten seconds after its last gain;
 //! hovering one shows the XP left.
 
+use crate::render::text::{centred, measure, text};
 use crate::types::{Skill, SkillSet};
 use crate::ui::frame::{HIGHLIGHT, INK, VIEW_W, VIEW_X, VIEW_Y};
 use macroquad::prelude::*;
@@ -82,18 +83,16 @@ impl XpGlobes {
                 draw_arc(c.x, c.y, 40, R - 3.0, -90.0, 3.0, 360.0 * p, ring);
             }
             let num = lvl.to_string();
-            let w = measure_text(&num, None, 17, 1.0).width;
-            draw_text(
+            centred(
                 &num,
-                c.x - w / 2.0,
-                c.y + 1.0,
+                c.x,
+                c.y - 1.0,
                 17.0,
                 Color::new(INK.r, INK.g, INK.b, a),
             );
             let abbr: String = skill.name().chars().take(3).collect();
-            let w = measure_text(&abbr, None, 11, 1.0).width;
             let gold = Color::new(HIGHLIGHT.r, HIGHLIGHT.g, HIGHLIGHT.b, a);
-            draw_text(&abbr, c.x - w / 2.0, c.y + 12.0, 11.0, gold);
+            centred(&abbr, c.x, c.y + 12.0, 11.0, gold);
             if (mouse - c).length() < R {
                 tip = Some((skill, c));
             }
@@ -109,16 +108,13 @@ impl XpGlobes {
                 let next = SkillSet::xp_for_level(lvl + 1);
                 lines.push(format!("XP left: {}", next.saturating_sub(xp)));
             }
-            let w = lines
-                .iter()
-                .map(|l| measure_text(l, None, 15, 1.0).width)
-                .fold(0.0, f32::max);
+            let w = lines.iter().map(|l| measure(l, 15.0)).fold(0.0, f32::max);
             let (x, y) = (c.x - w / 2.0 - 6.0, c.y + R + 6.0);
             let h = lines.len() as f32 * 17.0 + 6.0;
             draw_rectangle(x, y, w + 12.0, h, Color::new(0.08, 0.06, 0.04, 0.9));
             draw_rectangle_lines(x, y, w + 12.0, h, 1.0, HIGHLIGHT);
             for (k, l) in lines.iter().enumerate() {
-                draw_text(l, x + 6.0, y + 16.0 + k as f32 * 17.0, 15.0, INK);
+                text(l, x + 6.0, y + 16.0 + k as f32 * 17.0, 15.0, INK);
             }
         }
     }

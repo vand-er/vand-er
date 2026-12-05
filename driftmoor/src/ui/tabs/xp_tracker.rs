@@ -39,7 +39,7 @@ pub(super) fn draw(_ui: &mut UiState, v: &HudView, input: &Input, action: &mut O
         draw_rectangle(px, y, pw, 53.0, Color::new(0.0, 0.0, 0.0, 0.18));
         text(skill.name(), px + 4.0, y + 15.0, 15.0, INK);
         let gained = format!("+{}", commas(t.gained() as u64));
-        let w = measure_text(&gained, None, 15, 1.0).width;
+        let w = measure(&gained, 15.0);
         text(&gained, px + pw - w - 4.0, y + 15.0, 15.0, HIGHLIGHT);
         let rate = t.xp_per_hour(v.tick);
         let left = xp_left(v.skills, *skill);

@@ -1,6 +1,7 @@
 //! The full world map: its view state, its picture, and drawing it.
 
 use super::*;
+use crate::render::text as font;
 
 /// Pan and zoom of the open world map.
 pub struct WorldMapView {
@@ -303,16 +304,16 @@ fn draw_labels(world: &World, view: Rect, zoom: f32, to_screen: &dyn Fn(Vec2) ->
             LabelKind::Dungeon => (3, 13.0, Color::new(1.0, 0.75, 0.5, 1.0)),
             LabelKind::Boss => (4, 12.0, Color::new(1.0, 0.45, 0.4, 1.0)),
         };
-        let w = measure_text(l.name, None, size as u16, 1.0).width;
-        let r = Rect::new(p.x - w / 2.0, p.y - size * 0.75, w, size);
+        // Overlap is judged at the size the text is really drawn at.
+        let (w, px) = (font::measure(l.name, size), font::snap_size(size));
+        let r = Rect::new(p.x - w / 2.0, p.y - px * 0.75, w, px);
         cands.push((rank, r, l.name, size, col));
     }
     let rects: Vec<(u8, Rect)> = cands.iter().map(|c| (c.0, c.1)).collect();
     for i in place_labels(&rects) {
         let (_, r, name, size, col) = cands[i];
-        let (x, y) = (r.x.round(), (r.y + size * 0.75).round());
-        draw_text(name, x + 1.0, y + 1.0, size, BLACK);
-        draw_text(name, x, y, size, col);
+        let y = r.y + font::snap_size(size) * 0.75;
+        font::hard_shadow_text(name, r.x, y, size, col);
     }
 }
 
@@ -434,7 +435,7 @@ fn draw_icons(
             Some(q) => format!("{} ({})", icon.name, quest_status_word(q)),
             None => icon.name.clone(),
         };
-        let w = measure_text(&label, None, 15, 1.0).width + 10.0;
+        let w = font::measure(&label, 15.0) + 10.0;
         let x = (at.x + 10.0).min(view.x + view.w - w - 2.0);
         let y = (at.y - 24.0).max(view.y + 2.0);
         draw_rectangle(x, y, w, 20.0, Color::new(0.05, 0.04, 0.03, 0.9));

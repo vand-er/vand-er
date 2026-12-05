@@ -51,17 +51,18 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         } else {
             INK
         };
-        // The whole name, in a smaller size when it would not fit.
-        let name = skill.name();
-        let mut size = 13u16;
-        while size > 9 && measure_text(name, None, size, 1.0).width > r.w - 8.0 {
-            size -= 1;
-        }
-        text(name, x + 4.0, y + 14.0, size as f32, HIGHLIGHT);
+        // The name, cut short when it would not fit (the tooltip has it whole).
+        text(
+            &fit(skill.name(), 13.0, r.w - 5.0),
+            x + 2.0,
+            y + 14.0,
+            13.0,
+            HIGHLIGHT,
+        );
         let cur_text = format!("{cur}");
-        text(&cur_text, x + 4.0, y + 32.0, 17.0, cur_color);
-        let w = measure_text(&cur_text, None, 17, 1.0).width;
-        text(&format!("/{lvl}"), x + 4.0 + w, y + 32.0, 17.0, INK);
+        text(&cur_text, x + 2.0, y + 32.0, 17.0, cur_color);
+        let w = measure(&cur_text, 17.0);
+        text(&format!("/{lvl}"), x + 2.0 + w, y + 32.0, 17.0, INK);
         // Progress to the next level along the bottom edge; full and gold at 99.
         let p = skills.level_progress(skill);
         let bar = if lvl >= 99 {
@@ -117,10 +118,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
             SLATE_DARK
         },
     );
-    text("Total level:", x + 4.0, y + 14.0, 13.0, HIGHLIGHT);
+    text("Total level", x + 2.0, y + 14.0, 13.0, HIGHLIGHT);
     text(
         &skills.total_level().to_string(),
-        x + 4.0,
+        x + 2.0,
         y + 32.0,
         17.0,
         INK,

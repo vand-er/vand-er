@@ -5,6 +5,7 @@
 
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos, in_map};
 use crate::render::camera::{screen_ray_to_ground, world_to_screen};
+use crate::render::text as font;
 use crate::{GameState, ui::frame};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
@@ -71,9 +72,10 @@ fn label(cam: &Camera3D, pos: TilePos, height: f32, text: &str, size: f32, col: 
     if !crate::ui::in_game_view(s.x, s.y) {
         return;
     }
-    let w = measure_text(text, None, size as u16, 1.0).width;
-    draw_rectangle(s.x - w / 2.0 - 2.0, s.y - size * 0.75, w + 4.0, size * 0.95, Color::new(0.0, 0.0, 0.0, 0.55));
-    draw_text(text, s.x - w / 2.0, s.y, size, col);
+    let w = font::measure(text, size);
+    let (x, px) = (font::centred_x(s.x, w), font::snap_size(size));
+    draw_rectangle(x - 2.0, s.y.round() - px * 0.75, w + 4.0, px * 0.95, Color::new(0.0, 0.0, 0.0, 0.55));
+    font::text(text, x, s.y, size, col);
 }
 
 /// The status line, and (with G) coordinates and names drawn over the world.
@@ -112,7 +114,7 @@ pub fn draw_overlay(g: &GameState, cam: &Camera3D) {
         g.player_pos.x, g.player_pos.y, mouse
     );
     draw_rectangle(frame::VIEW_X, frame::VIEW_Y + frame::VIEW_H - 20.0, frame::VIEW_W, 20.0, Color::new(0.0, 0.0, 0.0, 0.6));
-    draw_text(&line, frame::VIEW_X + 6.0, frame::VIEW_Y + frame::VIEW_H - 6.0, 16.0, Color::new(1.0, 0.85, 0.3, 1.0));
+    font::text(&line, frame::VIEW_X + 6.0, frame::VIEW_Y + frame::VIEW_H - 6.0, 16.0, Color::new(1.0, 0.85, 0.3, 1.0));
 }
 
 #[cfg(test)]

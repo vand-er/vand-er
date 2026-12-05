@@ -103,10 +103,7 @@ pub(crate) fn draw_marker_text(state: &GameState, cam: &Camera3D, view_r: i32, t
     let m = &state.settings.markers;
     let near = |p: TilePos| within_view(p, state.player_pos, view_r);
     let label = |t: &str, at: Vec2, col: Color| {
-        let w = measure_text(t, None, 15, 1.0).width;
-        let (x, y) = ((at.x - w / 2.0).round(), at.y.round());
-        draw_text(t, x + 1.0, y + 1.0, 15.0, Color::new(0.0, 0.0, 0.0, 0.8));
-        draw_text(t, x, y, 15.0, col);
+        crate::render::text::centred_shadow(t, at.x, at.y, 15.0, col);
     };
     for t in m
         .tiles

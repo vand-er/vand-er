@@ -49,8 +49,9 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
     for (i, (name, place)) in rows.iter().skip(ui.friends_scroll).take(ROWS).enumerate() {
         let y = py + 40.0 + i as f32 * 20.0;
         text(name, px + 4.0, y, 15.0, INK);
-        let place: String = place.chars().take(16).collect();
-        let w = measure_text(&place, None, 13, 1.0).width;
+        // The place takes the room the name leaves, cut short when it is longer.
+        let place = fit(place, 13.0, pw - 22.0 - measure(name, 15.0));
+        let w = measure(&place, 13.0);
         text(
             &place,
             px + pw - w - 10.0,

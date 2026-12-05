@@ -36,6 +36,9 @@ use crate::combat::Npc;
 use crate::economy::{GeneralStore, TradingPost};
 use crate::items::{Equipment, Inventory};
 use crate::quests::{QuestId, QuestLog, QuestStatus};
+use crate::render::text::{
+    centred_hard_shadow, centred_shadow, fit, hard_shadow_text, measure, shadow_text,
+};
 use crate::sim::command::Command;
 use crate::types::{
     ActivePrayers, ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer,
@@ -68,8 +71,8 @@ impl MenuOption {
     }
 
     /// The width of "Verb Target (level-N)" at this text size.
-    pub fn measure(&self, size: u16) -> f32 {
-        let w = |t: &str| measure_text(t, None, size, 1.0).width;
+    pub fn measure(&self, size: f32) -> f32 {
+        let w = |t: &str| measure(t, size);
         let level = self
             .target_level
             .map_or(0.0, |(l, _)| 4.0 + w(&format!("(level-{l})")));
@@ -79,8 +82,8 @@ impl MenuOption {
 
 /// A menu's width: its widest option or its title, plus margins.
 pub fn menu_width(options: &[MenuOption]) -> f32 {
-    let title = measure_text("Choose option", None, 15, 1.0).width;
-    options.iter().map(|o| o.measure(15)).fold(title, f32::max) + 16.0
+    let title = measure("Choose option", 15.0);
+    options.iter().map(|o| o.measure(15.0)).fold(title, f32::max) + 16.0
 }
 
 /// The colour of a combat level in menus, by how far it is from the player's: yellow
@@ -375,19 +378,18 @@ fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
     }
     if stack.amount > 1 || stack.stacks() {
         let (txt, col) = amount_label(stack.amount);
-        draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
-        draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);
+        hard_shadow_text(&txt, x + 1.0, y + 11.0, 15.0, col);
     }
 }
 
+/// Shadowed interface text, at a native font size on whole pixels (see render::text).
 fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
-    draw_text(t, x, y, size, col);
+    shadow_text(t, x, y, size, col);
 }
 
+/// Shadowed interface text centred on `cx`.
 fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
-    let w = measure_text(t, None, size as u16, 1.0).width;
-    text(t, cx - w / 2.0, y, size, col);
+    centred_shadow(t, cx, y, size, col);
 }
 
 /// A frame button with a label in the middle; true when it was left-clicked.

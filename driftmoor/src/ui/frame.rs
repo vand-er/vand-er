@@ -498,7 +498,7 @@ pub fn compass(cx: f32, cy: f32, cam_yaw: f32) {
     );
     draw_triangle(tail, mid + side, mid - side, SLATE_DARK);
     let n = vec2(cx + c * 7.0, cy + s * 7.0);
-    draw_text("N", n.x - 4.0, n.y + 4.0, 13.0, WHITE);
+    crate::render::text::text("N", n.x - 3.0, n.y + 5.0, 13.0, WHITE);
 }
 
 /// A small spade (the clue dig marker), its blade's tip at (x, y).

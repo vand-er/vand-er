@@ -10,6 +10,7 @@ use crate::render::camera::world_to_screen;
 use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
 use crate::render::effects::draw_firework;
 use crate::render::palette as pal;
+use crate::render::text as font;
 use crate::render::scene::Scene;
 use crate::tools::demo::Demo;
 use crate::types::{EquipSlot, HitSplat, Skill, SplatKind, TICK_DURATION};
@@ -274,11 +275,8 @@ pub(crate) fn draw_hitsplats_and_name(
         );
     }
     if let Some((name, col)) = label {
-        let tw = measure_text(name, None, 14, 1.0).width;
         // Whole pixels with a hard shadow, like the overhead chat.
-        let (x, y) = ((sx - tw * 0.5).round(), (sy - 14.0).round());
-        draw_text(name, x + 1.0, y + 1.0, 14.0, BLACK);
-        draw_text(name, x, y, 14.0, col);
+        font::centred_hard_shadow(name, sx, sy - 14.0, 14.0, col);
     }
     if let Some((chat, age)) = overhead {
         // Laid out together after everyone, so lines don't overlap or leave the view.
@@ -290,7 +288,7 @@ pub(crate) fn draw_hitsplats_and_name(
             age,
             x: sx,
             y: sy - 30.0,
-            w: measure_text(styled.text, None, 16, 1.0).width,
+            w: font::measure(styled.text, 16.0),
         });
     }
     // Splats cluster round mid-body in up to four fixed slots, the newest kept
@@ -340,10 +338,7 @@ fn draw_splat(x: f32, y: f32, splat: &HitSplat, trim: bool) {
     lobes(11.5, 5.0, Color::from_rgba(20, 10, 10, 255));
     lobes(10.0, 3.8, col);
     let n = splat.damage.to_string();
-    let w = measure_text(&n, None, 15, 1.0).width;
-    let (tx, ty) = ((x - w / 2.0).round(), (y + 5.0).round());
-    draw_text(&n, tx + 1.0, ty + 1.0, 15.0, BLACK);
-    draw_text(&n, tx, ty, 15.0, WHITE);
+    font::centred_hard_shadow(&n, x, y + 5.0, 15.0, WHITE);
 }
 
 /// Animation state for everyone on screen, kept between frames.
@@ -695,8 +690,7 @@ fn draw_effect_text(c: &OverheadChat, x: f32, y: f32, w: f32) {
     let (r, g, b) = colour_at(c.colour, get_time() as f32);
     let col = Color::new(r, g, b, 1.0);
     if c.motion == ChatMotion::None {
-        draw_text(&c.text, x + 1.0, y + 1.0, 16.0, BLACK);
-        draw_text(&c.text, x, y, 16.0, col);
+        font::hard_shadow_text(&c.text, x, y, 16.0, col);
         return;
     }
     let mut cx = x;
@@ -705,9 +699,8 @@ fn draw_effect_text(c: &OverheadChat, x: f32, y: f32, w: f32) {
         let s: &str = ch.encode_utf8(&mut buf);
         let (dx, dy) = offset_at(c.motion, i, w, t);
         let (px, py) = ((cx + dx).round(), (y + dy).round());
-        draw_text(s, px + 1.0, py + 1.0, 16.0, BLACK);
-        draw_text(s, px, py, 16.0, col);
-        cx += measure_text(s, None, 16, 1.0).width;
+        font::hard_shadow_text(s, px, py, 16.0, col);
+        cx += font::measure(s, 16.0);
     }
 }
 

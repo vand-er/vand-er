@@ -10,6 +10,7 @@ use crate::combat::NpcKind;
 use crate::assets::item_models::{self, ItemModels};
 use crate::app::login::LoginScreen;
 use crate::types::{ItemId, ItemStack, SidebarTab, Skill, TilePos};
+use crate::render::text as font;
 use crate::sim::command::Command;
 use crate::ui::{ChatFilter, MenuOption, RightClickMenu};
 use macroquad::prelude::*;
@@ -189,9 +190,7 @@ impl Tour {
         draw_texture_ex(&tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(crate::types::MAP_WIDTH as f32 * s, crate::types::SURFACE_H as f32 * s)), ..Default::default() });
         for l in &world.labels {
             if l.pos.y < crate::types::SURFACE_H && matches!(l.kind, crate::worldgen::LabelKind::City | crate::worldgen::LabelKind::Town) {
-                let w = measure_text(l.name, None, 12, 1.0).width;
-                draw_text(l.name, l.pos.x as f32 * s - w / 2.0 + 1.0, l.pos.y as f32 * s + 1.0, 12.0, BLACK);
-                draw_text(l.name, l.pos.x as f32 * s - w / 2.0, l.pos.y as f32 * s, 12.0, WHITE);
+                font::centred_hard_shadow(l.name, l.pos.x as f32 * s, l.pos.y as f32 * s, 12.0, WHITE);
             }
         }
     }
@@ -564,8 +563,8 @@ impl Tour {
             let (x, y) = ((n % 12) as f32 * 84.0 + 10.0, (n / 12) as f32 * 76.0 + 10.0);
             draw_rectangle(x, y, 56.0, 56.0, Color::from_rgba(50, 42, 36, 255));
             models.draw_icon(id, x, y, 56.0);
-            let name: String = id.def().name.chars().take(12).collect();
-            draw_text(&name, x, y + 68.0, 13.0, WHITE);
+            // Cut to leave a gap before the next column (7 px a letter).
+            font::text(&font::fit(id.def().name, 13.0, 80.0), x, y + 68.0, 13.0, WHITE);
         }
     }
 
