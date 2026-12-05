@@ -126,6 +126,11 @@ pub struct UiState {
     /// The friends list: rows scrolled past, and sorted by location instead of name.
     pub friends_scroll: usize,
     pub friends_by_location: bool,
+    /// Where the open right-click menu was opened on the game world (None for menus on
+    /// the interface), so the chosen option marks that spot.
+    pub world_menu_at: Option<Vec2>,
+    /// The last click on the world: (time, where, red for an action, yellow for a walk).
+    pub click_mark: Option<(f64, Vec2, bool)>,
     /// How many wrapped chat lines back from the newest the chat box shows.
     pub chat_scroll: usize,
     /// How many items a left-click in the bank moves (`u32::MAX` for all).
@@ -211,6 +216,8 @@ impl Default for UiState {
             bank_search: None,
             friends_scroll: 0,
             friends_by_location: false,
+            world_menu_at: None,
+            click_mark: None,
             chat_scroll: 0,
             bank_quantity: 1,
             shop_quantity: 1,
@@ -226,6 +233,48 @@ impl Default for UiState {
 }
 
 /// Is a point inside the 3D game view?
+/// Seconds a click cross shows.
+pub const CROSS_LIFE: f32 = 0.45;
+
+/// The cross drawn where the world was clicked, shrinking as it ages: yellow for a walk,
+/// red for an action (attack, talk, take...). https://oldschool.runescape.wiki/w/Cursor
+pub fn click_cross(p: Vec2, age: f32, red: bool) {
+    let s = 6.0 - age / CROSS_LIFE * 2.7;
+    let col = if red {
+        Color::new(0.95, 0.15, 0.1, 1.0)
+    } else {
+        Color::new(1.0, 0.9, 0.1, 1.0)
+    };
+    let p = p.round();
+    for (dx, dy) in [(1.0, 1.0), (1.0, -1.0)] {
+        // A dark outline under the coloured stroke keeps it readable on any ground.
+        draw_line(
+            p.x - s * dx,
+            p.y - s * dy,
+            p.x + s * dx,
+            p.y + s * dy,
+            4.0,
+            BLACK,
+        );
+    }
+    for (dx, dy) in [(1.0, 1.0), (1.0, -1.0)] {
+        draw_line(
+            p.x - s * dx,
+            p.y - s * dy,
+            p.x + s * dx,
+            p.y + s * dy,
+            2.0,
+            col,
+        );
+    }
+}
+
+/// Marks a click on the world for `cmd`.
+pub fn mark_click(ui: &mut UiState, at: Vec2, cmd: &Command) {
+    let red = !matches!(cmd, Command::WalkHere(_));
+    ui.click_mark = Some((get_time(), at, red));
+}
+
 pub fn in_game_view(x: f32, y: f32) -> bool {
     crate::ui::frame::view_rect().contains(vec2(x, y))
 }
@@ -395,6 +444,14 @@ pub fn draw_hud_and_handle_ui(
     draw_frame_around_view();
 
     overlays::draw_overlays(ui, v);
+    if let Some((t0, at, red)) = ui.click_mark {
+        let age = (get_time() - t0) as f32;
+        if age < CROSS_LIFE {
+            click_cross(at, age, red);
+        } else {
+            ui.click_mark = None;
+        }
+    }
     minimap::draw_minimap(ui, v, &input, &mut action);
     orbs::draw_orbs(ui, v, &input, &mut action, running);
     tabs::draw_tabs(ui, &input, &mut action);

@@ -33,6 +33,7 @@ pub(super) fn draw_context_menu(ui: &mut UiState, input: &Input, action: &mut Op
         clicked,
         ..
     } = *input;
+    let mut mark_click_later = None;
     if let Some(menu) = &ui.context_menu {
         let mw = menu_width(&menu.options);
         let row_h = 22.0;
@@ -53,6 +54,9 @@ pub(super) fn draw_context_menu(ui: &mut UiState, input: &Input, action: &mut Op
                 draw_rectangle(menu.x + 2.0, ry, mw - 4.0, row_h, WALNUT_LIGHT);
                 if clicked {
                     *action = Some(opt.action.clone());
+                    if let Some(at) = ui.world_menu_at {
+                        mark_click_later = Some((at, opt.action.clone()));
+                    }
                 }
             }
             text(&opt.label, menu.x + 6.0, ry + 16.0, 15.0, INK);
@@ -78,6 +82,10 @@ pub(super) fn draw_context_menu(ui: &mut UiState, input: &Input, action: &mut Op
             || my > menu.y + mh + 30.0;
         if clicked || far {
             ui.context_menu = None;
+            ui.world_menu_at = None;
         }
+    }
+    if let Some((at, cmd)) = mark_click_later {
+        mark_click(ui, at, &cmd);
     }
 }

@@ -395,13 +395,8 @@ impl Hand {
         // Click crosses, as the classics draw them: yellow to walk, red to act.
         for &(at, p, red) in &self.marks {
             let age = t - at;
-            if !(0.0..0.45).contains(&age) {
-                continue;
-            }
-            let s = 6.0 - age * 6.0;
-            let col = if red { Color::new(0.95, 0.15, 0.1, 1.0) } else { Color::new(1.0, 0.9, 0.1, 1.0) };
-            for (dx, dy) in [(1.0, 1.0), (1.0, -1.0)] {
-                draw_line(p.x - s * dx, p.y - s * dy, p.x + s * dx, p.y + s * dy, 2.0, col);
+            if (0.0..crate::ui::CROSS_LIFE).contains(&age) {
+                crate::ui::click_cross(p, age, red);
             }
         }
         // The arrow.

@@ -59,7 +59,9 @@ pub(super) fn draw_minimap(
     if left_clicked && on_map {
         let tx = player_pos.x + ((mx - map_cx) / tile_px(v)).round() as i32;
         let ty = player_pos.y + ((my - map_cy) / tile_px(v)).round() as i32;
-        *action = Some(Command::WalkHere(TilePos::new(tx, ty)));
+        let walk = Command::WalkHere(TilePos::new(tx, ty));
+        mark_click(ui, mouse, &walk);
+        *action = Some(walk);
     }
 }
 
