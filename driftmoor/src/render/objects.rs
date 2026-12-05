@@ -108,6 +108,9 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         let p = tile_to_world_vec3(obj.pos);
         if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(&mut b, p);
+        } else if obj.depleted_ticks > 0 && ore_vein(obj.kind).is_some() {
+            // A mined-out rock keeps its stone and loses its ore.
+            crate::render::rocks::ore_rock(&mut b, p, None);
         } else if obj.depleted_ticks > 0 {
             b.cylinder(p, 0.32, 0.28, 0.30, pal::STUMP);
         } else {
@@ -168,8 +171,15 @@ fn boxy(b: &mut LitBatch, p: Vec3, y: f32, size: Vec3, col: Color) {
     b.cube(p + vec3(0.0, y, 0.0), size, col);
 }
 
-fn rock(b: &mut LitBatch, p: Vec3, col: Color) {
-    b.sphere(p + vec3(0.0, 0.35, 0.0), 0.45, col);
+/// The ore chunks in a mining rock, or `None` for anything that is not one.
+fn ore_vein(kind: ObjectKind) -> Option<Color> {
+    match kind {
+        ObjectKind::CopperRock => Some(pal::COPPER_VEIN),
+        ObjectKind::TinRock => Some(pal::TIN_VEIN),
+        ObjectKind::IronRock => Some(pal::IRON_VEIN),
+        ObjectKind::CoalRock => Some(pal::COAL_VEIN),
+        _ => None,
+    }
 }
 
 fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
@@ -187,14 +197,10 @@ fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
             b.cylinder(p, 0.30, 0.24, 1.3, pal::BARK);
             b.sphere(p + vec3(0.0, 1.75, 0.0), 0.95, pal::WILLOW_LEAVES);
         }
-        ObjectKind::CopperRock => rock(b, p, rgb(185, 105, 55)),
-        ObjectKind::TinRock => rock(b, p, rgb(175, 180, 185)),
-        ObjectKind::IronRock => rock(b, p, rgb(90, 58, 50)),
-        ObjectKind::CoalRock => {
-            rock(b, p, rgb(70, 68, 66));
-            b.sphere(p + vec3(0.12, 0.55, 0.1), 0.14, rgb(25, 25, 28));
-            b.sphere(p + vec3(-0.15, 0.45, -0.1), 0.12, rgb(25, 25, 28));
-        }
+        ObjectKind::CopperRock
+        | ObjectKind::TinRock
+        | ObjectKind::IronRock
+        | ObjectKind::CoalRock => crate::render::rocks::ore_rock(b, p, ore_vein(kind)),
         ObjectKind::Transport(kind) => draw_transport(b, kind, p),
         ObjectKind::FishingSpotNet => {
             b.cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, pal::FISHING_FOAM);
