@@ -6859,6 +6859,44 @@ fn trading_post_modify_offer() -> Outcome {
     Ok(())
 }
 
+/// The axe and pickaxe drawn in the hands are the ones the chop and mine rules use: the
+/// best one carried that the player has the level for. https://oldschool.runescape.wiki/w/Axe
+fn held_tool_matches_the_one_used() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting).is_none(),
+        "an axe in use with none carried"
+    );
+    s.give(ItemId::BronzeAxe, 1);
+    s.give(ItemId::StarmetalAxe, 1);
+    s.give(ItemId::StarmetalPickaxe, 1);
+    s.set_level(Skill::Woodcutting, 1);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::BronzeAxe),
+        "a starmetal axe used below its level"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining).is_none(),
+        "a starmetal pickaxe used below its level"
+    );
+    s.set_level(Skill::Woodcutting, 41);
+    s.set_level(Skill::Mining, 41);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::StarmetalAxe),
+        "the better axe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining) == Some(ItemId::StarmetalPickaxe),
+        "the starmetal pickaxe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Fishing).is_none(),
+        "fishing has no axe or pickaxe"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9567,6 +9605,11 @@ const SCENARIOS: &[Scenario] = &[
     ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
     ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
     ("Content", "Messages and hints use original wording", original_wording),
+    (
+        "Skilling",
+        "The axe and pickaxe in hand are the ones in use",
+        held_tool_matches_the_one_used,
+    ),
     ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
     ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),

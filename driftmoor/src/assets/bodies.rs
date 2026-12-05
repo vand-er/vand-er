@@ -161,6 +161,7 @@ pub fn npc_look(
         body: shape,
         variant,
         gear: super::armour::Gear::NONE,
+        tools: Default::default(),
     }
 }
 
