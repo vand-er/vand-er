@@ -146,11 +146,8 @@ impl GameState {
         let target = self.npcs[idx].pos;
         let dist = self.player_pos.chebyshev_distance(target);
         if dist > SPELL_RANGE || !self.world.has_line_of_sight(self.player_pos, target) {
-            if self.player_path.is_empty() {
-                self.player_path = self.world.find_path(self.player_pos, target, true);
-                if self.player_path.is_empty() {
-                    self.pending_interaction = None;
-                }
+            if !self.chase(target, |g| g.world.find_path(g.player_pos, target, true)) {
+                self.pending_interaction = None;
             }
             return;
         }

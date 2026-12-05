@@ -65,9 +65,7 @@ impl GameState {
         };
         let npc_pos = self.npcs[idx].pos;
         if !self.in_attack_reach(npc_pos) {
-            if self.player_path.is_empty() {
-                self.player_path = self.path_into_reach(npc_pos);
-            }
+            self.chase(npc_pos, |g| g.path_into_reach(npc_pos));
             return;
         }
         self.player_path.clear();
@@ -172,9 +170,7 @@ impl GameState {
         };
         let bpos = self.bots[bidx].pos;
         if !self.in_attack_reach(bpos) {
-            if self.player_path.is_empty() {
-                self.player_path = self.path_into_reach(bpos);
-            }
+            self.chase(bpos, |g| g.path_into_reach(bpos));
             return;
         }
         self.player_path.clear();
@@ -221,11 +217,10 @@ impl GameState {
                 let bpos = bot.pos;
                 self.action.play(Act::Talk, Some(bpos), 3);
                 self.log_game(format!("Sending trade offer to {}...", name));
-            } else if self.player_path.is_empty() {
-                // The bot moved on; follow it.
+            } else {
+                // Follow the bot wherever it goes.
                 let bpos = bot.pos;
-                self.player_path = self.world.find_path(self.player_pos, bpos, true);
-                if self.player_path.is_empty() {
+                if !self.chase(bpos, |g| g.world.find_path(g.player_pos, bpos, true)) {
                     self.pending_interaction = None;
                 }
             }
@@ -249,9 +244,10 @@ impl GameState {
             };
             self.action.play(talk, Some(npc.pos), 4);
             self.converse(&npc);
-        } else if self.player_path.is_empty() {
-            // The NPC wandered off; follow it.
-            self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+        } else {
+            // Follow the NPC wherever it wanders.
+            let npos = npc.pos;
+            self.chase(npos, |g| g.world.find_path(g.player_pos, npos, true));
         }
     }
 

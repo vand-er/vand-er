@@ -2995,6 +2995,61 @@ fn run_energy_formulas() -> Outcome {
     Ok(())
 }
 
+/// Chasing a moving target re-paths as soon as it moves, instead of walking to where it was
+/// (OSRS wiki: Pathfinding).
+fn chase_repaths_to_a_moving_target() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
+    let start = tile_in_line(&s, pos, 8)?;
+    stage_npc(&mut s, cow, pos, start);
+    s.act(Command::AttackNpc(cow));
+    s.tick(1);
+    // Move the cow somewhere open, a few tiles from where it was.
+    let moved = [
+        (3, 3),
+        (-3, 3),
+        (3, -3),
+        (-3, -3),
+        (4, 0),
+        (0, 4),
+        (-4, 0),
+        (0, -4),
+    ]
+    .iter()
+    .map(|&(dx, dy)| TilePos::new(pos.x + dx, pos.y + dy))
+    .find(|&t| {
+        s.g.world.is_tile_walkable(t)
+            && t.chebyshev_distance(start) > 2
+            && !s.g.world.find_path_to_melee(s.g.player_pos, t).is_empty()
+    })
+    .ok_or("nowhere to move the cow")?;
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == cow) {
+        n.pos = moved;
+        n.prev_pos = moved;
+        n.spawn_pos = moved;
+        n.frozen_ticks = 50;
+    }
+    s.tick(1);
+    let end =
+        s.g.player_path
+            .back()
+            .copied()
+            .ok_or("no path after the cow moved")?;
+    check!(
+        end.chebyshev_distance(moved) <= 1,
+        "the path still ends at {:?}, by the old spot {:?}, not the cow at {:?}",
+        end,
+        pos,
+        moved
+    );
+    check!(
+        s.until(30, |g| g.player_pos.is_cardinal_to(moved)),
+        "never caught up with the cow"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -5580,6 +5635,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
+    ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

@@ -91,6 +91,8 @@ pub(crate) struct GameState {
     pub(crate) fighting: Option<(PendingInteraction, u64)>,
     /// A teleport cast and not yet landed.
     pub(crate) teleporting: Option<crate::sim::teleport::Teleport>,
+    /// The moving target the current path was built toward, and where that path ends.
+    pub(crate) path_goal: Option<(TilePos, TilePos)>,
     /// Ticks before Home Teleport can be cast again; saved.
     pub(crate) home_teleport_cooldown: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
@@ -337,6 +339,7 @@ impl GameState {
             attacked_by: None,
             fighting: None,
             teleporting: None,
+            path_goal: None,
             home_teleport_cooldown: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,

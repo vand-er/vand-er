@@ -73,6 +73,24 @@ impl GameState {
             && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
     }
 
+    /// Follows a target that may be moving: builds a path with `build` when there is none, or
+    /// when the target has moved since the current path was built, so the player never walks
+    /// to where it used to be (OSRS wiki: Pathfinding). Returns false when no path exists.
+    pub(crate) fn chase(
+        &mut self,
+        goal: TilePos,
+        build: impl FnOnce(&Self) -> std::collections::VecDeque<TilePos>,
+    ) -> bool {
+        let current = self
+            .path_goal
+            .is_some_and(|(g, end)| g == goal && self.player_path.back() == Some(&end));
+        if !current {
+            self.player_path = build(self);
+            self.path_goal = self.player_path.back().map(|&end| (goal, end));
+        }
+        !self.player_path.is_empty()
+    }
+
     /// A route to where the current weapon can reach `target`.
     pub(crate) fn path_into_reach(&self, target: TilePos) -> std::collections::VecDeque<TilePos> {
         if self.is_using_ranged() {
