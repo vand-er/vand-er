@@ -5642,6 +5642,55 @@ fn minigame_teleport_has_its_own_cooldown() -> Outcome {
     Ok(())
 }
 
+fn screenshots_are_asked_for_at_big_moments() -> Outcome {
+    use driftmoor_core::event::{Event, Shot};
+    let mut s = Sim::new();
+    let shots = |g: &GameState| -> Vec<Shot> {
+        (g.events.iter())
+            .filter_map(|e| match e {
+                Event::Screenshot(r) => Some(*r),
+                _ => None,
+            })
+            .collect()
+    };
+    s.tick(1);
+    s.g.events.clear();
+    // Two skills levelled at once ask for one shot.
+    s.g.skills.add_xp(Skill::Fishing, 100);
+    s.g.skills.add_xp(Skill::Cooking, 100);
+    s.tick(1);
+    check!(shots(&s.g) == vec![Shot::LevelUp], "level-ups asked for {:?}", shots(&s.g));
+    s.g.events.clear();
+    // A finished quest (its points go up).
+    s.g.quests.harvest_feast = crate::quests::QuestStatus::Completed;
+    s.tick(1);
+    check!(shots(&s.g) == vec![Shot::Quest], "a finished quest asked for {:?}", shots(&s.g));
+    s.g.events.clear();
+    // A boss kill.
+    let at = s.g.player_pos;
+    s.g.handle_npc_death(NpcKind::Vyrnax, at);
+    check!(shots(&s.g).contains(&Shot::BossKill), "a boss kill asked for no shot");
+    // Loading a character doesn't count its quests as new.
+    s.g.events.clear();
+    let data = s.g.save_data();
+    s.g.start_session("Shots".to_string(), Some(data));
+    s.tick(1);
+    check!(!shots(&s.g).contains(&Shot::Quest), "a load counted as a finished quest");
+    // All three are off until switched on, one at a time.
+    check!(
+        !s.g.settings.auto_shots.wants(Shot::LevelUp),
+        "auto screenshots should start off"
+    );
+    s.act(Command::ToggleAutoShot(2));
+    let a = s.g.settings.auto_shots;
+    check!(
+        a.wants(Shot::BossKill) && !a.wants(Shot::Quest) && !a.wants(Shot::LevelUp),
+        "the Bosses switch flipped the wrong one: {:?}",
+        a
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8288,6 +8337,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Shift-menu markers: tiles with colour and label, objects, monsters by pattern", markers_tag_tiles_objects_and_monsters),
     ("Interface", "Inventory tags: Shift + right-click outlines an item in a colour", inventory_items_take_colour_tags),
     ("Movement", "Minigame Teleport: a free channel to Banner Clash or the Ember Pits, 20-minute cooldown", minigame_teleport_has_its_own_cooldown),
+    ("Interface", "Screenshots: level-ups, quests and boss kills ask for one (Settings > Media)", screenshots_are_asked_for_at_big_moments),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

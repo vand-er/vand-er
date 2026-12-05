@@ -85,6 +85,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
+| F8 | Screenshot (desktop: the `screenshots` folder next to your saves; browser: a download) |
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
@@ -115,8 +116,9 @@ side of the side panel; hovering food shows how much it would heal. XP globes pu
 recently trained skill along the top of the view for ten seconds. Loot timers puts a pie over each
 dropped pile that empties over its two minutes on the ground, and Hide loot under (10 to 5,000 gp)
 stops drawing cheaper piles and moves their Take below Walk here. Its Camera rows invert the middle-mouse
-drag, allow a far zoom (half as far again) and set the zoom speed (1-5). The Sound page has the music
-switch and Music and Effects volume bars (0-10, saved per character).
+drag, allow a far zoom (half as far again) and set the zoom speed (1-5). The Media page has the music
+switch, Music and Effects volume bars (0-10, saved per character) and the screenshot switches:
+Levels, Quests and Bosses each take a screenshot on their own at that moment.
 
 ## What's in it
 

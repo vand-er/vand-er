@@ -27,7 +27,7 @@ pub(super) fn draw(
     let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
     // Three pages: Game (saving, controls, alerts), Display (optional overlays) and Sound.
     let w = (pw - 8.0) / 3.0;
-    for (i, name) in ["Game", "Display", "Sound"].into_iter().enumerate() {
+    for (i, name) in ["Game", "Display", "Media"].into_iter().enumerate() {
         let r = Rect::new(px + i as f32 * (w + 4.0), py, w, 22.0);
         let on = ui.settings_page == i as u8;
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
@@ -288,6 +288,24 @@ fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
                 Color::new(0.0, 0.0, 0.0, 0.35)
             };
             draw_rectangle(x0 + k as f32 * bw + 1.0, bar + 6.0, bw - 2.0, 16.0, c);
+        }
+    }
+    // Screenshots: F8 any time, and on their own at these moments (lit while on).
+    let row = py + 72.0 + 2.0 * 52.0 + 8.0;
+    text("Screenshots (F8)", px, row + 12.0, 15.0, HIGHLIGHT);
+    let shots = v.settings.auto_shots;
+    let third = (pw - 8.0) / 3.0;
+    let switches = [
+        (shots.level_ups, "Levels"),
+        (shots.quests, "Quests"),
+        (shots.boss_kills, "Bosses"),
+    ];
+    for (i, (on, name)) in switches.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (third + 4.0), row + 18.0, third, 28.0);
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(input.mouse));
+        centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if input.left_clicked && r.contains(input.mouse) {
+            *action = Some(Command::ToggleAutoShot(i as u8));
         }
     }
 }

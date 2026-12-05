@@ -233,6 +233,8 @@ pub struct Settings {
     pub direct_chat: bool,
     /// Marked tiles and objects and highlighted monsters.
     pub markers: crate::markers::Markers,
+    /// Take a screenshot on its own at these moments.
+    pub auto_shots: AutoShots,
     /// Max hits get a gold-trimmed hitsplat.
     pub max_hit_trim: bool,
     /// Game messages: on, filtered (no repetitive skilling lines) or off.
@@ -269,6 +271,36 @@ pub struct Settings {
     pub alerts: Alerts,
     /// Display options on the Settings tab's second page.
     pub display: Display,
+}
+
+/// Automatic screenshots: all off until switched on (Settings > Media).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AutoShots {
+    pub level_ups: bool,
+    pub quests: bool,
+    pub boss_kills: bool,
+}
+
+impl AutoShots {
+    pub fn wants(&self, shot: crate::event::Shot) -> bool {
+        use crate::event::Shot;
+        match shot {
+            Shot::LevelUp => self.level_ups,
+            Shot::Quest => self.quests,
+            Shot::BossKill => self.boss_kills,
+        }
+    }
+
+    /// Flips the `i`th switch: level-ups, quests, boss kills.
+    pub fn toggle(&mut self, i: u8) {
+        let s = match i {
+            0 => &mut self.level_ups,
+            1 => &mut self.quests,
+            _ => &mut self.boss_kills,
+        };
+        *s = !*s;
+    }
 }
 
 /// Optional overlays, each switched on the Settings tab's Display page.
@@ -399,6 +431,7 @@ impl Default for Settings {
             shift_drop: true,
             direct_chat: false,
             markers: Default::default(),
+            auto_shots: AutoShots::default(),
             max_hit_trim: true,
             game_filter: GameFilter::default(),
             chat_timestamps: false,

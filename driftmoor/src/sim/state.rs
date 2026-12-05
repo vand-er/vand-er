@@ -8,7 +8,7 @@ use crate::bots::SimBot;
 use crate::clues::ClueState;
 use crate::combat::{Npc, NpcKind};
 use crate::economy::{GeneralStore, TradingPost};
-use crate::event::{Event, Sfx};
+use crate::event::{Event, Sfx, Shot};
 use crate::items::{Equipment, Inventory};
 use crate::keep::KeepState;
 use crate::legacy::legacy;
@@ -178,6 +178,8 @@ pub(crate) struct GameState {
     pub(crate) spec: special_combat::SpecialState,
     pub(crate) random_events: random_events::RandomEventManager,
     pub(crate) known_levels: std::collections::HashMap<Skill, u32>,
+    /// Quest points at the last check (None after a load), to notice a finished quest.
+    pub(crate) known_qp: Option<u32>,
     /// NPC ids are never reused, so stale references can't retarget a new NPC.
     pub(crate) next_npc_id: usize,
     /// The random-event visitor beside the player: (npc id, tick they leave).
@@ -452,6 +454,7 @@ impl GameState {
             xp_drops: xp_drops::XpDrops::default(),
             xp_globes: xp_globes::XpGlobes::default(),
             xp_tracker: Default::default(),
+            known_qp: None,
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))
@@ -461,7 +464,8 @@ impl GameState {
 
     pub(crate) fn emit(&mut self, e: Event) {
         // Skills levelled together play the jingle once, not stacked on top of itself.
-        if e == Event::Sound(Sfx::LevelUp) && self.events.contains(&e) {
+        if matches!(e, Event::Sound(Sfx::LevelUp) | Event::Screenshot(_)) && self.events.contains(&e)
+        {
             return;
         }
         self.events.push(e);
@@ -479,6 +483,11 @@ impl GameState {
                 Event::Music(true) => self.sfx.start_music(),
                 Event::Music(false) => self.sfx.stop_music(),
                 Event::Alert => self.ui.alert_flash = Some(macroquad::time::get_time()),
+                Event::Screenshot(shot) => {
+                    if self.settings.auto_shots.wants(shot) {
+                        self.ui.screenshot_due = Some(shot.tag());
+                    }
+                }
             }
         }
     }
@@ -556,9 +565,16 @@ impl GameState {
                     self.log_game(format!("New: {}.", unlocked.join("; ")));
                 }
                 self.ui.level_up_popup = Some((skill, lvl));
+                self.emit(Event::Screenshot(Shot::LevelUp));
             }
             self.known_levels.insert(skill, lvl);
         }
+        // A finished quest raises the quest points.
+        let qp = self.quests.total_qp();
+        if self.known_qp.is_some_and(|known| qp > known) {
+            self.emit(Event::Screenshot(Shot::Quest));
+        }
+        self.known_qp = Some(qp);
     }
 
     pub(crate) fn close_windows(&mut self) {

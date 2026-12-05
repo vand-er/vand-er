@@ -20,6 +20,9 @@ pub(crate) fn hotkeys(state: &mut GameState) {
     if is_key_pressed(KeyCode::F9) {
         state.apply_command(Command::LoadGame);
     }
+    if is_key_pressed(KeyCode::F8) {
+        state.ui.screenshot_due = Some("");
+    }
     if is_key_pressed(KeyCode::F1) {
         state.help.toggle_controls();
     }

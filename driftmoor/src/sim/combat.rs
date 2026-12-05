@@ -282,6 +282,9 @@ impl GameState {
             *kc += 1;
             let kc = *kc;
             self.log_game(format!("Your {name} kill count is now {kc}."));
+            self.emit(crate::event::Event::Screenshot(
+                crate::event::Shot::BossKill,
+            ));
         }
         self.pvm.loot.record(kind.stats().name, &drops);
         self.pending_drops

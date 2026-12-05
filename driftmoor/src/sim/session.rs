@@ -130,6 +130,7 @@ impl GameState {
         // The loaded inventory replaces any escrowed trade items.
         self.active_trade = None;
         self.known_levels.clear();
+        self.known_qp = None;
         self.pending_interaction = None;
         self.active_prayers.clear();
         self.cw = BannerClashMatch::default();

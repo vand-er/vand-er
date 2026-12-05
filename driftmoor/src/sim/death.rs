@@ -74,6 +74,7 @@ impl GameState {
                     | Command::CycleNpcAttackOption
                     | Command::ToggleShiftDrop
                     | Command::ToggleDirectChat
+                    | Command::ToggleAutoShot(_)
                     | Command::MarkTile(_)
                     | Command::RecolourTile(_)
                     | Command::StartTileLabel(_)

@@ -112,7 +112,7 @@ const CONTROLS: &[(&str, &str)] = &[
     ("M or F6", "Mute / unmute music"),
     ("Enter", "Type in chat / send message"),
     ("Esc", "Close windows and menus"),
-    ("F5 / F9", "Save / load this character"),
+    ("F5 / F9 / F8", "Save / load / screenshot"),
     ("F1", "This help panel"),
 ];
 

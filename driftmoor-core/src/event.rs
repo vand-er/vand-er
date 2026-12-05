@@ -28,8 +28,29 @@ impl Sfx {
     }
 }
 
+/// Moments worth an automatic screenshot (Settings > Media).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shot {
+    LevelUp,
+    Quest,
+    BossKill,
+}
+
+impl Shot {
+    /// The words added to the file name.
+    pub fn tag(self) -> &'static str {
+        match self {
+            Shot::LevelUp => "Level up",
+            Shot::Quest => "Quest",
+            Shot::BossKill => "Boss kill",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
+    /// A moment the player may want a screenshot of.
+    Screenshot(Shot),
     Sound(Sfx),
     /// Background music switched on (`true`) or off.
     Music(bool),

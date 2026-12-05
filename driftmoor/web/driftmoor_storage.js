@@ -76,6 +76,22 @@
         env.dm_storage_keys = function (pp, pl, out) {
             copyOut(keysBytes(str(pp, pl)), out);
         };
+        // Screenshots (F8): hand the PNG to the browser as a download.
+        env.dm_download = function (np, nl, dp, dl) {
+            try {
+                var bytes = new Uint8Array(wasm_memory.buffer, dp, dl).slice();
+                var url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = str(np, nl);
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+            } catch (e) {
+                console.error("Driftmoor: could not download the screenshot", e);
+            }
+        };
     }
 
     miniquad_add_plugin({ register_plugin: register_plugin, version: 1, name: "driftmoor_storage" });

@@ -82,6 +82,8 @@ pub enum Command {
     ToggleShiftDrop,
     /// Type straight into the chat line, or only after Enter.
     ToggleDirectChat,
+    /// Flip an automatic screenshot switch: 0 level-ups, 1 quests, 2 boss kills.
+    ToggleAutoShot(u8),
     /// Mark or unmark a tile.
     MarkTile(TilePos),
     /// Step a marked tile to its next colour.

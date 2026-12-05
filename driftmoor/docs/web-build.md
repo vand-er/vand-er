@@ -11,7 +11,7 @@ There is no wasm-bindgen and no emscripten. Live page: https://weedpeninmypocket
 | `driftmoor/web/build_web.sh` | builds and packs `dist/web/` and `dist/driftmoor-web.zip` |
 | `driftmoor/web/index.html` | page, canvas sizing, input fixes, calls `load("driftmoor.wasm")` |
 | `driftmoor/web/mq_js_bundle.js` | macroquad/miniquad loader (vendored from upstream, patched) |
-| `driftmoor/web/driftmoor_storage.js` | miniquad plugin that exposes localStorage to the game |
+| `driftmoor/web/driftmoor_storage.js` | miniquad plugin that exposes localStorage to the game, and `dm_download` for F8 screenshots |
 | `driftmoor/src/save.rs` | `mod store` exists twice: desktop files (`:74`) and wasm localStorage (`:155`) |
 | `.github/workflows/release.yml` | `web` job; the release attaches `driftmoor-web.zip` |
 | `driftmoor/README.md` "Web / itch.io" | short user-facing version of this doc |
@@ -63,6 +63,7 @@ quad-snd 0.2.8 (macroquad's `audio` feature) declares its JS audio functions wit
   - `read_legacy()` returns `None` because the browser never had a single-file save. `location()` returns `"this browser's local storage"`.
   - `exists()` ignores case, to match desktop filesystems.
 - JS side: `driftmoor/web/driftmoor_storage.js` calls `miniquad_add_plugin({register_plugin, version: 1, name: "driftmoor_storage"})` and adds the `dm_storage_*` functions to `importObject.env`. Every localStorage access is wrapped in try/catch, because it can be missing or throw in private mode or with blocked third-party storage. `set` returns 0 on failure, and Rust turns that into `Err("the browser refused to store it ...")`, which the autosave logs in chat.
+- Screenshots: `app/screenshot.rs` encodes the frame as a PNG in Rust (`image` crate) and, on the web, calls `dm_download(name, bytes)`, which wraps the bytes in a Blob and clicks a temporary `<a download>` link.
 - Script order in `index.html:48-49`: `mq_js_bundle.js` first, then `driftmoor_storage.js`, then `load()`.
 - Saves are per origin. On itch that is the origin of itch's game iframe, not itch.io itself. Clearing site data deletes characters.
 

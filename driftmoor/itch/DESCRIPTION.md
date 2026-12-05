@@ -121,13 +121,15 @@ in the Blightlands.
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
+| F8 | Screenshot (saved to disk, or downloaded in the browser) |
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
 equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
-Settings has Display and Sound pages: loot labels coloured by value, loot and respawn timers,
-HP and Prayer bars, XP globes, camera options, and music and effects volume.
+Settings has Display and Media pages: loot labels coloured by value, loot and respawn timers,
+HP and Prayer bars, XP globes, camera options, music and effects volume, and automatic
+screenshots of level-ups, quests and boss kills.
 
 ### Saving & profiles
 

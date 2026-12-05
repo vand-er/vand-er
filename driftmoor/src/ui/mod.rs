@@ -120,6 +120,8 @@ pub struct UiState {
     pub chat_input: String,
     /// The marked tile whose label the chat line is typing, if any.
     pub labelling_tile: Option<TilePos>,
+    /// A screenshot to take at the end of the next frame, with the words for its name.
+    pub screenshot_due: Option<&'static str>,
     pub typing_chat: bool,
     pub context_menu: Option<RightClickMenu>,
     pub hover_text: String,
@@ -234,6 +236,7 @@ impl Default for UiState {
             market_open: false,
             chat_input: String::new(),
             labelling_tile: None,
+            screenshot_due: None,
             typing_chat: false,
             context_menu: None,
             hover_text: "Walk here".to_string(),

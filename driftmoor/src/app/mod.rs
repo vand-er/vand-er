@@ -14,6 +14,7 @@ use crate::{GameState, input};
 use macroquad::prelude::*;
 
 pub(crate) mod login;
+pub(crate) mod screenshot;
 
 /// Seconds between autosaves.
 #[cfg(not(target_arch = "wasm32"))]
@@ -227,6 +228,11 @@ impl App {
             tools::creative::draw_overlay(state, &scene.cam);
         }
         self.draw_interface(dt);
+        // F8, or an automatic shot asked for last frame (so this frame shows the moment).
+        if let Some(tag) = self.state.ui.screenshot_due.take() {
+            let msg = screenshot::take(&self.state.profile, tag);
+            self.state.log_game(msg);
+        }
         if let Some(t) = &mut self.tour {
             t.after_frame();
         }

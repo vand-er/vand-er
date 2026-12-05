@@ -114,6 +114,7 @@ name = "driftmoor"
 version = "0.1.0"
 dependencies = [
  "driftmoor-core",
+ "image",
  "macroquad",
  "serde",
  "serde_json",

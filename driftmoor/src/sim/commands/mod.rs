@@ -152,6 +152,7 @@ impl GameState {
                     format!("No longer highlighting '{p}'.")
                 });
             }
+            Command::ToggleAutoShot(i) => self.settings.auto_shots.toggle(i),
             Command::ToggleDirectChat => {
                 self.settings.direct_chat = !self.settings.direct_chat;
                 self.ui.typing_chat = false;
