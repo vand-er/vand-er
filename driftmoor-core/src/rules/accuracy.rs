@@ -75,4 +75,16 @@ mod tests {
         assert_eq!(effective_magic_attack(60), 69);
         assert_eq!(npc_defence_roll(1, 0), 640);
     }
+
+    #[test]
+    fn no_clamp_at_the_extremes() {
+        // OSRS compares the raw rolls: no 2% floor or 98% ceiling.
+        assert_eq!(hit_chance(0, 500), 0.0);
+        assert!(hit_chance(100_000, 0) > 0.9999);
+        crate::rng::seed(7);
+        assert!(
+            (0..2000).all(|_| !roll_hit(0, 500)),
+            "a zero attack roll hit"
+        );
+    }
 }
