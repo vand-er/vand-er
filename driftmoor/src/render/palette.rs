@@ -389,8 +389,6 @@ pub const OBELISK: Color = rgba8(70, 60, 80, 255);
 pub const OBELISK_GEM: Color = rgba8(150, 90, 220, 255);
 /// The swirl inside a portal's stone frame.
 pub const PORTAL: Color = rgba8(120, 80, 220, 200);
-/// An anvil.
-pub const ANVIL: Color = rgba8(55, 55, 62, 255);
 /// A minecart's iron body.
 pub const MINECART: Color = rgba8(90, 90, 95, 255);
 /// A headstone.
@@ -406,8 +404,6 @@ pub const ROCK_GROUND: Color = Color::new(0.33, 0.31, 0.28, 1.0);
 pub const BANK_BOOTH: Color = rgba8(130, 90, 45, 255);
 /// A market (Trading Post) booth.
 pub const MARKET_BOOTH: Color = rgba8(45, 85, 145, 255);
-/// A silk stall.
-pub const SILK_STALL: Color = rgba8(145, 55, 145, 255);
 /// The chest in a crypt.
 pub const CRYPT_CHEST: Color = rgba8(115, 85, 145, 255);
 /// The fiery pool at the mouth of the Ember Pits.
@@ -775,12 +771,10 @@ mod tests {
         ("OBELISK", OBELISK, 0.65),
         ("OBELISK_GEM", OBELISK_GEM, 0.65),
         ("PORTAL", PORTAL, 0.65),
-        ("ANVIL", ANVIL, 0.65),
         ("MINECART", MINECART, 0.65),
         ("GRAVESTONE", GRAVESTONE, 0.65),
         ("GRAVE_EARTH", GRAVE_EARTH, 0.65),
         ("ROCK_GROUND", ROCK_GROUND, 0.65),
-        ("SILK_STALL", SILK_STALL, 0.65),
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
