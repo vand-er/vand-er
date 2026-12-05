@@ -251,6 +251,7 @@ pub(crate) fn draw_hitsplats_and_name(
     hitsplats: &[HitSplat],
     hp_ratio: Option<f32>,
     trim: bool,
+    chats: &mut Vec<OverheadChat>,
 ) {
     let Some(screen_head) = world_to_screen(cam, world_pos + vec3(0.0, 1.85, 0.0)) else {
         return;
@@ -276,8 +277,13 @@ pub(crate) fn draw_hitsplats_and_name(
         draw_text(name, sx - tw * 0.5, sy - 14.0, 14.0, col);
     }
     if let Some(chat) = overhead {
-        let tw = measure_text(chat, None, 16, 1.0).width;
-        draw_text(chat, sx - tw * 0.5, sy - 30.0, 16.0, YELLOW);
+        // Laid out together after everyone, so lines don't overlap or leave the view.
+        chats.push(OverheadChat {
+            text: chat.to_string(),
+            x: sx,
+            y: sy - 30.0,
+            w: measure_text(chat, None, 16, 1.0).width,
+        });
     }
     for (i, splat) in hitsplats.iter().enumerate() {
         let hy = sy + 18.0 + i as f32 * 22.0;
@@ -551,6 +557,7 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
 pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
     let (cam, tick_alpha, view_r, player_world) = (&s.cam, s.tick_alpha, s.view_r, s.player_world);
     let trim = state.settings.max_hit_trim;
+    let mut chats = Vec::new();
     for npc in &state.npcs {
         // A monster that just died keeps its killing hitsplat (and an empty bar) until the
         // splat fades.
@@ -573,6 +580,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             &npc.hitsplats,
             hp_r,
             trim,
+            &mut chats,
         );
     }
     for bot in &state.bots {
@@ -591,6 +599,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             &bot.hitsplats,
             hp_r,
             trim,
+            &mut chats,
         );
     }
     let max_hp = state.skills.get_level(Skill::Hitpoints);
@@ -607,10 +616,75 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         &state.player_hitsplats,
         player_hp_bar,
         trim,
+        &mut chats,
     );
     if let Some(ward) = crate::types::Prayer::overhead(&state.active_prayers) {
         let chat = state.player_overhead.is_some();
         draw_ward_overhead(cam, player_world, ward, chat);
+    }
+    let view = crate::ui::frame::view_rect();
+    let mut boxes: Vec<(f32, f32, f32)> = chats.iter().map(|c| (c.x, c.y, c.w)).collect();
+    layout_overheads(&mut boxes, view.x, view.x + view.w);
+    for (c, (x, y, w)) in chats.iter().zip(boxes) {
+        // Whole pixels and a hard black shadow keep the pixel font crisp on any ground.
+        let (x, y) = ((x - w * 0.5).round(), y.round());
+        if y < view.y + 14.0 {
+            continue;
+        }
+        draw_text(&c.text, x + 1.0, y + 1.0, 16.0, BLACK);
+        draw_text(&c.text, x, y, 16.0, YELLOW);
+    }
+}
+
+/// One overhead chat line waiting to be placed: centre x, baseline y and width.
+pub(crate) struct OverheadChat {
+    text: String,
+    x: f32,
+    y: f32,
+    w: f32,
+}
+
+/// Places overhead chat lines given as (centre x, baseline y, width): each is kept inside
+/// `left..right` and moved up a line at a time until it clears the lines below it.
+pub(crate) fn layout_overheads(lines: &mut [(f32, f32, f32)], left: f32, right: f32) {
+    const LINE: f32 = 16.0;
+    // The lowest line on screen (nearest the camera) keeps its place first.
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    order.sort_by(|&a, &b| lines[b].1.total_cmp(&lines[a].1));
+    let mut placed: Vec<usize> = Vec::new();
+    for i in order {
+        let (mut x, mut y, w) = lines[i];
+        x = x.clamp(left + w / 2.0 + 2.0, (right - w / 2.0 - 2.0).max(left + w / 2.0 + 2.0));
+        let hits = |x: f32, y: f32, p: &(f32, f32, f32)| {
+            (y - p.1).abs() < LINE && (x - p.0).abs() < (w + p.2) / 2.0
+        };
+        for _ in 0..lines.len() {
+            if !placed.iter().any(|&j| hits(x, y, &lines[j])) {
+                break;
+            }
+            y -= LINE;
+        }
+        lines[i] = (x, y, w);
+        placed.push(i);
+    }
+}
+
+#[cfg(test)]
+mod overhead_tests {
+    use super::layout_overheads;
+
+    #[test]
+    fn overhead_lines_stay_in_view_and_apart() {
+        // Two speakers side by side and one hanging off the left edge.
+        let mut lines = [(200.0, 300.0, 120.0), (230.0, 302.0, 100.0), (5.0, 100.0, 80.0)];
+        layout_overheads(&mut lines, 0.0, 600.0);
+        let [a, b, c] = lines;
+        assert!((a.1 - b.1).abs() >= 16.0, "overlapping lines: {a:?} {b:?}");
+        assert!(c.0 - c.2 / 2.0 >= 0.0, "line left the view: {c:?}");
+        // A lone line in open space stays where it was.
+        let mut one = [(300.0, 200.0, 50.0)];
+        layout_overheads(&mut one, 0.0, 600.0);
+        assert_eq!(one[0], (300.0, 200.0, 50.0));
     }
 }
 

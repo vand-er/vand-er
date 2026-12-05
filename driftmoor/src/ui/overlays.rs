@@ -25,11 +25,13 @@ pub(super) fn draw_overlays(ui: &mut UiState, v: &HudView) {
     if world.is_blightlands(player_pos) {
         let lvl = world.blight_level(player_pos);
         let label = format!("Blightlands level {}", lvl);
-        let x = VIEW_X + VIEW_W - 170.0;
+        // The box fits its text: skull, gap, label and a margin.
+        let w = 34.0 + measure_text(&label, None, 16, 1.0).width + 10.0;
+        let x = VIEW_X + VIEW_W - w - 10.0;
         draw_rectangle(
             x,
             VIEW_Y + VIEW_H - 46.0,
-            160.0,
+            w,
             36.0,
             Color::new(0.1, 0.02, 0.02, 0.75),
         );
