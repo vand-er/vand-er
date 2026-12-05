@@ -195,6 +195,14 @@ impl App {
         );
         input::menus::world_click(state, &scene.cam, tick_alpha);
         set_default_camera();
+        if state.settings.display.respawn_timers {
+            crate::render::objects::draw_respawn_timers(
+                &state.world,
+                state.player_pos,
+                scene.view_r,
+                &scene.cam,
+            );
+        }
         draw_labels(state, &scene);
         if state.creative {
             tools::creative::draw_overlay(state, &scene.cam);

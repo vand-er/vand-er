@@ -5056,6 +5056,42 @@ fn waystone_sets_respawn() -> Outcome {
     Ok(())
 }
 
+fn respawn_timer_counts_down() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    check!(
+        s.g.settings.display.respawn_timers,
+        "respawn timers are off by default"
+    );
+    let (id, pos) = s.obj(ObjectKind::CopperRock)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    let left = |s: &Sim| {
+        (s.g.world.objects.iter())
+            .find(|o| o.id == id)
+            .map_or(0.0, |o| o.respawn_left())
+    };
+    check!(
+        s.until(120, |g| g.inventory.count(ItemId::CopperOre) > 0),
+        "no ore"
+    );
+    let full = left(&s);
+    check!(
+        full > 0.5,
+        "the rock's timer starts at {full}, not near full"
+    );
+    s.tick(2);
+    check!(left(&s) < full, "the timer didn't count down");
+    s.act(Command::ToggleDisplay(
+        driftmoor_core::settings::DisplayToggle::RespawnTimers,
+    ));
+    check!(
+        !s.g.settings.display.respawn_timers,
+        "the Display switch didn't turn it off"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7688,6 +7724,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "A carried clue's dig spot is marked on the minimap and world map", clue_target_is_marked),
     ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
+    ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

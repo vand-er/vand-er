@@ -114,6 +114,7 @@ impl GameState {
             Command::ToggleBotNames => self.settings.bot_names = !self.settings.bot_names,
             Command::ToggleBotChatter => self.settings.bot_chatter = !self.settings.bot_chatter,
             Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
+            Command::ToggleDisplay(t) => self.settings.display.toggle(t),
             Command::ToggleAlert(which) => {
                 let a = &mut self.settings.alerts;
                 match which {

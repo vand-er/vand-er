@@ -309,6 +309,25 @@ pub struct WorldObject {
     pub depleted_ticks: u32,
     /// Ticks an oak or willow has been cut since it last grew back.
     pub cut_ticks: u32,
+    /// How long the current depletion lasts in all, for the respawn timer.
+    pub depleted_total: u32,
+}
+
+impl WorldObject {
+    /// Used up for `ticks`: a stump or empty rock until then.
+    pub fn deplete(&mut self, ticks: u32) {
+        self.depleted_ticks = ticks;
+        self.depleted_total = ticks;
+    }
+
+    /// How much of the wait is left, 1 just depleted to 0 grown back.
+    pub fn respawn_left(&self) -> f32 {
+        if self.depleted_ticks == 0 || self.depleted_total == 0 {
+            0.0
+        } else {
+            (self.depleted_ticks as f32 / self.depleted_total as f32).min(1.0)
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -465,6 +484,7 @@ impl World {
                 pos: TilePos::new(bx, 31),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -491,6 +511,7 @@ impl World {
                 pos: TilePos::new(gx, 40),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -509,6 +530,7 @@ impl World {
                 pos: TilePos::new(bx, 56),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -519,6 +541,7 @@ impl World {
             pos: TilePos::new(84, 64),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         objects.push(WorldObject {
@@ -527,6 +550,7 @@ impl World {
             pos: TilePos::new(102, 55),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
 
@@ -563,6 +587,7 @@ impl World {
             pos: TilePos::new(20, 113),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         objects.push(WorldObject {
@@ -571,6 +596,7 @@ impl World {
             pos: TilePos::new(20, 101),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
 
@@ -622,6 +648,7 @@ impl World {
                 pos: TilePos::new(bx, 123),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -637,6 +664,7 @@ impl World {
                 pos: TilePos::new(19, wy),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -655,6 +683,7 @@ impl World {
                 pos: TilePos::new(fx, 146),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -675,6 +704,7 @@ impl World {
                 pos: TilePos::new(rx, ry),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -687,6 +717,7 @@ impl World {
             pos: TilePos::new(33, 118),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         for x in 56..=78 {
@@ -705,6 +736,7 @@ impl World {
             pos: TilePos::new(64, 98),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         // Trees across Driftmoor
@@ -730,6 +762,7 @@ impl World {
                 pos: TilePos::new(tx, ty),
                 depleted_ticks: 0,
                 cut_ticks: 0,
+                depleted_total: 0,
             });
             next_obj_id += 1;
         }
@@ -751,6 +784,7 @@ impl World {
             pos: TilePos::new(108, 120),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
 
@@ -760,6 +794,7 @@ impl World {
             pos: TilePos::new(112, 16),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         // Air Runebinding Altar (South of Whitecliff/Millbrook path: 34, 112)
@@ -769,6 +804,7 @@ impl World {
             pos: TilePos::new(34, 112),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
 
@@ -779,6 +815,7 @@ impl World {
             pos: TilePos::new(88, 62),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
 
@@ -789,6 +826,7 @@ impl World {
             pos: TilePos::new(36, 102),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
 
@@ -799,6 +837,7 @@ impl World {
             pos: TilePos::new(31, 112),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         objects.push(WorldObject {
@@ -807,6 +846,7 @@ impl World {
             pos: TilePos::new(108, 139),
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         next_obj_id += 1;
         crate::landscape::paint(&mut tiles, &mut objects, &mut next_obj_id);
@@ -1022,6 +1062,7 @@ impl World {
             pos,
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         id
     }
@@ -1051,6 +1092,7 @@ impl World {
             pos,
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         self.fire_ttl.insert(id, fire_lifetime());
         true

@@ -267,7 +267,7 @@ impl GameState {
             let cut = self.world.object_at_mut(obj.id).map_or(0, |o| o.cut_ticks);
             if depletion::log_fells_tree(obj.kind, cut) {
                 if let Some(wobj) = self.world.object_at_mut(obj.id) {
-                    wobj.depleted_ticks = depletion::respawn_ticks(obj.kind);
+                    wobj.deplete(depletion::respawn_ticks(obj.kind));
                     wobj.cut_ticks = 0;
                 }
                 self.log_game("The tree falls.");
@@ -315,7 +315,7 @@ impl GameState {
             ));
             self.grant_xp(Skill::Mining, xp);
             if let Some(wobj) = self.world.object_at_mut(obj.id) {
-                wobj.depleted_ticks = depletion::respawn_ticks(obj.kind);
+                wobj.deplete(depletion::respawn_ticks(obj.kind));
             }
             self.pending_interaction = None;
         }
@@ -607,7 +607,7 @@ impl GameState {
         self.log_game("You steal a roll of fine silk.");
         self.grant_xp(Skill::Thieving, 24);
         if let Some(wobj) = self.world.object_at_mut(obj.id) {
-            wobj.depleted_ticks = SILK_RESTOCK;
+            wobj.deplete(SILK_RESTOCK);
         }
     }
 

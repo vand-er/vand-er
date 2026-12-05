@@ -163,6 +163,8 @@ pub struct UiState {
     pub inv_press: Option<(usize, Vec2)>,
     /// When the last alert went off: the game view's edge flashes for a moment.
     pub alert_flash: Option<f64>,
+    /// The Settings tab's page: 0 Game, 1 Display.
+    pub settings_page: u8,
 }
 
 /// The item tooltip: its name, then what it fetches on the Trading Post and its shop
@@ -246,6 +248,7 @@ impl Default for UiState {
             level_up_popup: None,
             inv_press: None,
             alert_flash: None,
+            settings_page: 0,
         }
     }
 }

@@ -12,14 +12,34 @@ fn text_button_small(label: &str, r: Rect, input: &Input) -> bool {
 
 /// The settings tab: save and load buttons, the run and music toggles, and the options.
 /// The controls live in the F1 panel.
-pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, running: &mut bool) {
+pub(super) fn draw(
+    ui: &mut UiState,
+    v: &HudView,
+    input: &Input,
+    action: &mut Option<Command>,
+    running: &mut bool,
+) {
     let Input {
         mouse,
         left_clicked,
         ..
     } = *input;
     let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    // Two pages: Game (saving, controls, alerts) and Display (optional overlays).
+    for (i, name) in ["Game", "Display"].into_iter().enumerate() {
+        let r = Rect::new(px + 70.0 + i as f32 * 76.0, py, 72.0, 22.0);
+        let on = ui.settings_page == i as u8;
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+        centered(name, r.x + r.w / 2.0, r.y + 16.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) {
+            ui.settings_page = i as u8;
+        }
+    }
     text("Settings", px, py + 16.0, 19.0, HIGHLIGHT);
+    if ui.settings_page == 1 {
+        draw_display(v, input, action);
+        return;
+    }
     let buttons: [(&str, Command); 2] = [
         ("Save game (F5)", Command::SaveGame),
         ("Load game (F9)", Command::LoadGame),
@@ -148,6 +168,29 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
         if left_clicked && r.contains(mouse) {
             *action = Some(Command::ToggleAlert(i as u8));
+        }
+    }
+}
+
+/// The Display page: a lit button per optional overlay.
+fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
+    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let Input {
+        mouse,
+        left_clicked,
+        ..
+    } = *input;
+    for (i, t) in driftmoor_core::settings::DisplayToggle::ALL
+        .into_iter()
+        .enumerate()
+    {
+        let r = Rect::new(px, py + 36.0 + i as f32 * 32.0, pw, 28.0);
+        let on = v.settings.display.get(t);
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+        let label = format!("{}: {}", t.label(), if on { "on" } else { "off" });
+        centered(&label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) {
+            *action = Some(Command::ToggleDisplay(t));
         }
     }
 }

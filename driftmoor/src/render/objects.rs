@@ -403,3 +403,37 @@ pub(crate) fn draw_standards(
         draw_cube(at + vec3(0.0, 2.43, 0.0), vec3(0.14, 0.1, 0.14), None, GOLD);
     }
 }
+
+/// A pie over each depleted tree, rock or stall in view, emptying as it grows back (the
+/// Display page's Respawn timers).
+/// https://github.com/runelite/runelite/wiki/Mining
+pub(crate) fn draw_respawn_timers(world: &World, around: TilePos, view_r: i32, cam: &Camera3D) {
+    for obj in &world.objects {
+        let left = obj.respawn_left();
+        if left <= 0.0 || !crate::render::scene::within_view(obj.pos, around, view_r) {
+            continue;
+        }
+        let at = tile_to_world_vec3(obj.pos) + vec3(0.0, 0.9, 0.0);
+        if let Some(p) = crate::render::camera::world_to_screen(cam, at) {
+            pie(p, 9.0, left);
+        }
+    }
+}
+
+/// A filled share `frac` of a circle at `c`, clockwise from the top, on a dark disc.
+fn pie(c: Vec2, r: f32, frac: f32) {
+    draw_circle(c.x, c.y, r + 1.5, Color::new(0.0, 0.0, 0.0, 0.55));
+    let fill = Color::new(1.0, 0.85, 0.2, 0.85);
+    let steps = (frac * 32.0).ceil() as i32;
+    let ang = |k: f32| -std::f32::consts::FRAC_PI_2 + k * std::f32::consts::TAU;
+    for i in 0..steps {
+        let a0 = ang(i as f32 / 32.0);
+        let a1 = ang(((i + 1) as f32 / 32.0).min(frac));
+        draw_triangle(
+            c,
+            c + vec2(a0.cos(), a0.sin()) * r,
+            c + vec2(a1.cos(), a1.sin()) * r,
+            fill,
+        );
+    }
+}

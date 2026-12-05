@@ -702,7 +702,7 @@ impl SimBot {
                                 _ => true,
                             };
                             if empties {
-                                obj.depleted_ticks = depletion::respawn_ticks(obj.kind);
+                                obj.deplete(depletion::respawn_ticks(obj.kind));
                                 obj.cut_ticks = 0;
                                 self.target_obj_id = None;
                             }

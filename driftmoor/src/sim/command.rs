@@ -77,6 +77,8 @@ pub enum Command {
     ViewDistance(i8),
     /// Switch an alert on or off: 0 idle, 1 inventory full, 2 low Hitpoints.
     ToggleAlert(u8),
+    /// Switch one of the Settings tab's Display options.
+    ToggleDisplay(driftmoor_core::settings::DisplayToggle),
     /// Turn the camera to face a compass point (0 north, 1 east, 2 south, 3 west).
     LookDirection(u8),
     /// Wheel notches over the minimap (positive zooms in).

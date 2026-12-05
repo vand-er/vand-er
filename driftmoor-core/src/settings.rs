@@ -167,6 +167,54 @@ pub struct Settings {
     pub view_distance: u8,
     /// Which alerts chime and flash the game view.
     pub alerts: Alerts,
+    /// Display options on the Settings tab's second page.
+    pub display: Display,
+}
+
+/// Optional overlays, each switched on the Settings tab's Display page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Display {
+    /// A shrinking pie over a depleted tree or rock until it grows back.
+    pub respawn_timers: bool,
+}
+
+impl Default for Display {
+    fn default() -> Self {
+        Self {
+            respawn_timers: true,
+        }
+    }
+}
+
+/// One switch on the Display page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DisplayToggle {
+    RespawnTimers,
+}
+
+impl DisplayToggle {
+    pub const ALL: [DisplayToggle; 1] = [DisplayToggle::RespawnTimers];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DisplayToggle::RespawnTimers => "Respawn timers",
+        }
+    }
+}
+
+impl Display {
+    pub fn get(&self, t: DisplayToggle) -> bool {
+        match t {
+            DisplayToggle::RespawnTimers => self.respawn_timers,
+        }
+    }
+
+    pub fn toggle(&mut self, t: DisplayToggle) {
+        match t {
+            DisplayToggle::RespawnTimers => self.respawn_timers = !self.respawn_timers,
+        }
+    }
 }
 
 /// The alerts the player wants: going idle, a full inventory and low Hitpoints.
@@ -209,6 +257,7 @@ impl Default for Settings {
             bot_chatter: true,
             view_distance: VIEW_DISTANCE.1,
             alerts: Alerts::default(),
+            display: Display::default(),
         }
     }
 }

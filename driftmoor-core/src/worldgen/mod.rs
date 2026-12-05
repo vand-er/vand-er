@@ -582,6 +582,7 @@ impl Builder {
             pos: p,
             depleted_ticks: 0,
             cut_ticks: 0,
+            depleted_total: 0,
         });
         self.occupant[tile_index(p.x, p.y)] = id;
         Some(id)

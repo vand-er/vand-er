@@ -99,7 +99,9 @@ top); Settings > Foe box hides it. Bots carry a name label only while fighting y
 Settings > Bot names is on; Bot chat hides their overhead chat. Settings > View distance
 (20-60 tiles, 26 by default) sets how far the world is drawn before it fades into the sky.
 Settings > Idle alert, Full alert and HP alert chime and flash the game view's edge when you stop
-skilling or fighting, when the inventory fills (on by default) or when Hitpoints fall below a quarter. Poison and potion boosts show as small timer boxes
+skilling or fighting, when the inventory fills (on by default) or when Hitpoints fall below a quarter.
+The Settings tab's Display page holds optional overlays: Respawn timers puts a pie over a depleted
+tree, rock or stall that empties as it grows back. Poison and potion boosts show as small timer boxes
 under it.
 
 ## What's in it
