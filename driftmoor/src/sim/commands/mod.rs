@@ -114,12 +114,15 @@ impl GameState {
             Command::ShopBuyIndex(idx, n) => self.shop_buy(idx, n),
             Command::ShopSellSlot(idx, n) => self.shop_sell(idx, n),
             Command::CloseShop => self.ui.shop_open = false,
-            Command::MarketPlaceBuy(item, qty) => self.market_buy(item, qty),
+            Command::MarketPlaceBuy(item, qty, price) => self.market_buy(item, qty, price),
             Command::MarketPlaceSell(item) => self.market_sell(item),
             Command::MarketCollectSlot(idx) => self.market_collect(idx),
             Command::MarketAbortSlot(idx) => self.market_abort(idx),
             Command::MarketCollectAll(to_bank) => self.market_collect_all(to_bank),
-            Command::CloseGe => self.ui.market_open = false,
+            Command::CloseGe => {
+                self.ui.market_open = false;
+                self.ui.market_buy.close();
+            }
             // Combat options.
             Command::TogglePrayer(p) => self.toggle_prayer(p),
             Command::ToggleQuickPrayers => self.toggle_quick_prayers(),

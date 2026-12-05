@@ -91,7 +91,12 @@ mod tests {
         let mut market = TradingPost::default();
         assert!(
             market
-                .create_buy_offer(ItemId::Shrimps, 5, &mut inv)
+                .create_buy_offer(
+                    ItemId::Shrimps,
+                    5,
+                    TradingPost::market_guide_price(ItemId::Shrimps),
+                    &mut inv
+                )
                 .is_ok()
         );
         for _ in 0..40 {

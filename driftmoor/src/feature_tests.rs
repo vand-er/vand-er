@@ -21,6 +21,11 @@ use driftmoor_core::rules::smithing::Job;
 
 type Outcome = Result<(), String>;
 
+/// An item's Trading Post guide price.
+fn guide(item: ItemId) -> u32 {
+    driftmoor_core::economy::TradingPost::market_guide_price(item)
+}
+
 macro_rules! check {
     ($cond:expr, $($msg:tt)*) => {
         if !$cond {
@@ -4804,6 +4809,7 @@ fn deposit_worn_and_collect_all() -> Outcome {
             quantity_total: 10,
             quantity_filled: 10,
             coins_or_items_ready: 10,
+            coins_back: 0,
         },
         crate::economy::MarketOffer {
             slot: 1,
@@ -4813,6 +4819,7 @@ fn deposit_worn_and_collect_all() -> Outcome {
             quantity_total: 5,
             quantity_filled: 2,
             coins_or_items_ready: 8,
+            coins_back: 0,
         },
     ];
     let coins =
@@ -6088,6 +6095,83 @@ fn quest_guidance_points_at_the_next_step() -> Outcome {
     Ok(())
 }
 
+/// The Trading Post buys anything by name: search finds an item the player has never
+/// held, the quantity and price are set on the buy screen, and the whole cost is set aside.
+/// The market's bots sell at the guide price, so a buy 5% over it fills and pays the
+/// difference back, and a lowball never fills (OSRS: Grand Exchange buy offers).
+fn trading_post_buys_anything_by_search() -> Outcome {
+    use crate::ui::market::MarketField;
+    let mut s = Sim::new();
+    let item = ItemId::StarmetalScimitar;
+    check!(s.count(item) == 0, "already had a scimitar");
+    s.give(ItemId::Coins, 100_000);
+    let start = s.count(ItemId::Coins);
+    s.g.ui.market_open = true;
+    let buy = &mut s.g.ui.market_buy;
+    buy.open = true;
+    buy.search = Some("starmetal sc".to_string());
+    // Enter takes the first match, at one for the guide price.
+    buy.enter();
+    let each = guide(item);
+    let d = buy.draft.ok_or("Enter didn't pick an item")?;
+    check!(
+        d.item == item && d.quantity == 1 && d.price == each,
+        "search set up {d:?}"
+    );
+    // Type a quantity, then +5% on the price.
+    buy.entry = Some((MarketField::Quantity, "3".to_string()));
+    buy.enter();
+    let d = buy.draft.as_mut().ok_or("draft lost")?;
+    d.step_price(true);
+    let d = *d;
+    check!(
+        d.quantity == 3 && d.price == each + each / 20,
+        "quantity/price not set: {d:?}"
+    );
+    s.act(Command::MarketPlaceBuy(d.item, d.quantity, d.price));
+    check!(
+        s.count(ItemId::Coins) == start - 3 * d.price,
+        "offer set aside {} coins, not {}",
+        start - s.count(ItemId::Coins),
+        3 * d.price
+    );
+    check!(
+        s.until(200, |g| g.market.offers[0].quantity_filled == 3),
+        "a buy over the guide price never filled"
+    );
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(item) == 3 && s.count(ItemId::Coins) == start - 3 * each,
+        "collected {} scimitars and {} coins; the overpay should come back",
+        s.count(item),
+        s.count(ItemId::Coins)
+    );
+    // A lowball (half the guide price) sits unfilled; aborting refunds all of it.
+    let coins = s.count(ItemId::Coins);
+    let low = guide(ItemId::BigBones) / 2;
+    s.act(Command::MarketPlaceBuy(ItemId::BigBones, 10, low));
+    check!(
+        s.count(ItemId::Coins) == coins - 10 * low,
+        "lowball not placed"
+    );
+    s.tick(300);
+    check!(
+        s.g.market.offers.first().map(|o| o.quantity_filled) == Some(0),
+        "a buy at half the guide price filled"
+    );
+    s.act(Command::MarketAbortSlot(0));
+    check!(
+        s.count(ItemId::Coins) == coins,
+        "abort didn't refund the lowball"
+    );
+    // Coins and quest items aren't for sale.
+    check!(
+        driftmoor_core::buy_offer::search("coins", 5).is_empty(),
+        "search offers coins"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6193,7 +6277,8 @@ fn general_store() -> Outcome {
 fn trading_post() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+    let price = guide(ItemId::Shrimps);
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
     check!(!s.g.market.offers.is_empty(), "buy offer not placed");
     check!(
         s.until(300, |g| g
@@ -7325,10 +7410,10 @@ fn trading_post_six_slots() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 1_000_000);
     for _ in 0..6 {
-        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
+        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1, 4));
     }
     check!(s.g.market.offers.len() == 6, "couldn't fill 6 slots");
-    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
+    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1, 4));
     check!(
         s.g.market.offers.len() == 6 && s.log_has("slots are full"),
         "a 7th offer was accepted"
@@ -8039,7 +8124,8 @@ fn shop_stock_persists_and_unique() -> Outcome {
 fn market_collect_full_inventory_reports_failure() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+    let price = guide(ItemId::Shrimps);
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
     check!(
         s.until(300, |g| g
             .market
@@ -8887,6 +8973,11 @@ const SCENARIOS: &[Scenario] = &[
         general_store,
     ),
     ("Economy", "Trading Post buy and sell offers", trading_post),
+    (
+        "Economy",
+        "Trading Post buys any item by search, at a set quantity and price",
+        trading_post_buys_anything_by_search,
+    ),
     (
         "Economy",
         "Trading with bots (fair price, decline refunds)",

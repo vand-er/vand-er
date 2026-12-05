@@ -64,6 +64,8 @@ const STEPS: &[&str] = &[
     "skill-guide",
     "shop",
     "trading-post",
+    "trading-post-search",
+    "trading-post-buy",
     "trade-window",
     "context-menu",
     "ground-items",
@@ -421,10 +423,26 @@ impl Tour {
             "shop" => g.ui.shop_open = true,
             "trading-post" => {
                 g.inventory.add_or_overflow(ItemId::Coins, 100_000);
-                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+                let price = crate::economy::TradingPost::market_guide_price(ItemId::Shrimps);
+                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
                 g.inventory.add_or_overflow(ItemId::Logs, 1);
                 g.apply_command(Command::MarketPlaceSell(ItemId::Logs));
                 g.ui.market_open = true;
+            }
+            "trading-post-search" => {
+                g.ui.market_open = true;
+                g.ui.market_buy.open = true;
+                g.ui.market_buy.search = Some("sc".to_string());
+            }
+            "trading-post-buy" => {
+                g.inventory.add_or_overflow(ItemId::Coins, 100_000);
+                g.ui.market_open = true;
+                g.ui.market_buy.open = true;
+                g.ui.market_buy.choose(ItemId::StarmetalScimitar);
+                if let Some(d) = g.ui.market_buy.draft.as_mut() {
+                    d.quantity = 3;
+                    d.step_price(true);
+                }
             }
             "trade-window" => {
                 let bot = g.bots[0].id;
