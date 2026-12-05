@@ -268,8 +268,8 @@ impl App {
             }
         }
         state.help.update_region(region);
-        // The tracker and area banner stay out of the way of the map and the quest journal.
-        let view_covered = bare || state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
+        // The tracker, area banner and XP drops stay out of the way of any open window.
+        let view_covered = bare || state.ui.covers_view(state.active_trade.is_some());
         state
             .help
             .draw(&state.quests, &state.inventory, view_covered);

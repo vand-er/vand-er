@@ -89,6 +89,22 @@ pub struct UiState {
     pub lamp_open: bool,
 }
 
+impl UiState {
+    /// True while a window or menu sits over the game view (bank, shop, Trading Post, a
+    /// trade, the lamp, the world map, a quest page or a right-click menu). The quest
+    /// tracker, area banner and XP drops stay hidden then, so they never cover a close button.
+    pub fn covers_view(&self, trading: bool) -> bool {
+        trading
+            || self.bank_open
+            || self.shop_open
+            || self.market_open
+            || self.lamp_open
+            || self.context_menu.is_some()
+            || self.world_map.is_some()
+            || self.quest_journal.is_some()
+    }
+}
+
 impl Default for UiState {
     fn default() -> Self {
         Self {
@@ -331,4 +347,33 @@ fn draw_frame_around_view() {
         SIDE_W + 6.0,
         TAB_H * 2.0 + PANEL_H + 6.0,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_windows_cover_the_view() {
+        let mut ui = UiState::default();
+        assert!(!ui.covers_view(false));
+        assert!(ui.covers_view(true), "a trade window");
+        for open in [
+            |u: &mut UiState| u.bank_open = true,
+            |u: &mut UiState| u.shop_open = true,
+            |u: &mut UiState| u.market_open = true,
+            |u: &mut UiState| u.quest_journal = Some(QuestId::ALL[0]),
+            |u: &mut UiState| {
+                u.context_menu = Some(RightClickMenu {
+                    x: 0.0,
+                    y: 0.0,
+                    options: Vec::new(),
+                })
+            },
+        ] {
+            ui = UiState::default();
+            open(&mut ui);
+            assert!(ui.covers_view(false));
+        }
+    }
 }
