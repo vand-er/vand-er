@@ -2,6 +2,8 @@
 
 use crate::combat::{NpcKind, calculate_npc_melee_hit};
 use crate::projectiles::{Projectile, ProjectileKind};
+use crate::rules::hit_delay;
+use crate::sim::hits::{HitTarget, PendingHit};
 use crate::types::{EquipSlot, HitSplat, ItemId, TilePos};
 use crate::{GameState, PendingInteraction};
 
@@ -76,27 +78,36 @@ impl GameState {
                 if npc.pos.is_cardinal_to(player_pos) {
                     if npc.attack_cooldown == 0 {
                         npc.attack_cooldown = stats.attack_speed;
-                        let dmg = if npc.kind == NpcKind::Vyrnax && crate::rng::gen_range(0, 3) == 0
-                        {
-                            self.projectiles.push(Projectile::new(
+                        if npc.kind == NpcKind::Vyrnax && crate::rng::gen_range(0, 3) == 0 {
+                            // Dragonfire lands after the magic hit delay (OSRS wiki: Hit delay).
+                            let delay =
+                                hit_delay::magic(npc.pos.chebyshev_distance(player_pos) as u32);
+                            self.projectiles.push(Projectile::timed(
                                 ProjectileKind::Dragonfire,
                                 npc.pos,
                                 player_pos,
+                                delay,
                             ));
-                            if has_antidragon {
+                            let dmg = if has_antidragon {
                                 crate::rng::gen_range(0, 4)
                             } else {
                                 crate::rng::gen_range(12, 28)
-                            }
-                        } else {
-                            calculate_npc_melee_hit(
-                                stats,
-                                &self.skills,
-                                &player_bonus,
-                                self.combat_style,
-                                &self.active_prayers,
-                            )
-                        };
+                            };
+                            self.pending_hits.push(PendingHit {
+                                target: HitTarget::Player,
+                                damage: dmg,
+                                land_tick: self.tick_count + delay as u64,
+                            });
+                            self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
+                            continue;
+                        }
+                        let dmg = calculate_npc_melee_hit(
+                            stats,
+                            &self.skills,
+                            &player_bonus,
+                            self.combat_style,
+                            &self.active_prayers,
+                        );
                         if dmg > 0
                             && matches!(npc.kind, NpcKind::GiantFrog | NpcKind::NightStalker)
                             && self.spec.player_poison_dmg == 0

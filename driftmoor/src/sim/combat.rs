@@ -6,6 +6,7 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::quests::QuestStatus;
+use crate::rules::{accuracy, hit_delay};
 use crate::sim::state::GameState;
 use crate::types::{CombatStyle, EquipSlot, ItemId, Skill, TilePos};
 use macroquad::prelude::*;
@@ -39,8 +40,15 @@ impl GameState {
         }
     }
 
-    /// Looses one arrow at `target`. Returns the damage, or None when the quiver is empty.
-    pub(crate) fn fire_arrow(&mut self, target: TilePos) -> Option<u32> {
+    /// Looses one arrow at a target standing on `target` with the given defence. Rolls
+    /// accuracy now; the caller queues the damage to land after the bow's hit delay. Returns
+    /// None, with a message and nothing else, when the quiver is empty.
+    pub(crate) fn fire_arrow(
+        &mut self,
+        target: TilePos,
+        def_level: u32,
+        def_bonus: i32,
+    ) -> Option<u32> {
         let has_arrows = self
             .equipment
             .worn
@@ -66,12 +74,20 @@ impl GameState {
             self.log_game("There is no ammo left in your quiver.");
             return None;
         }
-        self.projectiles.push(Projectile::new(
+        let ticks = hit_delay::bow(self.player_pos.chebyshev_distance(target) as u32);
+        self.projectiles.push(Projectile::timed(
             ProjectileKind::Arrow,
             self.player_pos,
             target,
+            ticks,
         ));
         let rng_lvl = self.skills.get_level(Skill::Ranged);
+        let effective =
+            accuracy::effective_ranged_attack(rng_lvl, self.combat_style == CombatStyle::Accurate);
+        let attack = accuracy::max_roll(effective, self.equipment.total_bonuses().attack_ranged);
+        if !accuracy::roll_hit(attack, accuracy::npc_defence_roll(def_level, def_bonus)) {
+            return Some(0);
+        }
         let max_hit = (rng_lvl / 6 + 2).max(2);
         Some(crate::rng::gen_range(0, max_hit + 1))
     }

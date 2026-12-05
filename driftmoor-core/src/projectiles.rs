@@ -30,6 +30,15 @@ impl Projectile {
         }
     }
 
+    /// A projectile that reaches its target after `ticks` game ticks, so it arrives on the
+    /// tick its hit lands.
+    pub fn timed(kind: ProjectileKind, start_pos: TilePos, end_pos: TilePos, ticks: u32) -> Self {
+        Self {
+            speed: 1.0 / (ticks.max(1) as f32 * 0.6),
+            ..Self::new(kind, start_pos, end_pos)
+        }
+    }
+
     pub fn update(&mut self, dt: f32) -> bool {
         self.progress += self.speed * dt;
         self.progress < 1.0

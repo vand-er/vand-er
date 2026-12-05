@@ -5,13 +5,17 @@ use crate::assets::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
 use crate::combat::{Npc, NpcKind, calculate_melee_hit};
-use crate::event::{Event, Sfx};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
+use crate::rules::hit_delay;
+use crate::sim::hits::HitTarget;
 use crate::trade::TradeSession;
-use crate::types::{EquipSlot, HitSplat, ItemId, ItemStack, Skill};
+use crate::types::{EquipSlot, ItemId, Skill};
 use crate::world::ObjectKind;
 use crate::{GameState, PendingInteraction};
+
+/// Bots carry no tracked equipment, so their defence bonus is a flat stand-in.
+const BOT_DEFENCE_BONUS: i32 = 25;
 
 impl GameState {
     pub(super) fn tick_pending_interaction(&mut self) {
@@ -47,84 +51,77 @@ impl GameState {
         }
     }
 
-    /// Closes to attack range, then attacks whenever the attack cooldown allows.
+    /// Closes to attack range, then attacks whenever the attack cooldown allows. Melee lands
+    /// at once; an arrow lands after the bow's hit delay.
     fn attack_npc(&mut self, npc_id: usize) {
-        if let Some(idx) = self
+        let Some(idx) = self
             .npcs
             .iter()
             .position(|n| n.id == npc_id && n.is_alive())
-        {
-            let npc_pos = self.npcs[idx].pos;
-            let ranged = self.is_using_ranged();
-            if self.in_attack_reach(npc_pos) {
-                self.player_path.clear();
-                if self.attack_cooldown == 0 {
-                    self.attack_cooldown = self.equipment.attack_speed();
-                    self.play_attack(ranged, npc_pos);
-                    let stats = self.npcs[idx].kind.stats();
-                    let bonus = self.equipment.total_bonuses();
-                    let dmg = if ranged {
-                        match self.fire_arrow(npc_pos) {
-                            Some(d) => d,
-                            None => {
-                                self.pending_interaction = None;
-                                0
-                            }
-                        }
-                    } else if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
-                        &self.skills,
-                        &self.equipment,
-                        self.combat_style,
-                        &self.active_prayers,
-                        stats.defence,
-                        stats.defence_bonus,
-                        &mut Vec::new(),
-                    ) {
-                        self.log_game(spec_msg);
-                        // Venomfang only poisons when the special actually lands.
-                        if spec_dmg > 0
-                            && matches!(
-                                self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
-                                Some(ItemId::VenomfangDagger)
-                            )
-                        {
-                            self.npcs[idx].poison = self.npcs[idx].poison.max(6);
-                        }
-                        spec_dmg
-                    } else {
-                        calculate_melee_hit(
-                            &self.skills,
-                            &bonus,
-                            self.combat_style,
-                            &self.active_prayers,
-                            stats.defence,
-                            stats.defence_bonus,
-                            false,
-                        )
-                    };
-                    self.emit(Event::Sound(Sfx::hit(dmg)));
-                    self.npcs[idx].current_hp = self.npcs[idx].current_hp.saturating_sub(dmg);
-                    self.npcs[idx].hitsplats.push(HitSplat {
-                        damage: dmg,
-                        ticks_remaining: 3,
-                        is_heal: false,
-                    });
-                    self.npcs[idx].target_player = true;
-                    self.grant_combat_xp(dmg, ranged);
-                    if self.npcs[idx].current_hp == 0 {
-                        let kind = self.npcs[idx].kind;
-                        let drop_pos = self.npcs[idx].pos;
-                        self.npcs[idx].die();
-                        self.handle_npc_death(kind, drop_pos);
-                        self.pending_interaction = None;
-                    }
-                }
-            } else if self.player_path.is_empty() {
+        else {
+            self.pending_interaction = None;
+            return;
+        };
+        let npc_pos = self.npcs[idx].pos;
+        if !self.in_attack_reach(npc_pos) {
+            if self.player_path.is_empty() {
                 self.player_path = self.path_into_reach(npc_pos);
             }
-        } else {
-            self.pending_interaction = None;
+            return;
         }
+        self.player_path.clear();
+        if self.attack_cooldown > 0 {
+            return;
+        }
+        let stats = self.npcs[idx].kind.stats();
+        if self.is_using_ranged() {
+            let Some(dmg) = self.fire_arrow(npc_pos, stats.defence, stats.defence_bonus) else {
+                self.pending_interaction = None;
+                return;
+            };
+            self.attack_cooldown = self.equipment.attack_speed();
+            self.play_attack(true, npc_pos);
+            let delay = hit_delay::bow(self.player_pos.chebyshev_distance(npc_pos) as u32);
+            self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
+            self.grant_combat_xp(dmg, true);
+            return;
+        }
+        self.attack_cooldown = self.equipment.attack_speed();
+        self.play_attack(false, npc_pos);
+        let bonus = self.equipment.total_bonuses();
+        let dmg = if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
+            &self.skills,
+            &self.equipment,
+            self.combat_style,
+            &self.active_prayers,
+            stats.defence,
+            stats.defence_bonus,
+            &mut Vec::new(),
+        ) {
+            self.log_game(spec_msg);
+            // Venomfang only poisons when the special actually lands.
+            if spec_dmg > 0
+                && matches!(
+                    self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+                    Some(ItemId::VenomfangDagger)
+                )
+            {
+                self.npcs[idx].poison = self.npcs[idx].poison.max(6);
+            }
+            spec_dmg
+        } else {
+            calculate_melee_hit(
+                &self.skills,
+                &bonus,
+                self.combat_style,
+                &self.active_prayers,
+                stats.defence,
+                stats.defence_bonus,
+                false,
+            )
+        };
+        self.grant_combat_xp(dmg, false);
+        self.land_hit_on_npc(npc_id, dmg);
     }
 
     /// Player-vs-bot combat, only in the Blightlands or a Banner Clash arena.
@@ -139,72 +136,48 @@ impl GameState {
         if !pvp_ok {
             self.log_game("You can only attack other players in the Blightlands or Banner Clash!");
             self.pending_interaction = None;
-        } else if let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) {
-            let bpos = self.bots[bidx].pos;
-            let ranged = self.is_using_ranged();
-            if self.in_attack_reach(bpos) {
-                self.player_path.clear();
-                if self.attack_cooldown == 0 {
-                    self.attack_cooldown = self.equipment.attack_speed();
-                    self.play_attack(ranged, bpos);
-                    let bonus = self.equipment.total_bonuses();
-                    let def_lvl = self.bots[bidx].skills.get_level(Skill::Defence);
-                    let dmg = if ranged {
-                        match self.fire_arrow(bpos) {
-                            Some(d) => d,
-                            None => {
-                                self.pending_interaction = None;
-                                0
-                            }
-                        }
-                    } else {
-                        calculate_melee_hit(
-                            &self.skills,
-                            &bonus,
-                            self.combat_style,
-                            &self.active_prayers,
-                            def_lvl,
-                            25,
-                            false,
-                        )
-                    };
-                    self.emit(Event::Sound(Sfx::hit(dmg)));
-                    self.bots[bidx].current_hp = self.bots[bidx].current_hp.saturating_sub(dmg);
-                    self.bots[bidx].hitsplats.push(HitSplat {
-                        damage: dmg,
-                        ticks_remaining: 3,
-                        is_heal: false,
-                    });
-                    self.grant_combat_xp(dmg, ranged);
-                    if self.bots[bidx].current_hp == 0 {
-                        let drop_pos = self.bots[bidx].pos;
-                        let name = self.bots[bidx].name;
-                        let bot = &mut self.bots[bidx];
-                        bot.current_hp = bot.max_hp;
-                        bot.pos = bot.spawn_pos;
-                        bot.prev_pos = bot.spawn_pos;
-                        bot.path.clear();
-                        let old_target = bot.target_npc_id.take();
-                        bot.target_obj_id = None;
-                        // Release the NPC the bot was fighting.
-                        if let Some(n) = self.npcs.iter_mut().find(|n| Some(n.id) == old_target) {
-                            n.target_bot_id = None;
-                        }
-                        self.world.spawn_ground_item(
-                            ItemStack {
-                                id: ItemId::Bones,
-                                amount: 1,
-                            },
-                            drop_pos,
-                        );
-                        self.log_game(format!("You have defeated {}!", name));
-                        self.pending_interaction = None;
-                    }
-                }
-            } else if self.player_path.is_empty() {
+            return;
+        }
+        let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) else {
+            return;
+        };
+        let bpos = self.bots[bidx].pos;
+        if !self.in_attack_reach(bpos) {
+            if self.player_path.is_empty() {
                 self.player_path = self.path_into_reach(bpos);
             }
+            return;
         }
+        self.player_path.clear();
+        if self.attack_cooldown > 0 {
+            return;
+        }
+        let def_lvl = self.bots[bidx].skills.get_level(Skill::Defence);
+        if self.is_using_ranged() {
+            let Some(dmg) = self.fire_arrow(bpos, def_lvl, BOT_DEFENCE_BONUS) else {
+                self.pending_interaction = None;
+                return;
+            };
+            self.attack_cooldown = self.equipment.attack_speed();
+            self.play_attack(true, bpos);
+            let delay = hit_delay::bow(self.player_pos.chebyshev_distance(bpos) as u32);
+            self.queue_hit(HitTarget::Bot(bot_id), dmg, delay);
+            self.grant_combat_xp(dmg, true);
+            return;
+        }
+        self.attack_cooldown = self.equipment.attack_speed();
+        self.play_attack(false, bpos);
+        let dmg = calculate_melee_hit(
+            &self.skills,
+            &self.equipment.total_bonuses(),
+            self.combat_style,
+            &self.active_prayers,
+            def_lvl,
+            BOT_DEFENCE_BONUS,
+            false,
+        );
+        self.grant_combat_xp(dmg, false);
+        self.land_hit_on_bot(bot_id, dmg);
     }
 
     /// Follows a bot until close enough to send a trade offer.

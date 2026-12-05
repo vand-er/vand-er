@@ -4,6 +4,7 @@
 pub(crate) mod command;
 mod combat;
 mod commands;
+pub(crate) mod hits;
 mod interaction;
 mod minigames;
 mod npc;

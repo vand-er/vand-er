@@ -29,8 +29,10 @@ impl GameState {
         let npc_hits = self.tick_npcs();
         let bot_hits = self.tick_bots();
 
-        // Hits on the player land together, then Auto Retaliate, then poison.
-        self.apply_damage_to_player(npc_hits + bot_hits);
+        // Distance attacks whose hit delay is up land, then every hit on the player lands
+        // together, then Auto Retaliate, then poison.
+        let landed = self.land_pending_hits();
+        self.apply_damage_to_player(npc_hits + bot_hits + landed);
         self.auto_retaliate();
         self.tick_player_poison();
 

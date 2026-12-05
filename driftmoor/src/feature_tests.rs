@@ -1315,6 +1315,176 @@ fn safespot_blocks_npc() -> Outcome {
     Ok(())
 }
 
+/// A tile `d` tiles from `p` in a straight line, with open ground and line of sight between.
+fn tile_in_line(s: &Sim, p: TilePos, d: i32) -> Result<TilePos, String> {
+    [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .into_iter()
+        .map(|(dx, dy)| {
+            (
+                TilePos::new(p.x + dx * d, p.y + dy * d),
+                (1..=d).all(|k| {
+                    s.g.world
+                        .is_tile_walkable(TilePos::new(p.x + dx * k, p.y + dy * k))
+                }),
+            )
+        })
+        .find(|(t, open)| *open && s.g.world.has_line_of_sight(*t, p))
+        .map(|(t, _)| t)
+        .ok_or_else(|| format!("no open line of {} tiles from {:?}", d, p))
+}
+
+fn hitsplats_on(g: &GameState, id: usize) -> usize {
+    g.npcs
+        .iter()
+        .find(|n| n.id == id)
+        .map_or(0, |n| n.hitsplats.len())
+}
+
+/// An arrow from 7 tiles lands 2 ticks after it is loosed (OSRS wiki: Hit delay).
+fn arrow_hit_delay() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(Skill::Ranged, 99);
+    s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+    s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 100);
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    let from = tile_in_line(&s, pos, 7)?;
+    stage_npc(&mut s, id, pos, from);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.frozen_ticks = 50;
+    }
+    s.act(Command::AttackNpc(id));
+    let fired = |g: &GameState| {
+        g.equipment
+            .worn
+            .get(&EquipSlot::Ammo)
+            .map_or(0, |a| a.amount)
+            < 100
+    };
+    check!(s.until(5, fired), "no arrow was loosed");
+    check!(
+        hitsplats_on(&s.g, id) == 0,
+        "the arrow landed the tick it was loosed"
+    );
+    s.tick(1);
+    check!(
+        hitsplats_on(&s.g, id) == 0,
+        "the arrow landed after 1 tick, not 2"
+    );
+    s.tick(1);
+    check!(
+        hitsplats_on(&s.g, id) == 1,
+        "the arrow hadn't landed 2 ticks after it was loosed"
+    );
+    Ok(())
+}
+
+/// Gust Bolt lands 1 + floor((1 + distance) / 3) ticks after the cast (OSRS wiki: Hit delay).
+fn spell_hit_delay() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.act(Command::ToggleAutoRetaliate);
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    let from = tile_in_line(&s, pos, 5)?;
+    stage_npc(&mut s, id, pos, from);
+    for n in s.g.npcs.iter_mut() {
+        n.frozen_ticks = 50;
+    }
+    s.act(Command::CastGustBolt);
+    // The spell aims at the nearest target; follow the bolt it put in flight.
+    let target =
+        s.g.pending_hits
+            .iter()
+            .find_map(|h| match h.target {
+                crate::sim::hits::HitTarget::Npc(i) => Some(i),
+                _ => None,
+            })
+            .ok_or("no bolt in flight after the cast")?;
+    let d =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == target)
+            .map(|n| n.pos.chebyshev_distance(from) as u32)
+            .ok_or("target gone")?;
+    let want = driftmoor_core::rules::hit_delay::magic(d);
+    for t in 0..want {
+        check!(
+            hitsplats_on(&s.g, target) == 0,
+            "a bolt from {} tiles landed after {} ticks, expected {}",
+            d,
+            t,
+            want
+        );
+        s.tick(1);
+    }
+    check!(
+        hitsplats_on(&s.g, target) > 0,
+        "a bolt from {} tiles hadn't landed after {} ticks",
+        d,
+        want
+    );
+    Ok(())
+}
+
+/// With an empty quiver the bow does nothing but say so: no swing, no splat, no delay.
+fn empty_quiver_does_nothing() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    s.tick(3);
+    check!(s.log_has("no ammo"), "no message about the empty quiver");
+    check!(
+        hitsplats_on(&s.g, id) == 0,
+        "an empty bow put a hitsplat on the cow"
+    );
+    check!(
+        s.g.attack_cooldown == 0,
+        "an empty bow started the attack delay"
+    );
+    Ok(())
+}
+
+/// Ranged rolls accuracy against the target's defence: a level 99 archer lands far more
+/// arrows than a level 1 one on the same target (OSRS wiki: Damage per second/Ranged).
+fn ranged_accuracy() -> Outcome {
+    fn landed(level: u32) -> Result<usize, String> {
+        let mut s = Sim::new();
+        s.tank();
+        s.set_level(Skill::Ranged, level);
+        s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
+        s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 1000);
+        let (id, pos) = s.npc(NpcKind::Goblin)?;
+        s.tp_next_to(pos)?;
+        let mut hits = 0;
+        for _ in 0..40 {
+            if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+                n.current_hp = 10_000;
+                n.frozen_ticks = 10;
+                n.attack_cooldown = 10;
+                n.hitsplats.clear();
+            }
+            s.g.attack_cooldown = 0;
+            s.act(Command::AttackNpc(id));
+            s.tick(3);
+            let n = s.g.npcs.iter().find(|n| n.id == id).ok_or("goblin gone")?;
+            hits += n.hitsplats.iter().filter(|h| h.damage > 0).count();
+        }
+        Ok(hits)
+    }
+    let low = landed(1)?;
+    let high = landed(99)?;
+    check!(
+        high > low + 5,
+        "Ranged 99 landed {} arrows, Ranged 1 landed {}",
+        high,
+        low
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -3777,6 +3947,22 @@ const SCENARIOS: &[Scenario] = &[
         equipment_and_requirements,
     ),
     ("Combat", "Eating heals", eating_heals),
+    (
+        "Combat",
+        "Arrows land after the bow hit delay",
+        arrow_hit_delay,
+    ),
+    (
+        "Combat",
+        "Spells land after the magic hit delay",
+        spell_hit_delay,
+    ),
+    (
+        "Combat",
+        "An empty quiver does nothing",
+        empty_quiver_does_nothing,
+    ),
+    ("Combat", "Ranged rolls accuracy", ranged_accuracy),
     (
         "Combat",
         "No diagonal melee for the player",

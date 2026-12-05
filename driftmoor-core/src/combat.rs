@@ -1,5 +1,6 @@
 use crate::items::EquipmentBonus;
 use crate::rng::gen_range;
+use crate::rules::accuracy::roll_hit;
 use crate::types::{
     ActivePrayers, CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos,
 };
@@ -952,13 +953,7 @@ pub fn calculate_melee_hit(
     let attack_roll = (effective_att * ((best_att_bonus + 64) as f32)) as i32;
     let effective_def = (target_def_level + 9) as f32;
     let defence_roll = (effective_def * ((target_def_bonus + 64) as f32)) as i32;
-    let hit_chance = if attack_roll > defence_roll {
-        1.0 - ((defence_roll + 2) as f32) / (2.0 * ((attack_roll + 1) as f32))
-    } else {
-        (attack_roll as f32) / (2.0 * ((defence_roll + 1) as f32))
-    };
-    let roll: f32 = gen_range(0.0, 1.0);
-    if roll > hit_chance.clamp(0.02, 0.98) {
+    if !roll_hit(attack_roll.max(0) as u32, defence_roll.max(0) as u32) {
         return 0;
     }
     let mut dmg = gen_range(0, max_hit + 1);
@@ -996,12 +991,7 @@ pub fn calculate_npc_melee_hit(
     let avg_def_bonus =
         (player_bonus.defence_stab + player_bonus.defence_slash + player_bonus.defence_crush) / 3;
     let defence_roll = (effective_def * ((avg_def_bonus + 64) as f32)) as i32;
-    let hit_chance = if attack_roll > defence_roll {
-        1.0 - ((defence_roll + 2) as f32) / (2.0 * ((attack_roll + 1) as f32))
-    } else {
-        (attack_roll as f32) / (2.0 * ((defence_roll + 1) as f32))
-    };
-    if gen_range(0.0, 1.0) > hit_chance.clamp(0.02, 0.98) {
+    if !roll_hit(attack_roll.max(0) as u32, defence_roll.max(0) as u32) {
         return 0;
     }
     gen_range(0, max_hit + 1)

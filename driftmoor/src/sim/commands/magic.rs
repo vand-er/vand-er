@@ -6,9 +6,11 @@ use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;
 use crate::projectiles::{Projectile, ProjectileKind};
+use crate::rules::{accuracy, hit_delay};
+use crate::sim::hits::HitTarget;
 use crate::special_combat;
 use crate::spells::TELEPORTS;
-use crate::types::{HitSplat, ItemId, Skill, TilePos};
+use crate::types::{ItemId, Skill, TilePos};
 
 /// Ticks between casts.
 const SPELL_ATTACK_SPEED: u8 = 5;
@@ -132,25 +134,31 @@ impl GameState {
             self.inventory.remove_amount(*id, *n);
         }
         self.attack_cooldown = SPELL_ATTACK_SPEED;
-        let npc_pos = self.npcs[idx].pos;
+        let (npc_id, npc_pos, stats) = {
+            let n = &self.npcs[idx];
+            (n.id, n.pos, n.kind.stats())
+        };
         self.action.play(Act::Cast(bolt.element), Some(npc_pos), 3);
-        self.projectiles
-            .push(Projectile::new(bolt.projectile, self.player_pos, npc_pos));
-        let dmg = crate::rng::gen_range(0, bolt.max_roll);
-        self.emit(Event::Sound(Sfx::hit(dmg)));
-        let npc = &mut self.npcs[idx];
-        npc.current_hp = npc.current_hp.saturating_sub(dmg);
-        npc.hitsplats.push(HitSplat {
-            damage: dmg,
-            ticks_remaining: 3,
-            is_heal: false,
-        });
-        npc.target_player = true;
-        if npc.current_hp == 0 {
-            let kind = npc.kind;
-            npc.die();
-            self.handle_npc_death(kind, npc_pos);
-        }
+        // Rolled now, landing after the magic hit delay (OSRS wiki: Hit delay). NPCs have no
+        // Magic level here, so their Defence stands in for it in the defence roll.
+        let delay = hit_delay::magic(self.player_pos.chebyshev_distance(npc_pos) as u32);
+        self.projectiles.push(Projectile::timed(
+            bolt.projectile,
+            self.player_pos,
+            npc_pos,
+            delay,
+        ));
+        let attack = accuracy::max_roll(
+            accuracy::effective_magic_attack(self.skills.get_level(Skill::Magic)),
+            self.equipment.total_bonuses().attack_magic,
+        );
+        let defence = accuracy::npc_defence_roll(stats.defence, stats.defence_bonus);
+        let dmg = if accuracy::roll_hit(attack, defence) {
+            crate::rng::gen_range(0, bolt.max_roll)
+        } else {
+            0
+        };
+        self.queue_hit(HitTarget::Npc(npc_id), dmg, delay);
         self.grant_xp(Skill::Magic, bolt.base_xp + dmg * 2);
     }
 
