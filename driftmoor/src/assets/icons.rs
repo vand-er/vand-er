@@ -13,14 +13,14 @@ const COLS: usize = 16;
 
 type Px = Option<[f32; 3]>;
 
-struct Canvas {
+pub(super) struct Canvas {
     px: [[Px; GRID]; GRID],
 }
 
-fn c(r: u8, g: u8, b: u8) -> [f32; 3] {
+pub(super) fn c(r: u8, g: u8, b: u8) -> [f32; 3] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0]
 }
-fn mul(a: [f32; 3], f: f32) -> [f32; 3] {
+pub(super) fn mul(a: [f32; 3], f: f32) -> [f32; 3] {
     [
         (a[0] * f).min(1.0),
         (a[1] * f).min(1.0),
@@ -29,17 +29,17 @@ fn mul(a: [f32; 3], f: f32) -> [f32; 3] {
 }
 
 impl Canvas {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             px: [[None; GRID]; GRID],
         }
     }
-    fn set(&mut self, x: i32, y: i32, col: [f32; 3]) {
+    pub(super) fn set(&mut self, x: i32, y: i32, col: [f32; 3]) {
         if (0..GRID as i32).contains(&x) && (0..GRID as i32).contains(&y) {
             self.px[y as usize][x as usize] = Some(col);
         }
     }
-    fn rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
+    pub(super) fn rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
         for y in y0..=y1 {
             for x in x0..=x1 {
                 self.set(x, y, col);
@@ -47,14 +47,14 @@ impl Canvas {
         }
     }
     /// Rectangle with a light top-left edge and dark bottom-right edge.
-    fn block(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
+    pub(super) fn block(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
         self.rect(x0, y0, x1, y1, col);
         self.rect(x0, y0, x1, y0, mul(col, 1.25));
         self.rect(x0, y0, x0, y1, mul(col, 1.15));
         self.rect(x0, y1, x1, y1, mul(col, 0.7));
         self.rect(x1, y0, x1, y1, mul(col, 0.8));
     }
-    fn disc(&mut self, cx: f32, cy: f32, r: f32, col: [f32; 3]) {
+    pub(super) fn disc(&mut self, cx: f32, cy: f32, r: f32, col: [f32; 3]) {
         for y in 0..GRID as i32 {
             for x in 0..GRID as i32 {
                 let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
@@ -67,7 +67,7 @@ impl Canvas {
             }
         }
     }
-    fn ellipse(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, col: [f32; 3]) {
+    pub(super) fn ellipse(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, col: [f32; 3]) {
         for y in 0..GRID as i32 {
             for x in 0..GRID as i32 {
                 let (dx, dy) = ((x as f32 + 0.5 - cx) / rx, (y as f32 + 0.5 - cy) / ry);
@@ -79,7 +79,7 @@ impl Canvas {
         }
     }
     /// A thick line; `w` is the half-width.
-    fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, col: [f32; 3]) {
+    pub(super) fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, col: [f32; 3]) {
         let steps = ((x1 - x0).abs().max((y1 - y0).abs()) * 3.0) as i32 + 1;
         for i in 0..=steps {
             let t = i as f32 / steps as f32;
@@ -98,7 +98,7 @@ impl Canvas {
             }
         }
     }
-    fn poly(&mut self, pts: &[(f32, f32)], col: [f32; 3]) {
+    pub(super) fn poly(&mut self, pts: &[(f32, f32)], col: [f32; 3]) {
         for y in 0..GRID as i32 {
             for x in 0..GRID as i32 {
                 let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -121,25 +121,25 @@ impl Canvas {
 }
 
 // Palette
-fn wood() -> [f32; 3] {
+pub(super) fn wood() -> [f32; 3] {
     c(130, 86, 44)
 }
-fn dark_wood() -> [f32; 3] {
+pub(super) fn dark_wood() -> [f32; 3] {
     c(88, 56, 30)
 }
-fn gold() -> [f32; 3] {
+pub(super) fn gold() -> [f32; 3] {
     c(226, 184, 62)
 }
-fn steel() -> [f32; 3] {
+pub(super) fn steel() -> [f32; 3] {
     c(186, 190, 198)
 }
-fn bone() -> [f32; 3] {
+pub(super) fn bone() -> [f32; 3] {
     c(232, 226, 204)
 }
-fn paper() -> [f32; 3] {
+pub(super) fn paper() -> [f32; 3] {
     c(238, 228, 196)
 }
-fn stone() -> [f32; 3] {
+pub(super) fn stone() -> [f32; 3] {
     c(140, 134, 126)
 }
 const BRONZE: [f32; 3] = [0.72, 0.45, 0.2];
@@ -151,7 +151,7 @@ const STARMETAL: [f32; 3] = [0.35, 0.8, 0.9];
 
 // ------------------------------------------------------------------ shapes
 
-fn blade(k: &mut Canvas, from: (f32, f32), to: (f32, f32), w: f32, col: [f32; 3]) {
+pub(super) fn blade(k: &mut Canvas, from: (f32, f32), to: (f32, f32), w: f32, col: [f32; 3]) {
     k.line(from.0, from.1, to.0, to.1, w, col);
     // Bright edge along the blade.
     k.line(
@@ -164,7 +164,7 @@ fn blade(k: &mut Canvas, from: (f32, f32), to: (f32, f32), w: f32, col: [f32; 3]
     );
 }
 
-fn hilt(k: &mut Canvas, at: (f32, f32), guard: [f32; 3]) {
+pub(super) fn hilt(k: &mut Canvas, at: (f32, f32), guard: [f32; 3]) {
     k.line(at.0 - 2.5, at.1 - 2.5, at.0 + 2.5, at.1 + 2.5, 0.8, guard);
     k.line(
         at.0 - 1.0,
@@ -177,7 +177,7 @@ fn hilt(k: &mut Canvas, at: (f32, f32), guard: [f32; 3]) {
     k.disc(at.0 - 4.5, at.1 + 4.5, 1.3, guard);
 }
 
-fn sword(k: &mut Canvas, col: [f32; 3]) {
+pub(super) fn sword(k: &mut Canvas, col: [f32; 3]) {
     blade(k, (8.0, 15.0), (20.0, 3.0), 1.2, col);
     hilt(k, (7.5, 15.5), gold());
 }
@@ -209,7 +209,7 @@ fn dagger(k: &mut Canvas, col: [f32; 3]) {
     hilt(k, (8.5, 14.5), mul(col, 0.75));
 }
 
-fn axe(k: &mut Canvas, head: [f32; 3]) {
+pub(super) fn axe(k: &mut Canvas, head: [f32; 3]) {
     k.line(5.0, 20.0, 16.0, 5.0, 0.9, wood());
     k.poly(
         &[
@@ -224,7 +224,7 @@ fn axe(k: &mut Canvas, head: [f32; 3]) {
     k.line(14.0, 4.0, 19.5, 4.5, 0.3, mul(head, 1.35));
 }
 
-fn pickaxe(k: &mut Canvas, head: [f32; 3]) {
+pub(super) fn pickaxe(k: &mut Canvas, head: [f32; 3]) {
     k.line(6.0, 21.0, 15.0, 6.0, 0.9, wood());
     k.line(4.0, 9.0, 10.0, 4.5, 1.0, head);
     k.line(10.0, 4.5, 16.0, 4.5, 1.2, head);
@@ -287,7 +287,7 @@ fn helm(k: &mut Canvas, col: [f32; 3], trim: Option<[f32; 3]>) {
     }
 }
 
-fn kiteshield(k: &mut Canvas, col: [f32; 3], emblem: [f32; 3]) {
+pub(super) fn kiteshield(k: &mut Canvas, col: [f32; 3], emblem: [f32; 3]) {
     k.poly(
         &[
             (5.0, 3.0),
@@ -311,7 +311,7 @@ fn kiteshield(k: &mut Canvas, col: [f32; 3], emblem: [f32; 3]) {
     );
 }
 
-fn logs(k: &mut Canvas, bark: [f32; 3], end: [f32; 3]) {
+pub(super) fn logs(k: &mut Canvas, bark: [f32; 3], end: [f32; 3]) {
     for (y, x0) in [(15.0, 3.0), (9.0, 6.0)] {
         k.line(x0 + 2.0, y, x0 + 14.0, y, 3.0, bark);
         k.line(x0 + 2.0, y - 2.0, x0 + 14.0, y - 2.0, 0.4, mul(bark, 1.3));
@@ -420,7 +420,7 @@ fn coin_pile(k: &mut Canvas, tier: usize) {
     }
 }
 
-fn vial(k: &mut Canvas, liquid: [f32; 3]) {
+pub(super) fn vial(k: &mut Canvas, liquid: [f32; 3]) {
     k.rect(10, 3, 13, 5, c(120, 80, 45));
     k.rect(10, 6, 13, 8, c(200, 225, 230));
     k.disc(11.5, 15.0, 6.0, c(200, 225, 230));
@@ -1028,7 +1028,7 @@ fn paint(k: &mut Canvas, id: ItemId) {
 }
 
 /// Outline and drop shadow, then convert to RGBA.
-fn finish(k: &Canvas) -> [[[u8; 4]; GRID]; GRID] {
+pub(super) fn finish(k: &Canvas) -> [[[u8; 4]; GRID]; GRID] {
     let mut out = [[[0u8; 4]; GRID]; GRID];
     let filled = |x: i32, y: i32| {
         (0..GRID as i32).contains(&x)

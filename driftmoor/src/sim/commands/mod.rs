@@ -233,6 +233,7 @@ impl GameState {
             }
             Command::ToggleMaxHitTrim => self.settings.max_hit_trim = !self.settings.max_hit_trim,
             Command::ToggleXpDrops => self.settings.xp_drops = !self.settings.xp_drops,
+            Command::ToggleSpellFilter => self.settings.spell_filter = !self.settings.spell_filter,
             Command::CycleBotNames => self.settings.bot_names = self.settings.bot_names.next(),
             Command::ToggleHideBots => self.settings.hide_bots = !self.settings.hide_bots,
             Command::CycleDestinationColour => {

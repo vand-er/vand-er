@@ -101,8 +101,11 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
-Sidebar tabs: combat styles, Auto Retaliate and special attack, skills, quests, inventory, equipment,
-prayers and the spellbook; the bottom row adds the leaderboard, friends, a loot tracker (drops
+Sidebar tabs: combat styles, Auto Retaliate and special attack, skills (an icon and level per
+skill; hover for the XP to the next level), quests, inventory, equipment, prayers (a glyph each,
+faded until unlocked, glowing while on) and the spellbook (spell icons by level, darkened when you
+lack the level or runes; the tooltip shows each rune held and needed and the max hit, and a Filter
+button hides spells you can't cast); the bottom row adds the leaderboard, friends, a loot tracker (drops
 and kill counts by monster, with their value), logout, settings, an XP tracker (XP an hour,
 actions and time to the next level, and the XP drops switch) and music. Click a quest to open its journal page: every step in order,
 done steps ticked and struck through, the current one highlighted with a hint, and the items it

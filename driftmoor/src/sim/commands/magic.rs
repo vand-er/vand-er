@@ -9,8 +9,8 @@ use crate::rules::{accuracy, hit_delay, multi, teleport};
 use crate::sim::hits::HitTarget;
 use crate::sim::teleport::Channel;
 use crate::special_combat;
-use crate::spells::{CombatSpell, SPELL_RANGE, TELEPORTS};
-use crate::types::{ItemId, Skill, TilePos};
+use crate::spells::{CombatSpell, SPELL_RANGE, TELEPORTS, has_runes};
+use crate::types::{Skill, TilePos};
 use crate::{GameState, PendingInteraction};
 
 /// Ticks between casts.
@@ -18,34 +18,26 @@ const SPELL_ATTACK_SPEED: u8 = 5;
 
 /// A single-target bolt.
 struct Bolt {
-    runes: &'static [(ItemId, u32)],
+    spell: CombatSpell,
     missing_runes: &'static str,
     projectile: ProjectileKind,
     element: anim::Element,
-    /// Damage rolls in `0..max_roll`.
-    max_roll: u32,
     base_xp: u32,
 }
 
 const GUST_BOLT: Bolt = Bolt {
-    runes: &[(ItemId::AirRune, 1), (ItemId::MindRune, 1)],
+    spell: CombatSpell::GustBolt,
     missing_runes: "You do not have enough Air and Mind runes to cast Gust Bolt.",
     projectile: ProjectileKind::GustBolt,
     element: anim::Element::Air,
-    max_roll: 3,
     base_xp: 6,
 };
 
 const FLAME_BOLT: Bolt = Bolt {
-    runes: &[
-        (ItemId::FireRune, 3),
-        (ItemId::AirRune, 2),
-        (ItemId::MindRune, 1),
-    ],
+    spell: CombatSpell::FlameBolt,
     missing_runes: "You need 3 Fire runes, 2 Air runes, and 1 Mind rune for Flame Bolt.",
     projectile: ProjectileKind::FlameBolt,
     element: anim::Element::Fire,
-    max_roll: 9,
     base_xp: 12,
 };
 
@@ -196,16 +188,13 @@ impl GameState {
 
     /// Casts a bolt at `npcs[idx]`. Returns false, with a message, without the runes.
     fn cast_bolt(&mut self, bolt: &Bolt, idx: usize) -> bool {
-        if bolt
-            .runes
-            .iter()
-            .any(|(id, n)| self.inventory.count(*id) < *n)
-        {
+        let runes = bolt.spell.runes();
+        if !has_runes(runes, &self.inventory) {
             self.log_game(bolt.missing_runes);
             return false;
         }
-        for (id, n) in bolt.runes {
-            self.inventory.remove_amount(*id, *n);
+        for &(id, n) in runes {
+            self.inventory.remove_amount(id, n);
         }
         self.attack_cooldown = SPELL_ATTACK_SPEED;
         let (npc_id, npc_pos, stats) = {
@@ -225,9 +214,9 @@ impl GameState {
         ));
         let defence = accuracy::npc_defence_roll(stats.defence, stats.defence_bonus);
         if accuracy::roll_hit(self.magic_attack_roll(), defence) {
-            let dmg = crate::rng::gen_range(0, bolt.max_roll);
-            // Rolls run 0..max_roll, so the top roll is max_roll - 1.
-            let max = crate::combat::is_trimmed_max_hit(dmg, bolt.max_roll - 1);
+            let max_hit = bolt.spell.max_hit();
+            let dmg = crate::rng::gen_range(0, max_hit + 1);
+            let max = crate::combat::is_trimmed_max_hit(dmg, max_hit);
             let target = if max {
                 HitTarget::NpcMax(npc_id)
             } else {
