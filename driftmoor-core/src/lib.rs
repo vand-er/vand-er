@@ -17,6 +17,7 @@ pub mod projectiles;
 pub mod pvm;
 pub mod quests;
 pub mod random_events;
+pub mod rules;
 pub mod rng;
 pub mod save;
 pub mod settings;

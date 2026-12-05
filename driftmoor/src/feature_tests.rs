@@ -321,6 +321,149 @@ fn fishing() -> Outcome {
     )
 }
 
+/// Ticks from the click to the first success at level 99, where every roll succeeds. The tool
+/// sets the interval for mining; trees and nets have a fixed one (OSRS wiki: Woodcutting,
+/// Pickaxe, Game tick/Action lengths).
+fn first_success_tick(
+    kind: ObjectKind,
+    product: ItemId,
+    skill: Skill,
+    tool: Option<ItemId>,
+) -> Result<u32, String> {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(skill, 99);
+    if let Some(t) = tool {
+        s.give(t, 1);
+    }
+    let (id, pos) = s.obj(kind)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    for t in 1..=20 {
+        s.tick(1);
+        if s.count(product) > 0 {
+            return Ok(t);
+        }
+    }
+    Err(format!("no {:?} in 20 ticks at level 99", product))
+}
+
+fn gathering_roll_intervals() -> Outcome {
+    let cases = [
+        (ObjectKind::Tree, ItemId::Logs, Skill::Woodcutting, None, 4),
+        (
+            ObjectKind::Tree,
+            ItemId::Logs,
+            Skill::Woodcutting,
+            Some(ItemId::StarmetalAxe),
+            4,
+        ),
+        (
+            ObjectKind::CopperRock,
+            ItemId::CopperOre,
+            Skill::Mining,
+            None,
+            8,
+        ),
+        (
+            ObjectKind::CopperRock,
+            ItemId::CopperOre,
+            Skill::Mining,
+            Some(ItemId::StarmetalPickaxe),
+            3,
+        ),
+        (
+            ObjectKind::FishingSpotNet,
+            ItemId::RawShrimps,
+            Skill::Fishing,
+            None,
+            6,
+        ),
+    ];
+    for (kind, product, skill, tool, want) in cases {
+        let got = first_success_tick(kind, product, skill, tool)?;
+        check!(
+            got == want,
+            "{:?} with {:?}: first success on tick {}, expected {}",
+            kind,
+            tool,
+            got,
+            want
+        );
+    }
+    Ok(())
+}
+
+/// Oak logs gathered in `ticks` at `level`, clicking the nearest oak again whenever it falls.
+fn oak_logs_in(ticks: u32, level: u32, axe: Option<ItemId>) -> Result<u32, String> {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(Skill::Woodcutting, level);
+    if let Some(a) = axe {
+        s.give(a, 1);
+    }
+    let (id, pos) = s.obj(ObjectKind::OakTree)?;
+    s.tp_next_to(pos)?;
+    let mut logs = 0;
+    for _ in 0..ticks {
+        if s.g.pending_interaction.is_none() {
+            s.act(Command::InteractObject(id));
+        }
+        s.tick(1);
+        // Put logs aside so the pack never fills.
+        let n = s.count(ItemId::OakLogs);
+        s.g.inventory.remove_amount(ItemId::OakLogs, n);
+        logs += n;
+    }
+    Ok(logs)
+}
+
+/// Success chance rises with level and axe tier (OSRS wiki: Skilling success rate, Oak tree).
+fn gathering_level_and_tool_matter() -> Outcome {
+    let low = oak_logs_in(300, 15, None)?;
+    let high = oak_logs_in(300, 99, None)?;
+    let starmetal = oak_logs_in(300, 15, Some(ItemId::StarmetalAxe))?;
+    check!(
+        high > low,
+        "level 99 cut {} oak logs, level 15 cut {}",
+        high,
+        low
+    );
+    check!(
+        starmetal > low,
+        "starmetal axe cut {} oak logs, bronze cut {}",
+        starmetal,
+        low
+    );
+    Ok(())
+}
+
+/// The burn chance falls with Cooking level; shrimps never burn from level 34 on a fire or
+/// range (OSRS wiki: Shrimps).
+fn cooking_burn_chance() -> Outcome {
+    fn burnt_of(level: u32, n: u32) -> Result<u32, String> {
+        let mut s = Sim::new();
+        s.set_level(Skill::Cooking, level);
+        s.give(ItemId::RawShrimps, n);
+        let (id, pos) = s.obj(ObjectKind::CookingRange)?;
+        s.tp_next_to(pos)?;
+        for _ in 0..n {
+            s.act(Command::InteractObject(id));
+            s.tick(1);
+        }
+        check!(
+            s.count(ItemId::RawShrimps) == 0,
+            "not all shrimps were cooked"
+        );
+        Ok(s.count(ItemId::BurntShrimps))
+    }
+    let at_1 = burnt_of(1, 20)?;
+    let at_34 = burnt_of(34, 20)?;
+    check!(at_1 > 0, "no shrimps burnt at Cooking 1");
+    check!(at_34 == 0, "{} shrimps burnt at Cooking 34", at_34);
+    Ok(())
+}
+
 fn tree_and_rock_depletion() -> Outcome {
     let mut s = Sim::new();
     s.tank();
@@ -3284,6 +3427,21 @@ const SCENARIOS: &[Scenario] = &[
     ("Skills", "Woodcutting", woodcutting),
     ("Skills", "Mining", mining),
     ("Skills", "Fishing", fishing),
+    (
+        "Skills",
+        "Gathering rolls on the OSRS interval",
+        gathering_roll_intervals,
+    ),
+    (
+        "Skills",
+        "Level and tool raise gathering success",
+        gathering_level_and_tool_matter,
+    ),
+    (
+        "Skills",
+        "Burn chance falls with Cooking level",
+        cooking_burn_chance,
+    ),
     (
         "Skills",
         "Trees/rocks deplete and respawn",

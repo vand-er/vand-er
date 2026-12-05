@@ -20,6 +20,7 @@ impl GameState {
     pub(super) fn queue_object(&mut self, obj_id: usize) {
         if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
             self.pending_interaction = Some(PendingInteraction::Object(obj_id));
+            self.gather_clock = None;
             // A new click always replaces any earlier walk.
             self.player_path = if self.player_pos.chebyshev_distance(obj.pos) > 1 {
                 self.world.find_path(self.player_pos, obj.pos, true)

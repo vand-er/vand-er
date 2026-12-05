@@ -7,9 +7,25 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
+use crate::rules::gather_chance::SuccessCurve;
 use crate::types::{EquipSlot, ItemId, Skill, TilePos};
 use crate::world::{ObjectKind, WorldObject};
 use crate::{GameState, keep, pvm};
+
+/// Trees roll for a log every 4 ticks whatever the axe; the axe changes the chance.
+/// https://oldschool.runescape.wiki/w/Woodcutting
+const CHOP_INTERVAL: u8 = 4;
+/// Ticks between mining rolls: the pickaxe sets the pace (bronze 8, rune-tier 3), not the chance.
+/// https://oldschool.runescape.wiki/w/Pickaxe
+const MINE_INTERVAL_BRONZE: u8 = 8;
+const MINE_INTERVAL_STARMETAL: u8 = 3;
+/// Small-net shrimps: one roll every 6 ticks. https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
+const NET_INTERVAL: u8 = 6;
+/// Shrimps at a small net. https://oldschool.runescape.wiki/w/Raw_shrimps
+const SHRIMP_CATCH: SuccessCurve = SuccessCurve::new(48, 256);
+/// Not burning shrimps on a fire or range; certain from level 34.
+/// https://oldschool.runescape.wiki/w/Shrimps
+const COOK_SHRIMPS: SuccessCurve = SuccessCurve::new(128, 512);
 
 impl GameState {
     pub(super) fn handle_object_interaction(&mut self, obj_id: usize) {
@@ -87,13 +103,22 @@ impl GameState {
     }
 
     /// Carried, or wielded as a weapon.
-    fn has_tool(&self, a: ItemId, b: ItemId) -> bool {
-        self.inventory.contains(a)
-            || self.inventory.contains(b)
-            || matches!(
-                self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
-                Some(id) if id == a || id == b
-            )
+    fn has_item(&self, id: ItemId) -> bool {
+        self.inventory.contains(id)
+            || self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(id)
+    }
+
+    /// Counts down the gathering clock; true on the tick a roll is due. The first roll comes
+    /// `interval` ticks after the click, then one every `interval` ticks.
+    fn gather_roll_due(&mut self, interval: u8) -> bool {
+        let left = self.gather_clock.unwrap_or(interval);
+        if left > 1 {
+            self.gather_clock = Some(left - 1);
+            false
+        } else {
+            self.gather_clock = Some(interval);
+            true
+        }
     }
 
     /// Stops gathering with `msg` (missing tool, full pack, level too low).
@@ -103,18 +128,22 @@ impl GameState {
     }
 
     fn chop_tree(&mut self, obj: &WorldObject) {
-        if !self.has_tool(ItemId::BronzeAxe, ItemId::StarmetalAxe) {
+        let starmetal = self.has_item(ItemId::StarmetalAxe);
+        if !starmetal && !self.has_item(ItemId::BronzeAxe) {
             return self.stop_gathering("You need an axe to chop down this tree.");
         }
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more logs.");
         }
-        let (req_lvl, log_item, xp, deplete_chance) = match obj.kind {
-            ObjectKind::Tree => (1, ItemId::Logs, 25, 35),
-            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, 22),
-            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, 18),
+        // Cut chance with a bronze axe, then with a starmetal (rune-tier) one; from each
+        // tree's wiki page.
+        let (req_lvl, log_item, xp, deplete_chance, bronze, star) = match obj.kind {
+            ObjectKind::Tree => (1, ItemId::Logs, 25, 35, (64, 200), (224, 700)),
+            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, 22, (32, 100), (112, 350)),
+            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, 18, (16, 50), (56, 175)),
             _ => unreachable!(),
         };
+        let (low, high) = if starmetal { star } else { bronze };
         if self.skills.get_level(Skill::Woodcutting) < req_lvl {
             return self.stop_gathering(format!(
                 "You need a Woodcutting level of {} to chop this tree.",
@@ -123,7 +152,8 @@ impl GameState {
         }
         self.emit(Event::Sound(Sfx::ChopMine));
         self.action.keep(Act::Chop, Some(obj.pos), 3);
-        if crate::rng::gen_range(0, 100) < 45 {
+        let level = self.skills.get_level(Skill::Woodcutting);
+        if self.gather_roll_due(CHOP_INTERVAL) && SuccessCurve::new(low, high).roll(level) {
             self.inventory.add_or_overflow(log_item, 1);
             self.log_game(format!(
                 "You get some {}.",
@@ -140,17 +170,22 @@ impl GameState {
     }
 
     fn mine_rock(&mut self, obj: &WorldObject) {
-        if !self.has_tool(ItemId::BronzePickaxe, ItemId::StarmetalPickaxe) {
+        let interval = if self.has_item(ItemId::StarmetalPickaxe) {
+            MINE_INTERVAL_STARMETAL
+        } else if self.has_item(ItemId::BronzePickaxe) {
+            MINE_INTERVAL_BRONZE
+        } else {
             return self.stop_gathering("You need a pickaxe to mine this rock.");
-        }
+        };
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more ore.");
         }
-        let (req_lvl, ore_item, xp) = match obj.kind {
-            ObjectKind::CopperRock => (1, ItemId::CopperOre, 18),
-            ObjectKind::TinRock => (1, ItemId::TinOre, 18),
-            ObjectKind::IronRock => (15, ItemId::IronOre, 35),
-            ObjectKind::CoalRock => (30, ItemId::Coal, 50),
+        // Mining chance from each rock's wiki page; the pickaxe doesn't change it.
+        let (req_lvl, ore_item, xp, chance) = match obj.kind {
+            ObjectKind::CopperRock => (1, ItemId::CopperOre, 18, SuccessCurve::new(100, 350)),
+            ObjectKind::TinRock => (1, ItemId::TinOre, 18, SuccessCurve::new(100, 350)),
+            ObjectKind::IronRock => (15, ItemId::IronOre, 35, SuccessCurve::new(96, 350)),
+            ObjectKind::CoalRock => (30, ItemId::Coal, 50, SuccessCurve::new(16, 100)),
             _ => unreachable!(),
         };
         if self.skills.get_level(Skill::Mining) < req_lvl {
@@ -161,7 +196,8 @@ impl GameState {
         }
         self.emit(Event::Sound(Sfx::ChopMine));
         self.action.keep(Act::Mine, Some(obj.pos), 3);
-        if crate::rng::gen_range(0, 100) < 42 {
+        let level = self.skills.get_level(Skill::Mining);
+        if self.gather_roll_due(interval) && chance.roll(level) {
             self.inventory.add_or_overflow(ore_item, 1);
             self.log_game(format!(
                 "You manage to mine some {}.",
@@ -183,7 +219,8 @@ impl GameState {
             return self.stop_gathering("Your inventory is too full to hold any more fish.");
         }
         self.action.keep(Act::Fish, Some(obj.pos), 5);
-        if crate::rng::gen_range(0, 100) < 45 {
+        let level = self.skills.get_level(Skill::Fishing);
+        if self.gather_roll_due(NET_INTERVAL) && SHRIMP_CATCH.roll(level) {
             self.inventory.add_or_overflow(ItemId::RawShrimps, 1);
             self.log_game("You catch some raw shrimps.");
             self.grant_xp(Skill::Fishing, 10);
@@ -194,8 +231,9 @@ impl GameState {
         if self.inventory.contains(ItemId::RawShrimps) || self.inventory.contains(ItemId::RawBeef) {
             self.action.play(Act::Cook, Some(at), 4);
         }
+        let level = self.skills.get_level(Skill::Cooking);
         if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
-            if crate::rng::gen_range(0, 100) < 75 {
+            if COOK_SHRIMPS.roll(level) {
                 self.inventory.add_or_overflow(ItemId::Shrimps, 1);
                 self.log_game("You successfully cook some shrimps.");
                 self.grant_xp(Skill::Cooking, 30);
