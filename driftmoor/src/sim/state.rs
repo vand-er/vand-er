@@ -150,6 +150,8 @@ pub(crate) struct GameState {
     /// Items from graves nobody came back to; any banker hands them over, for a fee.
     pub(crate) death_storage: Vec<ItemStack>,
     pub(crate) pending_interaction: Option<PendingInteraction>,
+    /// The item being used on the object the player is walking to.
+    pub(crate) pending_use: Option<ItemId>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
     pub(crate) player_overhead: Option<(String, u8)>,
     pub(crate) player_firework_ticks: u8,
@@ -412,6 +414,7 @@ impl GameState {
             grave_obj: None,
             death_storage: Vec::new(),
             pending_interaction: None,
+            pending_use: None,
             player_hitsplats: Vec::new(),
             player_overhead: None,
             player_firework_ticks: 0,

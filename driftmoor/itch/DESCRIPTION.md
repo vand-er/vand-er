@@ -111,6 +111,7 @@ in the Blightlands.
 | Prayer orb | Turn your quick-prayers on, or every prayer off; right-click to choose them |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
+| Right-click an item > Use | Then click another item (knife on logs) or an object (raw food on a fire, ore on a furnace) |
 | W / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions; `!lvl`, `!kc`, `!price` and friends answer too) |
 | H | Leaderboard |

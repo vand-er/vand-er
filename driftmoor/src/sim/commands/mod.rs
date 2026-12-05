@@ -39,6 +39,18 @@ impl GameState {
             }
             Command::TradeOfferInvSlot(idx, n) => self.trade_offer_slot(idx, n),
             Command::Fletch(recipe) => self.fletch(recipe),
+            Command::SelectUse(slot) => {
+                self.ui.selected_use = slot.and_then(|i| {
+                    self.inventory
+                        .slots
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .map(|s| (i, s.id))
+                })
+            }
+            Command::UseItemOn(a, b) => self.use_item_on_item(a, b),
+            Command::UseItemOnObject(slot, obj) => self.use_item_on_object_queued(slot, obj),
             Command::TradeAccept => self.accept_trade(),
             Command::TradeDecline => self.decline_trade(),
             // Inventory and equipment.

@@ -69,6 +69,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Prayer orb | Turn your quick-prayers on, or every prayer off; right-click to choose them |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
+| Right-click an item > Use | Then click another item (knife on logs) or an object (raw food on a fire, ore on a furnace) |
 | W / globe by the minimap | World map |
 | Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?"). Lines starting with `!` get an answer from the game: `!lvl <skill>`, `!total`, `!qp`, `!kc <boss>`, `!price <item>` |
 | Compass | Click to face north; right-click to look north, east, south or west |

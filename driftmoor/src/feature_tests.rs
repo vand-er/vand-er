@@ -5257,6 +5257,76 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
     Ok(())
 }
 
+/// "Use" one item on another, or on an object (OSRS wiki: Choose Option).
+fn use_item_on_items_and_objects() -> Outcome {
+    let mut s = Sim::new();
+    s.tp(legacy(60, 100));
+    // Knife on logs at Fletching 1: only shafts are ready, so they are made at once.
+    s.give(ItemId::Knife, 1);
+    s.give(ItemId::Logs, 1);
+    let shafts = s.count(ItemId::ArrowShaft);
+    let (knife, logs) = (s.slot(ItemId::Knife)?, s.slot(ItemId::Logs)?);
+    s.act(Command::SelectUse(Some(logs)));
+    check!(
+        s.g.ui.selected_use == Some((logs, ItemId::Logs)),
+        "Use didn't pick the logs"
+    );
+    s.act(Command::UseItemOn(logs, knife));
+    check!(
+        s.count(ItemId::ArrowShaft) == shafts + 15 && s.count(ItemId::Logs) == 0,
+        "logs on a knife made {} shafts",
+        s.count(ItemId::ArrowShaft) - shafts
+    );
+    check!(s.g.ui.selected_use.is_none(), "the pick stayed after use");
+    // A pair that does nothing says so.
+    s.give(ItemId::Logs, 1);
+    let (logs, coins) = (s.slot(ItemId::Logs)?, s.slot(ItemId::Coins)?);
+    s.act(Command::UseItemOn(logs, coins));
+    check!(
+        s.log_has("use those together") && s.count(ItemId::Logs) == 1,
+        "logs on coins did something"
+    );
+    // Tinderbox on logs starts lighting them.
+    let (tinder, logs) = (s.slot(ItemId::Tinderbox)?, s.slot(ItemId::Logs)?);
+    s.act(Command::UseItemOn(tinder, logs));
+    check!(
+        s.g.firemaking.is_some_and(|(id, _)| id == ItemId::Logs),
+        "a tinderbox on logs didn't start a fire"
+    );
+    // Raw beef on a range cooks the beef, even with shrimps first in the pack.
+    let mut s = Sim::new();
+    s.give(ItemId::RawShrimps, 1);
+    s.give(ItemId::RawBeef, 1);
+    let (range, pos) = s.obj(ObjectKind::CookingRange)?;
+    s.tp_next_to(pos)?;
+    let beef = s.slot(ItemId::RawBeef)?;
+    s.act(Command::UseItemOnObject(beef, range));
+    s.tick(2);
+    check!(
+        s.count(ItemId::RawBeef) == 0 && s.count(ItemId::RawShrimps) == 1,
+        "beef on the range cooked the wrong food"
+    );
+    // Ore on a furnace smelts it; logs on a furnace do nothing.
+    let mut s = Sim::new();
+    s.give(ItemId::CopperOre, 1);
+    s.give(ItemId::TinOre, 1);
+    let (furnace, pos) = s.obj(ObjectKind::Furnace)?;
+    s.tp_next_to(pos)?;
+    let tin = s.slot(ItemId::TinOre)?;
+    s.act(Command::UseItemOnObject(tin, furnace));
+    s.tick(2);
+    check!(s.count(ItemId::BronzeBar) == 1, "tin on a furnace made no bar");
+    s.give(ItemId::Logs, 1);
+    let logs = s.slot(ItemId::Logs)?;
+    s.act(Command::UseItemOnObject(logs, furnace));
+    s.tick(2);
+    check!(
+        s.log_has("use that there") && s.count(ItemId::Logs) == 1,
+        "logs on a furnace did something"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7895,6 +7965,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
+    ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

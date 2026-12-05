@@ -21,6 +21,16 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
     let (px, py) = (PANEL_INNER_X, PANEL_Y + 6.0);
     let (cw, ch) = (PANEL_INNER_W / 4.0, 48.0);
     let trading = active_trade.is_some();
+    // A "Use" pick lapses when its item leaves the slot or a window opens.
+    if let Some((i, id)) = ui.selected_use
+        && (inventory.slots[i].map(|s| s.id) != Some(id)
+            || trading
+            || ui.shop_open
+            || ui.bank_open
+            || ui.market_open)
+    {
+        ui.selected_use = None;
+    }
     let slot_at = |p: Vec2| {
         (0..INVENTORY_SIZE).find(|&i| {
             let x = px + (i % 4) as f32 * cw;
@@ -68,13 +78,19 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             continue;
         }
         item_cell(models, stack, x + (cw - 48.0) / 2.0, y, 48.0);
+        if ui.selected_use.is_some_and(|(i, _)| i == idx) {
+            draw_rectangle_lines(x + 2.0, y + 1.0, cw - 4.0, ch - 2.0, 2.0, WHITE);
+        }
         if !r.contains(mouse) || dragging.is_some() {
             continue;
         }
         ui.hovered_item = Some(price_tip(stack.id, stack.amount));
         let heal = stack.id.def().heal_amount;
         ui.hovered_heal = (heal > 0).then_some(heal);
-        ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
+        ui.hover_text = match ui.selected_use {
+            Some((_, picked)) => format!("Use {} -> {}", picked.def().name, stack.id.def().name),
+            None => hover_label(ui, trading, stack.id, v.shop),
+        };
         let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
         let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
         if left_clicked && shift && v.settings.shift_drop && !window {
@@ -108,6 +124,28 @@ fn click_item(
     idx: usize,
     item: ItemId,
 ) {
+    // With an item picked by "Use", the click uses it on this one (clicking it again lets go).
+    if let Some((picked, picked_id)) = ui.selected_use {
+        ui.selected_use = None;
+        if picked == idx {
+            *action = Some(Command::SelectUse(None));
+            return;
+        }
+        use driftmoor_core::rules::{fletching::RECIPES, item_use};
+        if let item_use::Combo::Fletch(recipes) = item_use::combine(picked_id, item) {
+            let level = v.skills.get_level(crate::types::Skill::Fletching);
+            let ready: Vec<MenuOption> = (recipes.iter())
+                .filter(|&&r| RECIPES[r].ready(v.inventory, level))
+                .map(|&r| item_option(RECIPES[r].label, "", Command::Fletch(r)))
+                .collect();
+            if ready.len() > 1 {
+                quantity::open_menu(ui, input, ready);
+                return;
+            }
+        }
+        *action = Some(Command::UseItemOn(picked, idx));
+        return;
+    }
     let fletch = fletch_options(ui, v, trading, item);
     if fletch.len() > 1 {
         quantity::open_menu(ui, input, fletch);
@@ -233,6 +271,7 @@ fn open_item_menu(
     let mut options = fletch_options(ui, v, trading, item);
     options.extend([
         item_option(&verb, name, primary(ui, v, trading, idx, item)),
+        item_option("Use ", &format!("{name} ->"), Command::SelectUse(Some(idx))),
         item_option("Drop ", name, Command::DropInventorySlot(idx)),
         item_option(
             "Examine ",

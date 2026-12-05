@@ -158,6 +158,8 @@ pub struct UiState {
     pub lamp_open: bool,
     /// The skill whose guide (what each level unlocks) is open.
     pub skill_guide: Option<Skill>,
+    /// The inventory slot (and its item) picked with "Use", waiting for a target.
+    pub selected_use: Option<(usize, crate::types::ItemId)>,
     /// The chat box shows "Congratulations" for this skill and level until a click.
     pub level_up_popup: Option<(Skill, u32)>,
     /// The inventory slot pressed and where: a release there is a click, a drag swaps.
@@ -248,6 +250,7 @@ impl Default for UiState {
             quick_prayer_setup: false,
             lamp_open: false,
             skill_guide: None,
+            selected_use: None,
             level_up_popup: None,
             inv_press: None,
             alert_flash: None,

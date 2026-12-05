@@ -88,8 +88,9 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     state.ui.hover_option = Some((options[0].clone(), options.len() - 1));
     if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
         let primary = options[0].action.clone();
-        // A click anywhere uses up an armed spell, cast or not.
+        // A click anywhere uses up an armed spell or a "Use" pick, cast or not.
         state.ui.armed_spell = None;
+        state.ui.selected_use = None;
         crate::ui::mark_click(&mut state.ui, vec2(mx, my), &primary);
         super::apply_click(state, primary);
     } else if is_mouse_button_pressed(MouseButton::Right) {
@@ -114,6 +115,9 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
 fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     if let Some(spell) = state.ui.armed_spell {
         return spell_options(state, hover, spell);
+    }
+    if let Some((slot, item)) = state.ui.selected_use {
+        return use_options(state, hover, slot, item);
     }
     let mut options: Vec<MenuOption> = Vec::new();
     // Attacks moved below "Walk here" by the Attack options setting.
@@ -164,6 +168,34 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     options.extend(right_click);
     options.extend(examines);
     options.extend(loot_marks);
+    options
+}
+
+/// With an item picked by "Use", the menu offers to use it on the object under the mouse.
+fn use_options(
+    state: &GameState,
+    hover: &Hover,
+    slot: usize,
+    item: crate::types::ItemId,
+) -> Vec<MenuOption> {
+    let label = format!("Use {} -> ", item.def().name);
+    let mut options = Vec::new();
+    let mut objects = Vec::new();
+    let mut ignored = Vec::new();
+    object_options(state, hover, &mut objects, &mut ignored);
+    if let Some(Command::InteractObject(id)) = objects.first().map(|o| o.action.clone()) {
+        let obj = state.world.objects.iter().find(|o| o.id == id);
+        if let Some(obj) = obj {
+            options.push(opt(
+                label,
+                obj.kind.name(),
+                SKYBLUE,
+                Command::UseItemOnObject(slot, id),
+            ));
+        }
+    }
+    options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
+    options.push(opt("Cancel", "", WHITE, Command::SelectUse(None)));
     options
 }
 

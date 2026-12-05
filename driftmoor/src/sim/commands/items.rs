@@ -32,6 +32,46 @@ impl GameState {
         }
     }
 
+    /// Uses the item in slot `a` on the item in slot `b`: whatever the pair makes
+    /// (`rules::item_use`), or a line saying nothing happens.
+    pub(super) fn use_item_on_item(&mut self, a: usize, b: usize) {
+        use driftmoor_core::rules::item_use::{Combo, combine};
+        self.ui.selected_use = None;
+        let item = |i: usize| self.inventory.slots.get(i).copied().flatten().map(|s| s.id);
+        let (Some(x), Some(y)) = (item(a), item(b)) else {
+            return;
+        };
+        let slot_of = |g: &Self, id: ItemId| {
+            if item(a) == Some(id) {
+                a
+            } else if g.inventory.slots.get(b).copied().flatten().map(|s| s.id) == Some(id) {
+                b
+            } else {
+                a
+            }
+        };
+        match combine(x, y) {
+            Combo::Fletch(recipes) => {
+                // The first the player can make now; else the first, which says what's missing.
+                let level = self.skills.get_level(Skill::Fletching);
+                let ready = recipes
+                    .iter()
+                    .copied()
+                    .find(|&r| fletching::RECIPES[r].ready(&self.inventory, level));
+                self.fletch(ready.unwrap_or(recipes[0]));
+            }
+            Combo::Light(logs) => {
+                let idx = slot_of(self, logs);
+                self.burn_logs(idx, logs);
+            }
+            Combo::Use(id) => {
+                let idx = slot_of(self, id);
+                self.use_for_skill(idx, id);
+            }
+            Combo::Nothing => self.log_game("You can't see a way to use those together."),
+        }
+    }
+
     /// The Hitpoints orb's click: drinks a carried antipoison while poisoned.
     /// https://oldschool.runescape.wiki/w/Minimap
     pub(super) fn cure_from_orb(&mut self) {

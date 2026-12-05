@@ -11,6 +11,7 @@ use crate::{GameState, PendingInteraction};
 impl GameState {
     pub(super) fn walk_here(&mut self, tile: TilePos) {
         self.pending_interaction = None;
+        self.pending_use = None;
         // Walking off ends whatever the player was doing, so they face where they walk.
         if self.action.act != Act::Death {
             self.action.play(Act::None, None, 1);
@@ -22,9 +23,10 @@ impl GameState {
         };
     }
 
-    pub(super) fn queue_object(&mut self, obj_id: usize) {
+    pub(crate) fn queue_object(&mut self, obj_id: usize) {
         if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
             self.pending_interaction = Some(PendingInteraction::Object(obj_id));
+            self.pending_use = None;
             self.gather_clock = None;
             self.forge_choice = None;
             // A new click always replaces any earlier walk.

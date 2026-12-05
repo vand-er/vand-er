@@ -60,6 +60,11 @@ impl GameState {
             self.pending_interaction = None;
             return;
         }
+        if let Some(item) = self.pending_use.take() {
+            self.pending_interaction = None;
+            self.use_item_on_object(item, &obj);
+            return;
+        }
         match obj.kind {
             // Gathering repeats while the click stays pending.
             ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => self.chop_tree(&obj),
@@ -80,7 +85,7 @@ impl GameState {
     fn use_object_once(&mut self, kind: ObjectKind, obj: &WorldObject) {
         match kind {
             ObjectKind::Transport(_) => self.use_station(obj.id),
-            ObjectKind::CookingRange | ObjectKind::Fire => self.cook(obj.pos),
+            ObjectKind::CookingRange | ObjectKind::Fire => self.cook(obj.pos, None),
             ObjectKind::Grave => self.loot_grave(),
             ObjectKind::BoxTrap(_) => self.take_box_trap(obj),
             ObjectKind::BankBooth => {
@@ -344,7 +349,74 @@ impl GameState {
         }
     }
 
-    fn cook(&mut self, at: TilePos) {
+    /// Starts walking to an object to use an inventory item on it (see `use_item_on_object`).
+    /// Ore picked for a furnace or bars for an anvil choose what is made there.
+    pub(crate) fn use_item_on_object_queued(&mut self, slot: usize, obj_id: usize) {
+        self.ui.selected_use = None;
+        let Some(item) = self
+            .inventory
+            .slots
+            .get(slot)
+            .copied()
+            .flatten()
+            .map(|s| s.id)
+        else {
+            return;
+        };
+        self.queue_object(obj_id);
+        self.pending_use = Some(item);
+        let kind = self
+            .world
+            .objects
+            .iter()
+            .find(|o| o.id == obj_id)
+            .map(|o| o.kind);
+        let level = self.skills.get_level(Skill::Smithing);
+        self.forge_choice = match kind {
+            Some(ObjectKind::Furnace) => smithing::BARS
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(_, b)| {
+                    b.ores.iter().any(|&(o, _)| o == item)
+                        && level >= b.level
+                        && b.has_ores(&self.inventory)
+                })
+                .map(|(i, _)| Job::Smelt(i)),
+            Some(ObjectKind::Anvil) => smithing::SMITHS
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(_, s)| s.bar == item && level >= s.level && s.has_bars(&self.inventory))
+                .map(|(i, _)| Job::Smith(i)),
+            _ => None,
+        };
+    }
+
+    /// Arriving at an object with an item picked by "Use": raw food on a fire or range
+    /// cooks that food, ore on a furnace smelts it and bars on an anvil are smithed.
+    fn use_item_on_object(&mut self, item: ItemId, obj: &WorldObject) {
+        const RAW: [ItemId; 3] = [ItemId::RawShrimps, ItemId::RawAnchovies, ItemId::RawBeef];
+        match obj.kind {
+            ObjectKind::Fire | ObjectKind::CookingRange if RAW.contains(&item) => {
+                self.cook(obj.pos, Some(item))
+            }
+            ObjectKind::Furnace
+                if smithing::BARS
+                    .iter()
+                    .any(|b| b.ores.iter().any(|&(o, _)| o == item)) =>
+            {
+                self.start_forging(ObjectKind::Furnace, obj.pos)
+            }
+            ObjectKind::Anvil if smithing::bar(item).is_some() => {
+                self.start_forging(ObjectKind::Anvil, obj.pos)
+            }
+            _ => self.log_game("You can't see a way to use that there."),
+        }
+    }
+
+    /// Cooks one raw food, the `prefer`red one first when carried.
+    fn cook(&mut self, at: TilePos, prefer: Option<ItemId>) {
         if self.inventory.contains(ItemId::RawShrimps)
             || self.inventory.contains(ItemId::RawAnchovies)
             || self.inventory.contains(ItemId::RawBeef)
@@ -352,7 +424,9 @@ impl GameState {
             self.action.play(Act::Cook, Some(at), 4);
         }
         let level = self.skills.get_level(Skill::Cooking);
-        if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
+        // Taking the preferred food out of turn: the others aren't touched this time.
+        let only = |id: ItemId| prefer.is_none_or(|p| p == id);
+        if only(ItemId::RawShrimps) && self.inventory.remove_amount(ItemId::RawShrimps, 1) {
             if COOK_SHRIMPS.roll(level) {
                 self.inventory.add_or_overflow(ItemId::Shrimps, 1);
                 self.log_spam("You successfully cook some shrimps.");
@@ -361,7 +435,9 @@ impl GameState {
                 self.inventory.add_or_overflow(ItemId::BurntShrimps, 1);
                 self.log_spam("You accidentally burn the shrimps.");
             }
-        } else if self.inventory.remove_amount(ItemId::RawAnchovies, 1) {
+        } else if only(ItemId::RawAnchovies)
+            && self.inventory.remove_amount(ItemId::RawAnchovies, 1)
+        {
             // Anchovies burn like shrimps, certain from level 34.
             // https://oldschool.runescape.wiki/w/Anchovies
             if COOK_SHRIMPS.roll(level) {
@@ -372,7 +448,7 @@ impl GameState {
                 self.inventory.add_or_overflow(ItemId::BurntAnchovies, 1);
                 self.log_spam("You accidentally burn the anchovies.");
             }
-        } else if self.inventory.remove_amount(ItemId::RawBeef, 1) {
+        } else if only(ItemId::RawBeef) && self.inventory.remove_amount(ItemId::RawBeef, 1) {
             // Meat burns on the same curve as shrimps (OSRS wiki: Cooked meat).
             if COOK_MEAT.roll(level) {
                 self.inventory.add_or_overflow(ItemId::CookedMeat, 1);

@@ -26,6 +26,12 @@ pub enum Command {
     TalkNpc(usize),
     TakeGroundItem(usize),
     UseInventorySlot(usize),
+    /// Pick the item in a slot for "Use" (None cancels).
+    SelectUse(Option<usize>),
+    /// Use the item in the first slot on the item in the second.
+    UseItemOn(usize, usize),
+    /// Use the item in a slot on a world object (walking there first).
+    UseItemOnObject(usize, usize),
     DropInventorySlot(usize),
     /// Drag the item in one inventory slot onto another: the two swap.
     SwapInventorySlots(usize, usize),
