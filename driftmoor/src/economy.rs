@@ -1,6 +1,6 @@
 use crate::items::Inventory;
 use crate::types::{ItemId, ItemStack};
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

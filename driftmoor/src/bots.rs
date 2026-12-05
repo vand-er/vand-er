@@ -3,7 +3,7 @@ use crate::combat::{Npc, NpcKind};
 use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, TilePos};
 use crate::world::{ObjectKind, World};
 use macroquad::prelude::Color;
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

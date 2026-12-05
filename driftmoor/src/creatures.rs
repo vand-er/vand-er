@@ -4,7 +4,7 @@
 
 use crate::types::{ItemId, ItemStack};
 use macroquad::prelude::Color;
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
 
 /// Body plans the 3D renderer knows how to draw.

@@ -573,7 +573,7 @@ impl Demo {
     /// Called at the start of every in-game frame.
     pub fn before_frame(&mut self, g: &mut GameState) {
         if self.staged_at.is_none() {
-            macroquad::rand::srand(self.seed);
+            crate::rng::seed(self.seed);
             self.stage(g);
             self.staged_at = Some(get_time());
         }
@@ -1702,9 +1702,9 @@ impl Demo {
         for i in 0..g.bots.len().min(10) {
             let b = &g.bots[i];
             let leaving = b.path.back().is_some_and(|p| !banner_clash::in_arena(*p)) || !banner_clash::in_arena(b.pos);
-            if leaving || (b.path.is_empty() && macroquad::rand::gen_range(0, 90) == 0) {
+            if leaving || (b.path.is_empty() && crate::rng::gen_range(0, 90) == 0) {
                 let home = if i % 2 == 0 { banner_clash::CRIMSON_BASE_POS } else { g.player_pos };
-                let to = TilePos::new(home.x + macroquad::rand::gen_range(-4, 5), home.y + macroquad::rand::gen_range(-4, 5));
+                let to = TilePos::new(home.x + crate::rng::gen_range(-4, 5), home.y + crate::rng::gen_range(-4, 5));
                 let to = Self::walkable_near(g, to);
                 let from = g.bots[i].pos;
                 let path = if banner_clash::in_arena(to) { g.world.find_path(from, to, false) } else { Default::default() };

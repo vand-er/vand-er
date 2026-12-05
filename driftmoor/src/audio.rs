@@ -196,7 +196,18 @@ impl SoundBank {
         }
     }
 
-    pub fn play_sfx(&self, sound: &Option<Sound>) {
+    pub fn play(&self, sfx: crate::event::Sfx) {
+        use crate::event::Sfx;
+        self.play_sfx(match sfx {
+            Sfx::HitDamage => &self.hit_dmg,
+            Sfx::HitZero => &self.hit_zero,
+            Sfx::ChopMine => &self.chop_mine,
+            Sfx::LevelUp => &self.level_up,
+            Sfx::Coins => &self.coin_jingle,
+        });
+    }
+
+    fn play_sfx(&self, sound: &Option<Sound>) {
         if let Some(sound) = sound {
             play_sound(
                 sound,

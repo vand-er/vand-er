@@ -1,7 +1,7 @@
 use crate::items::EquipmentBonus;
 use crate::types::{CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use macroquad::prelude::Color;
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use std::collections::{HashSet, VecDeque};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

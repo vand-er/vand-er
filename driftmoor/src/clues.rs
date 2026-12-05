@@ -1,7 +1,7 @@
 use crate::legacy::legacy;
 use crate::items::Inventory;
 use crate::types::{ItemId, TilePos};
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

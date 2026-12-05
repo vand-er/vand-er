@@ -12,6 +12,24 @@ mod tests {
     use crate::world::World;
     use std::collections::HashSet;
 
+    /// Everything random goes through `crate::rng`, so the same seed replays the same game.
+    #[test]
+    fn same_seed_replays_the_same_ticks() {
+        fn run(seed: u64) -> String {
+            crate::rng::seed(seed);
+            let mut g = crate::GameState::new_headless();
+            for _ in 0..400 {
+                g.game_tick();
+            }
+            let bots: Vec<_> = g.bots.iter().map(|b| (b.pos, b.current_hp)).collect();
+            let npcs: Vec<_> = g.npcs.iter().map(|n| (n.pos, n.current_hp)).collect();
+            let chat: Vec<_> = g.chat_log.iter().map(|m| m.text.clone()).collect();
+            format!("{:?} {:?} {:?} {:?}", g.player_pos, bots, npcs, chat)
+        }
+        assert_eq!(run(7), run(7));
+        assert_ne!(run(7), run(8), "the seed should matter");
+    }
+
     #[test]
     fn test_xp_curve_and_combat_level() {
         assert_eq!(SkillSet::xp_for_level(1), 0);

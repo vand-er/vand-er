@@ -2,7 +2,7 @@ use crate::legacy::legacy;
 use crate::combat::NpcKind;
 use crate::items::Inventory;
 use crate::types::{ItemId, Skill, SkillSet, TilePos};
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,0 +1,34 @@
+//! What the simulation tells the presentation layer. The sim pushes `Event`s onto
+//! `GameState::events`; the frame loop drains them once per frame and turns them into sound
+//! (and, as later steps move more over, hitsplats, XP drops and click feedback).
+//!
+//! The chat history stays game state: game messages and bot chat both live in `chat_log`,
+//! and the UI only draws it.
+
+/// A sound effect, named for what happened rather than for a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sfx {
+    HitDamage,
+    HitZero,
+    ChopMine,
+    LevelUp,
+    Coins,
+}
+
+impl Sfx {
+    /// The splat sound for a hit of `dmg`.
+    pub fn hit(dmg: u32) -> Self {
+        if dmg > 0 {
+            Sfx::HitDamage
+        } else {
+            Sfx::HitZero
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    Sound(Sfx),
+    /// Background music switched on (`true`) or off.
+    Music(bool),
+}

@@ -3,7 +3,7 @@ use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::types::{CombatStyle, EquipSlot, HitSplat, ItemId, Prayer, SkillSet, TilePos};
 use crate::world::World;
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 

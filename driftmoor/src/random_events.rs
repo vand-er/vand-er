@@ -1,7 +1,7 @@
 use crate::combat::{Npc, NpcKind};
 use crate::items::Inventory;
 use crate::types::{ItemId, Skill, SkillSet, TilePos};
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RandomEventKind {

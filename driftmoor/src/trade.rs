@@ -1,7 +1,7 @@
 use crate::bots::{BotRole, SimBot};
 use crate::items::Inventory;
 use crate::types::{ItemId, ItemStack, SkillSet};
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 
 #[derive(Debug, Clone)]
 pub struct TradeSession {

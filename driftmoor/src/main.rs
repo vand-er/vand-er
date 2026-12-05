@@ -15,6 +15,7 @@ mod creature_models;
 mod creatures;
 mod legacy;
 mod economy;
+mod event;
 #[cfg(test)]
 mod feature_tests;
 mod frame;
@@ -26,6 +27,7 @@ mod landscape;
 mod projectiles;
 mod pvm;
 mod quests;
+mod rng;
 mod random_events;
 mod save;
 mod help;
@@ -52,6 +54,7 @@ use bots::SimBot;
 use clues::ClueState;
 use combat::{Npc, NpcKind, calculate_melee_hit, calculate_npc_melee_hit};
 use economy::{GeneralStore, TradingPost};
+use event::{Event, Sfx};
 use items::{Equipment, Inventory};
 use keep::KeepState;
 use macroquad::prelude::*;
@@ -139,6 +142,8 @@ struct GameState {
     /// Where the mouse was last frame while the middle button drags the camera.
     cam_drag_from: Option<Vec2>,
     sfx: SoundBank,
+    /// What happened since the frame loop last looked (sounds, music). See `event.rs`.
+    events: Vec<Event>,
     music_muted: bool,
     spec: special_combat::SpecialState,
     random_events: random_events::RandomEventManager,
@@ -350,6 +355,7 @@ impl GameState {
             cam_dist_target: 20.0,
             cam_drag_from: None,
             sfx,
+            events: Vec::new(),
             music_muted: false,
             spec: special_combat::SpecialState::default(),
             random_events: random_events::RandomEventManager::default(),
@@ -502,6 +508,21 @@ impl GameState {
         self.log_game(format!("Welcome, {}.", self.profile));
     }
 
+    fn emit(&mut self, e: Event) {
+        self.events.push(e);
+    }
+
+    /// Presentation side: plays the sounds the simulation asked for since the last frame.
+    fn play_events(&mut self) {
+        for e in std::mem::take(&mut self.events) {
+            match e {
+                Event::Sound(s) => self.sfx.play(s),
+                Event::Music(true) => self.sfx.start_music(),
+                Event::Music(false) => self.sfx.stop_music(),
+            }
+        }
+    }
+
     fn log_game(&mut self, msg: impl Into<String>) {
         self.chat_log.push(ChatMessage {
             sender: None,
@@ -524,7 +545,7 @@ impl GameState {
             let known = self.known_levels.get(&skill).copied().unwrap_or(lvl);
             if lvl > known {
                 self.player_firework_ticks = 6;
-                self.sfx.play_sfx(&self.sfx.level_up);
+                self.emit(Event::Sound(Sfx::LevelUp));
                 if skill == Skill::Hitpoints {
                     self.player_hp = (self.player_hp + (lvl - known)).min(lvl);
                 }
@@ -591,7 +612,7 @@ impl GameState {
         ));
         let rng_lvl = self.skills.get_level(Skill::Ranged);
         let max_hit = (rng_lvl / 6 + 2).max(2);
-        Some(macroquad::rand::gen_range(0, max_hit + 1))
+        Some(crate::rng::gen_range(0, max_hit + 1))
     }
 
     /// Starts the swing (or bow draw) for an attack on whoever stands at `target`.
@@ -1011,11 +1032,7 @@ impl GameState {
                                         false,
                                     )
                                 };
-                                self.sfx.play_sfx(if dmg > 0 {
-                                    &self.sfx.hit_dmg
-                                } else {
-                                    &self.sfx.hit_zero
-                                });
+                                self.emit(Event::Sound(Sfx::hit(dmg)));
                                 self.npcs[idx].current_hp =
                                     self.npcs[idx].current_hp.saturating_sub(dmg);
                                 self.npcs[idx].hitsplats.push(HitSplat {
@@ -1083,11 +1100,7 @@ impl GameState {
                                         false,
                                     )
                                 };
-                                self.sfx.play_sfx(if dmg > 0 {
-                                    &self.sfx.hit_dmg
-                                } else {
-                                    &self.sfx.hit_zero
-                                });
+                                self.emit(Event::Sound(Sfx::hit(dmg)));
                                 self.bots[bidx].current_hp =
                                     self.bots[bidx].current_hp.saturating_sub(dmg);
                                 self.bots[bidx].hitsplats.push(HitSplat {
@@ -1356,7 +1369,7 @@ impl GameState {
                     if npc.attack_cooldown == 0 {
                         npc.attack_cooldown = stats.attack_speed;
                         let dmg = if npc.kind == NpcKind::Vyrnax
-                            && macroquad::rand::gen_range(0, 3) == 0
+                            && crate::rng::gen_range(0, 3) == 0
                         {
                             self.projectiles.push(Projectile::new(
                                 ProjectileKind::Dragonfire,
@@ -1364,9 +1377,9 @@ impl GameState {
                                 player_pos,
                             ));
                             if has_antidragon {
-                                macroquad::rand::gen_range(0, 4)
+                                crate::rng::gen_range(0, 4)
                             } else {
-                                macroquad::rand::gen_range(12, 28)
+                                crate::rng::gen_range(12, 28)
                             }
                         } else {
                             calculate_npc_melee_hit(
@@ -1380,7 +1393,7 @@ impl GameState {
                         if dmg > 0
                             && matches!(npc.kind, NpcKind::GiantFrog | NpcKind::NightStalker)
                             && self.spec.player_poison_dmg == 0
-                            && macroquad::rand::gen_range(0, 6) == 0
+                            && crate::rng::gen_range(0, 6) == 0
                         {
                             self.spec.player_poison_dmg = 3;
                             poisoned_now = true;
@@ -1407,9 +1420,9 @@ impl GameState {
                 } else {
                     npc.target_player = false;
                 }
-            } else if !frozen && macroquad::rand::gen_range(0, 12) == 0 {
-                let dx = macroquad::rand::gen_range(-1, 2);
-                let dy = macroquad::rand::gen_range(-1, 2);
+            } else if !frozen && crate::rng::gen_range(0, 12) == 0 {
+                let dx = crate::rng::gen_range(-1, 2);
+                let dy = crate::rng::gen_range(-1, 2);
                 let cand = TilePos::new(npc.pos.x + dx, npc.pos.y + dy);
                 if cand.chebyshev_distance(npc.spawn_pos) <= 4 && self.world.is_tile_walkable(cand)
                 {
@@ -1444,7 +1457,7 @@ impl GameState {
             self.player_hp = self.skills.get_level(Skill::Hitpoints);
         }
         if total_dmg_to_player > 0 {
-            self.sfx.play_sfx(&self.sfx.hit_dmg);
+            self.emit(Event::Sound(Sfx::HitDamage));
             self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
             if self.player_hp == 0 {
                 self.log_game("Oh dear, you are dead! You respawn in Millbrook Castle.");
@@ -1585,16 +1598,16 @@ impl GameState {
                     self.pending_interaction = None;
                     return;
                 }
-                self.sfx.play_sfx(&self.sfx.chop_mine);
+                self.emit(Event::Sound(Sfx::ChopMine));
                 self.action.keep(Act::Chop, Some(obj.pos), 3);
-                if macroquad::rand::gen_range(0, 100) < 45 {
+                if crate::rng::gen_range(0, 100) < 45 {
                     self.inventory.add_or_overflow(log_item, 1);
                     self.log_game(format!(
                         "You get some {}.",
                         log_item.def().name.to_lowercase()
                     ));
                     self.grant_xp(Skill::Woodcutting, xp);
-                    if macroquad::rand::gen_range(0, 100) < deplete_chance {
+                    if crate::rng::gen_range(0, 100) < deplete_chance {
                         if let Some(wobj) = self.world.object_at_mut(obj_id) {
                             wobj.depleted_ticks = 14;
                         }
@@ -1638,9 +1651,9 @@ impl GameState {
                     self.pending_interaction = None;
                     return;
                 }
-                self.sfx.play_sfx(&self.sfx.chop_mine);
+                self.emit(Event::Sound(Sfx::ChopMine));
                 self.action.keep(Act::Mine, Some(obj.pos), 3);
-                if macroquad::rand::gen_range(0, 100) < 42 {
+                if crate::rng::gen_range(0, 100) < 42 {
                     self.inventory.add_or_overflow(ore_item, 1);
                     self.log_game(format!(
                         "You manage to mine some {}.",
@@ -1665,7 +1678,7 @@ impl GameState {
                     return;
                 }
                 self.action.keep(Act::Fish, Some(obj.pos), 5);
-                if macroquad::rand::gen_range(0, 100) < 45 {
+                if crate::rng::gen_range(0, 100) < 45 {
                     self.inventory.add_or_overflow(ItemId::RawShrimps, 1);
                     self.log_game("You catch some raw shrimps.");
                     self.grant_xp(Skill::Fishing, 10);
@@ -1677,7 +1690,7 @@ impl GameState {
                     self.action.play(Act::Cook, Some(obj.pos), 4);
                 }
                 if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
-                    if macroquad::rand::gen_range(0, 100) < 75 {
+                    if crate::rng::gen_range(0, 100) < 75 {
                         self.inventory.add_or_overflow(ItemId::Shrimps, 1);
                         self.log_game("You successfully cook some shrimps.");
                         self.grant_xp(Skill::Cooking, 30);
@@ -1709,7 +1722,7 @@ impl GameState {
                 self.pending_interaction = None;
                 self.action.play(Act::Loot, Some(obj.pos), 3);
                 let msg = self.pvm.loot_crypt_chest(&mut self.inventory);
-                self.sfx.play_sfx(&self.sfx.level_up);
+                self.emit(Event::Sound(Sfx::LevelUp));
                 self.log_game(msg);
             }
             ObjectKind::EmberPitEntrance => {
@@ -1943,7 +1956,7 @@ impl GameState {
                     trade.player_accepted = true;
                     trade.update_bot_acceptance();
                     if trade.bot_accepted {
-                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.emit(Event::Sound(Sfx::Coins));
                         let msg = trade.complete(&mut self.inventory);
                         self.log_game(msg);
                     } else {
@@ -2045,7 +2058,7 @@ impl GameState {
                 if stack.id == ItemId::RewardCasket {
                     self.inventory.remove_one_at(idx);
                     self.action.play(Act::Loot, None, 3);
-                    self.sfx.play_sfx(&self.sfx.level_up);
+                    self.emit(Event::Sound(Sfx::LevelUp));
                     let msg = ClueState::open_casket(&mut self.inventory);
                     self.log_game(msg);
                     return;
@@ -2193,7 +2206,7 @@ impl GameState {
                 self.action.keep(Act::Bank, None, 3);
                 match self.shop.buy_from_shop(sidx, &mut self.inventory) {
                     Ok(msg) => {
-                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.emit(Event::Sound(Sfx::Coins));
                         self.log_game(msg);
                     }
                     Err(err) => self.log_game(err),
@@ -2203,7 +2216,7 @@ impl GameState {
                 self.action.keep(Act::Bank, None, 3);
                 match self.shop.sell_to_shop(idx, &mut self.inventory) {
                     Ok(msg) => {
-                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.emit(Event::Sound(Sfx::Coins));
                         self.log_game(msg);
                     }
                     Err(err) => self.log_game(err),
@@ -2214,7 +2227,7 @@ impl GameState {
                 self.action.keep(Act::Bank, None, 3);
                 match self.market.create_buy_offer(item, qty, &mut self.inventory) {
                     Ok(msg) => {
-                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.emit(Event::Sound(Sfx::Coins));
                         self.log_game(msg);
                     }
                     Err(err) => self.log_game(err),
@@ -2224,7 +2237,7 @@ impl GameState {
                 self.action.keep(Act::Bank, None, 3);
                 match self.market.create_sell_offer(item, &mut self.inventory) {
                     Ok(msg) => {
-                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.emit(Event::Sound(Sfx::Coins));
                         self.log_game(msg);
                     }
                     Err(err) => self.log_game(err),
@@ -2234,7 +2247,7 @@ impl GameState {
                 self.action.keep(Act::Bank, None, 3);
                 match self.market.collect_offer(idx, &mut self.inventory) {
                     Ok(msg) => {
-                        self.sfx.play_sfx(&self.sfx.coin_jingle);
+                        self.emit(Event::Sound(Sfx::Coins));
                         self.log_game(msg);
                     }
                     Err(err) => self.log_game(err),
@@ -2319,12 +2332,8 @@ impl GameState {
                             self.player_pos,
                             npc_pos,
                         ));
-                        let dmg = macroquad::rand::gen_range(0, 3);
-                        self.sfx.play_sfx(if dmg > 0 {
-                            &self.sfx.hit_dmg
-                        } else {
-                            &self.sfx.hit_zero
-                        });
+                        let dmg = crate::rng::gen_range(0, 3);
+                        self.emit(Event::Sound(Sfx::hit(dmg)));
                         self.npcs[idx].current_hp = self.npcs[idx].current_hp.saturating_sub(dmg);
                         self.npcs[idx].hitsplats.push(HitSplat {
                             damage: dmg,
@@ -2374,12 +2383,8 @@ impl GameState {
                             self.player_pos,
                             npc_pos,
                         ));
-                        let dmg = macroquad::rand::gen_range(0, 9);
-                        self.sfx.play_sfx(if dmg > 0 {
-                            &self.sfx.hit_dmg
-                        } else {
-                            &self.sfx.hit_zero
-                        });
+                        let dmg = crate::rng::gen_range(0, 9);
+                        self.emit(Event::Sound(Sfx::hit(dmg)));
                         self.npcs[idx].current_hp = self.npcs[idx].current_hp.saturating_sub(dmg);
                         self.npcs[idx].hitsplats.push(HitSplat {
                             damage: dmg,
@@ -2426,11 +2431,7 @@ impl GameState {
                         self.attack_cooldown = SPELL_ATTACK_SPEED;
                         let element = if ice { anim::Element::Ice } else { anim::Element::Blood };
                         self.action.play(Act::Cast(element), None, 3);
-                        self.sfx.play_sfx(if dmg > 0 {
-                            &self.sfx.hit_dmg
-                        } else {
-                            &self.sfx.hit_zero
-                        });
+                        self.emit(Event::Sound(Sfx::hit(dmg)));
                         let max_hp = self.skills.get_level(Skill::Hitpoints);
                         self.player_hp = (self.player_hp + heal).min(max_hp);
                         self.log_game(msg);
@@ -2453,11 +2454,7 @@ impl GameState {
             }
             ContextAction::ToggleMuteMusic => {
                 self.music_muted = !self.music_muted;
-                if self.music_muted {
-                    self.sfx.stop_music();
-                } else {
-                    self.sfx.start_music();
-                }
+                self.emit(Event::Music(!self.music_muted));
             }
             ContextAction::Logout => {
                 // Items offered in a trade go back to the pack before saving.
@@ -2930,7 +2927,7 @@ fn window_conf() -> Conf {
 }
 #[macroquad::main(window_conf)]
 async fn main() {
-    macroquad::rand::srand((macroquad::miniquad::date::now() * 1000.0) as u64);
+    crate::rng::seed((macroquad::miniquad::date::now() * 1000.0) as u64);
     // Building the world takes a moment: show a message first (in a browser nothing
     // appears at all until a frame has been presented).
     for _ in 0..2 {
@@ -3987,6 +3984,7 @@ async fn main() {
         if let Some(d) = &mut demo {
             d.after_frame(&cam, player_world);
         }
+        state.play_events();
         next_frame().await;
     }
 }

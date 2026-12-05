@@ -1,6 +1,6 @@
 use crate::items::Inventory;
 use crate::types::{ItemId, Skill, SkillSet};
-use macroquad::rand::gen_range;
+use crate::rng::gen_range;
 
 /// Handles Fletching (Knife + Logs), Crafting (Needle + Cowhide), and Herblore (sagewort + Vial of Water -> Attack Potion)
 pub fn try_inventory_skill_use(

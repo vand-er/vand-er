@@ -37,7 +37,7 @@ impl Sim {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(12345);
-        macroquad::rand::srand(seed);
+        crate::rng::seed(seed);
         let mut g = GameState::new_headless();
         // Keep random events from interfering unless a scenario wants them.
         g.random_events.ticks_until_next_roll = u32::MAX / 2;

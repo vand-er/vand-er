@@ -89,9 +89,10 @@ module, with a doc comment linking the wiki page that defines the order:
 - **In:** every way a player or bot changes the world is a `Command`. UI clicks, key presses,
   the demo mode's scripted hand and bots all produce the same Commands. This is what makes the demo
   honest (it plays the real game) and bots fair.
-- **Out:** the simulation never draws, plays sound or writes chat. It pushes `Event`s. The UI turns
-  them into XP drops, hitsplats, chat lines and click crosses, and audio turns them into sounds.
-  Tests assert on events ("eating twice in one tick heals once" is one Event, not two).
+- **Out:** the simulation never draws or plays sound. It pushes `Event`s. The UI turns them into
+  XP drops, hitsplats and click crosses, and audio turns them into sounds. Tests assert on events
+  ("eating twice in one tick heals once" is one Event, not two). The chat history is the one
+  exception: game messages and bot chat are state (`chat_log`), and the UI only draws it.
 
 ## Rules that keep it pragmatic
 
@@ -144,8 +145,9 @@ These are the checks for every change, by an agent or a person.
 Move in small, always-green steps (a strangler, not a rewrite). Each step is its own issue in the
 "Codebase structure" epic and ships before the feature work it unblocks.
 
-1. **Seeded RNG and the Event queue** inside the current crate. Replace `rand::gen_range` with the
-   state's RNG; make `log_game` and sound calls push Events. No behaviour change.
+1. **Seeded RNG and the Event queue** inside the current crate (#273, done). Every roll goes through
+   `src/rng.rs` (seeded, per thread, free functions for now; it moves onto the state in step 4).
+   Sounds and music are `Event`s in `src/event.rs`, played by the frame loop. No behaviour change.
 2. **Split `game_tick` into ordered phases** (`sim/tick.rs` calling per-module functions). Pure
    moves, tests stay green. This unblocks most P1 combat and movement issues.
 3. **Commands:** rename `ContextAction` to `Command`, and break `execute_action` and
