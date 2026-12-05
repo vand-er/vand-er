@@ -6452,6 +6452,36 @@ fn no_random_events_in_boss_lairs() -> Outcome {
     Ok(())
 }
 
+/// Run energy doesn't come back while crossing an agility obstacle.
+/// https://oldschool.runescape.wiki/w/Energy
+fn no_run_energy_on_obstacles() -> Outcome {
+    let mut s = Sim::new();
+    let (id, pos) = s.obj(ObjectKind::AgilityLogBalance)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(10, |g| g.agility_ticks > 0),
+        "never started crossing the log"
+    );
+    s.g.run_energy = 5000;
+    let mut ticks = 0;
+    while s.g.agility_ticks > 0 && ticks < 10 {
+        s.tick(1);
+        ticks += 1;
+        if s.g.agility_ticks > 0 {
+            check!(
+                s.g.run_energy == 5000,
+                "run energy went to {} on the obstacle",
+                s.g.run_energy
+            );
+        }
+    }
+    check!(ticks >= 3, "the crossing took only {ticks} ticks");
+    s.tick(2);
+    check!(s.g.run_energy > 5000, "run energy didn't come back after the log");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9143,6 +9173,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
+    ("Movement", "No run energy back while crossing an obstacle", no_run_energy_on_obstacles),
     ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
     ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
     ("Economy", "Trades close when the traders move apart", trade_closes_when_apart),
