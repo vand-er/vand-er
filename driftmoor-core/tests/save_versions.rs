@@ -1,0 +1,70 @@
+//! Saves from older versions of the game still load, and saves round-trip unchanged.
+//! `fixtures/save_v2.json` was written by the game when saves were at version 2.
+
+use driftmoor_core::legacy::legacy;
+use driftmoor_core::save::{self, SAVE_VERSION};
+use driftmoor_core::settings::{ChatFilter, Settings};
+use driftmoor_core::types::{ItemId, TilePos};
+
+const V2: &str = include_str!("fixtures/save_v2.json");
+
+/// The fixture with some of its fields replaced.
+fn v2_with(edit: impl FnOnce(&mut serde_json::Value)) -> String {
+    let mut value: serde_json::Value = serde_json::from_str(V2).unwrap();
+    edit(&mut value);
+    value.to_string()
+}
+
+#[test]
+fn a_version_2_save_loads_as_the_current_version() {
+    let data = save::from_json(V2).unwrap();
+    assert_eq!(data.version, SAVE_VERSION);
+    assert_eq!(data.pos, TilePos::new(700, 500));
+    assert!(
+        data.bank
+            .iter()
+            .any(|s| s.id == ItemId::Shrimps && s.amount == 25)
+    );
+    // Settings did not exist in version 2: everything starts at its default.
+    assert_eq!(data.settings, Settings::default());
+}
+
+#[test]
+fn a_save_from_the_original_small_map_moves_onto_the_continent() {
+    let raw = v2_with(|v| {
+        v["version"] = 0.into();
+        v["pos"] = serde_json::json!({ "x": 34, "y": 107 });
+    });
+    assert_eq!(save::from_json(&raw).unwrap().pos, legacy(34, 107));
+    // A spot that is not part of the continent any more: home instead.
+    let gone = v2_with(|v| {
+        v["version"] = 0.into();
+        v["pos"] = serde_json::json!({ "x": 9000, "y": 9000 });
+    });
+    assert_eq!(save::from_json(&gone).unwrap().pos, legacy(34, 107));
+}
+
+#[test]
+fn a_save_round_trips_unchanged() {
+    let data = save::from_json(V2).unwrap();
+    let once = save::to_json(&data).unwrap();
+    let twice = save::to_json(&save::from_json(&once).unwrap()).unwrap();
+    assert_eq!(once, twice);
+}
+
+#[test]
+fn settings_are_kept_with_the_save() {
+    let mut data = save::from_json(V2).unwrap();
+    data.settings.music_muted = true;
+    data.settings.chat_filter = ChatFilter::Trade;
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert!(back.settings.music_muted);
+    assert_eq!(back.settings.chat_filter, ChatFilter::Trade);
+}
+
+#[test]
+fn a_save_from_a_newer_game_is_refused() {
+    let raw = v2_with(|v| v["version"] = (SAVE_VERSION + 1).into());
+    assert!(save::from_json(&raw).is_err());
+}
+

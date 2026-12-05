@@ -18,6 +18,8 @@ pub mod pvm;
 pub mod quests;
 pub mod random_events;
 pub mod rng;
+pub mod save;
+pub mod settings;
 pub mod skilling_expanded;
 pub mod special_combat;
 pub mod spells;

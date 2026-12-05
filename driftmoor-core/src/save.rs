@@ -1,0 +1,111 @@
+//! The save format: what is kept about a character, and how saves from older versions
+//! of the game are brought up to date. Where saves are stored is the game's business.
+
+use crate::clues::ClueState;
+use crate::economy::{GeneralStore, TradingPost};
+use crate::items::{Equipment, Inventory};
+use crate::keep::KeepState;
+use crate::legacy::{legacy, site_of};
+use crate::pvm::PvmState;
+use crate::quests::QuestLog;
+use crate::settings::Settings;
+use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
+use serde::{Deserialize, Serialize};
+
+/// The version this game writes. Each older one has a step in `STEPS`.
+pub const SAVE_VERSION: u32 = 3;
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct SaveData {
+    /// Which version of the game wrote it; see `STEPS`.
+    #[serde(default)]
+    pub version: u32,
+    /// Every shop's stock (empty in older saves).
+    #[serde(default)]
+    pub shops: Vec<GeneralStore>,
+    #[serde(default)]
+    pub shop_index: usize,
+    pub player_name: String,
+    pub pos: TilePos,
+    pub current_hp: u32,
+    pub prayer_points: f32,
+    pub run_energy: f32,
+    pub skills: SkillSet,
+    pub inventory: Inventory,
+    pub equipment: Equipment,
+    pub bank: Vec<ItemStack>,
+    pub market: TradingPost,
+    pub combat_style: CombatStyle,
+    pub quests: QuestLog,
+    pub clues: ClueState,
+    pub pvm: PvmState,
+    pub keep: KeepState,
+    #[serde(default)]
+    pub shop: GeneralStore,
+    /// False until the player has closed the getting-started guide (older saves come
+    /// from experienced players, so true).
+    #[serde(default = "default_true")]
+    pub guide_seen: bool,
+    /// Added in version 3; older saves get the defaults.
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+/// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
+struct Step {
+    to: u32,
+    apply: fn(&mut SaveData),
+}
+
+/// In order. Fields that only gained a default need no work, but still get a step so
+/// the version history stays in one list.
+const STEPS: &[Step] = &[
+    // Versions 0 and 1: the original small map.
+    Step {
+        to: 2,
+        apply: onto_the_continent,
+    },
+    // Version 3 added `settings`.
+    Step {
+        to: 3,
+        apply: |_| {},
+    },
+];
+
+/// Moves the player to the same spot in the continent, or home if it is not there any more.
+fn onto_the_continent(d: &mut SaveData) {
+    let (x, y) = (d.pos.x, d.pos.y);
+    d.pos = site_of(x, y)
+        .map(|s| TilePos::new(x + s.dx, y + s.dy))
+        .unwrap_or(legacy(34, 107));
+}
+
+/// Brings a save from any older version up to `SAVE_VERSION`.
+pub fn migrate(mut d: SaveData) -> Result<SaveData, String> {
+    if d.version > SAVE_VERSION {
+        return Err(format!(
+            "this save is from a newer version of Driftmoor (save version {}, this game reads up to {})",
+            d.version, SAVE_VERSION
+        ));
+    }
+    for step in STEPS {
+        if d.version < step.to {
+            (step.apply)(&mut d);
+            d.version = step.to;
+        }
+    }
+    Ok(d)
+}
+
+/// Reads a save written by this or any older version.
+pub fn from_json(raw: &str) -> Result<SaveData, String> {
+    migrate(serde_json::from_str(raw).map_err(|e| e.to_string())?)
+}
+
+pub fn to_json(d: &SaveData) -> Result<String, String> {
+    serde_json::to_string_pretty(d).map_err(|e| e.to_string())
+}

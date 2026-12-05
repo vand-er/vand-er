@@ -50,7 +50,7 @@ driftmoor-core/                 lib. No macroquad. Deterministic. Everything a t
     skills/                     one file per skill: its tick behaviour, using rules/ and data/
     interfaces/                 bank, shop, trade, equipment, make-x: state and validation only
   src/settings.rs               one Settings struct for every option and plugin-style toggle, saved
-  src/save/                     versioned SaveData plus migrations (vN -> vN+1), round-trip tested
+  src/save.rs                   versioned SaveData plus migrations (vN -> vN+1), round-trip tested
   tests/                        feature tests: drive the sim with Commands, assert on state and Events
 
 driftmoor/                      bin. Window, input, drawing, sound, dev tools.
@@ -186,7 +186,19 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    demo frames for 11 scenes compared against the commit before. Still over the function budget
    and left for the work that touches them: `login::LoginScreen::frame`, `frame::draw_tab_icon`,
    `draw_creature_3d`, `draw_transport`, `tick_npcs`.
-6. **Settings store and versioned saves**, ahead of the plugin and QoL epics.
+6. **Settings store and versioned saves** (#278, done). `driftmoor-core/src/settings.rs` holds one
+   `Settings` struct (music mute and chat filter so far). Every field has a default, and it is saved
+   with each character. The plugin and QoL epics add their options here: the idle notifier's
+   settings, for one. The settings tab shows the run and music toggles; the chat filter is set
+   from the chat box with `Command::SetChatFilter`. `driftmoor-core/src/save.rs` owns the save
+   format: `SaveData`, `SAVE_VERSION` (now 3) and `STEPS`, one migration per version (0/1 to 2
+   moves small-map positions onto the continent; 3 adds settings). `save::from_json` reads any
+   older version and refuses newer ones. `driftmoor/src/save.rs` only stores and lists the files.
+   `driftmoor-core/tests/save_versions.rs` loads a real version 2 save
+   (`tests/fixtures/save_v2.json`) and checks a round trip. That test found skills and worn
+   equipment were saved from hash maps, so each save wrote them in a different order; both are
+   ordered maps now. To change the format: bump `SAVE_VERSION`, add a step, keep the old
+   fixture, and add a fixture for the new version.
 
 After step 2, features and restructuring can run in parallel. Each later feature moves the code
 it touches into its new home as part of its own slice.

@@ -1,5 +1,6 @@
 //! The game state: everything one running game holds, and the helpers its systems share.
 
+use driftmoor_core::settings::Settings;
 use crate::assets::anim::Act;
 use crate::audio::SoundBank;
 use crate::banner_clash::BannerClashMatch;
@@ -85,7 +86,8 @@ pub(crate) struct GameState {
     pub(crate) sfx: SoundBank,
     /// What happened since the frame loop last looked (sounds, music). See `event.rs`.
     pub(crate) events: Vec<Event>,
-    pub(crate) music_muted: bool,
+    /// The player's options, saved with the character.
+    pub(crate) settings: Settings,
     pub(crate) spec: special_combat::SpecialState,
     pub(crate) random_events: random_events::RandomEventManager,
     pub(crate) known_levels: std::collections::HashMap<Skill, u32>,
@@ -301,7 +303,7 @@ impl GameState {
             cam_drag_from: None,
             sfx,
             events: Vec::new(),
-            music_muted: false,
+            settings: Settings::default(),
             spec: special_combat::SpecialState::default(),
             random_events: random_events::RandomEventManager::default(),
             next_npc_id: 1_000_000,

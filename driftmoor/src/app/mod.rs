@@ -250,7 +250,7 @@ impl App {
                 quests: &state.quests,
                 chat_log: &state.chat_log,
                 region_name: region,
-                music_muted: state.music_muted,
+                settings: &state.settings,
                 spec_energy: state.spec.spec_energy,
                 spec_armed: state.spec.spec_armed,
                 cam_yaw: state.cam_yaw,

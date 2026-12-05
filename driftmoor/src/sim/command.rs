@@ -3,6 +3,7 @@
 //! domain (see `sim/commands/`). One door in: see docs/architecture.md, "Two doors in and out".
 
 use crate::types::{CombatStyle, EquipSlot, ItemId, Prayer, TilePos};
+use driftmoor_core::settings::ChatFilter;
 
 #[derive(Debug, Clone)]
 pub enum Command {
@@ -40,6 +41,8 @@ pub enum Command {
     ToggleSpecialAttack,
     CastGustBolt,
     ToggleMuteMusic,
+    /// Which messages the chat box shows.
+    SetChatFilter(ChatFilter),
     SaveGame,
     LoadGame,
     /// Save and close the game.

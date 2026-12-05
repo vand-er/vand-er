@@ -3,8 +3,16 @@
 use super::*;
 
 /// The chat box: filter buttons, the last lines of the log and the typing prompt.
-pub(super) fn draw_chat(ui: &mut UiState, v: &HudView, input: &Input) {
-    let HudView { chat_log, .. } = *v;
+pub(super) fn draw_chat(
+    ui: &mut UiState,
+    v: &HudView,
+    input: &Input,
+    action: &mut Option<Command>,
+) {
+    let HudView {
+        chat_log, settings, ..
+    } = *v;
+    let shown = settings.chat_filter;
     let Input {
         mouse,
         left_clicked,
@@ -27,16 +35,16 @@ pub(super) fn draw_chat(ui: &mut UiState, v: &HudView, input: &Input) {
         let Some((f, name)) = f else {
             continue;
         };
-        frame::button(r.x, r.y, r.w, r.h, ui.chat_filter == *f, r.contains(mouse));
+        frame::button(r.x, r.y, r.w, r.h, shown == *f, r.contains(mouse));
         centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
         if left_clicked && r.contains(mouse) {
-            ui.chat_filter = *f;
+            *action = Some(Command::SetChatFilter(*f));
         }
     }
     let fy = CHAT_Y + CHAT_H - 22.0;
     let visible: Vec<&ChatMessage> = chat_log
         .iter()
-        .filter(|m| match ui.chat_filter {
+        .filter(|m| match shown {
             ChatFilter::All => true,
             ChatFilter::Game => m.sender.is_none(),
             ChatFilter::Public => m.sender.is_some() && !m.is_trade,

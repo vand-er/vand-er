@@ -1,4 +1,4 @@
-//! Session commands: saving, loading, logging out, and window and music toggles.
+//! Session commands: saving, loading, logging out, window toggles and settings.
 
 use crate::event::Event;
 use crate::types::SidebarTab;
@@ -15,8 +15,8 @@ impl GameState {
     }
 
     pub(super) fn toggle_music(&mut self) {
-        self.music_muted = !self.music_muted;
-        self.emit(Event::Music(!self.music_muted));
+        self.settings.music_muted = !self.settings.music_muted;
+        self.emit(Event::Music(!self.settings.music_muted));
     }
 
     pub(super) fn save_game(&mut self) {

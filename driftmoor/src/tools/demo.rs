@@ -912,7 +912,7 @@ impl Demo {
             g.cam_dist = d * zoom;
             g.cam_dist_target = d * zoom;
         };
-        if std::env::var("DRIFTMOOR_DEMO_MUSIC").is_ok_and(|v| v == "0") && !g.music_muted {
+        if std::env::var("DRIFTMOOR_DEMO_MUSIC").is_ok_and(|v| v == "0") && !g.settings.music_muted {
             g.apply_command(Command::ToggleMuteMusic);
         }
         let hand = &mut self.hand;

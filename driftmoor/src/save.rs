@@ -1,11 +1,3 @@
-use crate::clues::ClueState;
-use crate::economy::{GeneralStore, TradingPost};
-use crate::items::{Equipment, Inventory};
-use crate::keep::KeepState;
-use crate::pvm::PvmState;
-use crate::quests::QuestLog;
-use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
-use serde::{Deserialize, Serialize};
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 
@@ -16,7 +8,8 @@ use std::path::PathBuf;
 /// Each character is one file, `<dir>/profiles/<name>.json`. `DRIFTMOOR_DATA_DIR`
 /// overrides the folder (the tests use it so they never touch the real one).
 /// In the web build characters live in the browser's localStorage instead.
-pub const SAVE_VERSION: u32 = 2;
+pub use driftmoor_core::save::{SAVE_VERSION, SaveData};
+use driftmoor_core::save::{from_json, to_json};
 
 /// Longest allowed character name.
 pub const MAX_NAME_LEN: usize = 12;
@@ -309,7 +302,7 @@ pub fn list_profiles() -> Vec<ProfileSummary> {
     let mut out: Vec<ProfileSummary> = store::entries()
         .into_iter()
         .filter_map(|(name, raw, age_secs)| {
-            let data: SaveData = serde_json::from_str(&raw).ok()?;
+            let data = from_json(&raw).ok()?;
             Some(ProfileSummary {
                 name,
                 total_level: data.skills.total_level(),
@@ -326,7 +319,7 @@ pub fn list_profiles() -> Vec<ProfileSummary> {
 /// keeping the old file as `driftmoor_save.json.migrated`.
 pub fn migrate_legacy_save() -> Option<String> {
     let raw = store::read_legacy()?;
-    let mut data = serde_json::from_str::<SaveData>(&raw).ok()?;
+    let mut data = from_json(&raw).ok()?;
     let existing = store::names();
     // The old game always saved the name "Player".
     let base = validate_new_name(&data.player_name, &[]).unwrap_or_else(|_| "Player".to_string());
@@ -343,54 +336,15 @@ pub fn migrate_legacy_save() -> Option<String> {
 
 /// Writes the character's save.
 pub fn save_profile(name: &str, data: &SaveData) -> Result<(), String> {
-    let json = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
-    store::write(name, &json)
+    store::write(name, &to_json(data)?)
 }
 
 pub fn load_profile(name: &str) -> Result<SaveData, String> {
-    let raw = store::read(name)?;
-    serde_json::from_str(&raw).map_err(|e| e.to_string())
+    from_json(&store::read(name)?)
 }
 
 pub fn delete_profile(name: &str) -> Result<(), String> {
     store::remove(name)
-}
-
-fn default_true() -> bool {
-    true
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct SaveData {
-    /// 0: the original small map; 2: the full continent.
-    #[serde(default)]
-    pub version: u32,
-    /// Every shop's stock (empty in older saves).
-    #[serde(default)]
-    pub shops: Vec<GeneralStore>,
-    #[serde(default)]
-    pub shop_index: usize,
-    pub player_name: String,
-    pub pos: TilePos,
-    pub current_hp: u32,
-    pub prayer_points: f32,
-    pub run_energy: f32,
-    pub skills: SkillSet,
-    pub inventory: Inventory,
-    pub equipment: Equipment,
-    pub bank: Vec<ItemStack>,
-    pub market: TradingPost,
-    pub combat_style: CombatStyle,
-    pub quests: QuestLog,
-    pub clues: ClueState,
-    pub pvm: PvmState,
-    pub keep: KeepState,
-    #[serde(default)]
-    pub shop: GeneralStore,
-    /// False until the player has closed the getting-started guide (older saves come
-    /// from experienced players, so true).
-    #[serde(default = "default_true")]
-    pub guide_seen: bool,
 }
 
 #[cfg(test)]

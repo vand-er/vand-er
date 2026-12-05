@@ -2,11 +2,10 @@
 
 use crate::audio::SoundBank;
 use crate::banner_clash::BannerClashMatch;
-use crate::legacy::legacy;
 use crate::save;
 use crate::save::SaveData;
 use crate::sim::state::GameState;
-use crate::types::{ItemId, TilePos};
+use crate::types::ItemId;
 
 impl GameState {
     /// Everything that is kept between sessions.
@@ -39,6 +38,7 @@ impl GameState {
             shops: self.all_shops(),
             shop_index: self.shop_index,
             guide_seen: self.help.guide_seen,
+            settings: self.settings.clone(),
         }
     }
 
@@ -58,15 +58,8 @@ impl GameState {
 
     /// Replaces the character with a saved one.
     pub(crate) fn apply_save(&mut self, data: SaveData) {
-        // Saves from the original small map: move the player to the same
-        // spot in the continent (or home if it no longer exists).
-        let pos = if data.version < 2 {
-            crate::legacy::site_of(data.pos.x, data.pos.y)
-                .map(|s| TilePos::new(data.pos.x + s.dx, data.pos.y + s.dy))
-                .unwrap_or(legacy(34, 107))
-        } else {
-            data.pos
-        };
+        // Older saves were brought up to date when they were read (`save::from_json`).
+        let pos = data.pos;
         self.player_pos = pos;
         self.player_prev_pos = pos;
         self.player_path.clear();
@@ -110,19 +103,21 @@ impl GameState {
         self.close_windows();
         self.ui.context_menu = None;
         self.help.guide_seen = data.guide_seen;
+        self.settings = data.settings;
         self.help.guide_page = if data.guide_seen { None } else { Some(0) };
     }
 
     /// Starts playing a character: a fresh world, then the saved game if there is one
     /// (a new character starts with the guide open).
     pub(crate) fn start_session(&mut self, name: String, data: Option<SaveData>) {
+        // The music keeps playing (or stays stopped) across characters until a
+        // character's own setting says otherwise.
+        let was_muted = self.settings.music_muted;
         if self.session_started {
             let sfx = std::mem::replace(&mut self.sfx, SoundBank::silent());
-            let muted = self.music_muted;
             let map_tex = self.ui.world_map_tex.take();
             let (creative, labels) = (self.creative, self.creative_labels);
             *self = GameState::with_sound(sfx);
-            self.music_muted = muted;
             self.creative = creative;
             self.creative_labels = labels;
             self.ui.world_map_tex = map_tex;
@@ -135,6 +130,9 @@ impl GameState {
                 self.help.guide_seen = false;
                 self.help.guide_page = Some(0);
             }
+        }
+        if self.settings.music_muted != was_muted {
+            self.emit(crate::event::Event::Music(!self.settings.music_muted));
         }
         self.log_game(format!("Welcome, {}.", self.profile));
     }

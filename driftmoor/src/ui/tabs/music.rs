@@ -4,7 +4,7 @@ use super::*;
 
 /// The music player.
 pub(super) fn draw(_ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let HudView { music_muted, .. } = *v;
+    let music_muted = v.settings.music_muted;
     let Input {
         mouse,
         left_clicked,

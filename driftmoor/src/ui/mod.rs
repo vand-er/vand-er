@@ -33,6 +33,7 @@ use crate::types::{
     SidebarTab, Skill, SkillSet, TilePos,
 };
 use crate::world::World;
+use driftmoor_core::settings::Settings;
 use frame::{TabIcon, *};
 use macroquad::prelude::*;
 
@@ -50,13 +51,7 @@ pub struct RightClickMenu {
     pub options: Vec<MenuOption>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChatFilter {
-    All,
-    Game,
-    Public,
-    Trade,
-}
+pub use driftmoor_core::settings::ChatFilter;
 
 pub struct UiState {
     pub active_tab: SidebarTab,
@@ -70,7 +65,6 @@ pub struct UiState {
     /// True while the leaderboard tab is showing (H toggles it).
     pub leaderboard_open: bool,
     pub bank_scroll: usize,
-    pub chat_filter: ChatFilter,
     /// Inventory slot under the mouse, for the item tooltip.
     pub hovered_item: Option<String>,
     /// Set when the compass is clicked; the camera turns back to its default heading.
@@ -96,7 +90,6 @@ impl Default for UiState {
             hover_text: "Walk here".to_string(),
             leaderboard_open: false,
             bank_scroll: 0,
-            chat_filter: ChatFilter::All,
             hovered_item: None,
             reset_camera: false,
             world_map: None,
@@ -197,7 +190,7 @@ pub struct HudView<'a> {
     pub quests: &'a QuestLog,
     pub chat_log: &'a [ChatMessage],
     pub region_name: &'a str,
-    pub music_muted: bool,
+    pub settings: &'a Settings,
     pub spec_energy: u8,
     pub spec_armed: bool,
     pub cam_yaw: f32,
@@ -256,7 +249,7 @@ pub fn draw_hud_and_handle_ui(
     orbs::draw_orbs(ui, v, &input, &mut action, running);
     tabs::draw_tabs(ui, &input, &mut action);
     tabs::draw_panel(ui, v, &input, &mut action, running);
-    chat::draw_chat(ui, v, &input);
+    chat::draw_chat(ui, v, &input, &mut action);
     if ui.world_map.is_some() {
         world_map::draw_world_map(ui, v.world, v.player_pos, mouse, left_clicked);
     }

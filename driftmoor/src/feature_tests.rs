@@ -14,6 +14,7 @@ use crate::keep;
 use crate::quests::QuestStatus;
 use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use crate::sim::command::Command;
+use driftmoor_core::settings::{ChatFilter, Settings};
 use crate::world::ObjectKind;
 
 type Outcome = Result<(), String>;
@@ -1517,6 +1518,24 @@ fn profiles_are_separate() -> Outcome {
         crate::save::list_profiles().len()
     );
     std::fs::remove_dir_all(&dir).ok();
+    Ok(())
+}
+
+fn settings_follow_the_character() -> Outcome {
+    let mut s = Sim::new();
+    s.g.start_session("Alice".to_string(), None);
+    s.act(Command::ToggleMuteMusic);
+    s.act(Command::SetChatFilter(ChatFilter::Trade));
+    check!(s.g.settings.music_muted, "the music button didn't mute");
+    check!(s.g.settings.chat_filter == ChatFilter::Trade, "the filter button didn't stick");
+    let alice = s.g.save_data();
+    // A new character starts with the default settings...
+    s.g.start_session("Bob".to_string(), None);
+    check!(s.g.settings == Settings::default(), "Bob got Alice's settings");
+    // ...and logging back in as Alice brings hers back.
+    s.g.start_session("Alice".to_string(), Some(alice));
+    check!(s.g.settings.music_muted, "music mute not restored");
+    check!(s.g.settings.chat_filter == ChatFilter::Trade, "chat filter not restored");
     Ok(())
 }
 
@@ -3326,6 +3345,7 @@ const SCENARIOS: &[Scenario] = &[
         legacy_save_migrates,
     ),
     ("Saves", "New characters start from scratch", new_character_starts_fresh),
+    ("Saves", "Settings are kept with each character", settings_follow_the_character),
     ("Core", "600 ms game tick", tick_engine),
     ("Core", "Run energy regenerates", run_energy_regenerates),
     ("Skills", "All 23 skills, levels 1-99", all_23_skills),

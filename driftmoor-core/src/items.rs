@@ -1,6 +1,6 @@
 use crate::types::{EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Skill};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct EquipmentBonus {
@@ -1501,7 +1501,8 @@ impl Inventory {
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Equipment {
-    pub worn: HashMap<EquipSlot, ItemStack>,
+    /// Ordered, so a save always lists the slots the same way.
+    pub worn: BTreeMap<EquipSlot, ItemStack>,
 }
 impl Equipment {
     pub fn total_bonuses(&self) -> EquipmentBonus {

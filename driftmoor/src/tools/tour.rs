@@ -234,7 +234,7 @@ impl Tour {
         g.ui.market_open = false;
         g.ui.leaderboard_open = false;
         g.ui.context_menu = None;
-        g.ui.chat_filter = ChatFilter::All;
+        g.settings.chat_filter = ChatFilter::All;
         g.ui.active_tab = SidebarTab::Inventory;
         if let Some(t) = g.active_trade.take() {
             t.cancel(&mut g.inventory);
@@ -283,7 +283,7 @@ impl Tour {
             "settings" => g.ui.active_tab = SidebarTab::Settings,
             "friends" => g.ui.active_tab = SidebarTab::Friends,
             "logout" => g.ui.active_tab = SidebarTab::Logout,
-            "chat-trade-filter" => g.ui.chat_filter = ChatFilter::Trade,
+            "chat-trade-filter" => g.settings.chat_filter = ChatFilter::Trade,
             "bank" => g.ui.bank_open = true,
             "shop" => g.ui.shop_open = true,
             "trading-post" => {

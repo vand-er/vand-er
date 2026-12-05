@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const TICK_DURATION: f32 = 0.600; // Authentic 600ms Driftmoor game tick
 /// The surface spans y 0..SURFACE_H; the band below it holds the dungeons.
@@ -44,7 +44,7 @@ impl TilePos {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Skill {
     Attack,
     Hitpoints,
@@ -127,7 +127,7 @@ impl Skill {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum EquipSlot {
     Head,
     Cape,
@@ -361,12 +361,13 @@ pub struct ChatMessage {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SkillSet {
-    pub xp: HashMap<Skill, u32>,
+    /// Ordered, so a save always lists the skills the same way.
+    pub xp: BTreeMap<Skill, u32>,
 }
 
 impl Default for SkillSet {
     fn default() -> Self {
-        let mut xp = HashMap::new();
+        let mut xp = BTreeMap::new();
         for skill in Skill::ALL {
             xp.insert(skill, if skill == Skill::Hitpoints { 1154 } else { 0 });
         }
