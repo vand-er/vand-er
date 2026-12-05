@@ -62,7 +62,7 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
     terrain.rs                  height mesh, slope shading, water, cliffs, bridges, roof hiding
     lit.rs                      LIGHT and LitBatch: one light, lit boxes/spheres/cylinders/cones
                                 batched into meshes; walls, scenery, creatures and characters
-    seed.rs, rocks.rs           stable per-tile variation; mining-rock models
+    seed.rs, rocks.rs, trees.rs stable per-tile variation; mining-rock and tree models
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
     camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
@@ -102,6 +102,11 @@ Per-tile variation (lump layout, scale, turn) comes from `render::seed::Seeded::
 `Seeded::tile(x, y)`, a hash of the tile, so models never flicker or reshuffle between frames
 and nothing is stored. `render::rocks::ore_rock(b, p, Some(vein) | None)` builds mining rocks
 (grey stone lumps with ore chunks; `None` is the mined-out rock).
+`render::trees::tree_look(world, kind, pos) -> Option<TreeLook>` picks Normal, Oak, Willow,
+Dead or Pine from where a tree stands (Blightlands, haunted lands via
+`worldgen::base::in_haunted_lands`, snow, sand); `draw_tree(b, look, snowy, p)` builds it on its tile's
+seed (stumps stay in `objects::draw_stump`). Leaves stay above a standing player's
+head outside the trunk's own tile (tested against `Body::Human.frame()`).
 
 ### Two doors in and out
 
