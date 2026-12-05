@@ -27,6 +27,19 @@ pub struct MarketBuy {
     pub draft: Option<BuyDraft>,
     /// A quantity or price being typed (the X buttons).
     pub entry: Option<(MarketField, String)>,
+    /// An open offer being changed (Modify offer) instead of a new buy offer.
+    pub modify: Option<Modify>,
+    /// The last buy offer placed, for Repeat last offer (OSRS: Repeat Offer, Jun 2025).
+    pub last: Option<BuyDraft>,
+}
+
+/// An open offer being modified: its slot, whether it buys, and the buy offer that was being
+/// set up before (put back when the screen closes).
+#[derive(Debug, Clone, Copy)]
+pub struct Modify {
+    pub slot: usize,
+    pub is_buy: bool,
+    kept: Option<BuyDraft>,
 }
 
 impl MarketBuy {
@@ -73,11 +86,37 @@ impl MarketBuy {
         self.entry.take().is_some() || self.search.take().is_some()
     }
 
-    /// Back to the offer slots (the item set up is kept).
+    /// Opens the setup screen on an open offer: its item, the part still unfilled and its
+    /// price (OSRS: Modify offer).
+    pub fn start_modify(&mut self, slot: usize, offer: &crate::economy::MarketOffer) {
+        let kept = match self.modify.take() {
+            Some(m) => m.kept,
+            None => self.draft,
+        };
+        self.modify = Some(Modify {
+            slot,
+            is_buy: offer.is_buy,
+            kept,
+        });
+        self.draft = Some(BuyDraft {
+            item: offer.item,
+            quantity: (offer.quantity_total - offer.quantity_filled).max(1),
+            price: offer.price_each,
+        });
+        self.open = true;
+        self.search = None;
+        self.entry = None;
+    }
+
+    /// Back to the offer slots (the item set up is kept; a modify puts back the buy offer
+    /// that was being set up before it).
     pub fn close(&mut self) {
         self.open = false;
         self.search = None;
         self.entry = None;
+        if let Some(m) = self.modify.take() {
+            self.draft = m.kept;
+        }
     }
 }
 
@@ -144,12 +183,31 @@ fn draw_offers(
         INK,
     );
     text(
-        "Your offers (click to collect, right-click for Abort) - 6 slots",
+        "Your offers (click to collect, right-click to Modify or Abort) - 6 slots",
         bx + 10.0,
         by + 60.0,
         15.0,
         HIGHLIGHT,
     );
+    // Repeat last offer: the last buy offer placed, again (OSRS: Repeat Offer, Jun 2025).
+    if let Some(last) = ui.market_buy.last {
+        let r = Rect::new(bx + 10.0, by + h - 34.0, 120.0, 26.0);
+        if button("Repeat last", r, false, input) {
+            *action = Some(Command::MarketPlaceBuy(
+                last.item,
+                last.quantity,
+                last.price,
+            ));
+        }
+        if r.contains(mouse) {
+            ui.hover_text = format!(
+                "Buy {}x {} @ {} gp again",
+                commas(last.quantity as u64),
+                last.item.def().name,
+                commas(last.price as u64)
+            );
+        }
+    }
     // Collect every offer at once, into the inventory or the bank.
     let buttons = [
         ("Collect all", Command::MarketCollectAll(false)),
@@ -183,10 +241,12 @@ fn draw_offers(
                         target_level: None,
                         action,
                     };
-                    let options = vec![
-                        option("Collect ", Command::MarketCollectSlot(i)),
-                        option("Abort offer ", Command::MarketAbortSlot(i)),
-                    ];
+                    let mut options = vec![option("Collect ", Command::MarketCollectSlot(i))];
+                    if offer.quantity_filled < offer.quantity_total {
+                        // Modify only opens the setup screen; nothing changes until Confirm.
+                        options.push(option("Modify offer ", Command::MarketOpenModify(i)));
+                    }
+                    options.push(option("Abort offer ", Command::MarketAbortSlot(i)));
                     quantity::open_menu(ui, input, options);
                 }
             }
@@ -274,6 +334,29 @@ fn draw_buy_screen(
         " "
     };
     let sr = Rect::new(bx + 10.0, by + 8.0, 360.0, 28.0);
+    if ui.market_buy.modify.is_some() {
+        // A modified offer keeps its item: no search.
+        text(
+            "Modify your offer",
+            sr.x + 8.0,
+            sr.y + 19.0,
+            16.0,
+            HIGHLIGHT,
+        );
+        if button(
+            "Back",
+            Rect::new(bx + bw - 90.0, by + 8.0, 80.0, 28.0),
+            false,
+            input,
+        ) {
+            ui.market_buy.close();
+            return;
+        }
+        if let Some(draft) = ui.market_buy.draft {
+            draw_setup(ui, v, input, action, draft, bx, by, bw, h, caret);
+        }
+        return;
+    }
     let searching = ui.market_buy.search.is_some();
     frame::button(sr.x, sr.y, sr.w, sr.h, searching, sr.contains(input.mouse));
     let line = match &ui.market_buy.search {
@@ -376,7 +459,28 @@ fn draw_setup(
     caret: &str,
 ) {
     let guide = d.guide();
-    let coins = v.inventory.count(ItemId::Coins);
+    let mut coins = v.inventory.count(ItemId::Coins);
+    // Modifying: the open offer, which must still be there and unfinished.
+    let modify = ui.market_buy.modify;
+    let open_offer = modify.and_then(|m| {
+        v.market
+            .offers
+            .get(m.slot)
+            .filter(|o| o.item == d.item && o.quantity_filled < o.quantity_total)
+    });
+    if modify.is_some() && open_offer.is_none() {
+        ui.market_buy.close();
+        return;
+    }
+    let is_buy = modify.is_none_or(|m| m.is_buy);
+    // What the offer already holds: the coins set aside for a buy, the items for a sell.
+    let (held, unfilled) = open_offer.map_or((0, 0), |o| {
+        let unfilled = o.quantity_total - o.quantity_filled;
+        (unfilled as u64 * o.price_each as u64, unfilled)
+    });
+    if is_buy {
+        coins = coins.saturating_add(held.min(u32::MAX as u64) as u32);
+    }
     v.models.draw_icon(d.item, bx + 12.0, by + 46.0, 48.0);
     text(d.item.def().name, bx + 70.0, by + 64.0, 18.0, INK);
     text(
@@ -419,8 +523,13 @@ fn draw_setup(
         x += 48.0;
     }
     if button("All", Rect::new(x, qy, 44.0, 28.0), false, input) {
-        // As many as the coins in the pack pay for.
-        d.all_affordable(coins);
+        if is_buy {
+            // As many as the coins in the pack (and set aside) pay for.
+            d.all_affordable(coins);
+        } else {
+            // Everything in the offer and the pack.
+            d.quantity = unfilled + v.inventory.count(d.item);
+        }
     }
     // Price: the number, then -5%, Guide and +5%.
     let py = by + 144.0;
@@ -451,13 +560,33 @@ fn draw_setup(
         d.step_price(true);
     }
     // The cost, and how the price stands against the guide.
-    let short = d.total() > coins as u64;
+    let (short, total_line) = if is_buy {
+        let note = if modify.is_some() {
+            "with the offer's"
+        } else {
+            "you have"
+        };
+        (
+            d.total() > coins as u64,
+            format!(
+                "Total: {} gp   ({note} {} coins)",
+                commas(d.total()),
+                commas(coins as u64)
+            ),
+        )
+    } else {
+        let have = unfilled + v.inventory.count(d.item);
+        (
+            d.quantity > have,
+            format!(
+                "Total: {} gp   (you have {} to sell)",
+                commas(d.total()),
+                commas(have as u64)
+            ),
+        )
+    };
     text(
-        &format!(
-            "Total: {} gp   (you have {} coins)",
-            commas(d.total()),
-            commas(coins as u64)
-        ),
+        &total_line,
         bx + 12.0,
         by + 202.0,
         16.0,
@@ -467,11 +596,16 @@ fn draw_setup(
             INK
         },
     );
-    let pace = match fill_odds(true, d.price, guide) {
-        Some(2) => "Above the guide price: sells to you fast, and you get the difference back.",
-        Some(5) => "At the guide price: fills at the usual pace.",
-        Some(_) => "A little under the guide price: fills slowly.",
-        None => "Too far under the guide price: nobody will sell at that.",
+    let pace = match (is_buy, fill_odds(is_buy, d.price, guide)) {
+        (true, Some(2)) => {
+            "Above the guide price: sells to you fast, and you get the difference back."
+        }
+        (false, Some(2)) => "Under the guide price: buyers take it fast.",
+        (_, Some(5)) => "At the guide price: fills at the usual pace.",
+        (true, Some(_)) => "A little under the guide price: fills slowly.",
+        (false, Some(_)) => "A little over the guide price: fills slowly.",
+        (true, None) => "Too far under the guide price: nobody will sell at that.",
+        (false, None) => "Too far over the guide price: nobody will buy at that.",
     };
     text(pace, bx + 12.0, by + 224.0, 14.0, HIGHLIGHT);
     if ui.market_buy.draft.is_some_and(|old| old.item == d.item) {
@@ -479,7 +613,13 @@ fn draw_setup(
     }
     let cr = Rect::new(bx + bw / 2.0 - 70.0, by + h - 40.0, 140.0, 30.0);
     if button("Confirm", cr, false, input) {
-        *action = Some(Command::MarketPlaceBuy(d.item, d.quantity, d.price));
+        *action = Some(match modify {
+            Some(m) => Command::MarketModifySlot(m.slot, d.quantity, d.price),
+            None => {
+                ui.market_buy.last = Some(d);
+                Command::MarketPlaceBuy(d.item, d.quantity, d.price)
+            }
+        });
         // Back to the offer slots, as in OSRS once an offer is placed.
         ui.market_buy.close();
     }

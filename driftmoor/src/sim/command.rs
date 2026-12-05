@@ -101,6 +101,10 @@ pub enum Command {
     MarketCollectAll(bool),
     /// Abort a Trading Post offer: collect what's ready and get the rest back.
     MarketAbortSlot(usize),
+    /// Open the setup screen on an open Trading Post offer, to modify it.
+    MarketOpenModify(usize),
+    /// Modify an open Trading Post offer: the slot, how many more and the new price each.
+    MarketModifySlot(usize, u32, u32),
     CloseGe,
     TogglePrayer(Prayer),
     SetCombatStyle(CombatStyle),
