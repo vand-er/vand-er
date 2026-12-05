@@ -1,0 +1,204 @@
+//! Inventory and equipment: using, dropping, equipping and unequipping items.
+
+use crate::GameState;
+use crate::anim::Act;
+use crate::clues::ClueState;
+use crate::event::{Event, Sfx};
+use crate::quests::QuestStatus;
+use crate::random_events::RandomEventManager;
+use crate::skilling_expanded;
+use crate::types::{EquipSlot, ItemId, ItemStack, Skill};
+
+impl GameState {
+    /// The "use" option on an inventory item. The first handler that recognises the item
+    /// wins; anything left over with an equipment slot is worn.
+    pub(super) fn use_inventory_slot(&mut self, idx: usize) {
+        let Some(stack) = self.inventory.slots.get(idx).and_then(|s| *s) else {
+            return;
+        };
+        let handled = self.use_special_item(idx, stack.id)
+            || self.use_for_skill(idx, stack.id)
+            || self.consume(idx, stack.id)
+            || self.burn_logs(idx, stack.id);
+        if !handled {
+            self.equip_from_slot(idx, stack);
+        }
+    }
+
+    /// Items with their own one-off behaviour (lamps, traps, clue gear, antipoison).
+    fn use_special_item(&mut self, idx: usize, id: ItemId) -> bool {
+        match id {
+            ItemId::GenieLamp => {
+                self.inventory.remove_one_at(idx);
+                self.action.play(Act::Rub, None, 3);
+                let (skill, xp, msg) = RandomEventManager::rub_genie_lamp(&mut self.skills);
+                self.log_game(msg);
+                self.grant_xp(skill, xp);
+            }
+            ItemId::BoxTrap => self.lay_box_trap(idx),
+            ItemId::Antipoison => {
+                self.inventory.remove_one_at(idx);
+                self.action.play(Act::Drink, None, 3);
+                self.spec.player_poison_dmg = 0;
+                self.log_game("You drink the antipoison. The poison is cured.");
+            }
+            ItemId::ClueScroll => {
+                let hint = self.clues.current_hint().to_string();
+                self.action.play(Act::Read, None, 4);
+                self.log_game(format!("Clue Scroll: {}", hint));
+            }
+            ItemId::Spade => {
+                self.action.play(Act::Dig, None, 4);
+                let msg = self.clues.try_dig(self.player_pos, &mut self.inventory);
+                self.log_game(msg);
+            }
+            ItemId::RewardCasket => {
+                self.inventory.remove_one_at(idx);
+                self.action.play(Act::Loot, None, 3);
+                self.emit(Event::Sound(Sfx::LevelUp));
+                let msg = ClueState::open_casket(&mut self.inventory);
+                self.log_game(msg);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Tool-on-material skilling (fletching, crafting, herblore, construction).
+    fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
+        let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(
+            id,
+            idx,
+            &mut self.inventory,
+            &mut self.skills,
+        ) else {
+            return false;
+        };
+        self.log_game(msg);
+        if xp > 0 {
+            let act = match skill {
+                Skill::Fletching => Act::Fletch,
+                Skill::Crafting => Act::Craft,
+                Skill::Herblore => Act::Herblore,
+                Skill::Construction => Act::Construct,
+                _ => Act::Drink,
+            };
+            self.action.play(act, None, 4);
+            self.grant_xp(skill, xp);
+        }
+        true
+    }
+
+    /// Eating food and burying bones.
+    fn consume(&mut self, idx: usize, id: ItemId) -> bool {
+        let def = id.def();
+        if def.heal_amount > 0 {
+            self.inventory.remove_one_at(idx);
+            let act = if id == ItemId::Beer {
+                Act::Drink
+            } else {
+                Act::Eat
+            };
+            self.action.play(act, None, 3);
+            let max_hp = self.skills.get_level(Skill::Hitpoints);
+            self.player_hp = (self.player_hp + def.heal_amount).min(max_hp);
+            self.log_game(format!(
+                "You eat the {}. It heals some health.",
+                def.name.to_lowercase()
+            ));
+            return true;
+        }
+        if def.prayer_xp > 0 {
+            self.inventory.remove_one_at(idx);
+            self.action.play(Act::Bury, None, 3);
+            self.log_game("You bury the bones.");
+            self.grant_xp(Skill::Prayer, def.prayer_xp);
+            return true;
+        }
+        false
+    }
+
+    /// Lights logs on the player's tile when they carry a tinderbox.
+    fn burn_logs(&mut self, idx: usize, id: ItemId) -> bool {
+        let xp = match id {
+            ItemId::Logs => 40,
+            ItemId::OakLogs => 60,
+            ItemId::WillowLogs => 90,
+            _ => return false,
+        };
+        if !self.inventory.contains(ItemId::Tinderbox) {
+            self.log_game("You need a tinderbox to light a fire.");
+            return true;
+        }
+        if !self.world.light_fire(self.player_pos) {
+            self.log_game("You can't light a fire here.");
+            return true;
+        }
+        self.inventory.remove_one_at(idx);
+        self.action.play(Act::Firemake, Some(self.player_pos), 5);
+        self.log_game("The fire catches and the logs begin to burn.");
+        self.grant_xp(Skill::Firemaking, xp);
+        true
+    }
+
+    /// Wears the item in `idx`, swapping out whatever was in its slot.
+    fn equip_from_slot(&mut self, idx: usize, stack: ItemStack) {
+        let def = stack.id.def();
+        if matches!(
+            stack.id,
+            ItemId::StarmetalPlatebody | ItemId::StarmetalPlatebodyG
+        ) && self.quests.wyrmbane != QuestStatus::Completed
+        {
+            self.log_game(
+                "You must complete the Wyrmbane quest before equipping a Starmetal Platebody.",
+            );
+            return;
+        }
+        let Some(slot) = def.equip_slot else {
+            return;
+        };
+        if let Some((req_skill, req_lvl)) = def.req_skill {
+            if self.skills.get_level(req_skill) < req_lvl {
+                self.log_game(format!(
+                    "You need a {} level of {} to equip this item.",
+                    req_skill.name(),
+                    req_lvl
+                ));
+                return;
+            }
+        }
+        self.action.play(Act::Equip, None, 2);
+        match self.equipment.worn.get_mut(&slot) {
+            // Stackable ammo joins the matching worn stack.
+            Some(w) if def.stackable && w.id == stack.id => {
+                w.amount += stack.amount;
+                self.inventory.slots[idx] = None;
+            }
+            _ => {
+                self.inventory.slots[idx] = self.equipment.worn.insert(slot, stack);
+            }
+        }
+    }
+
+    pub(super) fn drop_inventory_slot(&mut self, idx: usize) {
+        if let Some(stack) = self.inventory.slots[idx].take() {
+            self.world.spawn_ground_item(stack, self.player_pos);
+            self.action.play(Act::Drop, None, 2);
+        }
+    }
+
+    pub(super) fn unequip(&mut self, slot: EquipSlot) {
+        let Some(item) = self.equipment.worn.get(&slot).copied() else {
+            return;
+        };
+        self.action.play(Act::Equip, None, 2);
+        let fits = !self.inventory.is_full()
+            || (item.id.def().stackable && self.inventory.contains(item.id));
+        if fits {
+            self.equipment.worn.remove(&slot);
+            self.inventory.add_or_overflow(item.id, item.amount);
+        } else {
+            self.log_game("You don't have enough inventory space.");
+        }
+    }
+}

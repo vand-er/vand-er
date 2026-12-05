@@ -2,6 +2,7 @@
 //! `main.rs` step by step (see docs/architecture.md, "Getting there without stopping work").
 
 pub(crate) mod command;
+mod commands;
 mod interaction;
 mod minigames;
 mod npc;

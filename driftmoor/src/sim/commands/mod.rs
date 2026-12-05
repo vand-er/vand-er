@@ -1,0 +1,69 @@
+//! Applies a `Command` to the game. Every way a player changes the world (a UI click, a key
+//! press, the demo's scripted hand) arrives here and is routed to the handler for its domain.
+
+mod bank;
+mod combat;
+mod items;
+mod magic;
+mod session;
+mod shops;
+mod targeting;
+mod trade;
+
+use crate::GameState;
+use crate::sim::command::Command;
+
+impl GameState {
+    pub(crate) fn apply_command(&mut self, command: Command) {
+        match command {
+            // Targeting: set what the player is walking to and why.
+            Command::WalkHere(tile) => self.walk_here(tile),
+            Command::InteractObject(id) => self.queue_object(id),
+            Command::AttackNpc(id) => self.queue_attack_npc(id),
+            Command::AttackBot(id) => self.queue_attack_bot(id),
+            Command::TalkNpc(id) => self.queue_talk_npc(id),
+            Command::TakeGroundItem(id) => self.queue_take_ground_item(id),
+            // Trading with bots.
+            Command::TradeWithBot(id) => self.offer_trade(id),
+            Command::TradeOfferInvSlot(idx) => self.trade_offer_slot(idx),
+            Command::TradeAccept => self.accept_trade(),
+            Command::TradeDecline => self.decline_trade(),
+            // Inventory and equipment.
+            Command::UseInventorySlot(idx) => self.use_inventory_slot(idx),
+            Command::DropInventorySlot(idx) => self.drop_inventory_slot(idx),
+            Command::UnequipSlot(slot) => self.unequip(slot),
+            // Bank.
+            Command::DepositInventorySlot(idx) => self.deposit_slot(idx),
+            Command::WithdrawBankIndex(idx) => self.withdraw(idx),
+            Command::DepositAll => self.deposit_all(),
+            Command::CloseBank => self.ui.bank_open = false,
+            // Shop and Trading Post.
+            Command::ShopBuyIndex(idx) => self.shop_buy(idx),
+            Command::ShopSellSlot(idx) => self.shop_sell(idx),
+            Command::CloseShop => self.ui.shop_open = false,
+            Command::MarketPlaceBuy(item, qty) => self.market_buy(item, qty),
+            Command::MarketPlaceSell(item) => self.market_sell(item),
+            Command::MarketCollectSlot(idx) => self.market_collect(idx),
+            Command::CloseGe => self.ui.market_open = false,
+            // Combat options.
+            Command::TogglePrayer(p) => self.toggle_prayer(p),
+            Command::SetCombatStyle(style) => self.combat_style = style,
+            Command::ToggleSpecialAttack => self.toggle_special_attack(),
+            // Magic.
+            Command::CastTeleport(i) => self.cast_teleport(i),
+            Command::CastHomeTeleport => self.cast_home_teleport(),
+            Command::CastGustBolt => self.cast_bolt(&magic::GUST_BOLT),
+            Command::CastFlameBolt => self.cast_bolt(&magic::FLAME_BOLT),
+            Command::CastFrostStorm => self.cast_ancient(true),
+            Command::CastCrimsonDrain => self.cast_ancient(false),
+            // Session, travel and the rest.
+            Command::Travel(dest) => self.travel(dest),
+            Command::Examine(text) => self.log_game(text),
+            Command::ToggleLeaderboard => self.toggle_leaderboard(),
+            Command::ToggleMuteMusic => self.toggle_music(),
+            Command::SaveGame => self.save_game(),
+            Command::LoadGame => self.load_game(),
+            Command::Logout => self.logout(),
+        }
+    }
+}

@@ -1,0 +1,80 @@
+//! Clicks that set a target: the player walks until in reach, then `tick_pending_interaction`
+//! acts on it. A new click always replaces the old target and walk.
+
+use std::collections::VecDeque;
+
+use crate::types::TilePos;
+use crate::{GameState, PendingInteraction, creative};
+
+impl GameState {
+    pub(super) fn walk_here(&mut self, tile: TilePos) {
+        self.pending_interaction = None;
+        self.player_path = if self.creative {
+            creative::straight_path(self.player_pos, tile)
+        } else {
+            self.world.find_path(self.player_pos, tile, false)
+        };
+    }
+
+    pub(super) fn queue_object(&mut self, obj_id: usize) {
+        if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
+            self.pending_interaction = Some(PendingInteraction::Object(obj_id));
+            // A new click always replaces any earlier walk.
+            self.player_path = if self.player_pos.chebyshev_distance(obj.pos) > 1 {
+                self.world.find_path(self.player_pos, obj.pos, true)
+            } else {
+                VecDeque::new()
+            };
+        }
+    }
+
+    pub(super) fn queue_attack_npc(&mut self, npc_id: usize) {
+        if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
+            self.pending_interaction = Some(PendingInteraction::AttackNpc(npc_id));
+            self.walk_into_attack_reach(npc.pos);
+        }
+    }
+
+    pub(super) fn queue_attack_bot(&mut self, bot_id: usize) {
+        if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id).cloned() {
+            self.pending_interaction = Some(PendingInteraction::AttackBot(bot_id));
+            self.walk_into_attack_reach(bot.pos);
+        }
+    }
+
+    fn walk_into_attack_reach(&mut self, target: TilePos) {
+        if !self.in_attack_reach(target) {
+            self.player_path = self.world.find_path(self.player_pos, target, true);
+        } else {
+            self.player_path.clear();
+        }
+    }
+
+    pub(super) fn queue_talk_npc(&mut self, npc_id: usize) {
+        if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
+            self.pending_interaction = Some(PendingInteraction::TalkNpc(npc_id));
+            if self.player_pos.chebyshev_distance(npc.pos) > 2 {
+                self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+            } else {
+                self.player_path.clear();
+            }
+        }
+    }
+
+    pub(super) fn queue_take_ground_item(&mut self, gid: usize) {
+        if let Some(g) = self
+            .world
+            .ground_items
+            .iter()
+            .find(|g| g.id == gid)
+            .cloned()
+        {
+            self.pending_interaction = Some(PendingInteraction::TakeGroundItem(gid));
+            self.player_path = if self.player_pos != g.pos {
+                self.world.find_path(self.player_pos, g.pos, false)
+            } else {
+                VecDeque::new()
+            };
+        }
+    }
+}
