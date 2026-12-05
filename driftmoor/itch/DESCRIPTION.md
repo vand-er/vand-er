@@ -107,6 +107,7 @@ in the Blightlands.
 | Arrow keys | Turn and tilt the camera |
 | R / run orb | Toggle running (needs 1% energy) |
 | Hitpoints orb | Drink an antipoison while poisoned (the orb turns green) |
+| Prayer orb | Turn your quick-prayers on, or every prayer off; right-click to choose them |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | W / globe by the minimap | World map |

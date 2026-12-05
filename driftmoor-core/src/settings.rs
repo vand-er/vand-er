@@ -129,6 +129,8 @@ pub struct Settings {
     pub chat_timestamps: bool,
     /// A box with the opponent's name, level and Hitpoints while fighting.
     pub opponent_info: bool,
+    /// The prayers the Prayer orb turns on together.
+    pub quick_prayers: std::collections::BTreeSet<crate::types::Prayer>,
 }
 
 impl Default for Settings {
@@ -144,6 +146,7 @@ impl Default for Settings {
             game_filter: GameFilter::default(),
             chat_timestamps: false,
             opponent_info: true,
+            quick_prayers: Default::default(),
         }
     }
 }

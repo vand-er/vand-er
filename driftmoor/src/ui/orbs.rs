@@ -94,10 +94,27 @@ pub(super) fn draw_orbs(
                 (0, _) if poisoned => "Cure poison".to_string(),
                 (3, Some(spec)) => format!("Use special attack: {spec}"),
                 (3, None) => "No special attack".to_string(),
+                (1, _) if active_prayers.is_empty() => "Activate Quick-prayers".to_string(),
+                (1, _) => "Deactivate prayers".to_string(),
                 _ => name.to_string(),
             };
             if left_clicked && i == 0 && poisoned {
                 *action = Some(Command::CurePoison);
+            } else if left_clicked && i == 1 {
+                *action = Some(Command::ToggleQuickPrayers);
+            } else if input.right_clicked && i == 1 {
+                let option = |label: &str, action| MenuOption {
+                    label: label.to_string(),
+                    target_name: String::new(),
+                    target_color: INK,
+                    target_level: None,
+                    action,
+                };
+                let options = vec![
+                    option("Activate Quick-prayers", Command::ToggleQuickPrayers),
+                    option("Setup Quick-prayers", Command::SetupQuickPrayers),
+                ];
+                super::quantity::open_menu(ui, input, options);
             } else if left_clicked && i == 2 {
                 *action = Some(Command::ToggleRun);
             } else if left_clicked && i == 3 && special.is_some() {

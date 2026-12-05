@@ -4626,6 +4626,41 @@ fn opponent_box_and_slayer_task() -> Outcome {
     Ok(())
 }
 
+fn quick_prayers_from_the_orb() -> Outcome {
+    let mut s = Sim::new();
+    s.set_level(Skill::Prayer, 45);
+    s.g.prayer_points = 45.0;
+    s.act(Command::ToggleQuickPrayers);
+    check!(
+        s.g.active_prayers.is_empty() && s.log_has("haven't selected any quick-prayers"),
+        "the orb did something with no quick-prayers chosen"
+    );
+    s.act(Command::SetupQuickPrayers);
+    check!(s.g.ui.quick_prayer_setup, "Setup did not open the chooser");
+    s.act(Command::PickQuickPrayer(Prayer::HardyHide));
+    s.act(Command::PickQuickPrayer(Prayer::StoneHide));
+    s.act(Command::PickQuickPrayer(Prayer::WardMelee));
+    check!(
+        s.g.settings.quick_prayers.len() == 2
+            && s.g.settings.quick_prayers.contains(&Prayer::StoneHide),
+        "two defence prayers both chosen: {:?}",
+        s.g.settings.quick_prayers
+    );
+    s.act(Command::ToggleQuickPrayers);
+    check!(
+        s.g.active_prayers.contains(&Prayer::StoneHide)
+            && s.g.active_prayers.contains(&Prayer::WardMelee),
+        "the orb turned on {:?}",
+        s.g.active_prayers
+    );
+    s.act(Command::ToggleQuickPrayers);
+    check!(
+        s.g.active_prayers.is_empty(),
+        "a second click left prayers on"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7245,6 +7280,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
     ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
+    ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

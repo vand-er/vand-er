@@ -64,6 +64,12 @@ impl GameState {
             Command::CloseGe => self.ui.market_open = false,
             // Combat options.
             Command::TogglePrayer(p) => self.toggle_prayer(p),
+            Command::ToggleQuickPrayers => self.toggle_quick_prayers(),
+            Command::SetupQuickPrayers => {
+                self.ui.active_tab = crate::types::SidebarTab::Prayer;
+                self.ui.quick_prayer_setup = true;
+            }
+            Command::PickQuickPrayer(p) => self.pick_quick_prayer(p),
             Command::SetCombatStyle(style) => self.combat_style = style,
             Command::ToggleSpecialAttack => self.toggle_special_attack(),
             Command::CurePoison => self.cure_from_orb(),

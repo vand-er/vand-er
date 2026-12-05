@@ -64,6 +64,12 @@ pub enum Command {
     ToggleShiftDrop,
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
+    /// The Prayer orb: turn the quick-prayers on, or every prayer off.
+    ToggleQuickPrayers,
+    /// Open the prayer book to choose the quick-prayers.
+    SetupQuickPrayers,
+    /// Add or remove a prayer from the quick-prayers, while choosing them.
+    PickQuickPrayer(Prayer),
     /// Step the player Attack option to its next choice.
     CyclePlayerAttackOption,
     /// Which messages the chat box shows.

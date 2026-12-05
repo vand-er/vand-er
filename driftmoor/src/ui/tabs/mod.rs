@@ -84,6 +84,10 @@ pub(super) fn draw_panel(
     action: &mut Option<Command>,
     running: &mut bool,
 ) {
+    // Leaving the prayer book ends choosing quick-prayers.
+    if ui.active_tab != SidebarTab::Prayer {
+        ui.quick_prayer_setup = false;
+    }
     match ui.active_tab {
         SidebarTab::Inventory => inventory::draw(ui, v, input, action),
         SidebarTab::Skills => skills::draw(ui, v, input),

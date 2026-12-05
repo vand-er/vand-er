@@ -137,6 +137,8 @@ pub struct UiState {
     pub world_map_tex: Option<Texture2D>,
     /// The quest whose journal page is open (click a quest in the Quests tab).
     pub quest_journal: Option<QuestId>,
+    /// The prayer book is choosing quick-prayers instead of switching prayers.
+    pub quick_prayer_setup: bool,
     /// The lamp's skill picker is showing.
     pub lamp_open: bool,
 }
@@ -204,6 +206,7 @@ impl Default for UiState {
             world_map: None,
             world_map_tex: None,
             quest_journal: None,
+            quick_prayer_setup: false,
             lamp_open: false,
         }
     }
