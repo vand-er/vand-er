@@ -19,3 +19,4 @@ names, art and text are original.
 - **Bank note** (or note): a stackable slip standing for unstackable items (`ItemStack::noted`). It can be dropped, traded or sold but not used; a deposit or a bank booth swaps it back.
 - **Survey finding**: one verified change from the Dec 2026 survey; each is a GitHub issue under an area epic.
 - **Settings**: the single store of player options, including plugin-style features.
+- **Client layout**: how the window is arranged, a Display setting. **Fixed** is the classic frame at its design size (centred in a bigger window); **Resizable** fills the window with the game view and pins the interface to the corners without scaling it. In code, a `Layout` (`driftmoor/src/ui/layout.rs`) says where the view and each interface cluster are this frame.

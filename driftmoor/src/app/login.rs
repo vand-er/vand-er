@@ -1,6 +1,6 @@
 //! The login screen: pick a saved character, create a new one, or delete one.
 
-use crate::ui::frame::{self, BRASS, FRAME_H, FRAME_W, HIGHLIGHT, INK, SLATE_DARK, SLATE_LIGHT};
+use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK, SLATE_DARK, SLATE_LIGHT};
 use crate::save::{self, MAX_NAME_LEN, ProfileSummary, SaveData};
 use crate::world::World;
 use crate::render::text::{centred_shadow, measure, shadow_text, text as plain_text};
@@ -88,16 +88,21 @@ impl LoginScreen {
         let mouse = Vec2::from(mouse_position());
         let clicked = is_mouse_button_pressed(MouseButton::Left);
         draw_background(world, map_tex);
+        // Centred across the window, with the classic frame's spacing from the top.
+        let l = frame::layout();
+        let (sw, sh) = (l.screen.w, l.screen.h);
+        let top = l.framed.map_or(0.0, |f| f.y);
 
         // Title.
         let t = "DRIFTMOOR";
         let size = 64.0;
         let w = measure(t, size);
-        plain_text(t, (FRAME_W - w) / 2.0 + 3.0, 86.0 + 3.0, size, Color::new(0.0, 0.0, 0.0, 0.8));
-        plain_text(t, (FRAME_W - w) / 2.0, 86.0, size, Color::new(1.0, 0.82, 0.3, 1.0));
-        centred_shadow("A tale of skill and adventure", FRAME_W / 2.0, 114.0, 18.0, INK);
+        let x = (sw - w) / 2.0;
+        plain_text(t, x + 3.0, top + 86.0 + 3.0, size, Color::new(0.0, 0.0, 0.0, 0.8));
+        plain_text(t, x, top + 86.0, size, Color::new(1.0, 0.82, 0.3, 1.0));
+        centred_shadow("A tale of skill and adventure", sw / 2.0, top + 114.0, 18.0, INK);
 
-        let panel = Rect::new((FRAME_W - 460.0) / 2.0, 140.0, 460.0, 440.0);
+        let panel = Rect::new(((sw - 460.0) / 2.0).floor(), top + 140.0, 460.0, 440.0);
         frame::wood(panel.x - 6.0, panel.y - 6.0, panel.w + 12.0, panel.h + 12.0);
         frame::brass_border(panel.x - 6.0, panel.y - 6.0, panel.w + 12.0, panel.h + 12.0);
         frame::slate(panel.x + 6.0, panel.y + 40.0, panel.w - 12.0, panel.h - 46.0);
@@ -264,12 +269,12 @@ impl LoginScreen {
             }
         }
         if let Some(msg) = &self.message {
-            centred_shadow(msg, FRAME_W / 2.0, panel.y + panel.h + 30.0, 18.0, HIGHLIGHT);
+            centred_shadow(msg, sw / 2.0, panel.y + panel.h + 30.0, 18.0, HIGHLIGHT);
         }
         centred_shadow(
             &format!("Characters are saved in {}", save::storage_location()),
-            FRAME_W / 2.0,
-            FRAME_H - 12.0,
+            sw / 2.0,
+            sh - 12.0,
             14.0,
             Color::new(0.85, 0.85, 0.8, 0.8),
         );
@@ -282,14 +287,15 @@ fn draw_background(world: &World, map_tex: &mut Option<Texture2D>) {
     clear_background(Color::from_rgba(20, 16, 12, 255));
     let tex = map_tex.get_or_insert_with(|| crate::ui::build_world_map(world));
     let home = crate::legacy::legacy(34, 107);
-    let (w, h) = (FRAME_W / 1.6, FRAME_H / 1.6);
+    let screen = frame::layout().screen;
+    let (w, h) = (screen.w / 1.6, screen.h / 1.6);
     let src = Rect::new(home.x as f32 - w / 2.0, home.y as f32 - h / 2.0, w, h);
     draw_texture_ex(
         tex,
         0.0,
         0.0,
         Color::new(0.42, 0.38, 0.34, 1.0),
-        DrawTextureParams { dest_size: Some(vec2(FRAME_W, FRAME_H)), source: Some(src), ..Default::default() },
+        DrawTextureParams { dest_size: Some(screen.size()), source: Some(src), ..Default::default() },
     );
-    draw_rectangle(0.0, 0.0, FRAME_W, FRAME_H, Color::new(0.05, 0.03, 0.02, 0.35));
+    draw_rectangle(0.0, 0.0, screen.w, screen.h, Color::new(0.05, 0.03, 0.02, 0.35));
 }

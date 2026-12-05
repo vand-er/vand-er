@@ -1,6 +1,7 @@
 //! The fixed-frame interface: game view, minimap and orbs, the tabbed side panel, the
 //! filterable chat box, and modal windows (bank, shop, Trading Post, trade).
-//! Everything is laid out in the fixed coordinates from `frame.rs`.
+//! Everything is placed by the frame's `Layout` (`layout.rs`): the fixed frame, or the
+//! resizable view with the interface in its corners.
 
 mod bank;
 mod chat;
@@ -10,6 +11,7 @@ pub mod frame;
 pub mod help;
 mod journal;
 mod lamp;
+pub mod layout;
 mod make_menu;
 pub(crate) mod map_icons;
 pub mod market;
@@ -321,7 +323,6 @@ impl Default for UiState {
     }
 }
 
-/// Is a point inside the 3D game view?
 /// Seconds a click cross shows.
 pub const CROSS_LIFE: f32 = 0.45;
 
@@ -364,8 +365,9 @@ pub fn mark_click(ui: &mut UiState, at: Vec2, cmd: &Command) {
     ui.click_mark = Some((get_time(), at, red));
 }
 
+/// Is a point on the 3D game view, and not on the interface drawn over it?
 pub fn in_game_view(x: f32, y: f32) -> bool {
-    crate::ui::frame::view_rect().contains(vec2(x, y))
+    frame::layout().in_view(vec2(x, y))
 }
 
 /// Short stack labels: 25000 -> "25K", 3200000 -> "3M".
@@ -417,10 +419,12 @@ fn text_button(label: &str, r: Rect, col: Color, input: &Input) -> bool {
     input.left_clicked && hover
 }
 
-/// A modal window centred in the game view, with a close button. Returns (x, y, close_clicked).
+/// A modal window centred in the game view's free area, with a close button. Returns
+/// (x, y, close_clicked).
 fn modal(title: &str, w: f32, h: f32, mouse: Vec2, clicked: bool) -> (f32, f32, bool) {
-    let x = VIEW_X + (VIEW_W - w) / 2.0;
-    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    let free = frame::layout().free;
+    let x = free.x + (free.w - w) / 2.0;
+    let y = free.y + (free.h - h) / 2.0;
     wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     slate(x, y + 28.0, w, h - 28.0);
@@ -646,7 +650,8 @@ pub fn draw_hud_and_handle_ui(
 /// shows what it would heal as a lighter segment.
 /// https://github.com/runelite/runelite/wiki/Status-Bars
 fn status_bars(v: &HudView, heal: Option<u32>) {
-    let (top, h, w) = (PANEL_Y + 8.0, PANEL_H - 16.0, 10.0);
+    let l = frame::layout();
+    let (top, h, w) = (l.panel_y() + 8.0, PANEL_H - 16.0, 10.0);
     let max_hp = v.skills.get_level(Skill::Hitpoints).max(1) as f32;
     let max_pp = v.skills.get_level(Skill::Prayer).max(1) as f32;
     let hp = v.current_hp as f32 / max_hp;
@@ -662,9 +667,9 @@ fn status_bars(v: &HudView, heal: Option<u32>) {
         let f = frac.clamp(0.0, 1.0);
         draw_rectangle(x, top + h * (1.0 - f), w, h * f, col);
     };
-    bar(SIDE_X + 14.0, hp, healed, Color::new(0.75, 0.12, 0.1, 1.0));
+    bar(l.side_x() + 14.0, hp, healed, Color::new(0.75, 0.12, 0.1, 1.0));
     bar(
-        SIDE_X + SIDE_W - 24.0,
+        l.side_x() + SIDE_W - 24.0,
         pp,
         None,
         Color::new(0.25, 0.75, 0.85, 1.0),
@@ -683,34 +688,45 @@ fn alert_border(age: f32) {
     draw_rectangle_lines(v.x + 2.0, v.y + 2.0, v.w - 4.0, v.h - 4.0, 6.0, col);
 }
 
-/// The frame is drawn around the game view (never over it).
+/// The interface's backing: in Fixed the wooden frame around the game view (never over
+/// it), with plain margins around the frame in a bigger window; in Resizable a wooden
+/// plate under each cluster. Then the chat box and the side panel's slate.
 fn draw_frame_around_view() {
-    wood(0.0, 0.0, FRAME_W, VIEW_Y - 3.0);
-    wood(0.0, 0.0, VIEW_X - 3.0, FRAME_H);
-    wood(
-        VIEW_X + VIEW_W + 3.0,
-        0.0,
-        FRAME_W - VIEW_X - VIEW_W - 3.0,
-        FRAME_H,
-    );
-    wood(
-        0.0,
-        VIEW_Y + VIEW_H + 3.0,
-        FRAME_W,
-        FRAME_H - VIEW_Y - VIEW_H - 3.0,
-    );
-    brass_border(VIEW_X - 4.0, VIEW_Y - 4.0, VIEW_W + 8.0, VIEW_H + 8.0);
+    let l = frame::layout();
+    if let Some(f) = l.framed {
+        let v = l.view;
+        let s = l.screen;
+        let margin = Color::from_rgba(20, 16, 12, 255);
+        draw_rectangle(0.0, 0.0, s.w, f.y, margin);
+        draw_rectangle(0.0, f.bottom(), s.w, s.h - f.bottom(), margin);
+        draw_rectangle(0.0, f.y, f.x, f.h, margin);
+        draw_rectangle(f.right(), f.y, s.w - f.right(), f.h, margin);
+        wood(f.x, f.y, f.w, v.y - 3.0 - f.y);
+        wood(f.x, f.y, v.x - 3.0 - f.x, f.h);
+        wood(v.right() + 3.0, f.y, f.right() - v.right() - 3.0, f.h);
+        wood(f.x, v.bottom() + 3.0, f.w, f.bottom() - v.bottom() - 3.0);
+        brass_border(v.x - 4.0, v.y - 4.0, v.w + 8.0, v.h + 8.0);
+    } else {
+        for r in l.hud_rects() {
+            wood(r.x, r.y, r.w, r.h);
+        }
+    }
     // Chat box: parchment-dark slate inside a brass rim, filter row beneath.
-    slate(CHAT_X, CHAT_Y, CHAT_W, CHAT_H);
-    brass_border(CHAT_X - 3.0, CHAT_Y - 3.0, CHAT_W + 6.0, CHAT_H + 6.0);
+    let chat = l.chat();
+    slate(chat.x, chat.y, chat.w, chat.h);
+    brass_border(chat.x - 3.0, chat.y - 3.0, chat.w + 6.0, chat.h + 6.0);
     // Side panel between the two tab rows.
-    slate(SIDE_X + 4.0, PANEL_Y, SIDE_W - 8.0, PANEL_H);
+    slate(l.side_x() + 4.0, l.panel_y(), SIDE_W - 8.0, PANEL_H);
     brass_border(
-        SIDE_X - 3.0,
-        TOP_TABS_Y - 3.0,
+        l.side_x() - 3.0,
+        l.top_tabs_y() - 3.0,
         SIDE_W + 6.0,
         TAB_H * 2.0 + PANEL_H + 6.0,
     );
+    if l.framed.is_none() {
+        let map = l.hud_rects()[0];
+        brass_border(map.x, map.y, map.w, map.h);
+    }
 }
 
 #[cfg(test)]

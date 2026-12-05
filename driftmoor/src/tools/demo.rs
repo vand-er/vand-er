@@ -24,8 +24,8 @@
 //! * `DRIFTMOOR_DEMO_BOSS=<name>` (boss) which boss to fight (default Vyrnax).
 //! * `DRIFTMOOR_DEMO_WAVE=4` (pits) the Ember Pits wave to start on.
 //! * `DRIFTMOOR_DEMO_BARE=1` hides the whole interface (side panel, chat, minimap,
-//!   tracker, banners, XP drops) and draws the 3D view across the full 1020 x 671
-//!   frame, for banner art.
+//!   tracker, banners, XP drops) and draws the 3D view across the whole window
+//!   (1020 x 671 unless `DRIFTMOOR_WINDOW` says otherwise), for banner art.
 //! * `DRIFTMOOR_DEMO_FOV=0.5` the camera's vertical field of view (default 0.78).
 //! * `DRIFTMOOR_DEMO_TITLE=driftmoor` the player's overhead text, drawn huge (each
 //!   pixel of the game font a `DRIFTMOOR_DEMO_TITLE_SCALE`-pixel block, default 6, with
@@ -107,18 +107,25 @@ fn banner_at() -> Option<TilePos> {
 /// Seconds the scene runs before its clock starts (the world settles, bots spread out).
 const WARMUP: f64 = 1.5;
 
-/// Interface spots the hand clicks (centres, in frame pixels; see ui.rs).
-const SPEC_ORB: Vec2 = vec2(784.0, 200.0);
-const GLOBE: Vec2 = vec2(934.0, 182.0);
+/// Interface spots the hand clicks (centres, in window pixels; see ui/layout.rs). The
+/// demo plays in the fixed frame at its design size, so a few spots are plain numbers.
+fn spec_orb() -> Vec2 {
+    crate::ui::frame::layout().orb(3)
+}
+fn globe() -> Vec2 {
+    crate::ui::frame::layout().globe()
+}
 const MAP_WHOLE_BUTTON: Vec2 = vec2(592.0, 18.0);
 fn tab_centre(i: usize) -> Vec2 {
+    let l = crate::ui::frame::layout();
     let w = crate::ui::frame::SIDE_W / 7.0;
-    vec2(crate::ui::frame::SIDE_X + (i as f32 + 0.5) * w, crate::ui::frame::TOP_TABS_Y + crate::ui::frame::TAB_H / 2.0)
+    vec2(l.side_x() + (i as f32 + 0.5) * w, l.top_tabs_y() + crate::ui::frame::TAB_H / 2.0)
 }
 /// Centre of prayer button `i` (in the order the Prayer tab lists them).
 fn prayer_button(i: usize) -> Vec2 {
+    let l = crate::ui::frame::layout();
     let cw = crate::ui::frame::PANEL_INNER_W / 3.0;
-    vec2(crate::ui::frame::PANEL_INNER_X + (i % 3) as f32 * cw + cw / 2.0 - 2.0, crate::ui::frame::PANEL_Y + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
+    vec2(l.panel_inner_x() + (i % 3) as f32 * cw + cw / 2.0 - 2.0, l.panel_y() + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
 }
 
 // ------------------------------------------------------------------------- dice
@@ -1498,7 +1505,7 @@ impl Demo {
                 }
                 if self.step == 0 && t > 3.0 {
                     // A whip spec on whatever is in front of you.
-                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.step = 1;
                 }
             }
@@ -1510,7 +1517,7 @@ impl Demo {
                         self.next_click = t + 1.5;
                     }
                     if self.step == 0 && t > 2.2 {
-                        self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                        self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                         self.step = 1;
                     }
                 } else if self.step < 2 {
@@ -1543,7 +1550,7 @@ impl Demo {
                     }
                 }
                 if (self.step == 0 && t > 3.5) || (self.step == 1 && t > 7.0 && g.spec.spec_energy >= 50) {
-                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.step += 1;
                 }
             }
@@ -1585,7 +1592,7 @@ impl Demo {
     fn script_map(&mut self, t: f32) {
         match self.step {
             0 if t > 0.4 => {
-                self.click_at(t, GLOBE, true, |g| {
+                self.click_at(t, globe(), true, |g| {
                     g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.0, center: vec2(g.player_pos.x as f32, g.player_pos.y as f32), ..crate::ui::WorldMapView::whole() });
                 });
                 self.step = 1;
@@ -1680,7 +1687,7 @@ impl Demo {
             5.. if t >= self.next_click => {
                 // Spec whenever there's 25% to spend; keep hitting him.
                 if g.spec.spec_energy >= 25 && !g.spec.spec_armed {
-                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.next_click = t + self.hand.rng.range(1.6, 2.6);
                 } else if let Some(id) = self.target.filter(|_| g.pending_interaction.is_none()) {
                     self.click_npc(t, g, id);
@@ -1825,7 +1832,7 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
 
 /// The game frame's edge round the banner band: walnut outside, a brass line inside.
 fn draw_edge(y: f32, h: f32) {
-    let w = crate::ui::frame::FRAME_W;
+    let w = crate::ui::frame::layout().screen.w;
     draw_rectangle_lines(0.0, y, w, h, 2.0, crate::ui::frame::WALNUT_DARK);
     draw_rectangle_lines(1.0, y + 1.0, w - 2.0, h - 2.0, 2.0, crate::ui::frame::BRASS_DARK);
 }

@@ -4,7 +4,7 @@
 
 use crate::render::text::{centred, measure, text};
 use crate::types::{Skill, SkillSet};
-use crate::ui::frame::{HIGHLIGHT, INK, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{HIGHLIGHT, INK};
 use macroquad::prelude::*;
 use std::collections::HashMap;
 
@@ -61,10 +61,11 @@ impl XpGlobes {
     /// Draws the globes in a row centred along the top of the game view, with a tooltip
     /// for the one under the mouse.
     pub fn draw(&self, skills: &SkillSet, mouse: Vec2) {
+        let free = crate::ui::frame::layout().free;
         let n = self.globes.len() as f32;
         let gap = R * 2.0 + 8.0;
-        let x0 = VIEW_X + VIEW_W / 2.0 - (n - 1.0) * gap / 2.0;
-        let y = VIEW_Y + 30.0;
+        let x0 = free.x + free.w / 2.0 - (n - 1.0) * gap / 2.0;
+        let y = free.y + 30.0;
         let mut tip = None;
         for (i, &(skill, left)) in self.globes.iter().enumerate() {
             let c = vec2(x0 + i as f32 * gap, y);

@@ -48,7 +48,7 @@ installed it shrinks the `.wasm` too. Every release also carries a ready-made `d
 
 On itch.io: *Kind of project* **HTML**, upload the zip and tick **This file will be played in
 the browser**. Embed options: viewport **1020 × 671** (the game's fixed frame; a bigger
-viewport or fullscreen shows it centred), enable the **Fullscreen button**, and leave
+viewport or fullscreen shows it centred, or fills it in the Resizable layout), enable the **Fullscreen button**, and leave
 *SharedArrayBuffer support* off (not needed).
 
 In the browser, characters are saved in the browser's local storage for that site (clearing site
@@ -120,7 +120,11 @@ skilling or fighting, when the inventory fills (on by default) or when Hitpoints
 Dropped loot is labelled with its name, amount and value, coloured by worth (white, then blue from
 1,000 gp, green from 10,000 and orange from 100,000), and Take entries list the most valuable pile
 first. Right-click a pile to Highlight it (always shown, in pink) or Hide it (never drawn; its Take
-moves below Walk here). The Settings tab's Display page holds optional overlays. Respawn timers puts a pie over a depleted
+moves below Walk here). The Settings tab's Display page starts with the game client layout:
+Fixed keeps the classic 1020 × 671 frame (centred if the window is bigger), and Resizable lets the
+game view fill the window, however big, with the minimap top-right, the side panel bottom-right and
+the chat bottom-left. The layout stops shrinking at 1020 × 671, so a smaller window cuts off part
+of the interface. Below that are optional overlays. Respawn timers puts a pie over a depleted
 tree, rock or stall that empties as it grows back. Status bars draws Hitpoints and Prayer bars either
 side of the side panel; hovering food shows how much it would heal. XP globes puts a ring for each
 recently trained skill along the top of the view for ten seconds. Loot timers puts a pie over each

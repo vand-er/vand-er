@@ -10,8 +10,7 @@ pub(super) fn draw(_ui: &mut UiState, v: &HudView) {
         player_name,
         ..
     } = *v;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     text("Leaderboard", px, py + 16.0, 19.0, HIGHLIGHT);
     text(
         "#   Name               Total  Cmb",
@@ -44,7 +43,7 @@ pub(super) fn draw(_ui: &mut UiState, v: &HudView) {
         text(
             &format!("You are ranked #{}", me),
             px,
-            PANEL_Y + PANEL_H - 10.0,
+            frame::layout().panel_y() + PANEL_H - 10.0,
             15.0,
             HIGHLIGHT,
         );

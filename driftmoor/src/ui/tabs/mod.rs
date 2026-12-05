@@ -41,6 +41,12 @@ const BOTTOM_TABS: [Option<(SidebarTab, TabIcon, &str)>; 7] = [
     Some((SidebarTab::Music, TabIcon::Music, "Music")),
 ];
 
+/// The top-left of the open tab's contents.
+fn panel_origin() -> (f32, f32) {
+    let l = frame::layout();
+    (l.panel_inner_x(), l.panel_y() + 6.0)
+}
+
 /// The two rows of side panel tabs; clicking one opens it.
 pub(super) fn draw_tabs(ui: &mut UiState, input: &Input, action: &mut Option<Command>) {
     let Input {
@@ -54,7 +60,7 @@ pub(super) fn draw_tabs(ui: &mut UiState, input: &Input, action: &mut Option<Com
                         action: &mut Option<Command>| {
         let w = SIDE_W / tabs.len() as f32;
         for (i, slot) in tabs.iter().enumerate() {
-            let r = Rect::new(SIDE_X + i as f32 * w, y, w, TAB_H);
+            let r = Rect::new(frame::layout().side_x() + i as f32 * w, y, w, TAB_H);
             let Some((tab, icon, name)) = slot else {
                 frame::button(r.x, r.y, r.w - 1.0, r.h, false, false);
                 continue;
@@ -74,8 +80,9 @@ pub(super) fn draw_tabs(ui: &mut UiState, input: &Input, action: &mut Option<Com
         }
     };
     let top: Vec<_> = TOP_TABS.iter().map(|t| Some(*t)).collect();
-    draw_tab_row(ui, &top, TOP_TABS_Y, action);
-    draw_tab_row(ui, &BOTTOM_TABS, BOTTOM_TABS_Y, action);
+    let l = frame::layout();
+    draw_tab_row(ui, &top, l.top_tabs_y(), action);
+    draw_tab_row(ui, &BOTTOM_TABS, l.bottom_tabs_y(), action);
 }
 
 /// The open tab's contents.
