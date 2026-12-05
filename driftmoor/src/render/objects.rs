@@ -2,7 +2,7 @@
 
 use crate::banner_clash::{self, BannerClashMatch, CwTeam};
 use crate::ui::clash_hud;
-use crate::render::camera::tile_to_world_vec3;
+use crate::render::camera::tile_ground;
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
 use crate::render::trees::{self, TreeLook};
@@ -101,7 +101,7 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         }
         let (dx, dy) = ((obj.pos.x - around.x) as f32, (obj.pos.y - around.y) as f32);
         b.fog_amount = crate::render::terrain::fog_amount(dx.hypot(dy), view_r as f32);
-        let p = tile_to_world_vec3(obj.pos);
+        let p = tile_ground(world, obj.pos);
         if let Some(wares) = crate::render::market_stalls::wares_of(obj.kind) {
             let front = driftmoor_core::stalls::front(world, obj.pos);
             crate::render::market_stalls::draw_stall(wares, front, obj.depleted_ticks == 0, p);
@@ -459,6 +459,7 @@ fn draw_gate(b: &mut LitBatch, p: Vec3, east_west: bool, open: bool, stubs: [boo
 
 /// Banner Clash standards: one at each base, or on the back of the player carrying it home.
 pub(crate) fn draw_standards(
+    world: &World,
     cw: &BannerClashMatch,
     player_world: Vec3,
     player_pos: TilePos,
@@ -481,7 +482,7 @@ pub(crate) fn draw_standards(
         let at = if carried {
             player_world + vec3(0.0, 0.5, 0.0)
         } else if base.chebyshev_distance(player_pos) <= view_r {
-            tile_to_world_vec3(base)
+            tile_ground(world, base)
         } else {
             continue;
         };
@@ -501,7 +502,7 @@ pub(crate) fn draw_respawn_timers(world: &World, around: TilePos, view_r: i32, c
         if left <= 0.0 || !crate::render::scene::within_view(obj.pos, around, view_r) {
             continue;
         }
-        let at = tile_to_world_vec3(obj.pos) + vec3(0.0, 0.9, 0.0);
+        let at = tile_ground(world, obj.pos) + vec3(0.0, 0.9, 0.0);
         if let Some(p) = crate::render::camera::world_to_screen(cam, at) {
             pie(p, 9.0, left);
         }
@@ -525,7 +526,7 @@ pub(crate) fn draw_ground_timers(
         {
             continue;
         }
-        let at = tile_to_world_vec3(g.pos) + vec3(0.0, 0.45, 0.0);
+        let at = tile_ground(world, g.pos) + vec3(0.0, 0.45, 0.0);
         if let Some(p) = crate::render::camera::world_to_screen(cam, at) {
             pie(p, 6.0, left);
         }
@@ -568,7 +569,7 @@ pub(crate) fn draw_loot_labels(
     let mut texts: Vec<(String, Color)> = Vec::new();
     let mut boxes: Vec<(f32, f32, f32)> = Vec::new();
     for (pos, mut piles) in tiles {
-        let at = tile_to_world_vec3(pos) + vec3(0.0, 0.35, 0.0);
+        let at = tile_ground(world, pos) + vec3(0.0, 0.35, 0.0);
         let Some(p) = crate::render::camera::world_to_screen(cam, at) else {
             continue;
         };

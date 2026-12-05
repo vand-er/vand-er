@@ -1,0 +1,498 @@
+//! Ground heights from the finished terrain: gentle rolling hills on open land that settle
+//! flat around water, buildings, floors and walls, so rivers sit at the lowest level and
+//! towns stand on level ground; and mountains where the rock is, with foothills at their feet
+//! and roads that climb through the passes. Pure and deterministic: the same tiles always
+//! give the same heights, so they are rebuilt with the world instead of being saved.
+//!
+//! OSRS mountains are raised height-map ground with steep rock faces, and paths climb their
+//! slopes to the passes and plateaus.
+//! https://oldschool.runescape.wiki/w/White_Wolf_Mountain
+
+use super::hash;
+use crate::heightfield::Heightfield;
+use crate::types::{MAP_HEIGHT, MAP_WIDTH, SURFACE_H};
+use crate::world::Terrain;
+
+/// The tallest a rolling hill gets, in tiles.
+pub const HILL: f32 = 2.0;
+/// Tiles over which the ground rises from level (beside water or a building) to full hills.
+const RAMP: f32 = 5.0;
+/// The highest a mountain rises above the land under it, in tiles.
+pub const PEAK: f32 = 4.0;
+/// How high the first ring of rock corners inside a mountain's edge stands: the crag.
+const CRAG: f32 = 1.5;
+/// Tiles into the rock at which a mountain reaches its full height.
+const MOUNT_DEPTH: f32 = 5.0;
+/// The share of the nearby mountain mass that open land at its feet rises by.
+const FOOT: f32 = 0.45;
+/// Half-width, in corners, of the window foothills average the mountain over.
+const FOOT_R: i32 = 4;
+/// Tiles over which a mountain settles to the level of water, floors or walls beside it.
+const MOUNT_RAMP: f32 = 1.5;
+/// Salt for the height noise, so it does not repeat the decoration noise.
+const SALT: i32 = 0x48_45;
+
+/// Ground that is always level: open water, floors, walls, bridges and molten rock. The
+/// land around it ramps up from it.
+fn level(t: Terrain) -> bool {
+    matches!(
+        t,
+        Terrain::Water
+            | Terrain::StoneFloor
+            | Terrain::WoodFloor
+            | Terrain::HouseWall
+            | Terrain::CastleWall
+            | Terrain::Bridge
+            | Terrain::BlightDitch
+            | Terrain::Lava
+            | Terrain::CaveFloor
+            | Terrain::CaveWall
+    )
+}
+
+/// How much of a full hill a tile of this ground carries: beaches and marsh stay low.
+fn roll(t: Terrain) -> f32 {
+    match t {
+        Terrain::Sand => 0.45,
+        Terrain::Swamp => 0.25,
+        t if level(t) => 0.0,
+        _ => 1.0,
+    }
+}
+
+/// Value noise in 0..1 on a lattice `cell` tiles wide, smoothly interpolated.
+fn value_noise(x: f32, y: f32, cell: f32, salt: i32) -> f32 {
+    let (gx, gy) = (x / cell, y / cell);
+    let (ix, iy) = (gx.floor() as i32, gy.floor() as i32);
+    let (fx, fy) = (gx - ix as f32, gy - iy as f32);
+    let s = |t: f32| t * t * (3.0 - 2.0 * t);
+    let (sx, sy) = (s(fx), s(fy));
+    let v = |dx: i32, dy: i32| {
+        (hash(ix + dx + salt, (iy + dy) ^ salt.wrapping_mul(31)) & 0xffff) as f32 / 65535.0
+    };
+    let top = v(0, 0) + (v(1, 0) - v(0, 0)) * sx;
+    let bottom = v(0, 1) + (v(1, 1) - v(0, 1)) * sx;
+    top + (bottom - top) * sy
+}
+
+/// The raw hill shape at a corner, 0..1: broad swells with smaller bumps on them.
+fn hills(cx: i32, cy: i32) -> f32 {
+    let (x, y) = (cx as f32, cy as f32);
+    let n = 0.68 * value_noise(x, y, 23.0, SALT) + 0.32 * value_noise(x, y, 8.0, SALT + 7);
+    // Flatten the low ground a little so valleys read as valleys and tops as tops.
+    let n = ((n - 0.25) / 0.75).clamp(0.0, 1.0);
+    n * n * (3.0 - 2.0 * n)
+}
+
+/// Two-pass chamfer distance over a `w` x `h` grid of tiles: `d` holds 0 at the sources and
+/// a cap elsewhere, and ends as each tile's distance (in tiles, capped) to the nearest
+/// source; `v` carries the nearest source's value along with it.
+fn chamfer(d: &mut [f32], v: &mut [f32], w: i32, h: i32) {
+    let idx = |x: i32, y: i32| (y * w + x) as usize;
+    let diag = std::f32::consts::SQRT_2;
+    let mut pass = |x: i32, y: i32, nbrs: &[(i32, i32, f32)]| {
+        let i = idx(x, y);
+        for &(dx, dy, c) in nbrs {
+            let (nx, ny) = (x + dx, y + dy);
+            if nx >= 0 && ny >= 0 && nx < w && ny < h {
+                let j = idx(nx, ny);
+                if d[j] + c < d[i] {
+                    d[i] = d[j] + c;
+                    v[i] = v[j];
+                }
+            }
+        }
+    };
+    let fwd = [(-1, 0, 1.0), (0, -1, 1.0), (-1, -1, diag), (1, -1, diag)];
+    let back = [(1, 0, 1.0), (0, 1, 1.0), (1, 1, diag), (-1, 1, diag)];
+    for y in 0..h {
+        for x in 0..w {
+            pass(x, y, &fwd);
+        }
+    }
+    for y in (0..h).rev() {
+        for x in (0..w).rev() {
+            pass(x, y, &back);
+        }
+    }
+}
+
+/// Whether every tile that meets at corner (cx, cy) is rock (`terrain` answers for any
+/// tile; off-map tiles count as rock). Only such corners are raised into a mountain, so
+/// the open ground beside a mountain stays walkable and a lone rock stays flat.
+pub fn mountain_corner(terrain: impl Fn(i32, i32) -> Terrain, cx: i32, cy: i32) -> bool {
+    [(cx - 1, cy - 1), (cx, cy - 1), (cx - 1, cy), (cx, cy)]
+        .into_iter()
+        .all(|(x, y)| terrain(x, y) == Terrain::Rock)
+}
+
+/// Whether the rock tile (x, y) is part of a mountain (one of its corners is raised), as
+/// opposed to a lone outcrop, headstone or pillar that is drawn as a block.
+pub fn in_mountain(terrain: impl Fn(i32, i32) -> Terrain, x: i32, y: i32, surface_h: i32) -> bool {
+    y < surface_h
+        && terrain(x, y) == Terrain::Rock
+        && [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)]
+            .into_iter()
+            .any(|(cx, cy)| cy < surface_h && mountain_corner(&terrain, cx, cy))
+}
+
+/// How high a mountain corner `depth` tiles into the rock rises above the land under it:
+/// a crag at the edge, climbing to craggy peaks up to `PEAK` deep inside.
+fn mountain(depth: f32, cx: i32, cy: i32) -> f32 {
+    let t = ((depth - 1.0) / (MOUNT_DEPTH - 1.0)).clamp(0.0, 1.0);
+    let t = t * t * (3.0 - 2.0 * t);
+    let (x, y) = (cx as f32, cy as f32);
+    let crest = 0.55 + 0.45 * value_noise(x, y, 6.0, SALT + 13);
+    let jag = (hash(cx * 3 + SALT, cy * 5 - SALT) & 0xff) as f32 / 255.0 - 0.5;
+    (CRAG + (PEAK - CRAG) * t * crest + 0.35 * jag).clamp(CRAG * 0.8, PEAK)
+}
+
+/// A smooth 0..1 ramp over `len` tiles.
+fn ramp(near: f32, len: f32) -> f32 {
+    let t = (near / len).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The heights for a finished map of `MAP_WIDTH` x `MAP_HEIGHT` tiles. The dungeons
+/// below the surface stay flat.
+pub fn build(tiles: &[Terrain]) -> Heightfield {
+    build_sized(tiles, MAP_WIDTH, MAP_HEIGHT, SURFACE_H)
+}
+
+/// `build` for any `w` x `h` map whose rows from `surface_h` down are level.
+///
+/// Each corner is the sum of three parts. Rolling hills on open land. Mountains on corners
+/// ringed by rock, from a crag at the rock's edge up to `PEAK` deep inside it. Foothills: a
+/// share of the mountain mass within a few tiles, so the land and the roads climb towards a
+/// mountain and through its passes at a walking grade instead of running flat between rock
+/// walls. Level ground (water, floors, walls, bridges) is flat at the height of its lowest
+/// foothill, which is 0 away from the mountains, and the land around it settles to that
+/// height: hills and foothills over a few tiles, rock faces over a tile or two.
+pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightfield {
+    debug_assert_eq!(tiles.len(), (w * h) as usize);
+    let (cw, ch) = (w + 1, h + 1);
+    let tile = |x: i32, y: i32| {
+        if x < 0 || y < 0 || x >= w || y >= h {
+            Terrain::Rock
+        } else {
+            tiles[(y * w + x) as usize]
+        }
+    };
+    let corner_tiles = |cx: i32, cy: i32| {
+        [(cx - 1, cy - 1), (cx, cy - 1), (cx - 1, cy), (cx, cy)]
+            .into_iter()
+            .filter(move |&(x, y)| x >= 0 && y >= 0 && x < w && y < h)
+            .map(move |(x, y)| (y * w + x) as usize)
+    };
+
+    // How deep each rock tile lies inside its rock: 1 at the edge.
+    let cap = MOUNT_DEPTH + 1.0;
+    let mut depth: Vec<f32> = tiles
+        .iter()
+        .map(|&t| if t == Terrain::Rock { cap } else { 0.0 })
+        .collect();
+    chamfer(&mut depth, &mut vec![0.0; tiles.len()], w, h);
+
+    // The mountain part of each corner.
+    let mut mount = vec![0.0f32; (cw * ch) as usize];
+    for cy in 0..surface_h.min(ch) {
+        for cx in 0..cw {
+            if mountain_corner(tile, cx, cy) {
+                let d = corner_tiles(cx, cy).map(|i| depth[i]).fold(cap, f32::min);
+                mount[(cy * cw + cx) as usize] = mountain(d, cx, cy);
+            }
+        }
+    }
+
+    // Foothills: the mountain averaged over a window, by a summed-area table.
+    let mut sat = vec![0.0f64; ((cw + 1) * (ch + 1)) as usize];
+    for cy in 0..ch {
+        let mut row = 0.0f64;
+        for cx in 0..cw {
+            row += mount[(cy * cw + cx) as usize] as f64;
+            sat[((cy + 1) * (cw + 1) + cx + 1) as usize] =
+                sat[(cy * (cw + 1) + cx + 1) as usize] + row;
+        }
+    }
+    let foot = |cx: i32, cy: i32| -> f32 {
+        let (x0, y0) = ((cx - FOOT_R).max(0), (cy - FOOT_R).max(0));
+        let (x1, y1) = ((cx + FOOT_R + 1).min(cw), (cy + FOOT_R + 1).min(ch));
+        let s = |x: i32, y: i32| sat[(y * (cw + 1) + x) as usize];
+        let sum = s(x1, y1) - s(x0, y1) - s(x1, y0) + s(x0, y0);
+        let side = (2 * FOOT_R + 1) as f64;
+        (FOOT as f64 * sum / (side * side)) as f32
+    };
+
+    // Each stretch of level ground lies flat at its lowest foothill (0 in the lowlands).
+    let mut plateau = vec![0.0f32; tiles.len()];
+    let mut seen = vec![false; tiles.len()];
+    let mut stack = Vec::new();
+    let mut members = Vec::new();
+    for start in 0..tiles.len() {
+        if seen[start] || !level(tiles[start]) {
+            continue;
+        }
+        seen[start] = true;
+        stack.push(start);
+        members.clear();
+        let mut low = f32::MAX;
+        while let Some(i) = stack.pop() {
+            members.push(i);
+            let (x, y) = ((i as i32) % w, (i as i32) / w);
+            for (cx, cy) in [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)] {
+                low = low.min(foot(cx, cy));
+            }
+            for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if nx >= 0 && ny >= 0 && nx < w && ny < h {
+                    let j = (ny * w + nx) as usize;
+                    if !seen[j] && level(tiles[j]) {
+                        seen[j] = true;
+                        stack.push(j);
+                    }
+                }
+            }
+        }
+        for &i in &members {
+            plateau[i] = low;
+        }
+    }
+
+    // How far each tile is from level ground, and the height of that ground.
+    let mut near_level: Vec<f32> = tiles
+        .iter()
+        .map(|&t| if level(t) { 0.0 } else { RAMP + 1.0 })
+        .collect();
+    chamfer(&mut near_level, &mut plateau, w, h);
+
+    Heightfield::from_fn(w, h, |cx, cy| {
+        if cy >= surface_h {
+            return 0.0;
+        }
+        // The four tiles that meet at this corner (off-map ones are skipped).
+        let (mut near, mut base, mut carry, mut n) = (f32::MAX, f32::MAX, 0.0, 0.0);
+        for i in corner_tiles(cx, cy) {
+            if near_level[i] < near || (near_level[i] == near && plateau[i] < base) {
+                near = near_level[i];
+                base = plateau[i];
+            }
+            carry += roll(tiles[i]);
+            n += 1.0;
+        }
+        if n == 0.0 {
+            return 0.0;
+        }
+        if near <= 0.0 {
+            return base;
+        }
+        let soft = HILL * (carry / n) * hills(cx, cy) + foot(cx, cy);
+        let rock = mount[(cy * cw + cx) as usize];
+        base + ramp(near, RAMP) * (soft - base) + ramp(near, MOUNT_RAMP) * rock
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A 40 x 30 meadow with a pond, a house and a dungeon band below row 24.
+    fn map() -> Vec<Terrain> {
+        let (w, h) = (40, 30);
+        let mut t = vec![Terrain::Grass; (w * h) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                if (3..7).contains(&x) && (3..7).contains(&y) {
+                    t[i] = Terrain::Water;
+                } else if (30..34).contains(&x) && (4..8).contains(&y) {
+                    t[i] = Terrain::WoodFloor;
+                } else if y >= 24 {
+                    t[i] = Terrain::CaveFloor;
+                }
+            }
+        }
+        t
+    }
+
+    #[test]
+    fn heights_are_deterministic() {
+        let tiles = map();
+        let a = build_sized(&tiles, 40, 30, 24);
+        let b = build_sized(&tiles, 40, 30, 24);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn water_and_floors_are_level_and_open_land_rolls() {
+        let tiles = map();
+        let f = build_sized(&tiles, 40, 30, 24);
+        for (x, y) in [(3, 3), (5, 5), (7, 7), (30, 4), (34, 8), (10, 26)] {
+            assert_eq!(f.corner(x, y), 0.0, "corner {x},{y} is level");
+        }
+        let mut open = Vec::new();
+        for cy in 12..22 {
+            for cx in 12..26 {
+                let h = f.corner(cx, cy);
+                assert!((0.0..=HILL).contains(&h));
+                open.push(h);
+            }
+        }
+        let (lo, hi) = open
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(lo, hi), &h| (lo.min(h), hi.max(h)));
+        assert!(hi - lo > 0.2, "open land is not flat: {lo}..{hi}");
+        // The ground climbs gently: no step between neighbouring corners is a cliff.
+        for cy in 0..30 {
+            for cx in 0..40 {
+                let d = (f.corner(cx + 1, cy) - f.corner(cx, cy)).abs();
+                assert!(d < 0.6, "step of {d} at {cx},{cy}");
+            }
+        }
+    }
+
+    /// A 60 x 50 meadow crossed by a north-south ridge of rock (x 20..32) with a 3-wide
+    /// road through a pass at y 22..25, a walled yard sunk into the rock at x 24..28,
+    /// y 6..10, and a lone rock at (8, 30).
+    fn ridge_map() -> (Vec<Terrain>, i32, i32) {
+        let (w, h) = (60, 50);
+        let mut t = vec![Terrain::Grass; (w * h) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                if (20..32).contains(&x) {
+                    t[i] = Terrain::Rock;
+                }
+                if (22..25).contains(&y) {
+                    t[i] = Terrain::DirtPath;
+                }
+                if (24..28).contains(&x) && (6..10).contains(&y) {
+                    t[i] = Terrain::StoneFloor;
+                }
+            }
+        }
+        t[(30 * w + 8) as usize] = Terrain::Rock;
+        (t, w, h)
+    }
+
+    #[test]
+    fn rock_rises_into_a_mountain_and_a_lone_rock_stays_flat() {
+        let (tiles, w, h) = ridge_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        // Deep inside the ridge the peaks stand well above the meadow.
+        let deep: Vec<f32> = (30..45).map(|cy| f.corner(26, cy)).collect();
+        assert!(deep.iter().all(|&d| d > CRAG), "{deep:?}");
+        assert!(deep.iter().any(|&d| d > CRAG + 1.0), "{deep:?}");
+        assert!(f.max() <= HILL + PEAK + FOOT * PEAK);
+        // The edge of the rock is a steep crag, steeper than any hill.
+        let edge = (f.corner(21, 40) - f.corner(20, 40)).abs();
+        assert!(edge > 0.8, "crag of {edge}");
+        // A lone rock is not raised: its corners are the ground's.
+        let lone = tile_is_raised(&tiles, w, 8, 30);
+        assert!(!lone);
+        assert!(tile_is_raised(&tiles, w, 26, 40));
+    }
+
+    fn tile_is_raised(tiles: &[Terrain], w: i32, x: i32, y: i32) -> bool {
+        let h = tiles.len() as i32 / w;
+        let at = |x: i32, y: i32| {
+            if x < 0 || y < 0 || x >= w || y >= h {
+                Terrain::Rock
+            } else {
+                tiles[(y * w + x) as usize]
+            }
+        };
+        in_mountain(at, x, y, h)
+    }
+
+    #[test]
+    fn walkable_ground_keeps_a_walking_grade_and_the_pass_road_climbs() {
+        let (tiles, w, h) = ridge_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        for y in 0..h {
+            for x in 0..w {
+                if tiles[(y * w + x) as usize] == Terrain::Rock {
+                    continue;
+                }
+                let c = f.tile_corners(x, y);
+                for k in 0..4 {
+                    let d = (c[k] - c[(k + 1) % 4]).abs();
+                    assert!(d < 0.6, "walkable tile {x},{y} has a step of {d}");
+                }
+            }
+        }
+        // The road through the pass rises towards the middle of the ridge and comes down
+        // again on the far side.
+        let road = |cx: i32| f.corner(cx, 23);
+        let outside = road(4).max(road(55));
+        assert!(road(26) > outside + 0.5, "pass {} vs {}", road(26), outside);
+        // The rock beside the road still towers over it.
+        assert!(f.corner(26, 30) > road(26) + 1.0);
+    }
+
+    #[test]
+    fn level_ground_inside_a_mountain_lies_flat_on_a_shelf() {
+        let (tiles, w, h) = ridge_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        let floor: Vec<f32> = (24..=28)
+            .flat_map(|cx| (6..=10).map(move |cy| (cx, cy)))
+            .map(|(cx, cy)| f.corner(cx, cy))
+            .collect();
+        assert!(floor.iter().all(|&v| v == floor[0]), "{floor:?}");
+        assert!(
+            floor[0] > 0.3,
+            "the yard is lifted onto a shelf: {}",
+            floor[0]
+        );
+    }
+
+    #[test]
+    fn the_real_world_has_hills_mountains_and_flat_water() {
+        let world = crate::world::World::new();
+        let f = &world.heights;
+        assert!(f.max() > CRAG + 1.0 && f.max() <= HILL + PEAK + FOOT * PEAK);
+        let (mut water, mut low_water) = (0, 0);
+        for y in (0..SURFACE_H).step_by(7) {
+            for x in (0..MAP_WIDTH).step_by(7) {
+                let pos = crate::types::TilePos::new(x, y);
+                if world.get_terrain(pos) == Terrain::Water {
+                    water += 1;
+                    let c = f.tile_corners(x, y);
+                    assert!(c.iter().all(|&h| h == c[0]), "water at {x},{y}: {c:?}");
+                    low_water += (c[0] == 0.0) as i32;
+                }
+            }
+        }
+        assert!(water > 100);
+        assert!(
+            low_water * 10 >= water * 9,
+            "{low_water} of {water} at sea level"
+        );
+        // The white wolf range stands tall; the road through its pass is walkable.
+        let pass = super::super::at(2851, 3492);
+        let range = |dy: i32| f.height_at(pass.x as f32 + 0.5, (pass.y + dy) as f32 + 0.5);
+        assert!(
+            range(-40) > CRAG && range(40) > CRAG,
+            "{} {}",
+            range(-40),
+            range(40)
+        );
+        // Nowhere a player can walk is a cliff.
+        for y in 0..SURFACE_H {
+            for x in 0..MAP_WIDTH {
+                if !world
+                    .get_terrain(crate::types::TilePos::new(x, y))
+                    .is_walkable()
+                {
+                    continue;
+                }
+                let c = f.tile_corners(x, y);
+                for k in 0..4 {
+                    let d = (c[k] - c[(k + 1) % 4]).abs();
+                    assert!(d < 0.8, "walkable tile {x},{y} has a step of {d}");
+                }
+            }
+        }
+        // A tile's centre is what actors and objects stand on.
+        let p = (600.5, 620.5);
+        assert_eq!(world.height_at(p.0, p.1), f.height_at(p.0, p.1));
+    }
+}

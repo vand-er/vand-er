@@ -4,8 +4,8 @@
 use crate::assets::anim::{Act, Animator};
 use crate::assets::item_models::ItemModels;
 use crate::render::actors::{Animators, draw_bots, draw_npcs, draw_player};
-use crate::render::camera::{interp_run_vec3, tile_to_world_vec3};
-use crate::render::effects::draw_path_marker;
+use crate::render::camera::{interp_run_vec3, on_ground, tile_ground, tile_to_world_vec3};
+use crate::render::effects::draw_tile_indicators;
 use crate::render::objects::{draw_objects, draw_standards};
 use crate::render::palette as pal;
 use crate::render::terrain::draw_terrain;
@@ -59,10 +59,12 @@ impl Scene {
                 player_world =
                     tile_to_world_vec3(from).lerp(tile_to_world_vec3(state.player_pos), k);
             }
+        // Standing on the ground: the camera, which looks at the player, follows the slope.
+        player_world = on_ground(&state.world, player_world);
         let showing_death = player_act == Act::Death && state.player_prev_pos == state.player_pos;
         if showing_death
             && let Some(at) = state.action.target {
-                player_world = tile_to_world_vec3(at);
+                player_world = tile_ground(&state.world, at);
             }
         let player_face = state
             .action
@@ -70,7 +72,7 @@ impl Scene {
             // A player on the move faces the way they walk.
             .filter(|_| state.player_path.is_empty())
             .filter(|_| !matches!(player_act, Act::None | Act::Death | Act::Firemake))
-            .map(tile_to_world_vec3)
+            .map(|t| tile_ground(&state.world, t))
             .or_else(|| demo.and_then(|d| d.player_look(player_world, state.cam_yaw)));
         player_anim.update(
             dt,
@@ -138,24 +140,30 @@ pub(crate) fn draw_world(
     clear_background(fog);
     set_camera(cam);
     draw_terrain(&state.world, state.player_pos, view_r, fog);
-    draw_path_marker(&state.player_path);
+    draw_tile_indicators(
+        &state.world,
+        &state.player_path,
+        &state.settings.display,
+        state.ui.hovered_tile,
+        state.player_pos,
+    );
     render::markers::draw_markers(state, view_r, s.tick_alpha);
     draw_objects(&state.world, state.player_pos, view_r, fog);
-    draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
+    draw_standards(&state.world, &state.cw, s.player_world, state.player_pos, view_r);
     for g in &state.world.ground_items {
         if !within_view(g.pos, state.player_pos, view_r)
             || state.settings.hides_pile(g)
         {
             continue;
         }
-        let gp = tile_to_world_vec3(g.pos);
+        let gp = tile_ground(&state.world, g.pos);
         models.draw_ground(g.stack, gp, g.id);
     }
     draw_npcs(state, &mut anims.npcs, s);
     draw_bots(state, &mut anims.bots, s, demo);
     draw_player(state, &mut anims.player, s);
     for proj in &state.projectiles {
-        render::effects::draw_projectile(proj);
+        render::effects::draw_projectile(&state.world, proj);
     }
 }
 

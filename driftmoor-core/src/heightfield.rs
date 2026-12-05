@@ -1,0 +1,221 @@
+//! Ground height: one height per tile corner, read anywhere on the map on the two triangles
+//! each tile is folded into. World generation builds it from the terrain (`worldgen::heights`), so it is
+//! never saved: every game regenerates the same heights. Movement stays on the 2D tile grid;
+//! height is where things are drawn and where a click lands.
+//!
+//! OSRS keeps one height per tile corner and interpolates inside a tile; models and actors sit
+//! on the interpolated height (RuneLite `Perspective.getTileHeight`).
+//! https://oldschool.runescape.wiki/w/RuneScape:Map
+
+/// Heights at the (w + 1) x (h + 1) corners of a w x h tile map, in tiles. Corner (cx, cy)
+/// is the north-west corner of tile (cx, cy), at world (x = cx, z = cy).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heightfield {
+    w: i32,
+    h: i32,
+    corners: Vec<f32>,
+    max: f32,
+}
+
+impl Heightfield {
+    /// Flat ground at height 0 for a `w` x `h` tile map.
+    pub fn flat(w: i32, h: i32) -> Self {
+        Self {
+            w,
+            h,
+            corners: vec![0.0; ((w + 1) * (h + 1)) as usize],
+            max: 0.0,
+        }
+    }
+
+    /// Builds the field from a height for each corner.
+    pub fn from_fn(w: i32, h: i32, mut f: impl FnMut(i32, i32) -> f32) -> Self {
+        let mut corners = Vec::with_capacity(((w + 1) * (h + 1)) as usize);
+        for cy in 0..=h {
+            for cx in 0..=w {
+                corners.push(f(cx, cy));
+            }
+        }
+        let max = corners.iter().copied().fold(0.0, f32::max);
+        Self { w, h, corners, max }
+    }
+
+    /// The height at corner (cx, cy); corners off the map take the nearest edge corner.
+    pub fn corner(&self, cx: i32, cy: i32) -> f32 {
+        let cx = cx.clamp(0, self.w);
+        let cy = cy.clamp(0, self.h);
+        self.corners[(cy * (self.w + 1) + cx) as usize]
+    }
+
+    /// The highest corner anywhere (at least 0).
+    pub fn max(&self) -> f32 {
+        self.max
+    }
+
+    /// The four corner heights of tile (x, y): north-west, north-east, south-east,
+    /// south-west, i.e. at (x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1).
+    pub fn tile_corners(&self, x: i32, y: i32) -> [f32; 4] {
+        [
+            self.corner(x, y),
+            self.corner(x + 1, y),
+            self.corner(x + 1, y + 1),
+            self.corner(x, y + 1),
+        ]
+    }
+
+    /// Whether a tile with corner heights `h` (NW, NE, SE, SW) is folded along its NW-SE
+    /// diagonal rather than its NE-SW one: the diagonal whose ends are closer in height, so a
+    /// ridge or a valley that runs across the tile keeps its crease instead of being cut by
+    /// the fold. The drawn ground and `height_at` both follow it.
+    pub fn folds_nw_se(h: [f32; 4]) -> bool {
+        (h[0] - h[2]).abs() <= (h[1] - h[3]).abs()
+    }
+
+    /// The ground height at world point (x, z), on the triangle of its tile that holds it
+    /// (see `folds_nw_se`), so what stands on the ground meets the drawn mesh even on steep
+    /// mountain sides. A tile's centre is (x + 0.5, y + 0.5).
+    pub fn height_at(&self, x: f32, z: f32) -> f32 {
+        let (fx, fz) = (x.floor(), z.floor());
+        let (tx, tz) = (x - fx, z - fz);
+        let h = self.tile_corners(fx as i32, fz as i32);
+        let [a, b, c, d] = h;
+        if Self::folds_nw_se(h) {
+            if tx >= tz {
+                a + (b - a) * tx + (c - b) * tz
+            } else {
+                a + (c - d) * tx + (d - a) * tz
+            }
+        } else if tx + tz <= 1.0 {
+            a + (b - a) * tx + (d - a) * tz
+        } else {
+            c + (d - c) * (1.0 - tx) + (b - c) * (1.0 - tz)
+        }
+    }
+
+    /// Where a ray from `origin` along `dir` first meets the ground, or None if it never does
+    /// within `max_t` (in units of `dir`). Marches in short steps from where the ray drops
+    /// below the highest corner, then refines by bisection, so a click on a slope lands on
+    /// the tile under the mouse rather than where the ray would cross height 0.
+    pub fn ray_hit(&self, origin: [f32; 3], dir: [f32; 3], max_t: f32) -> Option<[f32; 3]> {
+        let at = |t: f32| {
+            [
+                origin[0] + dir[0] * t,
+                origin[1] + dir[1] * t,
+                origin[2] + dir[2] * t,
+            ]
+        };
+        let below = |p: [f32; 3]| p[1] <= self.height_at(p[0], p[2]);
+        // Skip the empty air above the highest point of the map.
+        let mut t = 0.0;
+        if origin[1] > self.max {
+            if dir[1] >= 0.0 {
+                return None;
+            }
+            t = (self.max - origin[1]) / dir[1];
+        }
+        if below(at(t)) {
+            return (t <= max_t).then(|| at(t));
+        }
+        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+        if len < 1e-6 {
+            return None;
+        }
+        // About a fifth of a tile per step: no corner-to-corner bump is thinner than that.
+        let step = 0.2 / len;
+        loop {
+            let next = t + step;
+            if next > max_t {
+                return None;
+            }
+            if below(at(next)) {
+                let (mut lo, mut hi) = (t, next);
+                for _ in 0..16 {
+                    let mid = (lo + hi) * 0.5;
+                    if below(at(mid)) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                return Some(at(hi));
+            }
+            t = next;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Heightfield;
+
+    fn sample() -> Heightfield {
+        // A 4 x 4 map whose corner (cx, cy) stands at cx + 2 * cy, with one spike.
+        Heightfield::from_fn(4, 4, |cx, cy| {
+            if (cx, cy) == (2, 2) {
+                5.0
+            } else {
+                (cx + 2 * cy) as f32 * 0.25
+            }
+        })
+    }
+
+    #[test]
+    fn corners_are_exact() {
+        let f = sample();
+        for cy in 0..=4 {
+            for cx in 0..=4 {
+                assert_eq!(f.height_at(cx as f32, cy as f32), f.corner(cx, cy));
+            }
+        }
+        assert_eq!(f.corner(2, 2), 5.0);
+        assert_eq!(f.max(), 5.0);
+        assert_eq!(f.tile_corners(1, 1), [0.75, 1.0, 5.0, 1.25]);
+    }
+
+    #[test]
+    fn inside_a_tile_follows_its_two_triangles() {
+        let f = sample();
+        // Tile (0, 0) is a plane: 0 at NW, 0.25 at NE, 0.5 at SW, 0.75 at SE.
+        assert!((f.height_at(0.5, 0.5) - 0.375).abs() < 1e-6);
+        assert!((f.height_at(0.25, 0.0) - 0.0625).abs() < 1e-6);
+        assert!((f.height_at(0.8, 0.3) - (0.2 + 0.15)).abs() < 1e-6);
+        // Tile (1, 1) has the spike at its SE corner, so it folds along NE-SW and the
+        // centre lies on that crease, untouched by the spike.
+        assert!(!Heightfield::folds_nw_se(f.tile_corners(1, 1)));
+        assert!((f.height_at(1.5, 1.5) - (1.0 + 1.25) / 2.0).abs() < 1e-6);
+        // The spike's triangle rises towards it; the other one does not feel it.
+        assert!((f.height_at(1.9, 1.9) - (5.0 * 0.8 + 0.1 * 1.0 + 0.1 * 1.25)).abs() < 1e-5);
+        assert!((f.height_at(1.1, 1.1) - (0.75 + 0.1 * 0.25 + 0.1 * 0.5)).abs() < 1e-5);
+        // Along an edge only that edge's two corners count.
+        assert!((f.height_at(2.0, 1.5) - (1.0 + 5.0) / 2.0).abs() < 1e-6);
+        // Off the map the edge carries on flat.
+        assert_eq!(f.height_at(-3.0, 0.0), f.corner(0, 0));
+        assert_eq!(f.height_at(9.0, 9.0), f.corner(4, 4));
+    }
+
+    #[test]
+    fn a_ray_lands_on_the_slope_not_on_height_zero() {
+        let f = sample();
+        // Looking down at 45 degrees towards +z from high above tile (1, 0).
+        let origin = [1.5, 6.0, -4.0];
+        let dir = [0.0, -1.0, 1.0];
+        let hit = f.ray_hit(origin, dir, 100.0).unwrap();
+        let ground = f.height_at(hit[0], hit[2]);
+        assert!((hit[1] - ground).abs() < 1e-3, "on the surface: {hit:?}");
+        // The y = 0 plane would be met at z = 2; the raised ground stops the ray sooner.
+        assert!(hit[2] < 2.0 && hit[2] > 0.0, "{hit:?}");
+        // Straight down onto a point lands at that point's height.
+        let down = f.ray_hit([1.5, 9.0, 1.5], [0.0, -1.0, 0.0], 100.0).unwrap();
+        assert!((down[1] - f.height_at(1.5, 1.5)).abs() < 1e-3);
+        // Looking up never hits.
+        assert!(f.ray_hit([1.0, 6.0, 1.0], [0.0, 1.0, 0.0], 100.0).is_none());
+    }
+
+    #[test]
+    fn flat_ground_matches_the_old_plane_pick() {
+        let f = Heightfield::flat(10, 10);
+        let hit = f.ray_hit([0.0, 4.0, 0.0], [1.0, -1.0, 2.0], 100.0).unwrap();
+        assert!(hit[1].abs() < 1e-3);
+        assert!((hit[0] - 4.0).abs() < 1e-2 && (hit[2] - 8.0).abs() < 1e-2);
+    }
+}

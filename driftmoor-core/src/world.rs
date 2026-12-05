@@ -416,6 +416,9 @@ impl GroundItem {
 #[derive(Clone)]
 pub struct World {
     pub tiles: Vec<Terrain>,
+    /// Ground height at every tile corner, generated with the terrain and shared by every
+    /// copy of the world. Drawing and click picking only: movement stays on the tile grid.
+    pub heights: std::sync::Arc<crate::heightfield::Heightfield>,
     pub objects: Vec<WorldObject>,
     pub ground_items: Vec<GroundItem>,
     pub next_ground_id: usize,
@@ -498,6 +501,7 @@ impl World {
                 let built = crate::worldgen::generate();
                 let mut world = Self {
                     tiles: built.tiles,
+                    heights: std::sync::Arc::new(built.heights),
                     objects: built.objects,
                     ground_items: Vec::new(),
                     next_ground_id: 1,
@@ -988,6 +992,12 @@ impl World {
                 .min(56)
         }
     }
+    /// The ground height at world point (x, z) (x east, z = tile y), interpolated between
+    /// tile corners. A tile's centre is (pos.x + 0.5, pos.y + 0.5).
+    pub fn height_at(&self, x: f32, z: f32) -> f32 {
+        self.heights.height_at(x, z)
+    }
+
     pub fn get_terrain(&self, pos: TilePos) -> Terrain {
         if !in_map(pos.x, pos.y) {
             return Terrain::Water;

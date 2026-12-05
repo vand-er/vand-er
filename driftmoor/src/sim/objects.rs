@@ -284,12 +284,12 @@ impl GameState {
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more logs.");
         }
-        // Cut chance with a bronze axe, then with a starmetal (rune-tier) one; from each
-        // tree's wiki page.
-        let (req_lvl, log_item, xp, bronze, star) = match obj.kind {
-            ObjectKind::Tree => (1, ItemId::Logs, 25, (64, 200), (224, 700)),
-            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, (32, 100), (112, 350)),
-            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, (16, 50), (56, 175)),
+        // XP in tenths (an oak log is 37.5), and the cut chance with a bronze axe, then with
+        // a starmetal (rune-tier) one; from each tree's wiki page.
+        let (req_lvl, log_item, xp_tenths, bronze, star) = match obj.kind {
+            ObjectKind::Tree => (1, ItemId::Logs, 250, (64, 200), (224, 700)),
+            ObjectKind::OakTree => (15, ItemId::OakLogs, 375, (32, 100), (112, 350)),
+            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 675, (16, 50), (56, 175)),
             _ => unreachable!(),
         };
         let (low, high) = if starmetal { star } else { bronze };
@@ -314,7 +314,7 @@ impl GameState {
                 "You get some {}.",
                 log_item.def().name.to_lowercase()
             ));
-            self.grant_xp(Skill::Woodcutting, xp);
+            self.grant_xp_tenths(Skill::Woodcutting, xp_tenths);
             let cut = self.world.object_at_mut(obj.id).map_or(0, |o| o.cut_ticks);
             if depletion::log_fells_tree(obj.kind, cut) {
                 if let Some(wobj) = self.world.object_at_mut(obj.id) {
@@ -341,12 +341,13 @@ impl GameState {
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more ore.");
         }
-        // Mining chance from each rock's wiki page; the pickaxe doesn't change it.
-        let (req_lvl, ore_item, xp, chance) = match obj.kind {
-            ObjectKind::CopperRock => (1, ItemId::CopperOre, 18, SuccessCurve::new(100, 350)),
-            ObjectKind::TinRock => (1, ItemId::TinOre, 18, SuccessCurve::new(100, 350)),
-            ObjectKind::IronRock => (15, ItemId::IronOre, 35, SuccessCurve::new(96, 350)),
-            ObjectKind::CoalRock => (30, ItemId::Coal, 50, SuccessCurve::new(16, 100)),
+        // XP in tenths (copper is 17.5) and mining chance from each rock's wiki page; the
+        // pickaxe doesn't change it.
+        let (req_lvl, ore_item, xp_tenths, chance) = match obj.kind {
+            ObjectKind::CopperRock => (1, ItemId::CopperOre, 175, SuccessCurve::new(100, 350)),
+            ObjectKind::TinRock => (1, ItemId::TinOre, 175, SuccessCurve::new(100, 350)),
+            ObjectKind::IronRock => (15, ItemId::IronOre, 350, SuccessCurve::new(96, 350)),
+            ObjectKind::CoalRock => (30, ItemId::Coal, 500, SuccessCurve::new(16, 100)),
             _ => unreachable!(),
         };
         if self.skills.get_level(Skill::Mining) < req_lvl {
@@ -364,7 +365,7 @@ impl GameState {
                 "You manage to mine some {}.",
                 ore_item.def().name.to_lowercase()
             ));
-            self.grant_xp(Skill::Mining, xp);
+            self.grant_xp_tenths(Skill::Mining, xp_tenths);
             if let Some(wobj) = self.world.object_at_mut(obj.id) {
                 wobj.deplete(depletion::respawn_ticks(obj.kind));
             }
