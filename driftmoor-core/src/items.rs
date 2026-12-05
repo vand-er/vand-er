@@ -1264,6 +1264,17 @@ impl ItemId {
                 value: 120,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::WoodAsh => ItemDef {
+                name: "Wood ash",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 2,
+                bonus: EquipmentBonus::default(),
+            },
             ItemId::BodyRune => ItemDef {
                 name: "Body rune",
                 stackable: true,

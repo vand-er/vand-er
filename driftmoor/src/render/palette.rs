@@ -102,6 +102,7 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::ChaosRune => (235, 150, 40, 255),
         ItemId::CosmicRune => (215, 215, 70, 255),
         ItemId::BodyRune => (120, 90, 170, 255),
+        ItemId::WoodAsh => (150, 146, 140, 255),
         ItemId::AirRune => (220, 230, 240, 255),
         ItemId::MindRune => (235, 165, 55, 255),
         ItemId::WaterRune => (65, 130, 235, 255),

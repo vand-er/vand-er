@@ -390,6 +390,8 @@ pub enum ItemId {
     ChaosRune,
     CosmicRune,
     BodyRune,
+    /// Left where a fire burns out.
+    WoodAsh,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -767,6 +767,14 @@ fn item_model(id: ItemId) -> Vec<Part> {
         I::ChaosRune => rune(rgb(235, 150, 40)),
         I::CosmicRune => rune(rgb(215, 215, 70)),
         I::BodyRune => rune(rgb(120, 90, 170)),
+        I::WoodAsh => vec![
+            bx(
+                vec3(0.0, 0.02, 0.0),
+                vec3(0.24, 0.04, 0.18),
+                rgb(120, 116, 110),
+            ),
+            ball(vec3(0.03, 0.07, 0.02), 0.05, rgb(160, 156, 150)),
+        ],
         I::DeathRune => rune(rgb(30, 30, 30)),
         I::BloodRune => rune(rgb(160, 15, 25)),
         I::Coins => coins(),
@@ -1300,6 +1308,7 @@ pub fn all_items() -> Vec<ItemId> {
         I::PotOfFlour,
         I::BucketOfMilk,
         I::Egg,
+        I::WoodAsh,
     ]
 }
 

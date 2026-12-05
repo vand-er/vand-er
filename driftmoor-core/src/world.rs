@@ -1,4 +1,4 @@
-use crate::types::{ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
+use crate::types::{ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -355,6 +355,12 @@ static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
 
 /// How far a fishing spot can wander from where it started, on each axis.
 const SPOT_ROAM: i32 = 4;
+
+/// Ticks a lit fire burns: about one to two minutes, whatever the logs.
+/// https://oldschool.runescape.wiki/w/Fire
+fn fire_lifetime() -> u32 {
+    crate::rng::gen_range(100, 199)
+}
 
 /// Ticks until a fishing spot moves.
 fn spot_move_ticks() -> u32 {
@@ -1015,6 +1021,15 @@ impl World {
         self.objects.retain(|o| o.id != id);
     }
 
+    /// How long the fire lit at `pos` has left, in ticks.
+    pub fn fire_left(&self, pos: TilePos) -> Option<u32> {
+        let fire = self
+            .objects
+            .iter()
+            .find(|o| o.pos == pos && o.kind == ObjectKind::Fire)?;
+        self.fire_ttl.get(&fire.id).copied()
+    }
+
     pub fn light_fire(&mut self, pos: TilePos) -> bool {
         if self.objects.iter().any(|o| o.pos == pos) {
             return false;
@@ -1028,7 +1043,7 @@ impl World {
             depleted_ticks: 0,
             cut_ticks: 0,
         });
-        self.fire_ttl.insert(id, 100);
+        self.fire_ttl.insert(id, fire_lifetime());
         true
     }
 
@@ -1042,6 +1057,16 @@ impl World {
         }
         for id in burnt_out {
             self.fire_ttl.remove(&id);
+            // A fire leaves ashes where it burned.
+            if let Some(pos) = self.objects.iter().find(|o| o.id == id).map(|o| o.pos) {
+                self.spawn_ground_item(
+                    ItemStack {
+                        id: ItemId::WoodAsh,
+                        amount: 1,
+                    },
+                    pos,
+                );
+            }
             self.objects.retain(|o| o.id != id);
         }
         self.rebuild_blocked();

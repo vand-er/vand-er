@@ -4840,6 +4840,33 @@ fn drag_swaps_inventory_slots() -> Outcome {
     Ok(())
 }
 
+fn fires_burn_out_to_ashes() -> Outcome {
+    let mut s = Sim::new();
+    let at = TilePos {
+        x: s.g.player_pos.x + 2,
+        y: s.g.player_pos.y,
+    };
+    check!(s.g.world.light_fire(at), "couldn't light a fire");
+    let left = s.g.world.fire_left(at).unwrap_or(0);
+    check!(
+        (100..=198).contains(&left),
+        "fire lasts {left} ticks, not 1-2 minutes"
+    );
+    s.tick(left + 2);
+    check!(
+        s.g.world.fire_left(at).is_none(),
+        "the fire never burned out"
+    );
+    check!(
+        s.g.world
+            .ground_items
+            .iter()
+            .any(|g| g.pos == at && g.stack.id == ItemId::WoodAsh),
+        "no ashes where the fire burned"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7465,6 +7492,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
     ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
     ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
+    ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

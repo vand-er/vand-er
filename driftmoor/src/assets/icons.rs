@@ -834,6 +834,11 @@ fn paint(k: &mut Canvas, id: ItemId) {
         I::ChaosRune => rune(k, c(235, 150, 40)),
         I::CosmicRune => rune(k, c(215, 215, 70)),
         I::BodyRune => rune(k, c(120, 90, 170)),
+        I::WoodAsh => {
+            k.disc(12.0, 15.0, 7.5, c(110, 106, 100));
+            k.disc(10.0, 13.0, 4.5, c(150, 146, 140));
+            k.disc(15.0, 14.0, 3.0, c(176, 172, 166));
+        }
         I::DeathRune => rune(k, c(28, 28, 28)),
         I::BloodRune => rune(k, c(165, 15, 25)),
         I::Coins => coins(k),

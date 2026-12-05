@@ -211,6 +211,31 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
     }
 }
 
+/// A fire: two crossed logs, a warm glow on the ground and flames that flicker, each fire
+/// out of step with the others.
+fn draw_fire(p: Vec3) {
+    let log = Color::from_rgba(92, 58, 30, 255);
+    draw_cube(p + vec3(0.0, 0.06, 0.0), vec3(0.62, 0.11, 0.13), None, log);
+    draw_cube(p + vec3(0.0, 0.15, 0.0), vec3(0.13, 0.11, 0.62), None, log);
+    draw_cylinder(
+        p + vec3(0.0, 0.012, 0.0),
+        0.62,
+        0.62,
+        0.01,
+        None,
+        Color::new(1.0, 0.55, 0.15, 0.22),
+    );
+    let t = get_time() as f32 + p.x * 1.7 + p.z * 2.3;
+    let flick = |speed: f32, phase: f32| 0.82 + 0.18 * (t * speed + phase).sin();
+    for (i, (dx, dz)) in [(0.0, 0.0), (0.12, 0.07), (-0.1, -0.08)].into_iter().enumerate() {
+        let k = i as f32;
+        let h = (0.75 - k * 0.18) * flick(9.0 + k * 3.0, k * 2.1);
+        let base = p + vec3(dx, 0.18, dz);
+        draw_cylinder(base, 0.0, 0.26 - k * 0.05, h, None, ORANGE);
+        draw_cylinder(base, 0.0, 0.14 - k * 0.03, h * 1.2, None, YELLOW);
+    }
+}
+
 /// A box centred `y` above the tile at `p`.
 fn boxy(p: Vec3, y: f32, size: Vec3, col: Color) {
     draw_cube(p + vec3(0.0, y, 0.0), size, None, col);
@@ -290,10 +315,7 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
                 BROWN,
             );
         }
-        ObjectKind::Fire => {
-            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.0, 0.30, 0.65, None, ORANGE);
-            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.0, 0.18, 0.9, None, YELLOW);
-        }
+        ObjectKind::Fire => draw_fire(p),
         ObjectKind::AirRunebindingAltar => {
             draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, LIGHTGRAY);
             draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, SKYBLUE);
