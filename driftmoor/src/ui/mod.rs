@@ -321,6 +321,8 @@ pub struct HudView<'a> {
     pub opponent: Option<&'a crate::sim::opponent::Opponent>,
     /// The Slayer task, e.g. "Slayer: 14 Goblins left".
     pub slayer: Option<&'a str>,
+    /// What the worn weapon's special attack does, for its tooltip.
+    pub special_tip: Option<&'a str>,
 }
 
 /// The mouse this frame.

@@ -124,6 +124,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         if spec_armed { BLACK } else { INK },
     );
     if r.contains(mouse) {
+        ui.hovered_item = v.special_tip.map(str::to_string);
         ui.hover_text = match special {
             Some(spec) => format!("Use special attack: {spec}"),
             None => "This weapon has no special attack".to_string(),

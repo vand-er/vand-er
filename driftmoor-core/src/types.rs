@@ -223,6 +223,40 @@ impl Prayer {
         }
     }
 
+    /// What the prayer does, for its tooltip (the numbers are the ones `combat` uses).
+    pub fn description(self) -> &'static str {
+        match self {
+            Prayer::HardyHide => "Raises your Defence by 5%.",
+            Prayer::SurgeOfMight => "Raises your Strength by 5%.",
+            Prayer::KeenMind => "Raises your Attack by 5%.",
+            Prayer::StoneHide => "Raises your Defence by 10%.",
+            Prayer::TitansMight => "Raises your Strength by 10%.",
+            Prayer::QuickenedMind => "Raises your Attack by 10%.",
+            Prayer::WardMagic => "Blocks magic attacks from monsters.",
+            Prayer::WardMissiles => "Blocks ranged attacks from monsters.",
+            Prayer::WardMelee => "Blocks melee attacks from monsters.",
+        }
+    }
+
+    /// The tooltip: name, level, effect and drain.
+    pub fn tooltip(self) -> String {
+        let drain = crate::rules::prayer_drain::drain_effect(self);
+        // With no prayer bonus a point goes every 60 / drain ticks of 0.6 s.
+        let secs = 36.0 / drain as f32;
+        format!(
+            "{} (level {})\n{}\nDrain rate: {} (a point every {} s)",
+            self.name(),
+            self.required_level(),
+            self.description(),
+            drain,
+            if secs.fract() == 0.0 {
+                format!("{secs}")
+            } else {
+                format!("{secs:.1}")
+            }
+        )
+    }
+
     /// The drain effect of every active prayer together (see `rules::prayer_drain`).
     pub fn total_drain(active: &ActivePrayers) -> u32 {
         active
@@ -557,6 +591,25 @@ mod prayer_tests {
         );
         on.insert(Prayer::WardMissiles);
         assert_eq!(Prayer::overhead(&on), Some(Prayer::WardMissiles));
+    }
+
+    #[test]
+    fn prayer_tooltips_say_effect_and_drain() {
+        assert_eq!(
+            Prayer::StoneHide.tooltip(),
+            "Stone Hide (level 10)\nRaises your Defence by 10%.\nDrain rate: 6 (a point every 6 s)"
+        );
+        assert!(Prayer::WardMelee.tooltip().ends_with("(a point every 3 s)"));
+        let spec =
+            crate::special_combat::SpecialState::spec_description(Some(ItemId::VoidlashWhip));
+        assert_eq!(
+            spec.as_deref(),
+            Some("Lash\nRolls to hit twice and keeps the better hit.\nCost: 50% special energy")
+        );
+        assert_eq!(
+            crate::special_combat::SpecialState::spec_description(None),
+            None
+        );
     }
 
     #[test]

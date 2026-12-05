@@ -58,6 +58,19 @@ impl SpecialState {
         }
     }
 
+    /// What the worn weapon's special attack does, for its tooltip.
+    pub fn spec_description(weapon: Option<ItemId>) -> Option<String> {
+        let (cost, name) = Self::weapon_spec_cost(weapon)?;
+        let name = name.split(" (").next().unwrap_or(name);
+        let what = match weapon? {
+            ItemId::VenomfangDagger => "Two hits, each 15% harder, and poison if either lands.",
+            ItemId::VoidlashWhip => "Rolls to hit twice and keeps the better hit.",
+            ItemId::WarlordGreatsword => "One hit 35% harder.",
+            _ => "One hit 20% harder.",
+        };
+        Some(format!("{name}\n{what}\nCost: {cost}% special energy"))
+    }
+
     /// Executes an armed special attack if the equipped weapon has one and enough spec energy is available.
     /// Returns Some((total_damage, message)) if a special attack fired.
     #[allow(clippy::too_many_arguments)]

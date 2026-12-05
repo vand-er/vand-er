@@ -231,6 +231,13 @@ impl App {
         } else {
             let opponent = state.opponent();
             let slayer = state.slayer_line();
+            let special_tip = driftmoor_core::special_combat::SpecialState::spec_description(
+                state
+                    .equipment
+                    .worn
+                    .get(&crate::types::EquipSlot::Weapon)
+                    .map(|w| w.id),
+            );
             let v = HudView {
                 player_name: &state.profile,
                 models,
@@ -270,6 +277,7 @@ impl App {
                 cam_yaw: state.cam_yaw,
                 opponent: opponent.as_ref(),
                 slayer: slayer.as_deref(),
+                special_tip: special_tip.as_deref(),
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };

@@ -90,6 +90,9 @@ pub(super) fn draw_orbs(
             draw_arc(c.x, c.y, 48, 17.0, -90.0, 2.0, 360.0 * p, col);
         }
         if (mouse - c).length() < 18.0 {
+            if i == 3 {
+                ui.hovered_item = v.special_tip.map(str::to_string);
+            }
             ui.hover_text = match (i, special) {
                 (0, _) if poisoned => "Cure poison".to_string(),
                 (3, Some(spec)) => format!("Use special attack: {spec}"),

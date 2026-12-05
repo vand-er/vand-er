@@ -89,6 +89,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         );
         if hover {
             ui.hover_text = format!("{} (level {})", p.name(), p.required_level());
+            ui.hovered_item = Some(p.tooltip());
         }
         if left_clicked && unlocked && r.contains(mouse) {
             *action = Some(if setup {
