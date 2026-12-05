@@ -94,7 +94,7 @@ in the Blightlands.
 - **World map**: a draggable, zoomable map of the whole continent with labels, service and
   quest icons, a Key, a place search and a route guide that dots the way to any spot.
 - **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and
-  bots that will attack you.
+  bots that will attack you once your combat levels are within the Blightlands level.
 - **Overflow protection**: items that don't fit in your inventory drop at your feet
   instead of vanishing.
 - **F1 help**: every control and a short getting-started guide, available at any time.

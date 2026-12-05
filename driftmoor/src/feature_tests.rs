@@ -171,6 +171,15 @@ impl Sim {
         }
     }
 
+    /// Copies a bot's melee levels onto the player, so the two are in Blightlands range.
+    fn match_bot(&mut self, bot_id: usize) {
+        let bot = self.g.bots.iter().find(|b| b.id == bot_id).map(|b| b.skills.clone());
+        for k in [Skill::Attack, Skill::Strength, Skill::Defence, Skill::Hitpoints] {
+            let lvl = bot.as_ref().map_or(1, |b| b.get_level(k));
+            self.set_level(k, lvl);
+        }
+    }
+
     fn log_has(&self, text: &str) -> bool {
         self.g.chat_log.iter().any(|m| m.text.contains(text))
     }
@@ -6356,6 +6365,58 @@ fn trading_post_buys_anything_by_search() -> Outcome {
     Ok(())
 }
 
+/// Blightlands PKers only fight players within the Blightlands level of their own combat
+/// level, both ways: far out of range, neither side can attack; level-matched, they can.
+/// https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+fn pkers_respect_combat_range() -> Outcome {
+    let mut s = Sim::new();
+    for k in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+        Skill::Prayer,
+        Skill::Ranged,
+        Skill::Magic,
+    ] {
+        s.set_level(k, 99);
+    }
+    let (bid, bpos, bot_cb) =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
+            .map(|b| (b.id, b.pos, b.skills.combat_level()))
+            .ok_or("no PKer")?;
+    let gap = s.g.skills.combat_level() - bot_cb;
+    check!(gap > 56, "test needs a gap past the deepest level, got {gap}");
+    s.tp_next_to(bpos)?;
+    let hp = s.g.player_hp;
+    check!(
+        !s.until(40, |g| g.player_hp < hp),
+        "a PKer {gap} combat levels away attacked at Blightlands level {}",
+        s.g.world.blight_level(s.g.player_pos)
+    );
+    s.act(Command::AttackBot(bid));
+    s.tick(2);
+    check!(
+        s.log_has("level difference is too great"),
+        "the player attacked a bot out of combat range"
+    );
+    // Level-matched, the same PKer hunts the player down.
+    s.match_bot(bid);
+    for k in [Skill::Prayer, Skill::Ranged, Skill::Magic] {
+        s.set_level(k, 1);
+    }
+    let bpos = s.g.bots.iter().find(|b| b.id == bid).ok_or("PKer gone")?.pos;
+    s.tp_next_to(bpos)?;
+    let hp = s.g.player_hp;
+    check!(
+        s.until(60, |g| g.player_hp < hp),
+        "a level-matched PKer ignored the player"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7027,13 +7088,14 @@ fn blightlands_pvp() -> Outcome {
         s.log_has("can only attack other players"),
         "PvP allowed in a safe area"
     );
-    // In the Blightlands, PKer bots hunt the player.
-    let pker =
+    // In the Blightlands, PKer bots hunt a player in their combat range.
+    let (pid, pker) =
         s.g.bots
             .iter()
             .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
-            .map(|b| b.pos)
+            .map(|b| (b.id, b.pos))
             .ok_or("no PKer bots")?;
+    s.match_bot(pid);
     s.tp_next_to(pker)?;
     let hp = s.g.player_hp;
     check!(
@@ -8682,6 +8744,7 @@ fn attack_bot_with_bow() -> Outcome {
             .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
             .map(|b| (b.id, b.pos))
             .ok_or("no PKer")?;
+    s.match_bot(bid);
     s.tp(bpos);
     let str0 = s.xp(Skill::Strength);
     s.act(Command::AttackBot(bid));
@@ -9230,6 +9293,7 @@ const SCENARIOS: &[Scenario] = &[
         "Blightlands PvP (safe in town, PKers attack outside)",
         blightlands_pvp,
     ),
+    ("MMO", "PKers only fight within the Blightlands level range", pkers_respect_combat_range),
     ("MMO", "Leaderboard", leaderboard),
     (
         "Saves",
