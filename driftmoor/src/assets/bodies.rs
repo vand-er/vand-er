@@ -9,6 +9,7 @@
 use super::anim::{Batch, Look};
 use crate::combat::NpcKind;
 use crate::creatures::Shape;
+use crate::render::palette as pal;
 use macroquad::prelude::*;
 
 /// Which body a character is drawn with.
@@ -113,15 +114,11 @@ pub fn body_for(kind: NpcKind) -> Body {
     }
 }
 
-const RAGS: [Color; 3] = [
-    Color::new(0.43, 0.33, 0.22, 1.0),
-    Color::new(0.37, 0.35, 0.24, 1.0),
-    Color::new(0.47, 0.28, 0.2, 1.0),
-];
-const DARK_CLOTH: Color = Color::new(0.24, 0.2, 0.18, 1.0);
-const SOCKET: Color = Color::new(0.08, 0.06, 0.06, 1.0);
-const GOBLIN_EYE: Color = Color::new(0.95, 0.78, 0.2, 1.0);
-const TOOTH: Color = Color::new(0.92, 0.9, 0.8, 1.0);
+const RAGS: [Color; 3] = pal::GOBLIN_RAGS;
+const DARK_CLOTH: Color = pal::DARK_CLOTH;
+const SOCKET: Color = pal::EYE_SOCKET;
+const GOBLIN_EYE: Color = pal::GOBLIN_EYE;
+const TOOTH: Color = pal::TOOTH;
 
 /// How an NPC drawn on the rig looks. `body` and `head` are its palette colours;
 /// `id` picks small per-NPC differences (rags, ears, a missing rib) so a pack of
@@ -140,7 +137,7 @@ pub fn npc_look(
         Body::Human => (
             body,
             crate::render::palette::TROUSERS,
-            Some(Color::from_rgba(60, 45, 30, 255)),
+            Some(pal::NPC_HAIR),
         ),
         Body::Goblin => (RAGS[variant as usize % RAGS.len()], DARK_CLOTH, None),
         Body::Skeleton => (body, DARK_CLOTH, None),
@@ -164,6 +161,7 @@ pub fn npc_look(
 }
 
 fn darker(c: Color, k: f32) -> Color {
+    // palette: computed (a shade of a palette colour)
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 

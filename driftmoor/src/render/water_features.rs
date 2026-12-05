@@ -4,31 +4,21 @@
 //! varied per place from a hash of its position (stone, roof, which way it faces), so two
 //! wells never look like copies, and nothing changes from frame to frame but the water.
 
+use crate::render::palette as pal;
 use crate::world::Basin;
 use macroquad::prelude::*;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
-const fn rgb(r: u8, g: u8, b: u8) -> Color {
-    Color::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
-}
-
 /// Stone sets: (block, coping).
-const STONES: [[Color; 2]; 3] = [
-    // Grey field stone.
-    [rgb(128, 126, 120), rgb(160, 157, 148)],
-    // Warm sandstone.
-    [rgb(176, 150, 112), rgb(204, 182, 140)],
-    // Old mossy granite.
-    [rgb(112, 118, 108), rgb(142, 150, 132)],
-];
-const ROOFS: [Color; 3] = [rgb(122, 72, 46), rgb(88, 92, 80), rgb(140, 96, 52)];
-const WOOD: Color = rgb(112, 80, 48);
-const WOOD_DARK: Color = rgb(78, 54, 32);
-const ROPE: Color = rgb(170, 150, 104);
-const IRON: Color = rgb(70, 72, 78);
-const WATER: Color = rgb(58, 112, 168);
-const WATER_DEEP: Color = rgb(22, 34, 52);
-const SPRAY: Color = Color::new(0.72, 0.86, 1.0, 0.7);
+const STONES: [[Color; 2]; 3] = pal::WELL_STONES;
+const ROOFS: [Color; 3] = pal::WELL_ROOFS;
+const WOOD: Color = pal::WELL_WOOD;
+const WOOD_DARK: Color = pal::WELL_WOOD_DARK;
+const ROPE: Color = pal::WELL_ROPE;
+const IRON: Color = pal::WELL_IRON;
+const WATER: Color = pal::WELL_WATER;
+const WATER_DEEP: Color = pal::WELL_WATER_DEEP;
+const SPRAY: Color = pal::FOUNTAIN_SPRAY;
 
 /// A small hash of a place, for picking its look.
 fn seed(p: Vec3) -> u32 {
@@ -175,6 +165,7 @@ pub(crate) fn draw_well(p: Vec3) {
         for k in 0..SIDES {
             let a = (k as f32 + course as f32 * 0.5) / SIDES as f32 * TAU + twist;
             let shade = if (k + course) % 2 == 0 { 1.0 } else { 0.9 };
+            // palette: computed (alternate stones shaded)
             let col = Color::new(stone.r * shade, stone.g * shade, stone.b * shade, 1.0);
             m.block(
                 p + vec3(a.cos() * 0.37, y, a.sin() * 0.37),
