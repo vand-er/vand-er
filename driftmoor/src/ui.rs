@@ -6,7 +6,7 @@ use crate::bots::SimBot;
 use crate::combat::Npc;
 use crate::economy::{GeneralStore, TradingPost};
 use crate::frame::{self, TabIcon, *};
-use crate::item_models::ItemModels;
+use crate::assets::item_models::ItemModels;
 use crate::items::{Equipment, Inventory};
 use crate::quests::{QuestId, QuestLog, QuestStatus};
 use crate::types::{

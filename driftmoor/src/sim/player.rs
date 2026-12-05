@@ -1,7 +1,7 @@
 //! Player phases of the tick: timers, prayer drain, movement and run energy, hits landing, death.
 
 use crate::GameState;
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::banner_clash::BannerClashMatch;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;

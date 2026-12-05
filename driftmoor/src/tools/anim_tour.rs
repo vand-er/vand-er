@@ -3,7 +3,7 @@
 //! freezes the animation clock so each screenshot shows a chosen moment.
 
 use crate::GameState;
-use crate::anim::{self, Act, Element, Swing};
+use crate::assets::anim::{self, Act, Element, Swing};
 use crate::combat::NpcKind;
 use crate::types::{EquipSlot, ItemId, ItemStack, Skill, TilePos};
 use crate::world::ObjectKind;

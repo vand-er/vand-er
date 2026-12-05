@@ -1,7 +1,7 @@
 //! The bank window: deposit and withdraw.
 
 use crate::GameState;
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::types::{INVENTORY_SIZE, ItemStack};
 
 impl GameState {

@@ -2,7 +2,7 @@
 
 use crate::GameState;
 use crate::PendingInteraction;
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::event::{Event, Sfx};
 use crate::trade::TradeSession;
 

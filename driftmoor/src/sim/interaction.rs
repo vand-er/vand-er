@@ -1,7 +1,7 @@
 //! The player's queued interaction (the thing they last clicked): walk until in reach, then act.
 //! Runs once per tick after the player moves.
 
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
 use crate::combat::{Npc, NpcKind, calculate_melee_hit};

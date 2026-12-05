@@ -340,7 +340,7 @@ impl Hand {
     fn update(&mut self, t: f32, g: &mut GameState) {
         while self.notches.front().is_some_and(|n| n.0 <= t) {
             let (_, dir) = self.notches.pop_front().unwrap();
-            let next = crate::camera::zoom_target(g.cam_dist_target, dir);
+            let next = crate::render::camera::zoom_target(g.cam_dist_target, dir);
             if next >= self.dist.0 && next <= self.dist.1 {
                 g.cam_dist_target = next;
             }
@@ -354,10 +354,10 @@ impl Hand {
             self.applied = (y, p);
             g.cam_yaw += dy;
             let before = g.cam_pitch;
-            g.cam_pitch = crate::camera::clamp_pitch(g.cam_pitch + dp).clamp(0.42, 1.2);
+            g.cam_pitch = crate::render::camera::clamp_pitch(g.cam_pitch + dp).clamp(0.42, 1.2);
             // The cursor goes where the drag takes it (see camera::drag_rotate).
-            let px = -dy / crate::camera::DRAG_YAW_PER_PX;
-            let py = -(g.cam_pitch - before) / crate::camera::DRAG_PITCH_PER_PX;
+            let px = -dy / crate::render::camera::DRAG_YAW_PER_PX;
+            let py = -(g.cam_pitch - before) / crate::render::camera::DRAG_PITCH_PER_PX;
             let v = Self::view();
             self.cursor = (self.cursor + vec2(px, py)).clamp(v.point(), v.point() + v.size());
             self.pressed_until = t + 0.05;

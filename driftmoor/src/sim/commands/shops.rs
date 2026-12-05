@@ -2,7 +2,7 @@
 //! store's message) or explains why not.
 
 use crate::GameState;
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::event::{Event, Sfx};
 use crate::types::ItemId;
 

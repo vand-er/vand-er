@@ -7,7 +7,7 @@
 
 use crate::GameState;
 use crate::combat::NpcKind;
-use crate::item_models::{self, ItemModels};
+use crate::assets::item_models::{self, ItemModels};
 use crate::login::LoginScreen;
 use crate::types::{ItemId, ItemStack, SidebarTab, TilePos};
 use crate::sim::command::Command;
@@ -240,7 +240,7 @@ impl Tour {
             t.cancel(&mut g.inventory);
         }
         let home = crate::legacy::legacy(34, 107);
-        crate::anim::freeze_time(None);
+        crate::assets::anim::freeze_time(None);
         let step = self.current().to_string();
         if let Some(anim_step) = step.strip_prefix("anim:") {
             crate::tools::anim_tour::setup(g, anim_step);

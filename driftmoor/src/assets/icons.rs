@@ -915,7 +915,7 @@ mod tests {
     #[test]
     fn every_item_has_a_distinct_icon() {
         let mut seen: HashMap<Vec<u8>, ItemId> = HashMap::new();
-        for id in crate::item_models::all_items() {
+        for id in crate::assets::item_models::all_items() {
             let mut k = Canvas::new();
             paint(&mut k, id);
             let px = finish(&k);

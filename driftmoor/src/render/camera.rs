@@ -1,6 +1,10 @@
 //! Camera feel: smooth zoom and the pitch limits shared by the keyboard and the
 //! middle-mouse drag. Pure functions so they can be unit tested.
 
+use crate::frame;
+use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
+use macroquad::prelude::{Camera, Camera3D, Vec2, Vec3, vec2, vec3, vec4};
+
 /// Closest zoom: the character fills a good part of the view.
 pub const MIN_DIST: f32 = 5.0;
 /// Furthest zoom: a whole town fits in view (the world is drawn 26 tiles around you).
@@ -85,5 +89,73 @@ mod tests {
         // Dragging right turns the same way as the Right arrow (yaw increases).
         let (y, _) = drag_rotate(1.0, 0.7, 100.0, 0.0);
         assert!(y > 1.0);
+    }
+}
+
+// ---- Projection between the world and the screen.
+
+/// Projects a world position to screen pixels; None when behind the camera.
+pub(crate) fn world_to_screen(cam: &Camera3D, p: Vec3) -> Option<Vec2> {
+    let clip = cam.matrix() * vec4(p.x, p.y, p.z, 1.0);
+    if clip.w <= 0.01 {
+        return None;
+    }
+    let ndc = clip.truncate() / clip.w;
+    let v = frame::view_rect();
+    Some(vec2(
+        v.x + (ndc.x + 1.0) * 0.5 * v.w,
+        v.y + (1.0 - ndc.y) * 0.5 * v.h,
+    ))
+}
+/// True when the mouse is over an upright shape of `height` standing at `base`.
+pub(crate) fn screen_pick(cam: &Camera3D, base: Vec3, height: f32, mouse: Vec2) -> bool {
+    let (Some(foot), Some(head)) = (
+        world_to_screen(cam, base),
+        world_to_screen(cam, base + vec3(0.0, height, 0.0)),
+    ) else {
+        return false;
+    };
+    let h = (foot.y - head.y).max(8.0);
+    let half_w = (h * 0.28).max(6.0);
+    mouse.x >= foot.x - half_w
+        && mouse.x <= foot.x + half_w
+        && mouse.y >= head.y - 4.0
+        && mouse.y <= foot.y + 4.0
+}
+pub(crate) fn tile_to_world_vec3(pos: TilePos) -> Vec3 {
+    vec3(pos.x as f32 + 0.5, 0.0, pos.y as f32 + 0.5)
+}
+pub(crate) fn interp_tile_vec3(prev: TilePos, curr: TilePos, alpha: f32) -> Vec3 {
+    let a = tile_to_world_vec3(prev);
+    let b = tile_to_world_vec3(curr);
+    a.lerp(b, alpha)
+}
+pub(crate) fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
+    // Mouse position relative to the framed game view.
+    let v = frame::view_rect();
+    let (sw, sh) = (v.w, v.h);
+    let ndc_x = (2.0 * (mx - v.x)) / sw - 1.0;
+    let ndc_y = 1.0 - (2.0 * (my - v.y)) / sh;
+    let forward = (cam.target - cam.position).normalize();
+    let right = forward.cross(cam.up).normalize();
+    let up = right.cross(forward).normalize();
+    let aspect = sw / sh;
+    let tan_half_fov = (cam.fovy * 0.5).tan();
+    let ray_dir = (forward + right * (ndc_x * aspect * tan_half_fov) + up * (ndc_y * tan_half_fov))
+        .normalize();
+    if ray_dir.y.abs() < 1e-5 {
+        return None;
+    }
+    let t = -cam.position.y / ray_dir.y;
+    if t <= 0.0 {
+        return None;
+    }
+    let hit = cam.position + ray_dir * t;
+    let tx = hit.x.floor() as i32;
+    let ty = hit.z.floor() as i32;
+    if tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT {
+        Some(TilePos::new(tx, ty))
+    } else {
+        None
     }
 }

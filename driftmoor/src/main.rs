@@ -5,19 +5,18 @@ use driftmoor_core::{
     banner_clash, bots, clues, combat, creatures, economy, event, items, keep, legacy, projectiles, pvm, quests, random_events, rng, skilling_expanded, special_combat, spells, trade, types, world, worldgen,
 };
 
-mod anim;
+mod render;
+use render::actors::{draw_creature_3d, draw_hitsplats_and_name, npc_weapon};
+use render::camera::{interp_tile_vec3, screen_pick, screen_ray_to_ground, tile_to_world_vec3, world_to_screen};
+use render::effects::draw_firework;
+use render::objects::draw_transport;
+mod assets;
 mod tools;
 mod audio;
-mod camera;
 mod clash_hud;
-mod creature_models;
 #[cfg(test)]
 mod feature_tests;
 mod frame;
-mod icons;
-mod item_models;
-mod projectile_render;
-mod palette;
 mod save;
 mod sim;
 mod help;
@@ -29,7 +28,7 @@ mod ui;
 #[cfg(test)]
 mod worldgen_tests;
 
-use anim::Act;
+use assets::anim::Act;
 use audio::SoundBank;
 use banner_clash::{BannerClashMatch, CwTeam};
 use bots::SimBot;
@@ -147,7 +146,7 @@ struct GameState {
     /// Getting-started guide, controls panel and area banner.
     help: help::HelpState,
     /// What the player is visibly doing (drives the animation).
-    action: anim::ActionState,
+    action: assets::anim::ActionState,
     /// Game ticks since start (lets the renderer tell fresh hitsplats from old ones).
     tick_count: u64,
     /// "+25 Woodcutting XP" drops floating over the game view.
@@ -348,7 +347,7 @@ impl GameState {
             profile: "Player".to_string(),
             session_started: false,
             help: help::HelpState::default(),
-            action: anim::ActionState::default(),
+            action: assets::anim::ActionState::default(),
             tick_count: 0,
             xp_drops: xp_drops::XpDrops::default(),
             known_levels: Skill::ALL
@@ -600,7 +599,7 @@ impl GameState {
         let act = if ranged {
             Act::Ranged
         } else {
-            Act::Melee(anim::swing_for(self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id)))
+            Act::Melee(assets::anim::swing_for(self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id)))
         };
         self.action.play(act, Some(target), self.attack_cooldown.max(2));
     }
@@ -884,436 +883,6 @@ impl GameState {
         self.grant_xp(skill, xp);
     }
 }
-/// Projects a world position to screen pixels; None when behind the camera.
-fn world_to_screen(cam: &Camera3D, p: Vec3) -> Option<Vec2> {
-    let clip = cam.matrix() * vec4(p.x, p.y, p.z, 1.0);
-    if clip.w <= 0.01 {
-        return None;
-    }
-    let ndc = clip.truncate() / clip.w;
-    let v = frame::view_rect();
-    Some(vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h))
-}
-/// True when the mouse is over an upright shape of `height` standing at `base`.
-fn screen_pick(cam: &Camera3D, base: Vec3, height: f32, mouse: Vec2) -> bool {
-    let (Some(foot), Some(head)) = (
-        world_to_screen(cam, base),
-        world_to_screen(cam, base + vec3(0.0, height, 0.0)),
-    ) else {
-        return false;
-    };
-    let h = (foot.y - head.y).max(8.0);
-    let half_w = (h * 0.28).max(6.0);
-    mouse.x >= foot.x - half_w
-        && mouse.x <= foot.x + half_w
-        && mouse.y >= head.y - 4.0
-        && mouse.y <= foot.y + 4.0
-}
-fn tile_to_world_vec3(pos: TilePos) -> Vec3 {
-    vec3(pos.x as f32 + 0.5, 0.0, pos.y as f32 + 0.5)
-}
-fn interp_tile_vec3(prev: TilePos, curr: TilePos, alpha: f32) -> Vec3 {
-    let a = tile_to_world_vec3(prev);
-    let b = tile_to_world_vec3(curr);
-    a.lerp(b, alpha)
-}
-fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
-    // Mouse position relative to the framed game view.
-    let v = frame::view_rect();
-    let (sw, sh) = (v.w, v.h);
-    let ndc_x = (2.0 * (mx - v.x)) / sw - 1.0;
-    let ndc_y = 1.0 - (2.0 * (my - v.y)) / sh;
-    let forward = (cam.target - cam.position).normalize();
-    let right = forward.cross(cam.up).normalize();
-    let up = right.cross(forward).normalize();
-    let aspect = sw / sh;
-    let tan_half_fov = (cam.fovy * 0.5).tan();
-    let ray_dir = (forward + right * (ndc_x * aspect * tan_half_fov) + up * (ndc_y * tan_half_fov))
-        .normalize();
-    if ray_dir.y.abs() < 1e-5 {
-        return None;
-    }
-    let t = -cam.position.y / ray_dir.y;
-    if t <= 0.0 {
-        return None;
-    }
-    let hit = cam.position + ray_dir * t;
-    let tx = hit.x.floor() as i32;
-    let ty = hit.z.floor() as i32;
-    if tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT {
-        Some(TilePos::new(tx, ty))
-    } else {
-        None
-    }
-}
-/// The level-up firework ring above a character's head.
-fn draw_firework(pos: Vec3) {
-    for i in 0..8 {
-        let ang = i as f32 * 0.785;
-        let p = pos + vec3(ang.cos() * 0.55, 1.95 + (ang * 2.0).sin() * 0.25, ang.sin() * 0.55);
-        draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
-    }
-}
-/// The weapon a humanoid NPC carries (None = fights with its fists).
-fn npc_weapon(kind: NpcKind) -> Option<(anim::WeaponShape, Color)> {
-    use anim::WeaponShape as W;
-    let iron = Color::from_rgba(150, 150, 158, 255);
-    match kind {
-        NpcKind::Guard => Some((W::Sword, iron)),
-        NpcKind::Raider => Some((W::Scimitar, iron)),
-        NpcKind::WarlordGrukk => Some((W::Greatsword, Color::from_rgba(120, 30, 30, 255))),
-        NpcKind::Morvane => Some((W::Greataxe, Color::from_rgba(90, 70, 110, 255))),
-        NpcKind::Ulrich => Some((W::Flail, Color::from_rgba(110, 110, 120, 255))),
-        NpcKind::Kessa => Some((W::Spear, iron)),
-        NpcKind::Creature(cr) => match cr.def().shape {
-            creatures::Shape::Skeleton => Some((W::Sword, Color::from_rgba(200, 195, 180, 255))),
-            creatures::Shape::Giant => Some((W::Club, Color::from_rgba(110, 80, 50, 255))),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-/// Non-humanoid models (animals, frogs, the dragon), drawn in the frame `model`
-/// (feet at the origin, +x forward). Returns false for humanoids.
-fn draw_creature_3d(kind: NpcKind, model: Mat4, body: Color, head: Color, scale: f32) -> bool {
-    let gl = unsafe { get_internal_gl() }.quad_gl;
-    gl.push_model_matrix(model);
-    let leg = |x: f32, z: f32, h: f32, w: f32, c: Color| {
-        draw_cube(vec3(x, h * 0.5, z), vec3(w, h, w), None, c);
-    };
-    let handled = match kind {
-        NpcKind::Cow => {
-            let patch = Color::from_rgba(40, 35, 30, 255);
-            draw_cube(vec3(0.0, 0.72, 0.0), vec3(1.15, 0.55, 0.6), None, body);
-            draw_cube(vec3(0.15, 0.73, 0.0), vec3(0.35, 0.56, 0.61), None, patch);
-            draw_cube(vec3(0.72, 0.85, 0.0), vec3(0.36, 0.36, 0.36), None, body);
-            draw_cube(
-                vec3(0.92, 0.78, 0.0),
-                vec3(0.08, 0.18, 0.26),
-                None,
-                Color::from_rgba(230, 170, 170, 255),
-            );
-            draw_cube(
-                vec3(0.7, 1.08, 0.14),
-                vec3(0.06, 0.12, 0.06),
-                None,
-                LIGHTGRAY,
-            );
-            draw_cube(
-                vec3(0.7, 1.08, -0.14),
-                vec3(0.06, 0.12, 0.06),
-                None,
-                LIGHTGRAY,
-            );
-            for (x, z) in [(0.42, 0.2), (0.42, -0.2), (-0.42, 0.2), (-0.42, -0.2)] {
-                leg(x, z, 0.46, 0.14, body);
-            }
-            true
-        }
-        NpcKind::Chicken | NpcKind::RabidRooster => {
-            let s = if kind == NpcKind::RabidRooster {
-                1.8
-            } else {
-                1.0
-            };
-            draw_cube(
-                vec3(0.0, 0.32, 0.0) * s,
-                vec3(0.38, 0.28, 0.26) * s,
-                None,
-                body,
-            );
-            draw_cube(
-                vec3(0.2, 0.52, 0.0) * s,
-                vec3(0.16, 0.18, 0.16) * s,
-                None,
-                body,
-            );
-            draw_cube(
-                vec3(0.21, 0.64, 0.0) * s,
-                vec3(0.1, 0.07, 0.05) * s,
-                None,
-                head,
-            );
-            draw_cube(
-                vec3(0.3, 0.5, 0.0) * s,
-                vec3(0.07, 0.04, 0.05) * s,
-                None,
-                ORANGE,
-            );
-            draw_cube(
-                vec3(-0.22, 0.42, 0.0) * s,
-                vec3(0.1, 0.18, 0.18) * s,
-                None,
-                body,
-            );
-            leg(0.04 * s, 0.07 * s, 0.18 * s, 0.03 * s, ORANGE);
-            leg(0.04 * s, -0.07 * s, 0.18 * s, 0.03 * s, ORANGE);
-            true
-        }
-        NpcKind::GiantFrog => {
-            draw_cube(vec3(0.0, 0.3, 0.0), vec3(0.8, 0.45, 0.7), None, body);
-            draw_cube(vec3(0.38, 0.5, 0.0), vec3(0.3, 0.3, 0.55), None, body);
-            draw_sphere(vec3(0.45, 0.68, 0.18), 0.09, None, YELLOW);
-            draw_sphere(vec3(0.45, 0.68, -0.18), 0.09, None, YELLOW);
-            for z in [0.38, -0.38] {
-                draw_cube(vec3(-0.25, 0.15, z), vec3(0.45, 0.22, 0.18), None, body);
-                draw_cube(vec3(0.25, 0.1, z * 0.8), vec3(0.14, 0.2, 0.12), None, body);
-            }
-            true
-        }
-        NpcKind::Sheep => {
-            let wool = Color::from_rgba(238, 236, 228, 255);
-            let face = Color::from_rgba(60, 55, 50, 255);
-            draw_cube(vec3(0.0, 0.62, 0.0), vec3(0.95, 0.55, 0.62), None, wool);
-            draw_cube(vec3(0.0, 0.92, 0.0), vec3(0.8, 0.12, 0.5), None, wool);
-            draw_cube(vec3(0.58, 0.82, 0.0), vec3(0.3, 0.3, 0.28), None, face);
-            draw_cube(vec3(0.5, 0.95, 0.0), vec3(0.18, 0.16, 0.36), None, wool);
-            for (x, z) in [(0.3, 0.18), (0.3, -0.18), (-0.3, 0.18), (-0.3, -0.18)] {
-                leg(x, z, 0.38, 0.11, face);
-            }
-            true
-        }
-        NpcKind::CinderHound => {
-            let ember = Color::from_rgba(255, 120, 30, 255);
-            draw_cube(vec3(0.0, 0.6, 0.0), vec3(0.95, 0.38, 0.38), None, body);
-            draw_cube(vec3(0.55, 0.78, 0.0), vec3(0.34, 0.3, 0.3), None, body);
-            draw_cube(vec3(0.76, 0.72, 0.0), vec3(0.16, 0.14, 0.18), None, head);
-            draw_cube(vec3(-0.58, 0.72, 0.0), vec3(0.3, 0.08, 0.08), None, ember);
-            for z in [0.09, -0.09] {
-                draw_cube(vec3(0.6, 0.98, z), vec3(0.06, 0.14, 0.05), None, body);
-                draw_cube(
-                    vec3(0.71, 0.82, z * 0.9),
-                    vec3(0.03, 0.04, 0.03),
-                    None,
-                    ember,
-                );
-            }
-            for (x, z) in [(0.32, 0.13), (0.32, -0.13), (-0.32, 0.13), (-0.32, -0.13)] {
-                leg(x, z, 0.42, 0.11, body);
-            }
-            true
-        }
-        NpcKind::MagmaGolem | NpcKind::Magmaw => {
-            let s = if kind == NpcKind::Magmaw { 1.6 } else { 1.0 };
-            let lava = Color::from_rgba(255, 130, 30, 255);
-            draw_cube(vec3(0.0, 1.1, 0.0) * s, vec3(0.8, 0.9, 1.0) * s, None, body);
-            draw_cube(
-                vec3(0.05, 1.2, 0.0) * s,
-                vec3(0.82, 0.12, 0.6) * s,
-                None,
-                lava,
-            );
-            draw_cube(
-                vec3(0.15, 1.75, 0.0) * s,
-                vec3(0.45, 0.4, 0.45) * s,
-                None,
-                body,
-            );
-            draw_cube(
-                vec3(0.38, 1.78, 0.1) * s,
-                vec3(0.04, 0.06, 0.06) * s,
-                None,
-                lava,
-            );
-            draw_cube(
-                vec3(0.38, 1.78, -0.1) * s,
-                vec3(0.04, 0.06, 0.06) * s,
-                None,
-                lava,
-            );
-            for z in [0.62, -0.62] {
-                draw_cube(vec3(0.1, 1.0, z) * s, vec3(0.32, 0.9, 0.3) * s, None, body);
-                draw_cube(vec3(0.1, 0.5, z) * s, vec3(0.36, 0.2, 0.34) * s, None, lava);
-            }
-            for z in [0.25, -0.25] {
-                draw_cube(
-                    vec3(0.0, 0.33, z) * s,
-                    vec3(0.34, 0.66, 0.32) * s,
-                    None,
-                    body,
-                );
-            }
-            true
-        }
-        NpcKind::Vyrnax => {
-            let s = scale;
-            draw_cube(vec3(0.0, 1.0, 0.0) * s, vec3(1.9, 0.9, 1.0) * s, None, body);
-            draw_cube(
-                vec3(1.15, 1.45, 0.0) * s,
-                vec3(0.6, 0.35, 0.35) * s,
-                None,
-                body,
-            );
-            draw_cube(
-                vec3(1.55, 1.6, 0.0) * s,
-                vec3(0.6, 0.45, 0.5) * s,
-                None,
-                head,
-            );
-            draw_cube(
-                vec3(-1.4, 0.8, 0.0) * s,
-                vec3(1.2, 0.3, 0.3) * s,
-                None,
-                body,
-            );
-            for z in [1.0, -1.0] {
-                draw_cube(
-                    vec3(0.0, 1.6, 0.9 * z) * s,
-                    vec3(1.4, 0.08, 1.2) * s,
-                    None,
-                    head,
-                );
-            }
-            for (x, z) in [(0.6, 0.35), (0.6, -0.35), (-0.6, 0.35), (-0.6, -0.35)] {
-                leg(x * s, z * s, 0.6 * s, 0.25 * s, body);
-            }
-            true
-        }
-        NpcKind::Creature(cr) => crate::creature_models::draw_shape(cr.def().shape, body, head, scale),
-        _ => false,
-    };
-    gl.pop_model_matrix();
-    handled
-}
-/// Ladders, ships, spirit trees and the rest of the travel objects.
-fn draw_transport(kind: TransportKind, p: Vec3) {
-    let wood = Color::from_rgba(120, 82, 45, 255);
-    let stone = Color::from_rgba(120, 118, 115, 255);
-    match kind {
-        TransportKind::LadderDown | TransportKind::LadderUp => {
-            for z in [0.25, -0.25] {
-                draw_cube(p + vec3(0.0, 1.0, z), vec3(0.08, 2.0, 0.08), None, wood);
-            }
-            for k in 0..6 {
-                draw_cube(p + vec3(0.0, 0.2 + k as f32 * 0.32, 0.0), vec3(0.06, 0.05, 0.5), None, wood);
-            }
-        }
-        TransportKind::Trapdoor => {
-            draw_cube(p + vec3(0.0, 0.04, 0.0), vec3(0.9, 0.08, 0.9), None, wood);
-            draw_cube(p + vec3(0.0, 0.09, 0.0), vec3(0.15, 0.04, 0.15), None, GOLD);
-        }
-        TransportKind::StairsDown | TransportKind::StairsUp => {
-            for k in 0..4 {
-                let h = 0.25 * (k + 1) as f32;
-                draw_cube(p + vec3(-0.35 + k as f32 * 0.23, h / 2.0, 0.0), vec3(0.23, h, 0.9), None, stone);
-            }
-        }
-        TransportKind::CaveEntrance | TransportKind::CaveExit => {
-            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(1.0, 1.8, 1.0), None, Color::from_rgba(90, 84, 76, 255));
-            draw_cube(p + vec3(0.0, 0.6, 0.0), vec3(1.02, 1.2, 0.6), None, Color::from_rgba(10, 8, 8, 255));
-        }
-        TransportKind::Gangplank => {
-            draw_cube(p + vec3(0.0, 0.12, 0.0), vec3(0.6, 0.08, 1.0), None, wood);
-            draw_cylinder(p + vec3(0.0, 0.0, 0.0), 0.06, 0.06, 2.6, None, wood);
-            draw_cube(p + vec3(0.0, 1.9, 0.25), vec3(0.04, 1.2, 0.7), None, Color::from_rgba(235, 230, 215, 255));
-        }
-        TransportKind::SpiritTree => {
-            draw_cylinder(p, 0.35, 0.3, 2.0, None, Color::from_rgba(95, 75, 55, 255));
-            draw_sphere(p + vec3(0.0, 2.4, 0.0), 1.0, None, Color::from_rgba(60, 120, 70, 255));
-            draw_cube(p + vec3(0.32, 1.3, 0.0), vec3(0.05, 0.12, 0.3), None, Color::from_rgba(30, 20, 15, 255));
-            draw_cube(p + vec3(0.32, 1.55, 0.12), vec3(0.05, 0.08, 0.08), None, Color::from_rgba(150, 255, 150, 255));
-            draw_cube(p + vec3(0.32, 1.55, -0.12), vec3(0.05, 0.08, 0.08), None, Color::from_rgba(150, 255, 150, 255));
-        }
-        TransportKind::FairyRing => {
-            for k in 0..10 {
-                let a = k as f32 * std::f32::consts::TAU / 10.0;
-                draw_sphere(p + vec3(a.cos() * 0.45, 0.1, a.sin() * 0.45), 0.1, None, Color::from_rgba(230, 210, 240, 255));
-            }
-            draw_cylinder(p, 0.4, 0.4, 0.02, None, Color::from_rgba(170, 120, 220, 120));
-        }
-        TransportKind::Glider => {
-            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(0.4, 0.2, 0.25), None, wood);
-            draw_cube(p + vec3(0.0, 1.05, 0.0), vec3(0.6, 0.04, 2.2), None, Color::from_rgba(230, 220, 190, 255));
-            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.1, 0.9, 0.1), None, wood);
-        }
-        TransportKind::Canoe => {
-            draw_cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), None, wood);
-            draw_cube(p + vec3(0.0, 0.25, 0.0), vec3(1.4, 0.06, 0.28), None, Color::from_rgba(60, 40, 22, 255));
-        }
-        TransportKind::Carpet => {
-            draw_cube(p + vec3(0.0, 0.05, 0.0), vec3(1.0, 0.04, 0.7), None, Color::from_rgba(170, 40, 50, 255));
-            draw_cube(p + vec3(0.0, 0.07, 0.0), vec3(0.7, 0.04, 0.4), None, GOLD);
-        }
-        TransportKind::Minecart => {
-            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.9, 0.5, 0.6), None, Color::from_rgba(90, 90, 95, 255));
-            for (x, z) in [(0.3, 0.3), (0.3, -0.3), (-0.3, 0.3), (-0.3, -0.3)] {
-                draw_cylinder(p + vec3(x, 0.0, z), 0.12, 0.12, 0.2, None, DARKGRAY);
-            }
-        }
-        TransportKind::Balloon => {
-            draw_cube(p + vec3(0.0, 0.3, 0.0), vec3(0.7, 0.6, 0.7), None, wood);
-            draw_sphere(p + vec3(0.0, 2.4, 0.0), 1.1, None, Color::from_rgba(200, 60, 60, 255));
-            for (x, z) in [(0.3, 0.3), (-0.3, -0.3)] {
-                draw_cube(p + vec3(x, 1.2, z), vec3(0.03, 1.4, 0.03), None, wood);
-            }
-        }
-        TransportKind::Obelisk => {
-            draw_cube(p + vec3(0.0, 1.3, 0.0), vec3(0.45, 2.6, 0.45), None, Color::from_rgba(70, 60, 80, 255));
-            draw_cube(p + vec3(0.0, 2.7, 0.0), vec3(0.25, 0.25, 0.25), None, Color::from_rgba(150, 90, 220, 255));
-        }
-        TransportKind::Lever => {
-            draw_cube(p + vec3(0.0, 0.2, 0.0), vec3(0.4, 0.4, 0.3), None, stone);
-            draw_cube(p + vec3(0.1, 0.6, 0.0), vec3(0.06, 0.6, 0.06), None, DARKGRAY);
-        }
-        TransportKind::Portal => {
-            draw_cube(p + vec3(0.0, 1.1, 0.0), vec3(0.2, 2.2, 1.2), None, stone);
-            draw_cube(p + vec3(0.0, 1.0, 0.0), vec3(0.22, 1.7, 0.85), None, Color::from_rgba(120, 80, 220, 200));
-        }
-    }
-}
-
-fn draw_hitsplats_and_name(
-    cam: &Camera3D,
-    world_pos: Vec3,
-    label: Option<(&str, Color)>,
-    overhead: Option<&str>,
-    hitsplats: &[HitSplat],
-    hp_ratio: Option<f32>,
-) {
-    let Some(screen_head) = world_to_screen(cam, world_pos + vec3(0.0, 1.85, 0.0)) else {
-        return;
-    };
-    let sx = screen_head.x;
-    let sy = screen_head.y;
-    if !in_game_view(sx, sy) {
-        return;
-    }
-    if let Some(ratio) = hp_ratio {
-        let bw = 38.0;
-        draw_rectangle(sx - bw * 0.5, sy - 10.0, bw, 5.0, RED);
-        draw_rectangle(
-            sx - bw * 0.5,
-            sy - 10.0,
-            bw * ratio.clamp(0.0, 1.0),
-            5.0,
-            GREEN,
-        );
-    }
-    if let Some((name, col)) = label {
-        let tw = measure_text(name, None, 14, 1.0).width;
-        draw_text(name, sx - tw * 0.5, sy - 14.0, 14.0, col);
-    }
-    if let Some(chat) = overhead {
-        let tw = measure_text(chat, None, 16, 1.0).width;
-        draw_text(chat, sx - tw * 0.5, sy - 30.0, 16.0, YELLOW);
-    }
-    for (i, splat) in hitsplats.iter().enumerate() {
-        let hy = sy + 18.0 + i as f32 * 22.0;
-        let col = if splat.damage == 0 {
-            Color::from_rgba(30, 80, 195, 255)
-        } else {
-            Color::from_rgba(195, 25, 25, 255)
-        };
-        draw_circle(sx, hy, 11.0, col);
-        draw_text(
-            &format!("{}", splat.damage),
-            sx - 4.0,
-            hy + 4.0,
-            15.0,
-            WHITE,
-        );
-    }
-}
 fn window_conf() -> Conf {
     Conf {
         window_title: "Driftmoor".to_string(),
@@ -1338,7 +907,7 @@ async fn main() {
         next_frame().await;
     }
     let mut state = GameState::new().await;
-    let mut models = item_models::ItemModels::new();
+    let mut models = assets::item_models::ItemModels::new();
     let mut icons_built = false;
     state.creative = tools::creative::enabled_by_env();
     state.creative_labels = state.creative;
@@ -1349,12 +918,12 @@ async fn main() {
     prevent_quit();
     let mut login = Some(login::LoginScreen::new());
     let mut next_autosave = 0.0f64;
-    let mut player_anim = anim::Animator::new(0.0, 0);
-    let mut npc_anims: std::collections::HashMap<usize, anim::Animator> = Default::default();
-    let mut bot_anims: std::collections::HashMap<usize, anim::Animator> = Default::default();
+    let mut player_anim = assets::anim::Animator::new(0.0, 0);
+    let mut npc_anims: std::collections::HashMap<usize, assets::anim::Animator> = Default::default();
+    let mut bot_anims: std::collections::HashMap<usize, assets::anim::Animator> = Default::default();
     loop {
         if !icons_built {
-            models.build_icons(&item_models::all_items());
+            models.build_icons(&assets::item_models::all_items());
             icons_built = true;
         }
         if let Some(screen) = &mut login {
@@ -1376,7 +945,7 @@ async fn main() {
             if let Some(login::LoginChoice::Play { name, data }) = choice {
                 state.start_session(name, data);
                 // A fresh character (or the same one, re-logged) starts its animation afresh.
-                player_anim = anim::Animator::new(0.0, 0);
+                player_anim = assets::anim::Animator::new(0.0, 0);
                 npc_anims.clear();
                 bot_anims.clear();
                 login = None;
@@ -1522,17 +1091,17 @@ async fn main() {
                 state.cam_yaw += 1.8 * dt;
             }
             if is_key_down(KeyCode::Up) {
-                state.cam_pitch = camera::clamp_pitch(state.cam_pitch + 1.2 * dt);
+                state.cam_pitch = render::camera::clamp_pitch(state.cam_pitch + 1.2 * dt);
             }
             if is_key_down(KeyCode::Down) {
-                state.cam_pitch = camera::clamp_pitch(state.cam_pitch - 1.2 * dt);
+                state.cam_pitch = render::camera::clamp_pitch(state.cam_pitch - 1.2 * dt);
             }
             // Keyboard zoom: +/- or Page Up/Down, held for a steady glide.
             let zoom_in = is_key_down(KeyCode::Equal) || is_key_down(KeyCode::KpAdd) || is_key_down(KeyCode::PageUp);
             let zoom_out = is_key_down(KeyCode::Minus) || is_key_down(KeyCode::KpSubtract) || is_key_down(KeyCode::PageDown);
             if zoom_in != zoom_out {
                 let notches = if zoom_in { 8.0 * dt } else { -8.0 * dt };
-                state.cam_dist_target = camera::zoom_target(state.cam_dist_target, notches);
+                state.cam_dist_target = render::camera::zoom_target(state.cam_dist_target, notches);
             }
         }
         {
@@ -1552,7 +1121,7 @@ async fn main() {
             let wheel = mouse_wheel().1;
             if view_free && wheel.abs() > 0.01 {
                 // Some platforms report whole notches, others pixels: keep one step per event.
-                state.cam_dist_target = camera::zoom_target(state.cam_dist_target, wheel.signum());
+                state.cam_dist_target = render::camera::zoom_target(state.cam_dist_target, wheel.signum());
             }
             if is_mouse_button_pressed(MouseButton::Middle) && view_free {
                 state.cam_drag_from = Some(mouse);
@@ -1565,10 +1134,10 @@ async fn main() {
             }
             if let Some(from) = state.cam_drag_from {
                 let d = mouse - from;
-                (state.cam_yaw, state.cam_pitch) = camera::drag_rotate(state.cam_yaw, state.cam_pitch, d.x, d.y);
+                (state.cam_yaw, state.cam_pitch) = render::camera::drag_rotate(state.cam_yaw, state.cam_pitch, d.x, d.y);
                 state.cam_drag_from = Some(mouse);
             }
-            state.cam_dist = camera::ease_dist(state.cam_dist, state.cam_dist_target, dt);
+            state.cam_dist = render::camera::ease_dist(state.cam_dist, state.cam_dist_target, dt);
         }
         let mut player_world = interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
         let player_act = state.action.act;
@@ -1982,7 +1551,7 @@ async fn main() {
             let is_new = !npc_anims.contains_key(&npc.id);
             let na = npc_anims
                 .entry(npc.id)
-                .or_insert_with(|| anim::Animator::new(0.6 + (npc.id % 7) as f32, npc.id));
+                .or_insert_with(|| assets::anim::Animator::new(0.6 + (npc.id % 7) as f32, npc.id));
             // Seconds since it died (the corpse falls and fades, then vanishes).
             let death = if alive {
                 na.dead_for = None;
@@ -2015,8 +1584,8 @@ async fn main() {
                 NpcKind::Creature(cr) => cr.def().scale,
                 _ => 1.0,
             };
-            let motion = anim::CreatureMotion::compute(na, now, attack.map(|a| a / 0.9), death, npc.id);
-            let (body_color, head_color) = palette::npc_colors(npc.kind);
+            let motion = assets::anim::CreatureMotion::compute(na, now, attack.map(|a| a / 0.9), death, npc.id);
+            let (body_color, head_color) = render::palette::npc_colors(npc.kind);
             if !draw_creature_3d(
                 npc.kind,
                 motion.matrix(np, na.yaw),
@@ -2025,7 +1594,7 @@ async fn main() {
                 scale,
             ) {
                 let weapon = npc_weapon(npc.kind);
-                let look = anim::Look {
+                let look = assets::anim::Look {
                     shirt: body_color,
                     legs: DARKGRAY,
                     skin: head_color,
@@ -2034,23 +1603,23 @@ async fn main() {
                     shield: None,
                     scale,
                 };
-                let swing = weapon.map_or(anim::Swing::Punch, |(shape, _)| match shape {
-                    anim::WeaponShape::Spear | anim::WeaponShape::Dagger => anim::Swing::Stab,
-                    anim::WeaponShape::Flail | anim::WeaponShape::Greataxe | anim::WeaponShape::Club => {
-                        anim::Swing::Crush
+                let swing = weapon.map_or(assets::anim::Swing::Punch, |(shape, _)| match shape {
+                    assets::anim::WeaponShape::Spear | assets::anim::WeaponShape::Dagger => assets::anim::Swing::Stab,
+                    assets::anim::WeaponShape::Flail | assets::anim::WeaponShape::Greataxe | assets::anim::WeaponShape::Club => {
+                        assets::anim::Swing::Crush
                     }
-                    _ => anim::Swing::Slash,
+                    _ => assets::anim::Swing::Slash,
                 });
                 let talk = if talking_to { Act::Talk } else { Act::None };
-                let pose = anim::npc_pose(na, talk, attack.map(|a| (swing, a)), death, weapon.is_some(), dt);
-                anim::draw_humanoid(np, na.yaw, &look, &pose);
+                let pose = assets::anim::npc_pose(na, talk, attack.map(|a| (swing, a)), death, weapon.is_some(), dt);
+                assets::anim::draw_humanoid(np, na.yaw, &look, &pose);
             }
         }
         for bot in &state.bots {
             let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
             let ba = bot_anims
                 .entry(bot.id)
-                .or_insert_with(|| anim::Animator::new(1.0, bot.id));
+                .or_insert_with(|| assets::anim::Animator::new(1.0, bot.id));
             // What the bot is busy with: an adjacent skilling spot or monster.
             let still = bot.prev_pos == bot.pos && bot.path.is_empty();
             let obj = bot
@@ -2077,34 +1646,34 @@ async fn main() {
             ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
             let attack = foe.map(|_| {
                 let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
-                (anim::Swing::Slash, s.min(0.9))
+                (assets::anim::Swing::Slash, s.min(0.9))
             });
-            let look = anim::Look {
-                shirt: palette::rgb(bot.shirt_color),
-                legs: palette::rgb(bot.legs_color),
+            let look = assets::anim::Look {
+                shirt: render::palette::rgb(bot.shirt_color),
+                legs: render::palette::rgb(bot.legs_color),
                 skin: Color::from_rgba(225, 185, 150, 255),
                 hair: Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255),
-                weapon: Some((anim::WeaponShape::Sword, palette::rgb(bot.weapon_color))),
-                shield: bot.has_shield.then_some(palette::rgb(bot.weapon_color)),
+                weapon: Some((assets::anim::WeaponShape::Sword, render::palette::rgb(bot.weapon_color))),
+                shield: bot.has_shield.then_some(render::palette::rgb(bot.weapon_color)),
                 scale: 1.0,
             };
-            let pose = anim::npc_pose(ba, act, attack, None, true, dt);
-            let rig = anim::draw_humanoid(bp, ba.yaw, &look, &pose);
+            let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
+            let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
             if act != Act::None {
-                anim::draw_fx(act, ba.t, &rig, face);
+                assets::anim::draw_fx(act, ba.t, &rig, face);
             }
             if bot.level_up_firework_ticks > 0 {
                 draw_firework(bp);
             }
         }
         let weapon_id = state.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
-        let look = anim::Look {
+        let look = assets::anim::Look {
             shirt: Color::from_rgba(45, 95, 50, 255),
             legs: Color::from_rgba(75, 55, 40, 255),
             skin: Color::from_rgba(230, 190, 155, 255),
             hair: Color::from_rgba(95, 62, 32, 255),
-            weapon: weapon_id.map(|id| (anim::weapon_shape(id), palette::item_color(id))),
-            shield: state.equipment.worn.get(&EquipSlot::Shield).map(|s| palette::item_color(s.id)),
+            weapon: weapon_id.map(|id| (assets::anim::weapon_shape(id), render::palette::item_color(id))),
+            shield: state.equipment.worn.get(&EquipSlot::Shield).map(|s| render::palette::item_color(s.id)),
             scale: 1.0,
         };
         let pose_act = if player_act == Act::Death && !showing_death {
@@ -2112,20 +1681,20 @@ async fn main() {
         } else {
             player_act
         };
-        let pose = anim::pose(pose_act, player_anim.t, &player_anim, look.weapon.is_some());
+        let pose = assets::anim::pose(pose_act, player_anim.t, &player_anim, look.weapon.is_some());
         let pose = player_anim.settle(pose_act, pose, dt);
         let mut draw_at = player_world;
         if pose_act == Act::Firemake && state.action.target == Some(state.player_pos) {
             // Kneel just behind the new fire rather than in it.
             draw_at -= player_anim.forward() * 0.6;
         }
-        let rig = anim::draw_humanoid(draw_at, player_anim.yaw, &look, &pose);
-        anim::draw_fx(pose_act, player_anim.t, &rig, state.action.target.map(tile_to_world_vec3));
+        let rig = assets::anim::draw_humanoid(draw_at, player_anim.yaw, &look, &pose);
+        assets::anim::draw_fx(pose_act, player_anim.t, &rig, state.action.target.map(tile_to_world_vec3));
         if state.player_firework_ticks > 0 {
             draw_firework(player_world);
         }
         for proj in &state.projectiles {
-            projectile_render::draw_projectile(proj);
+            render::effects::draw_projectile(proj);
         }
         let (mx, my) = mouse_position();
         let window_open = state.ui.bank_open

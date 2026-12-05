@@ -1,7 +1,7 @@
 //! Combat options from the side panel: prayers and the special attack bar.
 
 use crate::GameState;
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::special_combat::SpecialState;
 use crate::types::{EquipSlot, Prayer};
 

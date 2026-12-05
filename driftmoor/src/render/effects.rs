@@ -47,3 +47,17 @@ pub fn draw_projectile(p: &Projectile) {
         }
     }
 }
+
+/// The level-up firework ring above a character's head.
+pub(crate) fn draw_firework(pos: Vec3) {
+    for i in 0..8 {
+        let ang = i as f32 * 0.785;
+        let p = pos
+            + vec3(
+                ang.cos() * 0.55,
+                1.95 + (ang * 2.0).sin() * 0.25,
+                ang.sin() * 0.55,
+            );
+        draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
+    }
+}

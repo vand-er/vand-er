@@ -1,7 +1,7 @@
 //! Inventory and equipment: using, dropping, equipping and unequipping items.
 
 use crate::GameState;
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::clues::ClueState;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;

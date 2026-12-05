@@ -3,7 +3,7 @@
 //! (bank booths, doors, gates, agility logs). Called each tick while the click is pending;
 //! gathering keeps the click pending so it repeats until the resource runs out.
 
-use crate::anim::Act;
+use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;

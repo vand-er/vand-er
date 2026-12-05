@@ -1,0 +1,193 @@
+//! World objects with their own models: ladders, ships, spirit trees and other transports.
+
+use crate::world::TransportKind;
+use macroquad::prelude::*;
+
+/// Ladders, ships, spirit trees and the rest of the travel objects.
+pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
+    let wood = Color::from_rgba(120, 82, 45, 255);
+    let stone = Color::from_rgba(120, 118, 115, 255);
+    match kind {
+        TransportKind::LadderDown | TransportKind::LadderUp => {
+            for z in [0.25, -0.25] {
+                draw_cube(p + vec3(0.0, 1.0, z), vec3(0.08, 2.0, 0.08), None, wood);
+            }
+            for k in 0..6 {
+                draw_cube(
+                    p + vec3(0.0, 0.2 + k as f32 * 0.32, 0.0),
+                    vec3(0.06, 0.05, 0.5),
+                    None,
+                    wood,
+                );
+            }
+        }
+        TransportKind::Trapdoor => {
+            draw_cube(p + vec3(0.0, 0.04, 0.0), vec3(0.9, 0.08, 0.9), None, wood);
+            draw_cube(p + vec3(0.0, 0.09, 0.0), vec3(0.15, 0.04, 0.15), None, GOLD);
+        }
+        TransportKind::StairsDown | TransportKind::StairsUp => {
+            for k in 0..4 {
+                let h = 0.25 * (k + 1) as f32;
+                draw_cube(
+                    p + vec3(-0.35 + k as f32 * 0.23, h / 2.0, 0.0),
+                    vec3(0.23, h, 0.9),
+                    None,
+                    stone,
+                );
+            }
+        }
+        TransportKind::CaveEntrance | TransportKind::CaveExit => {
+            draw_cube(
+                p + vec3(0.0, 0.9, 0.0),
+                vec3(1.0, 1.8, 1.0),
+                None,
+                Color::from_rgba(90, 84, 76, 255),
+            );
+            draw_cube(
+                p + vec3(0.0, 0.6, 0.0),
+                vec3(1.02, 1.2, 0.6),
+                None,
+                Color::from_rgba(10, 8, 8, 255),
+            );
+        }
+        TransportKind::Gangplank => {
+            draw_cube(p + vec3(0.0, 0.12, 0.0), vec3(0.6, 0.08, 1.0), None, wood);
+            draw_cylinder(p + vec3(0.0, 0.0, 0.0), 0.06, 0.06, 2.6, None, wood);
+            draw_cube(
+                p + vec3(0.0, 1.9, 0.25),
+                vec3(0.04, 1.2, 0.7),
+                None,
+                Color::from_rgba(235, 230, 215, 255),
+            );
+        }
+        TransportKind::SpiritTree => {
+            draw_cylinder(p, 0.35, 0.3, 2.0, None, Color::from_rgba(95, 75, 55, 255));
+            draw_sphere(
+                p + vec3(0.0, 2.4, 0.0),
+                1.0,
+                None,
+                Color::from_rgba(60, 120, 70, 255),
+            );
+            draw_cube(
+                p + vec3(0.32, 1.3, 0.0),
+                vec3(0.05, 0.12, 0.3),
+                None,
+                Color::from_rgba(30, 20, 15, 255),
+            );
+            draw_cube(
+                p + vec3(0.32, 1.55, 0.12),
+                vec3(0.05, 0.08, 0.08),
+                None,
+                Color::from_rgba(150, 255, 150, 255),
+            );
+            draw_cube(
+                p + vec3(0.32, 1.55, -0.12),
+                vec3(0.05, 0.08, 0.08),
+                None,
+                Color::from_rgba(150, 255, 150, 255),
+            );
+        }
+        TransportKind::FairyRing => {
+            for k in 0..10 {
+                let a = k as f32 * std::f32::consts::TAU / 10.0;
+                draw_sphere(
+                    p + vec3(a.cos() * 0.45, 0.1, a.sin() * 0.45),
+                    0.1,
+                    None,
+                    Color::from_rgba(230, 210, 240, 255),
+                );
+            }
+            draw_cylinder(
+                p,
+                0.4,
+                0.4,
+                0.02,
+                None,
+                Color::from_rgba(170, 120, 220, 120),
+            );
+        }
+        TransportKind::Glider => {
+            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(0.4, 0.2, 0.25), None, wood);
+            draw_cube(
+                p + vec3(0.0, 1.05, 0.0),
+                vec3(0.6, 0.04, 2.2),
+                None,
+                Color::from_rgba(230, 220, 190, 255),
+            );
+            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.1, 0.9, 0.1), None, wood);
+        }
+        TransportKind::Canoe => {
+            draw_cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), None, wood);
+            draw_cube(
+                p + vec3(0.0, 0.25, 0.0),
+                vec3(1.4, 0.06, 0.28),
+                None,
+                Color::from_rgba(60, 40, 22, 255),
+            );
+        }
+        TransportKind::Carpet => {
+            draw_cube(
+                p + vec3(0.0, 0.05, 0.0),
+                vec3(1.0, 0.04, 0.7),
+                None,
+                Color::from_rgba(170, 40, 50, 255),
+            );
+            draw_cube(p + vec3(0.0, 0.07, 0.0), vec3(0.7, 0.04, 0.4), None, GOLD);
+        }
+        TransportKind::Minecart => {
+            draw_cube(
+                p + vec3(0.0, 0.45, 0.0),
+                vec3(0.9, 0.5, 0.6),
+                None,
+                Color::from_rgba(90, 90, 95, 255),
+            );
+            for (x, z) in [(0.3, 0.3), (0.3, -0.3), (-0.3, 0.3), (-0.3, -0.3)] {
+                draw_cylinder(p + vec3(x, 0.0, z), 0.12, 0.12, 0.2, None, DARKGRAY);
+            }
+        }
+        TransportKind::Balloon => {
+            draw_cube(p + vec3(0.0, 0.3, 0.0), vec3(0.7, 0.6, 0.7), None, wood);
+            draw_sphere(
+                p + vec3(0.0, 2.4, 0.0),
+                1.1,
+                None,
+                Color::from_rgba(200, 60, 60, 255),
+            );
+            for (x, z) in [(0.3, 0.3), (-0.3, -0.3)] {
+                draw_cube(p + vec3(x, 1.2, z), vec3(0.03, 1.4, 0.03), None, wood);
+            }
+        }
+        TransportKind::Obelisk => {
+            draw_cube(
+                p + vec3(0.0, 1.3, 0.0),
+                vec3(0.45, 2.6, 0.45),
+                None,
+                Color::from_rgba(70, 60, 80, 255),
+            );
+            draw_cube(
+                p + vec3(0.0, 2.7, 0.0),
+                vec3(0.25, 0.25, 0.25),
+                None,
+                Color::from_rgba(150, 90, 220, 255),
+            );
+        }
+        TransportKind::Lever => {
+            draw_cube(p + vec3(0.0, 0.2, 0.0), vec3(0.4, 0.4, 0.3), None, stone);
+            draw_cube(
+                p + vec3(0.1, 0.6, 0.0),
+                vec3(0.06, 0.6, 0.06),
+                None,
+                DARKGRAY,
+            );
+        }
+        TransportKind::Portal => {
+            draw_cube(p + vec3(0.0, 1.1, 0.0), vec3(0.2, 2.2, 1.2), None, stone);
+            draw_cube(
+                p + vec3(0.0, 1.0, 0.0),
+                vec3(0.22, 1.7, 0.85),
+                None,
+                Color::from_rgba(120, 80, 220, 200),
+            );
+        }
+    }
+}

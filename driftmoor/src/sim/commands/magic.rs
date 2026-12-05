@@ -1,7 +1,7 @@
 //! The spellbook: teleports, the combat bolts and the ancient spells.
 
 use crate::GameState;
-use crate::anim::{self, Act};
+use crate::assets::anim::{self, Act};
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;

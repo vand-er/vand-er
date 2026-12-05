@@ -1013,7 +1013,7 @@ fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
 
 pub struct ItemModels {
     meshes: HashMap<ItemId, (Mesh, Vec3, Vec3)>,
-    icons: Option<crate::icons::Icons>,
+    icons: Option<crate::assets::icons::Icons>,
 }
 
 impl ItemModels {
@@ -1046,7 +1046,7 @@ impl ItemModels {
 
     /// Paints the flat 2D icon for every item. Call once after the window exists.
     pub fn build_icons(&mut self, items: &[ItemId]) {
-        self.icons = Some(crate::icons::Icons::build(items));
+        self.icons = Some(crate::assets::icons::Icons::build(items));
     }
 
     /// Draws an item's 2D icon into a `size`-pixel square.
@@ -1058,7 +1058,7 @@ impl ItemModels {
                 y + size * 0.2,
                 size * 0.6,
                 size * 0.6,
-                crate::palette::item_color(id),
+                crate::render::palette::item_color(id),
             ),
         }
     }
