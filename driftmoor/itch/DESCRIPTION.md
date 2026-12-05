@@ -126,6 +126,7 @@ in the Blightlands.
 | Make menu: click, Space or 1-9 | Make that product, 1, 5, 10 or All of it (the amount is remembered); Esc closes |
 | W or F3 / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions; `!lvl`, `!kc`, `!price` and friends answer too) |
+| Right-click a chat tab | Game, Public and Trade each have a mode: on, friends only, off (Public can also hide the chat box but keep overhead text) |
 | Shift + right click | Mark tiles (with colours and labels), objects and monsters (`!tag gob*` highlights by name) |
 | Shift + right click an item | Tag it green, blue, white or red: its inventory slot gets an outline in that colour |
 | Shift + right click, "Left-click ..." | Make any option the left-click on that monster, object or item (say, Drop on an item); "Reset left-click" puts it back. Saved with the character |
@@ -143,8 +144,9 @@ equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
 Settings has Display, Media and Keys pages: a Fixed or Resizable game client layout (Resizable
 fills a window of any size, fullscreen included, with the interface in the corners), loot labels
 coloured by value, loot and respawn timers,
-HP and Prayer bars, XP globes, camera options, music and effects volume, and automatic
-screenshots of level-ups, quests and boss kills.
+HP and Prayer bars, XP globes, hovered and true tile outlines, the destination tile's colour,
+bot name labels (off, friends or all), Hide bots, camera options, music and effects volume, and
+automatic screenshots of level-ups, quests and boss kills.
 
 ### Saving & profiles
 

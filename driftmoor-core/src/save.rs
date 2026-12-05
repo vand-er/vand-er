@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 10;
+pub const SAVE_VERSION: u32 = 11;
 
 fn default_true() -> bool {
     true
@@ -128,6 +128,12 @@ const STEPS: &[Step] = &[
     // Version 10 added bank notes (`noted` on item stacks; older stacks are items).
     Step {
         to: 10,
+        apply: |_| {},
+    },
+    // Version 11 made `settings.bot_names` a three-way choice (an older true or false
+    // still reads, as all or off) and added the chat modes and friends list.
+    Step {
+        to: 11,
         apply: |_| {},
     },
 ];

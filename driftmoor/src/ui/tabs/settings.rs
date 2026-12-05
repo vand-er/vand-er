@@ -1,6 +1,11 @@
 //! The settings tab: saving and loading, and the player's options (see `Settings`).
 
 use super::*;
+use driftmoor_core::settings::NameLabels;
+
+fn on_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
 
 /// A short button with a smaller label; true when it was left-clicked.
 fn text_button_small(label: &str, r: Rect, input: &Input) -> bool {
@@ -138,21 +143,45 @@ pub(super) fn draw(
             *action = Some(cmd);
         }
     }
-    // Bots: name labels over their heads, and their overhead chat.
+    // Bots: name labels (off, friends, all), overhead chat, and hiding them (all but one
+    // fighting you), each with its setting under its name and lit while on.
     let row = row_y(4.0);
-    let pairs = [
-        (v.settings.bot_names, "Bot names", Command::ToggleBotNames),
+    let third = (pw - 8.0) / 3.0;
+    let names = v.settings.bot_names;
+    let bots = [
+        (
+            names != NameLabels::Off,
+            "Bot names",
+            names.label(),
+            "Bot name labels: off, friends only or all (click to change)",
+            Command::CycleBotNames,
+        ),
         (
             v.settings.bot_chatter,
             "Bot chat",
+            on_off(v.settings.bot_chatter),
+            "Bots' overhead chat",
             Command::ToggleBotChatter,
         ),
+        (
+            v.settings.hide_bots,
+            "Hide bots",
+            on_off(v.settings.hide_bots),
+            "Hide every bot except one fighting you",
+            Command::ToggleHideBots,
+        ),
     ];
-    for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
-        let r = Rect::new(px + i as f32 * (half + 6.0), row, half, 28.0);
-        let label = format!("{name}: {}", if on { "on" } else { "off" });
-        if text_button_small(&label, r, input) {
-            *action = Some(cmd);
+    for (i, (on, label, mode, tip, cmd)) in bots.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (third + 4.0), row, third, 28.0);
+        let hover = r.contains(mouse);
+        frame::button(r.x, r.y, r.w, r.h, on, hover);
+        centered(label, r.x + r.w / 2.0, r.y + 12.0, 13.0, INK);
+        centered(mode, r.x + r.w / 2.0, r.y + 24.0, 12.0, HIGHLIGHT);
+        if hover {
+            ui.hover_text = tip.to_string();
+            if left_clicked {
+                *action = Some(cmd);
+            }
         }
     }
     // How far the world is drawn: - and + either side of the distance.
@@ -202,7 +231,7 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
         .into_iter()
         .enumerate()
     {
-        let r = Rect::new(px + i as f32 * (half + 6.0), py + 32.0, half, 28.0);
+        let r = Rect::new(px + i as f32 * (half + 6.0), py + 28.0, half, 28.0);
         let on = v.settings.display.layout == layout;
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
         centered(layout.label(), r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
@@ -211,10 +240,10 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
         }
     }
     // The overlays in two columns, lit while on.
-    let top = py + 70.0;
+    let top = py + 62.0;
     for (i, t) in DisplayToggle::ALL.into_iter().enumerate() {
         let (col, line) = ((i % 2) as f32, (i / 2) as f32);
-        let r = Rect::new(px + col * (half + 6.0), top + line * 32.0, half, 28.0);
+        let r = Rect::new(px + col * (half + 6.0), top + line * 30.0, half, 28.0);
         let on = v.settings.display.get(t);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
         centered(t.label(), r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
@@ -222,9 +251,21 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
             *action = Some(Command::ToggleDisplay(t));
         }
     }
-    // "Hide loot under": - and + either side of the threshold.
+    // The destination tile's colour: each click steps to the next.
     let lines = DisplayToggle::ALL.len().div_ceil(2) as f32;
-    let row = top + lines * 32.0 + 4.0;
+    let row = top + lines * 30.0;
+    let colour = v.settings.display.destination_colour;
+    let label = format!("Destination tile: {}", colour.label());
+    let r = Rect::new(px, row, pw, 28.0);
+    frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
+    let swatch = crate::render::palette::tile_colour(colour);
+    draw_rectangle_lines(r.x + 8.0, r.y + 8.0, 12.0, 12.0, 2.0, swatch);
+    centered(&label, r.x + r.w / 2.0 + 8.0, r.y + 19.0, 15.0, INK);
+    if left_clicked && r.contains(mouse) {
+        *action = Some(Command::CycleDestinationColour);
+    }
+    // "Hide loot under": - and + either side of the threshold.
+    let row = row + 32.0;
     let small = 34.0;
     let under = v.settings.display.hide_loot_under;
     let label = if under == 0 {
@@ -240,14 +281,14 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
         *action = Some(Command::LootThreshold(1));
     } // Camera: drag direction and far zoom side by side, then the zoom speed.
     let row = row + 44.0;
-    text("Camera", px, row, 15.0, HIGHLIGHT);
+    text("Camera", px, row - 2.0, 15.0, HIGHLIGHT);
     let cam = v.settings.camera;
     let pairs = [
         (cam.invert_drag, "Invert drag", Command::ToggleInvertDrag),
         (cam.far_zoom, "Far zoom", Command::ToggleFarZoom),
     ];
     for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
-        let r = Rect::new(px + i as f32 * (half + 6.0), row + 8.0, half, 28.0);
+        let r = Rect::new(px + i as f32 * (half + 6.0), row + 4.0, half, 28.0);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
         let label = format!("{name}: {}", if on { "on" } else { "off" });
         centered(&label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
@@ -255,7 +296,7 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
             *action = Some(cmd);
         }
     }
-    let row = row + 44.0;
+    let row = row + 36.0;
     let label = format!("Zoom speed: {}", cam.zoom_speed);
     centered(&label, px + pw / 2.0, row + 19.0, 15.0, INK);
     if text_button_small("-", Rect::new(px, row, small, 28.0), input) {

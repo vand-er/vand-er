@@ -89,7 +89,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank (pack slots that differ are outlined red); Withdraw takes out what is missing and wears the gear |
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
 | Bank Note/Item switch | On Note, unstackable items come out as one stack of bank notes. Notes can be dropped, traded or sold but not eaten, worn or used; deposit them, or use them on a bank booth, to get the items back |
-| Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
+| Chat tabs | Right-click Game, Public or Trade (or click the shown tab again) to step its mode: Game On / Filtered (hides skilling spam) / Off; Public On / Friends / Off / Hide (overhead only); Trade On / Friends / Off. Wheel or the scrollbar scrolls back; Times shows `[h:mm]` play-time stamps |
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
@@ -103,7 +103,8 @@ prayers and the spellbook; the bottom row adds the leaderboard, friends, a loot 
 and kill counts by monster, with their value), logout, settings, an XP tracker (XP an hour,
 actions and time to the next level, and the XP drops switch) and music. Click a quest to open its journal page: every step in order,
 done steps ticked and struck through, the current one highlighted with a hint, and the items it
-needs ticked off from your pack. Quest guidance (Settings > Display) outlines the next step's
+needs ticked off from your pack. Settings > Display can outline the tile under the mouse (Hovered
+tile) and the tile you really stand on (True tile), and sets the walk destination's colour. Quest guidance (Settings > Display) outlines the next step's
 target, with an arrow over it, on the minimap's rim and on the world map. Click a skill
 to open its guide: what every level unlocks, in red until you reach it. A level-up names what
 it unlocks in the chat, under a Congratulations box that a click closes. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine;
@@ -113,8 +114,9 @@ changes where Attack goes, for monsters and for players. Max hits of 10 or more 
 gold-trimmed hitsplat; that can be turned off in Settings too. While fighting, a box under the
 hover text shows the opponent's name, level and Hitpoints (bosses also get a wide bar along the
 top); Settings > Foe box hides it. Poison and potion boosts show as small timer boxes under it.
-Bots carry a name label only while fighting you, unless
-Settings > Bot names is on; Bot chat hides their overhead chat. Settings > View distance
+Bots carry a name label while fighting you or under the mouse; Settings > Bot names labels your
+friends or every bot too. Bot chat hides their overhead chat, and Hide bots hides every bot except
+one fighting you. Right-click a bot (or a name on the Friends tab) to Add friend or Remove friend. Settings > View distance
 (20-60 tiles, 26 by default) sets how far the world is drawn before it fades into the sky.
 Settings > Idle alert, Full alert and HP alert chime and flash the game view's edge when you stop
 skilling or fighting, when the inventory fills (on by default) or when Hitpoints fall below a quarter.

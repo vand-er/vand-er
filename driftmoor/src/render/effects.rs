@@ -151,25 +151,42 @@ pub(crate) fn draw_firework(pos: Vec3) {
     }
 }
 
-/// A flat outline on the ground round the tile the player is walking to (it never hides
-/// the feet of whoever stands there, unlike a box).
-pub(crate) fn draw_path_marker(path: &VecDeque<TilePos>) {
-    if let Some(&dest) = path.back() {
-        let c = tile_to_world_vec3(dest) + vec3(0.0, 0.02, 0.0);
-        for (h, col) in [
-            (0.48, Color::new(0.0, 0.0, 0.0, 0.6)),
-            (0.45, pal::FX_PATH_MARKER),
-        ] {
-            let corners = [
-                c + vec3(-h, 0.0, -h),
-                c + vec3(h, 0.0, -h),
-                c + vec3(h, 0.0, h),
-                c + vec3(-h, 0.0, h),
-            ];
-            for i in 0..4 {
-                draw_line_3d(corners[i], corners[(i + 1) % 4], col);
-            }
+/// A flat outline on the ground round a tile, with a dark rim so it reads on any ground (it
+/// never hides the feet of whoever stands there, unlike a box).
+pub(crate) fn draw_tile_outline(tile: TilePos, col: Color) {
+    let c = tile_to_world_vec3(tile) + vec3(0.0, 0.02, 0.0);
+    for (h, col) in [(0.48, Color::new(0.0, 0.0, 0.0, 0.6)), (0.45, col)] {
+        let corners = [
+            c + vec3(-h, 0.0, -h),
+            c + vec3(h, 0.0, -h),
+            c + vec3(h, 0.0, h),
+            c + vec3(-h, 0.0, h),
+        ];
+        for i in 0..4 {
+            draw_line_3d(corners[i], corners[(i + 1) % 4], col);
         }
+    }
+}
+
+/// The tile indicators: the destination of the walk (always, in its chosen colour), and
+/// the optional Hovered tile and True tile outlines.
+/// https://github.com/runelite/runelite/wiki/Tile-Indicators
+pub(crate) fn draw_tile_indicators(
+    path: &VecDeque<TilePos>,
+    display: &driftmoor_core::settings::Display,
+    hovered: Option<TilePos>,
+    true_tile: TilePos,
+) {
+    if display.hovered_tile
+        && let Some(t) = hovered
+    {
+        draw_tile_outline(t, pal::FX_HOVERED_TILE);
+    }
+    if display.true_tile {
+        draw_tile_outline(true_tile, pal::FX_TRUE_TILE);
+    }
+    if let Some(&dest) = path.back() {
+        draw_tile_outline(dest, pal::tile_colour(display.destination_colour));
     }
 }
 

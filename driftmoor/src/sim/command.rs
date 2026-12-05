@@ -152,8 +152,13 @@ pub enum Command {
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
     ToggleXpDrops,
-    ToggleBotNames,
+    /// Step the bot name labels: off, friends, all.
+    CycleBotNames,
     ToggleBotChatter,
+    /// Hide every bot that is not fighting the player.
+    ToggleHideBots,
+    /// Step the destination tile's colour.
+    CycleDestinationColour,
     /// Draw the world this many steps further (positive) or nearer.
     ViewDistance(i8),
     /// Switch an alert on or off: 0 idle, 1 inventory full, 2 low Hitpoints.
@@ -191,6 +196,12 @@ pub enum Command {
     SetChatFilter(ChatFilter),
     /// Step the game-message filter: on, filtered, off.
     CycleGameFilter,
+    /// Step the public chat mode: on, friends, off, hide.
+    CyclePublicFilter,
+    /// Step the trade offer mode: on, friends, off.
+    CycleTradeFilter,
+    /// Add a name to the friends list, or take it off.
+    ToggleFriend(String),
     ToggleChatTimestamps,
     SaveGame,
     LoadGame,

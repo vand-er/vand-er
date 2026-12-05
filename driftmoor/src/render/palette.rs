@@ -276,8 +276,22 @@ pub const FX_DRAGONFIRE: Color = colors::RED;
 /// Firework sparks, alternating.
 pub const FX_SPARK_GOLD: Color = colors::YELLOW;
 pub const FX_SPARK_RED: Color = colors::RED;
-/// The outline round the tile the player is walking to.
-pub const FX_PATH_MARKER: Color = colors::YELLOW;
+/// The outline on the tile under the mouse (Hovered tile).
+pub const FX_HOVERED_TILE: Color = Color::new(0.92, 0.92, 0.92, 0.75);
+/// The outline on the tile the player really stands on (True tile).
+pub const FX_TRUE_TILE: Color = Color::new(0.35, 0.85, 1.0, 1.0);
+
+/// A tile outline colour chosen in the settings (the destination tile's).
+pub fn tile_colour(c: driftmoor_core::settings::TileColour) -> Color {
+    use driftmoor_core::settings::TileColour;
+    match c {
+        TileColour::Yellow => colors::YELLOW,
+        TileColour::Red => Color::new(1.0, 0.25, 0.2, 1.0),
+        TileColour::Green => Color::new(0.3, 0.95, 0.35, 1.0),
+        TileColour::Cyan => Color::new(0.3, 0.9, 0.95, 1.0),
+        TileColour::White => colors::WHITE,
+    }
+}
 
 // Overhead health bar (interface, not world art).
 

@@ -178,6 +178,13 @@ impl GameState {
                 self.settings.game_filter = self.settings.game_filter.next();
                 self.settings.chat_filter = driftmoor_core::settings::ChatFilter::Game;
             }
+            Command::CyclePublicFilter => {
+                self.settings.public_filter = self.settings.public_filter.next()
+            }
+            Command::CycleTradeFilter => {
+                self.settings.trade_filter = self.settings.trade_filter.next()
+            }
+            Command::ToggleFriend(name) => self.settings.toggle_friend(&name),
             Command::ToggleChatTimestamps => {
                 self.settings.chat_timestamps = !self.settings.chat_timestamps
             }
@@ -224,7 +231,12 @@ impl GameState {
             }
             Command::ToggleMaxHitTrim => self.settings.max_hit_trim = !self.settings.max_hit_trim,
             Command::ToggleXpDrops => self.settings.xp_drops = !self.settings.xp_drops,
-            Command::ToggleBotNames => self.settings.bot_names = !self.settings.bot_names,
+            Command::CycleBotNames => self.settings.bot_names = self.settings.bot_names.next(),
+            Command::ToggleHideBots => self.settings.hide_bots = !self.settings.hide_bots,
+            Command::CycleDestinationColour => {
+                let d = &mut self.settings.display;
+                d.destination_colour = d.destination_colour.next();
+            }
             Command::ToggleBotChatter => self.settings.bot_chatter = !self.settings.bot_chatter,
             Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
             Command::ToggleDisplay(t) => self.settings.display.toggle(t),

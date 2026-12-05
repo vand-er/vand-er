@@ -5,7 +5,7 @@ use crate::assets::anim::{Act, Animator};
 use crate::assets::item_models::ItemModels;
 use crate::render::actors::{Animators, draw_bots, draw_npcs, draw_player};
 use crate::render::camera::{interp_run_vec3, tile_to_world_vec3};
-use crate::render::effects::draw_path_marker;
+use crate::render::effects::draw_tile_indicators;
 use crate::render::objects::{draw_objects, draw_standards};
 use crate::render::terrain::draw_terrain;
 use crate::tools::demo::Demo;
@@ -137,7 +137,12 @@ pub(crate) fn draw_world(
     clear_background(fog);
     set_camera(cam);
     draw_terrain(&state.world, state.player_pos, view_r, fog);
-    draw_path_marker(&state.player_path);
+    draw_tile_indicators(
+        &state.player_path,
+        &state.settings.display,
+        state.ui.hovered_tile,
+        state.player_pos,
+    );
     render::markers::draw_markers(state, view_r, s.tick_alpha);
     draw_objects(&state.world, state.player_pos, view_r, fog);
     draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
