@@ -18,7 +18,7 @@ pub const STEPS: &[&str] = &[
     "prayaltar@0.8", "pickup@0.45", "drop@0.45", "talk@0.5", "bank@0.3", "agility@0.8", "climb@0.4",
     "board@0.45", "thieve@0.45", "farm@1.3", "laytrap@0.5", "dig@0.6", "runebind@0.9", "push@0.45",
     "loot@0.7", "read@0.5", "rub@0.5", "equip@0.45", "death@0.6", "death@1.5", "hurt", "npc-attack",
-    "npc-death", "npc-flinch", "creature-attack", "bots",
+    "npc-death", "npc-flinch", "creature-attack", "bots", "bodies", "bodies-attack", "bodies-close",
 ];
 
 fn parse(step: &str) -> (&str, Option<f32>) {
@@ -216,6 +216,10 @@ pub fn setup(g: &mut GameState, step: &str) {
             }
             Act::None
         }
+        "bodies" | "bodies-attack" | "bodies-close" => {
+            line_up_bodies(g);
+            Act::None
+        }
         "bots" => {
             if let Some(b) = g.bots.iter().find(|b| b.target_obj_id.is_some() || b.target_npc_id.is_some()) {
                 let p = TilePos::new(b.pos.x + 2, b.pos.y + 1);
@@ -239,6 +243,18 @@ pub fn setup(g: &mut GameState, step: &str) {
     if d != (0, 0) {
         g.cam_yaw = (d.0 as f32).atan2(-(d.1 as f32)) + 0.25;
     }
+    if name.starts_with("bodies") {
+        // Face the row square on, from a little above.
+        g.cam_yaw = std::f32::consts::PI + 0.2;
+        g.cam_dist = 9.0;
+        g.cam_dist_target = 9.0;
+        g.cam_pitch = 0.55;
+        if name == "bodies-close" {
+            g.cam_dist = 5.5;
+            g.cam_dist_target = 5.5;
+            g.cam_pitch = 0.3;
+        }
+    }
     if act != Act::None {
         g.action.play(act, target, hold);
         if act == Act::Agility {
@@ -246,6 +262,41 @@ pub fn setup(g: &mut GameState, step: &str) {
         }
     }
     anim::freeze_time(t);
+}
+
+/// Ids for the NPCs the "bodies" step lines up (well clear of the world's own).
+const BODY_IDS: usize = 90_000;
+
+/// Lines up one of each humanoid body (a goblin, skeletons, giants, the plain humanoid
+/// rig) in front of the player, so their silhouettes can be compared side by side.
+fn line_up_bodies(g: &mut GameState) {
+    use crate::creatures::Cr;
+    // A row across the view, the player a few tiles back from it.
+    let row = [
+        (NpcKind::Creature(Cr::Barbarian), -5),
+        (NpcKind::Goblin, -3),
+        (NpcKind::Creature(Cr::Skeleton), -2),
+        (NpcKind::Creature(Cr::HillGiant), 0),
+        (NpcKind::Goblin, 2),
+        (NpcKind::Creature(Cr::Skeleton), 3),
+        (NpcKind::Creature(Cr::Ogre), 5),
+    ];
+    let open = |g: &GameState, c: TilePos| {
+        (-6..=6).all(|dy| (0..=5).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))))
+    };
+    let start = g.player_pos;
+    let spot = (0..20)
+        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))))
+        .find(|c| open(g, *c))
+        .unwrap_or(start);
+    g.teleport_player(spot);
+    let p = g.player_pos;
+    g.npcs.retain(|n| n.id < BODY_IDS && n.pos.chebyshev_distance(p) > 10);
+    for (i, (kind, dy)) in row.into_iter().enumerate() {
+        let mut n = crate::combat::Npc::new(BODY_IDS + i, kind, TilePos::new(p.x + 3, p.y + dy));
+        n.frozen_ticks = 250;
+        g.npcs.push(n);
+    }
 }
 
 /// Per-frame upkeep for steps that need something to keep happening.
@@ -269,6 +320,15 @@ pub fn every_frame(g: &mut GameState, step: &str, frame: u32) {
             if let Some(i) = near(g, kind) {
                 g.npcs[i].target_player = true;
                 g.npcs[i].attack_cooldown = g.npcs[i].kind.stats().attack_speed;
+            }
+        }
+        "bodies" | "bodies-attack" | "bodies-close" => {
+            // Turned to face the player (and the camera behind them).
+            for n in g.npcs.iter_mut().filter(|n| n.id >= BODY_IDS) {
+                n.target_player = true;
+                if name == "bodies-attack" {
+                    n.attack_cooldown = n.kind.stats().attack_speed;
+                }
             }
         }
         "npc-death" if frame == 14 => {

@@ -199,7 +199,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk to
   them for a gift, dismiss them, or let them wander off after a minute.
 - **Animations**: the player, NPCs and bots visibly walk, run, chop, mine, fish, cook, smith,
-  swing, shoot, cast, eat, pray and more; creatures attack and die.
+  swing, shoot, cast, eat, pray and more; creatures attack and die. Goblins, skeletons and
+  giants have their own bodies on the same rig: goblins are short and hunched with big heads
+  and long ears, skeletons are bare bones you can see the spine through, and giants are broad
+  with small heads and hide loincloths. No two goblins in a pack wear quite the same rags.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.

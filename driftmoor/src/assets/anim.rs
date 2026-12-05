@@ -9,6 +9,7 @@
 //!
 //! Local model space: +x is forward, +y is up, +z is the character's right.
 
+use super::bodies;
 use crate::types::{HitSplat, ItemId, TilePos};
 use macroquad::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -267,10 +268,15 @@ pub struct Look {
     pub shirt: Color,
     pub legs: Color,
     pub skin: Color,
-    pub hair: Color,
+    /// None for the bald (and for skulls).
+    pub hair: Option<Color>,
     pub weapon: Option<(WeaponShape, Color)>,
     pub shield: Option<Color>,
     pub scale: f32,
+    /// The body shape the rig is dressed in.
+    pub body: super::bodies::Body,
+    /// Picks small per-character differences within a body (0 for none).
+    pub variant: u8,
 }
 
 // ---------------------------------------------------------------------------
@@ -589,7 +595,6 @@ impl Pose {
 }
 
 const LEG_LEN: f32 = 0.70;
-const HIP: f32 = 0.70;
 
 fn smooth(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
@@ -1214,7 +1219,7 @@ fn darker(c: Color, k: f32) -> Color {
 }
 
 /// Collects shaded boxes into one mesh per character (one draw call).
-struct Batch {
+pub(super) struct Batch {
     v: Vec<Vertex>,
     i: Vec<u16>,
     alpha: f32,
@@ -1232,7 +1237,7 @@ impl Batch {
     }
 
     /// A box of `size` centred at `center` in the frame `m`.
-    fn cube(&mut self, m: &Mat4, center: Vec3, size: Vec3, color: Color) {
+    pub(super) fn cube(&mut self, m: &Mat4, center: Vec3, size: Vec3, color: Color) {
         let c = self.tint(color);
         let o = m.transform_point3(center);
         let ex = m.transform_vector3(vec3(size.x * 0.5, 0.0, 0.0));
@@ -1253,7 +1258,7 @@ impl Batch {
     }
 
     /// A rod of thickness `w` from `a` to `b` in frame `m`.
-    fn rod(&mut self, m: &Mat4, a: Vec3, b: Vec3, w: f32, color: Color) {
+    pub(super) fn rod(&mut self, m: &Mat4, a: Vec3, b: Vec3, w: f32, color: Color) {
         let d = b - a;
         let len = d.length();
         if len < 1e-4 {
@@ -1494,46 +1499,36 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
         * Mat4::from_translation(vec3(pose.x, pose.y, 0.0))
         * Mat4::from_rotation_z(pose.fall)
         * Mat4::from_rotation_x(pose.sway);
-    let boots = darker(look.legs, 0.55);
+    let f = look.body.frame();
     for (side, leg) in [(1.0f32, pose.rl), (-1.0, pose.ll)] {
-        let hip = root * Mat4::from_translation(vec3(0.0, HIP, 0.1 * side)) * Mat4::from_rotation_z(leg.hip);
-        b.cube(&hip, vec3(0.0, -0.18, 0.0), vec3(0.17, 0.38, 0.16), look.legs);
-        let knee = hip * Mat4::from_translation(vec3(0.0, -0.36, 0.0)) * Mat4::from_rotation_z(leg.knee);
-        b.cube(&knee, vec3(0.0, -0.16, 0.0), vec3(0.15, 0.32, 0.14), darker(look.legs, 0.9));
-        b.cube(&knee, vec3(0.05, -0.31, 0.0), vec3(0.25, 0.08, 0.15), boots);
+        let hip = root * Mat4::from_translation(vec3(0.0, f.hip, f.hip_z * side)) * Mat4::from_rotation_z(leg.hip);
+        let knee = hip * Mat4::from_translation(vec3(0.0, -f.thigh, 0.0)) * Mat4::from_rotation_z(leg.knee);
+        bodies::leg(&mut b, &hip, &knee, look);
     }
     let torso = root
-        * Mat4::from_translation(vec3(0.0, HIP, 0.0))
-        * Mat4::from_rotation_z(-pose.lean)
+        * Mat4::from_translation(vec3(0.0, f.hip, 0.0))
+        * Mat4::from_rotation_z(-pose.lean - f.hunch)
         * Mat4::from_rotation_y(pose.twist);
-    b.cube(&torso, vec3(0.0, 0.05, 0.0), vec3(0.25, 0.14, 0.4), darker(look.legs, 0.7));
-    b.cube(&torso, vec3(0.0, 0.34, 0.0), vec3(0.26, 0.48, 0.44), look.shirt);
-    let head = torso * Mat4::from_translation(vec3(0.0, 0.58, 0.0)) * Mat4::from_rotation_y(pose.head_turn) * Mat4::from_rotation_z(-pose.head);
-    b.cube(&head, vec3(0.0, 0.04, 0.0), vec3(0.12, 0.1, 0.12), look.skin);
-    b.cube(&head, vec3(0.0, 0.22, 0.0), vec3(0.3, 0.3, 0.28), look.skin);
-    b.cube(&head, vec3(-0.02, 0.385, 0.0), vec3(0.33, 0.07, 0.31), look.hair);
-    b.cube(&head, vec3(-0.13, 0.27, 0.0), vec3(0.07, 0.22, 0.31), look.hair);
-    for z in [0.07, -0.07] {
-        b.cube(&head, vec3(0.15, 0.25, z), vec3(0.02, 0.05, 0.05), DARK);
-    }
-    b.cube(&head, vec3(0.16, 0.18, 0.0), vec3(0.03, 0.06, 0.05), darker(look.skin, 0.85));
+    bodies::torso(&mut b, &torso, look);
+    let head = torso
+        * Mat4::from_translation(vec3(0.0, f.neck, 0.0))
+        * Mat4::from_rotation_y(pose.head_turn)
+        * Mat4::from_rotation_z(-pose.head + f.hunch * 0.8);
+    bodies::head(&mut b, &head, look);
     let mut hands = [Vec3::ZERO; 2];
     let mut r_tip = Vec3::ZERO;
     let mut bow: Option<(Vec3, Vec3)> = None;
-    let sleeve = darker(look.shirt, 0.88);
     for (n, (side, arm, held, grip)) in [(1.0f32, pose.r, pose.r_held, pose.r_grip), (-1.0, pose.l, pose.l_held, pose.l_grip)]
         .into_iter()
         .enumerate()
     {
         let sh = torso
-            * Mat4::from_translation(vec3(0.0, 0.52, 0.29 * side))
+            * Mat4::from_translation(vec3(0.0, f.shoulder_y, f.shoulder_z * side))
             * Mat4::from_rotation_x(-side * arm.roll)
             * Mat4::from_rotation_z(arm.pitch);
-        b.cube(&sh, vec3(0.0, -0.13, 0.0), vec3(0.14, 0.3, 0.14), sleeve);
-        let el = sh * Mat4::from_translation(vec3(0.0, -0.27, 0.0)) * Mat4::from_rotation_z(arm.elbow);
-        b.cube(&el, vec3(0.0, -0.12, 0.0), vec3(0.125, 0.25, 0.125), look.shirt);
-        b.cube(&el, vec3(0.0, -0.29, 0.0), vec3(0.11, 0.1, 0.11), look.skin);
-        let hand = el * Mat4::from_translation(vec3(0.0, -0.29, 0.0)) * Mat4::from_rotation_z(grip);
+        let el = sh * Mat4::from_translation(vec3(0.0, -f.upper_arm, 0.0)) * Mat4::from_rotation_z(arm.elbow);
+        bodies::arm(&mut b, &sh, &el, look);
+        let hand = el * Mat4::from_translation(vec3(0.0, -f.forearm, 0.0)) * Mat4::from_rotation_z(grip);
         hands[n] = hand.transform_point3(Vec3::ZERO);
         if side > 0.0 {
             r_tip = draw_held(&mut b, &hand, held, look);
@@ -1565,7 +1560,7 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
         r_hand: hands[0],
         l_hand: hands[1],
         r_tip,
-        head: head.transform_point3(vec3(0.0, 0.22, 0.0)),
+        head: head.transform_point3(vec3(0.0, f.head_c, 0.0)),
     }
 }
 

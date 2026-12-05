@@ -53,7 +53,8 @@ in the Blightlands.
 - **Every action is animated.** **38 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
-  screen too.
+  screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
+  on sticks, not a pale man in a shirt.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero.
 
