@@ -28,7 +28,7 @@ impl Style {
     pub const PLAIN: Style = Style {
         hair_style: 0,
         beard: 0,
-        beard_colour: Color::new(0.0, 0.0, 0.0, 1.0),
+        beard_colour: palette::NPC_HAIR,
         shoes: None,
         slight: false,
     };
@@ -58,10 +58,12 @@ pub fn look_for(app: &Appearance, worn: impl IntoIterator<Item = (EquipSlot, Ite
 }
 
 fn darker(c: Color, k: f32) -> Color {
+    // palette: computed (a shade of a palette colour)
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {
+    // palette: computed (a blend of two palette colours)
     Color::new(
         a.r + (b.r - a.r) * t,
         a.g + (b.g - a.g) * t,

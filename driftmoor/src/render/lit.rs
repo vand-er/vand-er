@@ -6,6 +6,7 @@
 //! top and two different sides without any outline.
 //! https://oldschool.runescape.wiki/w/Graphics_settings
 
+use crate::render::palette as pal;
 use macroquad::prelude::*;
 
 /// Where the light comes from (towards the light). From above, a little east and north, so
@@ -26,6 +27,7 @@ pub(crate) fn brightness(n: Vec3) -> f32 {
 /// `c` lit as a face with normal `n` (alpha untouched).
 pub(crate) fn shade(c: Color, n: Vec3) -> Color {
     let k = brightness(n);
+    // palette: computed (lighting)
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
@@ -124,10 +126,12 @@ impl LitBatch {
     fn face_color(&self, c: Color, n: Vec3) -> Color {
         let f = self.flash;
         let c = shade(c, n);
+        let flash = pal::FX_HIT_FLASH;
+        // palette: computed (the hit flash blended in)
         let c = Color::new(
-            c.r + (0.95 - c.r) * f,
-            c.g + (0.12 - c.g) * f,
-            c.b + (0.1 - c.b) * f,
+            c.r + (flash.r - c.r) * f,
+            c.g + (flash.g - c.g) * f,
+            c.b + (flash.b - c.b) * f,
             c.a * self.alpha,
         );
         let t = self.fog_amount;
@@ -135,6 +139,7 @@ impl LitBatch {
             return c;
         }
         let g = self.fog;
+        // palette: computed (fog blended in)
         Color::new(
             c.r + (g.r - c.r) * t,
             c.g + (g.g - c.g) * t,
@@ -358,6 +363,7 @@ impl LitBatch {
             .map(|t| {
                 let p = |k: usize| self.v[t[k] as usize].position;
                 let c = self.v[t[0] as usize].color;
+                // palette: computed (read back from the mesh)
                 ([p(0), p(1), p(2)], Color::from_rgba(c[0], c[1], c[2], c[3]))
             })
             .collect()

@@ -301,7 +301,7 @@ pub const TROUSERS: Color = rgba8(66, 62, 58, 255);
 pub const SKIN: [Color; look::SKIN_TONES as usize] = [
     rgba8(250, 215, 185, 255),
     rgba8(240, 202, 168, 255),
-    rgba8(230, 190, 155, 255),
+    PLAYER_SKIN,
     rgba8(205, 155, 115, 255),
     rgba8(172, 122, 86, 255),
     rgba8(132, 88, 60, 255),
@@ -311,7 +311,7 @@ pub const SKIN: [Color; look::SKIN_TONES as usize] = [
 pub const HAIR: [Color; look::HAIR_COLOURS as usize] = [
     rgba8(32, 27, 24, 255),
     rgba8(62, 42, 26, 255),
-    rgba8(95, 62, 32, 255),
+    PLAYER_HAIR,
     rgba8(132, 58, 30, 255),
     rgba8(184, 98, 42, 255),
     rgba8(204, 172, 98, 255),
@@ -321,7 +321,7 @@ pub const HAIR: [Color; look::HAIR_COLOURS as usize] = [
 ];
 /// Dyed wool: green, blue, red, mustard, purple, teal, brown, grey, undyed and black.
 pub const TOPS: [Color; look::TOP_COLOURS as usize] = [
-    rgba8(45, 95, 50, 255),
+    PLAYER_SHIRT,
     rgba8(50, 74, 138, 255),
     rgba8(138, 42, 40, 255),
     rgba8(176, 140, 52, 255),
@@ -334,7 +334,7 @@ pub const TOPS: [Color; look::TOP_COLOURS as usize] = [
 ];
 /// Brown, slate, navy, olive, tan, maroon, black and moss.
 pub const BOTTOMS: [Color; look::BOTTOM_COLOURS as usize] = [
-    rgba8(75, 55, 40, 255),
+    PLAYER_LEGS,
     rgba8(62, 62, 68, 255),
     rgba8(40, 46, 76, 255),
     rgba8(82, 86, 46, 255),
@@ -352,6 +352,225 @@ pub const SHOES: [Color; look::SHOE_COLOURS as usize] = [
     rgba8(92, 36, 30, 255),
 ];
 
+// Trees and plants.
+
+/// A spirit tree's trunk.
+pub const SPIRIT_TREE_BARK: Color = rgba8(95, 75, 55, 255);
+/// A spirit tree's canopy.
+pub const SPIRIT_TREE_LEAVES: Color = rgba8(60, 120, 70, 255);
+/// The dark mouth in a spirit tree's trunk.
+pub const SPIRIT_TREE_MOUTH: Color = rgba8(30, 20, 15, 255);
+/// A spirit tree's glowing eyes.
+pub const SPIRIT_TREE_EYES: Color = rgba8(150, 255, 150, 255);
+/// The pale mushrooms of a fairy ring.
+pub const FAIRY_RING_MUSHROOM: Color = rgba8(230, 210, 240, 255);
+/// The faint glow inside a fairy ring.
+pub const FAIRY_RING_GLOW: Color = rgba8(170, 120, 220, 120);
+/// The turned soil of a herb patch.
+pub const HERB_PATCH_SOIL: Color = rgba8(75, 52, 32, 255);
+/// The logs a fire burns on.
+pub const FIRE_LOG: Color = rgba8(92, 58, 30, 255);
+
+// Stone and metal.
+
+/// The rock face round a cave entrance.
+pub const CAVE_ROCK: Color = rgba8(90, 84, 76, 255);
+/// The black opening of a cave entrance.
+pub const CAVE_MOUTH: Color = rgba8(10, 8, 8, 255);
+/// A waystone: a tall grey standing stone.
+pub const WAYSTONE: Color = rgba8(120, 122, 128, 255);
+/// The cap on top of a waystone.
+pub const WAYSTONE_CAP: Color = rgba8(105, 107, 112, 255);
+/// The pale blue rune band round a waystone.
+pub const WAYSTONE_RUNE: Color = rgba8(120, 190, 235, 255);
+/// A teleport obelisk's dark stone.
+pub const OBELISK: Color = rgba8(70, 60, 80, 255);
+/// The gem on top of an obelisk.
+pub const OBELISK_GEM: Color = rgba8(150, 90, 220, 255);
+/// The swirl inside a portal's stone frame.
+pub const PORTAL: Color = rgba8(120, 80, 220, 200);
+/// An anvil.
+pub const ANVIL: Color = rgba8(55, 55, 62, 255);
+/// A minecart's iron body.
+pub const MINECART: Color = rgba8(90, 90, 95, 255);
+/// A headstone.
+pub const GRAVESTONE: Color = rgba8(150, 150, 140, 255);
+/// The fresh earth mound of a grave.
+pub const GRAVE_EARTH: Color = rgba8(92, 66, 44, 255);
+/// The ground round a solid rock outcrop, where corners blend.
+pub const ROCK_GROUND: Color = Color::new(0.33, 0.31, 0.28, 1.0);
+
+// Buildings, furniture and transport.
+
+/// A bank booth.
+pub const BANK_BOOTH: Color = rgba8(130, 90, 45, 255);
+/// A market (Trading Post) booth.
+pub const MARKET_BOOTH: Color = rgba8(45, 85, 145, 255);
+/// A silk stall.
+pub const SILK_STALL: Color = rgba8(145, 55, 145, 255);
+/// The chest in a crypt.
+pub const CRYPT_CHEST: Color = rgba8(115, 85, 145, 255);
+/// The fiery pool at the mouth of the Ember Pits.
+pub const EMBER_PIT_GLOW: Color = rgba8(255, 110, 30, 255);
+/// The scorched rim round the Ember Pits' mouth.
+pub const EMBER_PIT_RIM: Color = rgba8(60, 35, 30, 255);
+/// A keep's door.
+pub const KEEP_DOOR: Color = rgba8(95, 75, 55, 255);
+/// The barred toll gate.
+pub const TOLL_GATE: Color = rgba8(150, 112, 70, 255);
+/// The red-painted top rail of the toll gate.
+pub const TOLL_GATE_RAIL: Color = rgba8(170, 40, 30, 255);
+/// A box trap's body.
+pub const BOX_TRAP: Color = rgba8(122, 86, 50, 255);
+/// A box trap's lid, set or sprung.
+pub const BOX_TRAP_LID: Color = rgba8(140, 100, 60, 255);
+/// The stick that props a set box trap open.
+pub const BOX_TRAP_STICK: Color = rgba8(84, 55, 30, 255);
+/// The lid of a box trap that has caught something, sitting askew.
+pub const BOX_TRAP_LID_SHUT: Color = rgba8(150, 110, 66, 255);
+/// The fur of what a box trap caught, showing under the lid.
+pub const BOX_TRAP_CATCH: Color = rgba8(165, 145, 130, 255);
+/// The boards pegged out round a building plot.
+pub const PLOT_BOARD: Color = rgba8(150, 112, 66, 255);
+/// The legs of the sawhorse on a building plot.
+pub const SAWHORSE_LEG: Color = rgba8(112, 80, 46, 255);
+/// The top of a plank table built on a plot.
+pub const TABLE_TOP: Color = rgba8(176, 130, 80, 255);
+/// The legs of a plank table built on a plot.
+pub const TABLE_LEG: Color = rgba8(120, 86, 50, 255);
+/// The pole of a Banner Clash standard.
+pub const STANDARD_POLE: Color = rgba8(90, 62, 35, 255);
+/// The sail on a gangplank's mast.
+pub const SAIL: Color = rgba8(235, 230, 215, 255);
+/// A glider's canvas wings.
+pub const GLIDER_WING: Color = rgba8(230, 220, 190, 255);
+/// The dark inside of a canoe.
+pub const CANOE_INSIDE: Color = rgba8(60, 40, 22, 255);
+/// A flying carpet.
+pub const CARPET: Color = rgba8(170, 40, 50, 255);
+/// A balloon's silk envelope.
+pub const BALLOON_SILK: Color = rgba8(200, 60, 60, 255);
+/// The red tiled eave along the top of a house wall.
+pub const HOUSE_EAVE: Color = Color::new(0.5, 0.18, 0.12, 1.0);
+
+// Wells and fountains.
+
+/// Stone sets for wells and fountains: (block, coping).
+pub const WELL_STONES: [[Color; 2]; 3] = [
+    // Grey field stone.
+    [rgba8(128, 126, 120, 255), rgba8(160, 157, 148, 255)],
+    // Warm sandstone.
+    [rgba8(176, 150, 112, 255), rgba8(204, 182, 140, 255)],
+    // Old mossy granite.
+    [rgba8(112, 118, 108, 255), rgba8(142, 150, 132, 255)],
+];
+/// A well's roof, one per look.
+pub const WELL_ROOFS: [Color; 3] = [
+    rgba8(122, 72, 46, 255),
+    rgba8(88, 92, 80, 255),
+    rgba8(140, 96, 52, 255),
+];
+/// A well's posts and bucket.
+pub const WELL_WOOD: Color = rgba8(112, 80, 48, 255);
+/// A well's crossbar and winch.
+pub const WELL_WOOD_DARK: Color = rgba8(78, 54, 32, 255);
+/// A well's rope.
+pub const WELL_ROPE: Color = rgba8(170, 150, 104, 255);
+/// A well's crank and bucket hoops.
+pub const WELL_IRON: Color = rgba8(70, 72, 78, 255);
+/// The water in a fountain's basin.
+pub const WELL_WATER: Color = rgba8(58, 112, 168, 255);
+/// The dark water deep down a well.
+pub const WELL_WATER_DEEP: Color = rgba8(22, 34, 52, 255);
+/// A fountain's falling spray.
+pub const FOUNTAIN_SPRAY: Color = Color::new(0.72, 0.86, 1.0, 0.7);
+
+// Terrain: each tile kind's base colour. `render::terrain::terrain_color` adds the
+// checker pattern.
+
+pub const GRASS: Color = Color::new(0.24, 0.44, 0.17, 1.0);
+pub const DIRT_PATH: Color = Color::new(0.48, 0.39, 0.27, 1.0);
+pub const STONE_FLOOR: Color = Color::new(0.45, 0.45, 0.47, 1.0);
+pub const WATER: Color = Color::new(0.14, 0.34, 0.62, 1.0);
+pub const SAND: Color = Color::new(0.76, 0.70, 0.46, 1.0);
+pub const BRIDGE: Color = Color::new(0.42, 0.27, 0.15, 1.0);
+pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
+pub const BLIGHT_ASH: Color = Color::new(0.22, 0.20, 0.19, 1.0);
+pub const BLIGHT_DITCH: Color = Color::new(0.68, 0.24, 0.10, 1.0);
+pub const DARK_GRASS: Color = Color::new(0.16, 0.33, 0.13, 1.0);
+pub const SWAMP: Color = Color::new(0.26, 0.31, 0.19, 1.0);
+pub const WHEAT: Color = Color::new(0.78, 0.66, 0.30, 1.0);
+/// The soil wheat grows in, where corners blend.
+pub const WHEAT_GROUND: Color = Color::new(0.5, 0.42, 0.22, 1.0);
+pub const WOOD_FLOOR: Color = Color::new(0.46, 0.31, 0.18, 1.0);
+/// A solid rock outcrop.
+pub const ROCK: Color = Color::new(0.42, 0.39, 0.35, 1.0);
+pub const HOUSE_WALL: Color = Color::new(0.86, 0.80, 0.66, 1.0);
+pub const FENCE: Color = Color::new(0.45, 0.30, 0.16, 1.0);
+pub const SNOW: Color = Color::new(0.88, 0.90, 0.93, 1.0);
+pub const LAVA: Color = Color::new(0.95, 0.38, 0.08, 1.0);
+pub const CAVE_FLOOR: Color = Color::new(0.27, 0.24, 0.21, 1.0);
+pub const CAVE_WALL: Color = Color::new(0.20, 0.18, 0.17, 1.0);
+
+// Sky.
+
+/// The daylight sky; the ground fades into it at the edge of the view.
+pub const SKY: Color = rgba8(112, 150, 196, 255);
+/// The darkness below ground, in the dungeons.
+pub const DUNGEON_DARK: Color = rgba8(8, 7, 6, 255);
+
+// Creatures and characters.
+
+/// The dark patch on a cow's side.
+pub const COW_PATCH: Color = rgba8(40, 35, 30, 255);
+/// A cow's pink muzzle.
+pub const COW_MUZZLE: Color = rgba8(230, 170, 170, 255);
+/// A sheep's fleece.
+pub const SHEEP_WOOL: Color = rgba8(238, 236, 228, 255);
+/// A sheep's face and legs.
+pub const SHEEP_FACE: Color = rgba8(60, 55, 50, 255);
+/// The glowing tail and eyes of a cinder hound.
+pub const CINDER_EMBER: Color = rgba8(255, 120, 30, 255);
+/// The lava glowing through a magma golem's cracks.
+pub const MAGMA: Color = rgba8(255, 130, 30, 255);
+/// Plain iron weapons carried by guards, raiders and Kessa.
+pub const NPC_IRON: Color = rgba8(150, 150, 158, 255);
+/// Warlord Grukk's greatsword.
+pub const GRUKK_BLADE: Color = rgba8(120, 30, 30, 255);
+/// Morvane's greataxe.
+pub const MORVANE_AXE: Color = rgba8(90, 70, 110, 255);
+/// Ulrich's flail.
+pub const ULRICH_FLAIL: Color = rgba8(110, 110, 120, 255);
+/// A skeleton's bone-pale sword.
+pub const SKELETON_SWORD: Color = rgba8(200, 195, 180, 255);
+/// A giant's wooden club.
+pub const GIANT_CLUB: Color = rgba8(110, 80, 50, 255);
+/// A bot's skin.
+pub const BOT_SKIN: Color = rgba8(225, 185, 150, 255);
+/// A bot's hair; the red channel is lightened per bot.
+pub const BOT_HAIR: Color = rgba8(70, 50, 30, 255);
+/// The player's starting look.
+pub const PLAYER_SHIRT: Color = rgba8(45, 95, 50, 255);
+pub const PLAYER_LEGS: Color = rgba8(75, 55, 40, 255);
+pub const PLAYER_SKIN: Color = rgba8(230, 190, 155, 255);
+pub const PLAYER_HAIR: Color = rgba8(95, 62, 32, 255);
+/// A humanoid NPC's hair.
+pub const NPC_HAIR: Color = rgba8(60, 45, 30, 255);
+/// A goblin's rags, one per look.
+pub const GOBLIN_RAGS: [Color; 3] = [
+    Color::new(0.43, 0.33, 0.22, 1.0),
+    Color::new(0.37, 0.35, 0.24, 1.0),
+    Color::new(0.47, 0.28, 0.2, 1.0),
+];
+/// Dark cloth: goblin and skeleton legs.
+pub const DARK_CLOTH: Color = Color::new(0.24, 0.2, 0.18, 1.0);
+/// Eye sockets, nostrils and mouths on the rig's heads.
+pub const EYE_SOCKET: Color = Color::new(0.08, 0.06, 0.06, 1.0);
+/// A goblin's yellow eyes.
+pub const GOBLIN_EYE: Color = Color::new(0.95, 0.78, 0.2, 1.0);
+/// Teeth and tusks.
+pub const TOOTH: Color = Color::new(0.92, 0.9, 0.8, 1.0);
+
 // Effects stay bright on purpose: a projectile, a firework or the walk-to marker has to
 // read at a glance against the muted world. They are macroquad's own colours, unchanged.
 
@@ -366,6 +585,31 @@ pub const FX_SPARK_GOLD: Color = colors::YELLOW;
 pub const FX_SPARK_RED: Color = colors::RED;
 /// The outline round the tile the player is walking to.
 pub const FX_PATH_MARKER: Color = colors::YELLOW;
+/// The dark edge under the walk-to outline.
+pub const FX_PATH_MARKER_EDGE: Color = Color::new(0.0, 0.0, 0.0, 0.6);
+/// The red a model flashes when it is hit.
+pub const FX_HIT_FLASH: Color = Color::new(0.95, 0.12, 0.1, 1.0);
+/// Frost storm: the bolt's core and the ice shards turning round it.
+pub const FX_FROST_CORE: Color = rgba8(220, 245, 255, 230);
+pub const FX_FROST_SHARD: Color = rgba8(120, 220, 255, 230);
+/// Crimson drain: the bolt's core and its halo.
+pub const FX_CRIMSON_CORE: Color = rgba8(190, 15, 30, 235);
+pub const FX_CRIMSON_HALO: Color = rgba8(255, 40, 60, 110);
+/// An arrow's shaft and fletching.
+pub const FX_ARROW_SHAFT: Color = rgba8(165, 115, 60, 255);
+pub const FX_FLETCHING: Color = rgba8(235, 235, 225, 255);
+/// Gust bolt: the bolt's core and its halo.
+pub const FX_GUST_CORE: Color = rgba8(225, 240, 255, 235);
+pub const FX_GUST_HALO: Color = rgba8(160, 210, 255, 110);
+/// The halo round a flame bolt.
+pub const FX_FLAME_HALO: Color = rgba8(255, 65, 20, 130);
+/// The halo round a dragon's breath.
+pub const FX_DRAGONFIRE_HALO: Color = rgba8(255, 140, 0, 150);
+/// A splash on the target (its alpha fades as it swells): outer and inner puff.
+pub const FX_SPLASH_OUTER: Color = rgba8(150, 175, 230, 255);
+pub const FX_SPLASH_INNER: Color = rgba8(220, 230, 255, 255);
+/// The puff a spell bursts in as it arrives (its alpha fades).
+pub const FX_SPELL_BURST: Color = rgba8(255, 245, 220, 255);
 
 // Overhead health bar (interface, not world art).
 
@@ -373,6 +617,102 @@ pub const FX_PATH_MARKER: Color = colors::YELLOW;
 pub const UI_HP_BAR_BACK: Color = colors::RED;
 /// The filled part of an overhead health bar.
 pub const UI_HP_BAR_FILL: Color = colors::GREEN;
+/// Hitsplats: poison, heal, a zero and damage.
+pub const UI_SPLAT_POISON: Color = rgba8(40, 140, 40, 255);
+pub const UI_SPLAT_HEAL: Color = rgba8(150, 50, 170, 255);
+pub const UI_SPLAT_ZERO: Color = rgba8(30, 80, 195, 255);
+pub const UI_SPLAT_DAMAGE: Color = rgba8(195, 25, 25, 255);
+/// The number on a hitsplat someone else dealt.
+pub const UI_SPLAT_OTHERS_INK: Color = rgba8(200, 196, 188, 255);
+/// The gold trim on a max hit.
+pub const UI_SPLAT_MAX_TRIM: Color = rgba8(235, 190, 60, 255);
+/// The dark outline round a hitsplat.
+pub const UI_SPLAT_OUTLINE: Color = rgba8(20, 10, 10, 255);
+/// A named bot's name over its head.
+pub const UI_NAME_TAG: Color = rgba8(235, 235, 235, 220);
+/// Ward icons over the head: the rim, then each ward's backing and mark.
+pub const UI_WARD_RIM: Color = rgba8(40, 30, 20, 230);
+pub const UI_WARD_MAGIC_BACK: Color = rgba8(25, 45, 90, 255);
+pub const UI_WARD_MAGIC: Color = rgba8(110, 170, 255, 255);
+pub const UI_WARD_MISSILES_BACK: Color = rgba8(25, 70, 30, 255);
+pub const UI_WARD_MISSILES: Color = rgba8(120, 220, 110, 255);
+pub const UI_WARD_MELEE_BACK: Color = rgba8(90, 25, 20, 255);
+pub const UI_WARD_MELEE: Color = rgba8(240, 120, 100, 255);
+/// Ground-item labels: a highlighted item, then each value tier from cheapest up.
+pub const UI_LOOT_HIGHLIGHT: Color = rgba8(255, 110, 200, 255);
+pub const UI_LOOT_TIERS: [Color; 4] = [
+    rgba8(240, 236, 222, 255),
+    rgba8(110, 185, 255, 255),
+    rgba8(130, 240, 130, 255),
+    rgba8(255, 160, 40, 255),
+];
+/// A respawn or despawn timer pie: its dark disc and its fill.
+pub const UI_PIE_BACK: Color = Color::new(0.0, 0.0, 0.0, 0.55);
+pub const UI_PIE_FILL: Color = Color::new(1.0, 0.85, 0.2, 0.85);
+/// Tile marker colours, stepped through by "Recolour tile": green, blue, white, red.
+pub const UI_MARKER_TILES: [Color; 4] = [
+    Color::new(0.35, 1.0, 0.55, 1.0),
+    Color::new(0.4, 0.63, 1.0, 1.0),
+    Color::new(0.95, 0.95, 0.95, 1.0),
+    Color::new(1.0, 0.35, 0.35, 1.0),
+];
+/// An outlined object.
+pub const UI_MARKER_OBJECT: Color = Color::new(1.0, 0.67, 0.16, 1.0);
+/// A highlighted NPC.
+pub const UI_MARKER_NPC: Color = Color::new(0.24, 0.9, 1.0, 1.0);
+/// The route guide's dots.
+pub const UI_MARKER_ROUTE: Color = Color::new(1.0, 0.85, 0.25, 1.0);
+/// Quest guidance: the outline and arrow over a quest step's target.
+pub const UI_MARKER_QUEST: Color = Color::new(0.85, 0.5, 1.0, 1.0);
+/// The dark edge under a ground outline.
+pub const UI_MARKER_EDGE: Color = Color::new(0.0, 0.0, 0.0, 0.55);
+/// The dark edge round the quest arrow.
+pub const UI_MARKER_ARROW_EDGE: Color = Color::new(0.0, 0.0, 0.0, 0.8);
+
+// Market stalls: counters, awnings and the wares laid on them.
+pub const STALL_WOOD: Color = rgba8(122, 86, 52, 255);
+pub const STALL_WOOD_DARK: Color = rgba8(84, 58, 36, 255);
+pub const STALL_BOARD: Color = rgba8(164, 124, 80, 255);
+pub const STALL_CREAM: Color = rgba8(226, 212, 176, 255);
+/// Awning stripe colours that go with cream.
+pub const STALL_CLOTHS: [Color; 5] = [
+    rgba8(164, 52, 44, 255),
+    rgba8(72, 116, 70, 255),
+    rgba8(58, 84, 138, 255),
+    rgba8(194, 142, 50, 255),
+    rgba8(120, 72, 52, 255),
+];
+pub const STALL_SILK_CLOTH: Color = rgba8(124, 58, 138, 255);
+pub const STALL_WICKER: Color = rgba8(170, 132, 74, 255);
+pub const STALL_STRAW: Color = rgba8(200, 182, 118, 255);
+pub const STALL_HESSIAN: Color = rgba8(150, 124, 86, 255);
+pub const STALL_CLAY: Color = rgba8(176, 96, 58, 255);
+pub const STALL_CLAY_PALE: Color = rgba8(206, 170, 120, 255);
+pub const WARES_SILK_BOLTS: [Color; 3] = [
+    rgba8(160, 70, 170, 255),
+    rgba8(60, 140, 150, 255),
+    rgba8(212, 172, 64, 255),
+];
+pub const WARES_BREAD: Color = rgba8(196, 140, 66, 255);
+pub const WARES_BREAD_DARK: Color = rgba8(180, 120, 56, 255);
+pub const WARES_FRUIT: [Color; 3] = [
+    rgba8(186, 44, 36, 255),
+    rgba8(120, 168, 58, 255),
+    rgba8(222, 190, 60, 255),
+];
+pub const WARES_FISH: Color = rgba8(150, 164, 176, 255);
+pub const WARES_FISH_DARK: Color = rgba8(120, 132, 120, 255);
+pub const WARES_SPICES: [Color; 4] = [
+    rgba8(196, 64, 30, 255),
+    rgba8(222, 170, 40, 255),
+    rgba8(170, 96, 36, 255),
+    rgba8(110, 120, 50, 255),
+];
+pub const WARES_PELTS: [Color; 3] = [
+    rgba8(120, 84, 54, 255),
+    rgba8(150, 146, 136, 255),
+    rgba8(206, 196, 170, 255),
+];
 
 #[cfg(test)]
 mod tests {
@@ -421,6 +761,98 @@ mod tests {
         ("EYE_AMBER", EYE_AMBER, 0.7),
         ("EYE_RED", EYE_RED, 0.8),
         ("TROUSERS", TROUSERS, 0.65),
+        ("SPIRIT_TREE_BARK", SPIRIT_TREE_BARK, 0.65),
+        ("SPIRIT_TREE_LEAVES", SPIRIT_TREE_LEAVES, 0.65),
+        ("SPIRIT_TREE_MOUTH", SPIRIT_TREE_MOUTH, 0.65),
+        ("FAIRY_RING_MUSHROOM", FAIRY_RING_MUSHROOM, 0.65),
+        ("FAIRY_RING_GLOW", FAIRY_RING_GLOW, 0.65),
+        ("HERB_PATCH_SOIL", HERB_PATCH_SOIL, 0.65),
+        ("CAVE_ROCK", CAVE_ROCK, 0.65),
+        ("CAVE_MOUTH", CAVE_MOUTH, 0.65),
+        ("WAYSTONE", WAYSTONE, 0.65),
+        ("WAYSTONE_CAP", WAYSTONE_CAP, 0.65),
+        ("WAYSTONE_RUNE", WAYSTONE_RUNE, 0.65),
+        ("OBELISK", OBELISK, 0.65),
+        ("OBELISK_GEM", OBELISK_GEM, 0.65),
+        ("PORTAL", PORTAL, 0.65),
+        ("ANVIL", ANVIL, 0.65),
+        ("MINECART", MINECART, 0.65),
+        ("GRAVESTONE", GRAVESTONE, 0.65),
+        ("GRAVE_EARTH", GRAVE_EARTH, 0.65),
+        ("ROCK_GROUND", ROCK_GROUND, 0.65),
+        ("SILK_STALL", SILK_STALL, 0.65),
+        ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
+        ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
+        ("KEEP_DOOR", KEEP_DOOR, 0.65),
+        ("TOLL_GATE", TOLL_GATE, 0.65),
+        ("BOX_TRAP", BOX_TRAP, 0.65),
+        ("BOX_TRAP_LID", BOX_TRAP_LID, 0.65),
+        ("BOX_TRAP_STICK", BOX_TRAP_STICK, 0.65),
+        ("BOX_TRAP_LID_SHUT", BOX_TRAP_LID_SHUT, 0.65),
+        ("BOX_TRAP_CATCH", BOX_TRAP_CATCH, 0.65),
+        ("PLOT_BOARD", PLOT_BOARD, 0.65),
+        ("SAWHORSE_LEG", SAWHORSE_LEG, 0.65),
+        ("TABLE_TOP", TABLE_TOP, 0.65),
+        ("TABLE_LEG", TABLE_LEG, 0.65),
+        ("STANDARD_POLE", STANDARD_POLE, 0.65),
+        ("SAIL", SAIL, 0.65),
+        ("GLIDER_WING", GLIDER_WING, 0.65),
+        ("CANOE_INSIDE", CANOE_INSIDE, 0.65),
+        ("WELL_WOOD", WELL_WOOD, 0.65),
+        ("WELL_WOOD_DARK", WELL_WOOD_DARK, 0.65),
+        ("WELL_ROPE", WELL_ROPE, 0.65),
+        ("WELL_IRON", WELL_IRON, 0.65),
+        ("WELL_WATER_DEEP", WELL_WATER_DEEP, 0.65),
+        ("GRASS", GRASS, 0.65),
+        ("DIRT_PATH", DIRT_PATH, 0.65),
+        ("STONE_FLOOR", STONE_FLOOR, 0.65),
+        ("SAND", SAND, 0.65),
+        ("BRIDGE", BRIDGE, 0.65),
+        ("CASTLE_WALL", CASTLE_WALL, 0.65),
+        ("BLIGHT_ASH", BLIGHT_ASH, 0.65),
+        ("DARK_GRASS", DARK_GRASS, 0.65),
+        ("SWAMP", SWAMP, 0.65),
+        ("WHEAT", WHEAT, 0.65),
+        ("WHEAT_GROUND", WHEAT_GROUND, 0.65),
+        ("WOOD_FLOOR", WOOD_FLOOR, 0.65),
+        ("ROCK", ROCK, 0.65),
+        ("HOUSE_WALL", HOUSE_WALL, 0.65),
+        ("FENCE", FENCE, 0.65),
+        ("SNOW", SNOW, 0.65),
+        ("CAVE_FLOOR", CAVE_FLOOR, 0.65),
+        ("CAVE_WALL", CAVE_WALL, 0.65),
+        ("SKY", SKY, 0.65),
+        ("DUNGEON_DARK", DUNGEON_DARK, 0.65),
+        ("COW_PATCH", COW_PATCH, 0.65),
+        ("COW_MUZZLE", COW_MUZZLE, 0.65),
+        ("SHEEP_WOOL", SHEEP_WOOL, 0.65),
+        ("SHEEP_FACE", SHEEP_FACE, 0.65),
+        ("NPC_IRON", NPC_IRON, 0.65),
+        ("MORVANE_AXE", MORVANE_AXE, 0.65),
+        ("ULRICH_FLAIL", ULRICH_FLAIL, 0.65),
+        ("SKELETON_SWORD", SKELETON_SWORD, 0.65),
+        ("GIANT_CLUB", GIANT_CLUB, 0.65),
+        ("BOT_SKIN", BOT_SKIN, 0.65),
+        ("BOT_HAIR", BOT_HAIR, 0.65),
+        ("PLAYER_SHIRT", PLAYER_SHIRT, 0.65),
+        ("PLAYER_LEGS", PLAYER_LEGS, 0.65),
+        ("PLAYER_SKIN", PLAYER_SKIN, 0.65),
+        ("NPC_HAIR", NPC_HAIR, 0.65),
+        ("DARK_CLOTH", DARK_CLOTH, 0.65),
+        ("EYE_SOCKET", EYE_SOCKET, 0.65),
+        ("TOOTH", TOOTH, 0.65),
+        ("WELL_STONES[0][0]", WELL_STONES[0][0], 0.65),
+        ("WELL_STONES[0][1]", WELL_STONES[0][1], 0.65),
+        ("WELL_STONES[1][0]", WELL_STONES[1][0], 0.65),
+        ("WELL_STONES[1][1]", WELL_STONES[1][1], 0.65),
+        ("WELL_STONES[2][0]", WELL_STONES[2][0], 0.65),
+        ("WELL_STONES[2][1]", WELL_STONES[2][1], 0.65),
+        ("WELL_ROOFS[0]", WELL_ROOFS[0], 0.65),
+        ("WELL_ROOFS[1]", WELL_ROOFS[1], 0.65),
+        ("WELL_ROOFS[2]", WELL_ROOFS[2], 0.65),
+        ("GOBLIN_RAGS[0]", GOBLIN_RAGS[0], 0.65),
+        ("GOBLIN_RAGS[1]", GOBLIN_RAGS[1], 0.65),
+        ("GOBLIN_RAGS[2]", GOBLIN_RAGS[2], 0.65),
     ];
 
     fn saturation(c: Color) -> f32 {
@@ -481,6 +913,39 @@ mod tests {
         );
     }
 
+    /// The files that draw the world, scanned for colours that bypass this palette (their
+    /// own test modules are not scanned: see `drawing_code`).
+    const WORLD_FILES: &[(&str, &str)] = &[
+        ("render/objects.rs", include_str!("objects.rs")),
+        ("render/market_stalls.rs", include_str!("market_stalls.rs")),
+        ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
+        ("render/terrain.rs", include_str!("terrain.rs")),
+        ("render/actors.rs", include_str!("actors.rs")),
+        ("render/effects.rs", include_str!("effects.rs")),
+        ("render/markers.rs", include_str!("markers.rs")),
+        ("render/scene.rs", include_str!("scene.rs")),
+        (
+            "render/water_features.rs",
+            include_str!("water_features.rs"),
+        ),
+        ("render/rocks.rs", include_str!("rocks.rs")),
+        ("render/lit.rs", include_str!("lit.rs")),
+        (
+            "assets/creature_models.rs",
+            include_str!("../assets/creature_models.rs"),
+        ),
+        ("assets/bodies.rs", include_str!("../assets/bodies.rs")),
+        (
+            "assets/appearance.rs",
+            include_str!("../assets/appearance.rs"),
+        ),
+    ];
+
+    /// A world file's source without its test module, whose made-up colours draw nothing.
+    fn drawing_code(src: &str) -> &str {
+        src.split("\n#[cfg(test)]\nmod tests").next().unwrap_or(src)
+    }
+
     /// Raw macroquad colour constants are placeholders; world drawing uses this palette.
     #[test]
     fn world_drawing_uses_the_palette_not_raw_constants() {
@@ -508,20 +973,8 @@ mod tests {
             "LIGHTGRAY",
             "DARKPURPLE",
         ];
-        let files = [
-            ("render/objects.rs", include_str!("objects.rs")),
-            ("render/terrain.rs", include_str!("terrain.rs")),
-            ("render/actors.rs", include_str!("actors.rs")),
-            ("render/effects.rs", include_str!("effects.rs")),
-            ("render/markers.rs", include_str!("markers.rs")),
-            ("render/scene.rs", include_str!("scene.rs")),
-            (
-                "assets/creature_models.rs",
-                include_str!("../assets/creature_models.rs"),
-            ),
-        ];
-        for (file, src) in files {
-            for (n, line) in src.lines().enumerate() {
+        for &(file, src) in WORLD_FILES {
+            for (n, line) in drawing_code(src).lines().enumerate() {
                 let code = line.split("//").next().unwrap_or("");
                 for word in code.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_')) {
                     assert!(
@@ -531,6 +984,57 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    /// World drawing names its colours here instead of writing them inline. A colour
+    /// worked out from others (a shade, a blend, a fade) is marked `// palette: computed`
+    /// on the line before; the marked lines per file are counted, so a new one is a
+    /// deliberate choice.
+    #[test]
+    fn world_drawing_has_no_inline_colour_literals() {
+        const MARKER: &str = "// palette: computed";
+        const COMPUTED: &[(&str, usize)] = &[
+            ("render/objects.rs", 1),
+            ("render/terrain.rs", 2),
+            ("render/actors.rs", 2),
+            ("render/water_features.rs", 1),
+            ("render/rocks.rs", 1),
+            ("render/lit.rs", 4),
+            ("assets/creature_models.rs", 1),
+            ("assets/bodies.rs", 1),
+            ("assets/appearance.rs", 2),
+        ];
+        /// Whether `code` builds a colour: `Color::new(`, `from_rgba(`, or a bare `rgb(` or
+        /// `rgba(` call (`pal::rgb(` turns stored appearance data into a colour, so it is fine).
+        fn builds_colour(code: &str) -> bool {
+            if code.contains("Color::new(") || code.contains("from_rgba(") {
+                return true;
+            }
+            ["rgb(", "rgba("].iter().any(|pat| {
+                code.match_indices(pat).any(|(i, _)| {
+                    let before = code[..i].chars().next_back();
+                    !before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == ':')
+                })
+            })
+        }
+        for &(file, src) in WORLD_FILES {
+            let mut marked = 0;
+            let mut prev = "";
+            for (n, line) in drawing_code(src).lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                if builds_colour(code) {
+                    assert!(
+                        prev.trim_start().starts_with(MARKER),
+                        "{file}:{}: inline colour; add a named colour to render/palette.rs",
+                        n + 1
+                    );
+                    marked += 1;
+                }
+                prev = line;
+            }
+            let allowed = COMPUTED.iter().find(|c| c.0 == file).map_or(0, |c| c.1);
+            assert_eq!(marked, allowed, "{file}: computed colours marked");
         }
     }
 }

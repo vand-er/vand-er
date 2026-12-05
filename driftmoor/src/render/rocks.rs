@@ -103,6 +103,7 @@ pub(crate) fn ore_rock(b: &mut LitBatch, p: Vec3, ore: Option<Color>) {
         pal::ORE_STONE_SPENT
     };
     for l in &lumps {
+        // palette: computed (each lump's tone)
         let c = Color::new(stone.r * l.tone, stone.g * l.tone, stone.b * l.tone, 1.0);
         b.ellipsoid(l.center, l.radii, c);
     }
