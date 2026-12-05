@@ -2,15 +2,25 @@
 //!
 //! - Charter ships charge by distance, 200 to 5,200 coins.
 //!   https://oldschool.runescape.wiki/w/Charter_ship
-//! - Gliders are free.
+//! - Gliders are free, once Star-Crossed Letters is done (OSRS gates them behind a quest).
+//!   https://oldschool.runescape.wiki/w/Gnome_glider
 //! - Balloons burn one log, its kind and Firemaking level set by the destination.
 //!   https://oldschool.runescape.wiki/w/Balloon_transport_system
 //! - Canoes are shaped on the spot with an axe: the Woodcutting level picks the canoe,
 //!   and the canoe sets how many stops it can go. https://oldschool.runescape.wiki/w/Canoe
 //! - Everything else charges the network's flat fare (often nothing).
 
+use crate::quests::QuestId;
 use crate::types::ItemId;
 use crate::worldgen::Station;
+
+/// The quest that opens a transport network to the player, if any.
+pub fn unlock(network: &str) -> Option<QuestId> {
+    match network {
+        "Gnome gliders" => Some(QuestId::StarCrossedLetters),
+        _ => None,
+    }
+}
 
 /// A canoe the player can shape: Woodcutting level, XP, and how many stops it goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,6 +139,7 @@ mod tests {
             name,
             network,
             cost,
+            requires: unlock(network),
         }
     }
 
