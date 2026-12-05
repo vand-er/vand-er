@@ -2,7 +2,7 @@
 //! `main.rs` step by step (see docs/architecture.md, "Getting there without stopping work").
 
 pub(crate) mod command;
-mod combat;
+pub(crate) mod combat;
 mod commands;
 mod death;
 pub(crate) mod hits;

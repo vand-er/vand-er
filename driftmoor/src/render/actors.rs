@@ -544,12 +544,15 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
 pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
     let (cam, tick_alpha, view_r, player_world) = (&s.cam, s.tick_alpha, s.view_r, s.player_world);
     for npc in &state.npcs {
-        if !npc.is_alive() || npc.pos.chebyshev_distance(state.player_pos) > view_r {
+        // A monster that just died keeps its killing hitsplat (and an empty bar) until the
+        // splat fades.
+        let dying = !npc.is_alive() && !npc.hitsplats.is_empty();
+        if (!npc.is_alive() && !dying) || npc.pos.chebyshev_distance(state.player_pos) > view_r {
             continue;
         }
         let stats = npc.kind.stats();
         let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
-        let hp_r = if npc.current_hp < stats.max_hp || npc.target_player {
+        let hp_r = if dying || npc.current_hp < stats.max_hp || npc.target_player {
             Some(npc.current_hp as f32 / stats.max_hp as f32)
         } else {
             None

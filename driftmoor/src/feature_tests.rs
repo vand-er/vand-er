@@ -172,7 +172,15 @@ impl Sim {
         self.kill_id(id, max_ticks)
     }
 
+    /// Fights an NPC until it dies, then waits for its loot to land; returns where it died.
     fn kill_id(&mut self, id: usize, max_ticks: u32) -> Result<TilePos, String> {
+        let fell = self.fight_to_death(id, max_ticks)?;
+        self.tick(crate::sim::combat::DROP_DELAY_TICKS as u32);
+        Ok(fell)
+    }
+
+    /// Fights an NPC until the tick it dies; returns where it died.
+    fn fight_to_death(&mut self, id: usize, max_ticks: u32) -> Result<TilePos, String> {
         let (kind, pos) = self
             .g
             .npcs
@@ -1977,6 +1985,46 @@ fn ward_against_missiles_blocks_archers() -> Outcome {
     damage_taken(&mut s, id, 6)?;
     let taken = damage_taken(&mut s, id, 40)?;
     check!(taken == 0, "took {} through Ward against Missiles", taken);
+    Ok(())
+}
+
+/// Loot lands once the death animation has played, not on the killing tick.
+fn loot_after_death_animation() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, _) = s.npc(NpcKind::Goblin)?;
+    let bones_at = |g: &GameState, p: TilePos| {
+        g.world
+            .ground_items
+            .iter()
+            .filter(|gi| gi.pos == p && gi.stack.id == ItemId::Bones)
+            .count()
+    };
+    s.g.world.ground_items.clear();
+    let fell = s.fight_to_death(id, 300)?;
+    let before = 0;
+    check!(
+        bones_at(&s.g, fell) == before,
+        "bones dropped on the killing tick"
+    );
+    check!(
+        s.g.npcs
+            .iter()
+            .any(|n| n.id == id && !n.hitsplats.is_empty()),
+        "the killing hitsplat vanished with the monster"
+    );
+    for t in 1..crate::sim::combat::DROP_DELAY_TICKS {
+        s.tick(1);
+        check!(
+            bones_at(&s.g, fell) == before,
+            "bones dropped {} tick(s) after the kill",
+            t
+        );
+    }
+    check!(
+        s.until(2, |g| bones_at(g, fell) > before),
+        "no bones once the death had played"
+    );
     Ok(())
 }
 
@@ -4453,6 +4501,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Wizards cast from range", wizards_cast_from_range),
     ("Combat", "Ward against Magic blocks wizards", ward_against_magic_blocks_wizards),
     ("Combat", "Ward against Missiles blocks archers", ward_against_missiles_blocks_archers),
+    ("Combat", "Loot drops after the death animation", loot_after_death_animation),
     (
         "Combat",
         "Arrows land after the bow hit delay",

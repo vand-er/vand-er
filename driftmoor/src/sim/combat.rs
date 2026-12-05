@@ -11,6 +11,10 @@ use crate::sim::state::GameState;
 use crate::types::{CombatStyle, EquipSlot, ItemId, Skill, TilePos};
 use macroquad::prelude::*;
 
+/// Ticks from the killing hit to the loot appearing: the death animation plays first.
+/// https://oldschool.runescape.wiki/w/Hitsplat
+pub(crate) const DROP_DELAY_TICKS: u64 = 3;
+
 impl GameState {
     pub(crate) fn is_using_ranged(&self) -> bool {
         matches!(
@@ -127,6 +131,20 @@ impl GameState {
         self.grant_xp(Skill::Hitpoints, ((dmg as f32) * 1.33).ceil() as u32);
     }
 
+    /// Puts down the loot of monsters whose death animation has finished.
+    pub(super) fn land_pending_drops(&mut self) {
+        let now = self.tick_count;
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending_drops)
+            .into_iter()
+            .partition(|(tick, _, _)| *tick <= now);
+        self.pending_drops = later;
+        for (_, pos, drops) in due {
+            for d in drops {
+                self.world.spawn_ground_item(d, pos);
+            }
+        }
+    }
+
     pub(crate) fn handle_npc_death(&mut self, kind: NpcKind, drop_pos: TilePos) {
         if kind == NpcKind::NightStalker {
             let (slain, msg) = self
@@ -146,9 +164,8 @@ impl GameState {
             }
         }
         let drops = kind.roll_drops();
-        for d in drops {
-            self.world.spawn_ground_item(d, drop_pos);
-        }
+        self.pending_drops
+            .push((self.tick_count + DROP_DELAY_TICKS, drop_pos, drops));
         if matches!(kind, NpcKind::Goblin | NpcKind::Raider) {
             let kc_msg = self.keep.add_keep_kc();
             self.log_game(kc_msg);

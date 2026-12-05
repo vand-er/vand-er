@@ -43,6 +43,8 @@ pub(crate) struct GameState {
     pub(crate) projectiles: Vec<Projectile>,
     /// Distance attacks in flight (see `sim/hits.rs`).
     pub(crate) pending_hits: Vec<crate::sim::hits::PendingHit>,
+    /// Loot waiting for a death animation to finish: (tick it lands, where, what).
+    pub(crate) pending_drops: Vec<(u64, TilePos, Vec<ItemStack>)>,
     pub(crate) clues: ClueState,
     pub(crate) pvm: PvmState,
     pub(crate) cw: BannerClashMatch,
@@ -285,6 +287,7 @@ impl GameState {
             bots: SimBot::spawn_mmo_population(),
             projectiles: Vec::new(),
             pending_hits: Vec::new(),
+            pending_drops: Vec::new(),
             clues: ClueState::default(),
             pvm: PvmState::default(),
             cw: BannerClashMatch::default(),
