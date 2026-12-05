@@ -18,6 +18,10 @@ impl GameState {
         if self.ignored_while_dying(&command) {
             return;
         }
+        if self.uses_a_note(&command) {
+            self.log_game("A bank note can't be used like that; a bank swaps it back.");
+            return;
+        }
         match command {
             // Targeting: set what the player is walking to and why.
             Command::WalkHere(tile) => self.walk_here(tile),
@@ -79,9 +83,11 @@ impl GameState {
             Command::DepositInventorySlot(idx, n) => self.deposit_slot(idx, n),
             Command::WithdrawBankIndex(idx, n) => {
                 let keep = self.settings.bank_placeholders;
-                self.withdraw(idx, n, keep)
+                self.withdraw(idx, n, keep, self.settings.bank_withdraw_noted)
             }
-            Command::WithdrawPlaceholder(idx) => self.withdraw(idx, u32::MAX, true),
+            Command::WithdrawPlaceholder(idx) => {
+                self.withdraw(idx, u32::MAX, true, self.settings.bank_withdraw_noted)
+            }
             Command::SetBankTab(id, tab) => self.bank_tabs.set(id, tab),
             Command::SaveLoadout => self.save_loadout(),
             Command::DeleteLoadout(i) => {
@@ -103,6 +109,9 @@ impl GameState {
             Command::SetRoute(goal) => self.set_route(goal),
             Command::ToggleBankPlaceholders => {
                 self.settings.bank_placeholders = !self.settings.bank_placeholders
+            }
+            Command::ToggleBankNoted => {
+                self.settings.bank_withdraw_noted = !self.settings.bank_withdraw_noted
             }
             Command::ReleasePlaceholders(idx) => self.release_placeholders(idx),
             Command::DepositAll => self.deposit_all(),

@@ -27,62 +27,75 @@ impl TradeSession {
                 ItemStack {
                     id: ItemId::WillowLogs,
                     amount: gen_range(5, 16),
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::OakLogs,
                     amount: gen_range(2, 8),
+                    noted: false,
                 },
             ],
             BotRole::MillbrookCowSlayer => vec![
                 ItemStack {
                     id: ItemId::Cowhide,
                     amount: gen_range(4, 14),
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::RawBeef,
                     amount: gen_range(2, 7),
+                    noted: false,
                 },
             ],
             BotRole::SwampFisher => vec![ItemStack {
                 id: ItemId::Shrimps,
                 amount: gen_range(6, 18),
+                noted: false,
             }],
             BotRole::SwampMiner => vec![
                 ItemStack {
                     id: ItemId::CopperOre,
                     amount: gen_range(4, 10),
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::TinOre,
                     amount: gen_range(4, 10),
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronOre,
                     amount: gen_range(1, 5),
+                    noted: false,
                 },
             ],
             BotRole::MarketTrader | BotRole::BankStanderMerchant => vec![
                 ItemStack {
                     id: ItemId::StarmetalScimitar,
                     amount: 1,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::AirRune,
                     amount: 50,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::MindRune,
                     amount: 50,
+                    noted: false,
                 },
             ],
             BotRole::GoblinFighter | BotRole::RaiderBrawler | BotRole::BlightPker => vec![
                 ItemStack {
                     id: ItemId::Coins,
                     amount: gen_range(150, 850),
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BigBones,
                     amount: gen_range(1, 4),
+                    noted: false,
                 },
             ],
         };
@@ -105,7 +118,7 @@ impl TradeSession {
             return;
         };
         let n = amount.min(line.amount);
-        inv.add_or_overflow(line.id, n);
+        give_back(inv, ItemStack { amount: n, ..line });
         if n == line.amount {
             self.player_offer.remove(offer_idx);
         } else {
@@ -128,14 +141,27 @@ impl TradeSession {
     /// holding it).
     pub fn add_player_item(&mut self, inv_idx: usize, amount: u32, inv: &mut Inventory) {
         if let Some(stack) = inv.slots.get(inv_idx).and_then(|s| *s) {
-            let take_amt = amount.min(inv.count(stack.id));
-            if inv.remove_amount(stack.id, take_amt) {
-                if let Some(existing) = self.player_offer.iter_mut().find(|s| s.id == stack.id) {
+            // Notes are offered as notes; the bot takes them as the goods.
+            let (have, noted) = if stack.noted {
+                (inv.count_noted(stack.id), true)
+            } else {
+                (inv.count(stack.id), false)
+            };
+            let take_amt = amount.min(have);
+            let taken = if noted {
+                inv.remove_noted(stack.id, take_amt)
+            } else {
+                inv.remove_amount(stack.id, take_amt)
+            };
+            if taken {
+                let same = |s: &&mut ItemStack| s.id == stack.id && s.noted == noted;
+                if let Some(existing) = self.player_offer.iter_mut().find(same) {
                     existing.amount += take_amt;
                 } else {
                     self.player_offer.push(ItemStack {
                         id: stack.id,
                         amount: take_amt,
+                        noted,
                     });
                 }
                 self.player_accepted = false;
@@ -153,7 +179,7 @@ impl TradeSession {
 
     pub fn cancel(self, inv: &mut Inventory) {
         for item in self.player_offer {
-            inv.add_or_overflow(item.id, item.amount);
+            give_back(inv, item);
         }
     }
 
@@ -224,5 +250,15 @@ fn trade_value(id: ItemId) -> u32 {
     } else {
         // The same price the Trading Post pays, so bot trades can't be flipped for profit.
         crate::economy::TradingPost::market_guide_price(id)
+    }
+}
+
+/// Returns an offered line to the pack as it was offered (notes stay notes); what doesn't
+/// fit overflows to the ground.
+fn give_back(inv: &mut Inventory, stack: ItemStack) {
+    if !stack.noted {
+        inv.add_or_overflow(stack.id, stack.amount);
+    } else if !inv.add_stack(stack) {
+        inv.overflow.push(stack);
     }
 }

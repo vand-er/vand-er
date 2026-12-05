@@ -160,7 +160,7 @@ pub(crate) struct GameState {
     pub(crate) death_storage: Vec<ItemStack>,
     pub(crate) pending_interaction: Option<PendingInteraction>,
     /// The item being used on the object the player is walking to.
-    pub(crate) pending_use: Option<ItemId>,
+    pub(crate) pending_use: Option<ItemStack>,
     /// Make-X: what is being made over and over (see `making`).
     pub(crate) making: Option<crate::sim::making::Making>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
@@ -243,7 +243,7 @@ pub(crate) fn starter_kit() -> (Inventory, Equipment, Vec<ItemStack>) {
         (EquipSlot::Weapon, ItemId::BronzeSword),
         (EquipSlot::Shield, ItemId::WoodenShield),
     ] {
-        equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+        equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
     }
     (inventory, equipment, Vec::new())
 }

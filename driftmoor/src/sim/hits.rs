@@ -160,6 +160,7 @@ impl GameState {
             ItemStack {
                 id: ItemId::Bones,
                 amount: 1,
+                noted: false,
             },
             drop_pos,
         );

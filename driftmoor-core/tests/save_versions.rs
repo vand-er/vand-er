@@ -88,6 +88,7 @@ fn a_grave_and_stored_items_are_kept_with_the_save() {
     let logs = ItemStack {
         id: ItemId::Logs,
         amount: 3,
+        noted: false,
     };
     data.grave = Some(Grave {
         pos: TilePos::new(700, 510),
@@ -98,4 +99,20 @@ fn a_grave_and_stored_items_are_kept_with_the_save() {
     let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
     assert_eq!(back.grave, data.grave);
     assert_eq!(back.death_storage, vec![logs]);
+}
+
+#[test]
+fn bank_notes_are_kept_and_older_stacks_load_as_items() {
+    let mut data = save::from_json(V2).unwrap();
+    assert!(
+        data.inventory.slots.iter().flatten().all(|s| !s.noted),
+        "a version 2 save has no notes"
+    );
+    data.inventory = Default::default();
+    assert!(data.inventory.add_noted(ItemId::Logs, 40));
+    data.settings.bank_withdraw_noted = true;
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert_eq!(back.inventory.count_noted(ItemId::Logs), 40);
+    assert_eq!(back.inventory.count(ItemId::Logs), 0);
+    assert!(back.settings.bank_withdraw_noted);
 }

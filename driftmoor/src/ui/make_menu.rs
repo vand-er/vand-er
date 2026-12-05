@@ -57,6 +57,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         let stack = ItemStack {
             id: c.product,
             amount: 1,
+            noted: false,
         };
         v.models
             .draw_stack_icon(stack, r.x + (r.w - 56.0) / 2.0, r.y + 6.0, 56.0);

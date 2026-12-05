@@ -272,6 +272,23 @@ pub(super) fn draw_bank(
     if left_clicked && rr.contains(mouse) && held > 0 {
         *action = Some(Command::ReleasePlaceholders(None));
     }
+    // The Note/Item switch: what a withdrawal comes out as.
+    let nr = Rect::new(bx + 332.0, row2, 66.0, 28.0);
+    let noted = settings.bank_withdraw_noted;
+    frame::button(nr.x, nr.y, nr.w, nr.h, noted, nr.contains(mouse));
+    let mode = if noted { "Note" } else { "Item" };
+    centered(mode, nr.x + nr.w / 2.0, nr.y + 19.0, 15.0, INK);
+    if nr.contains(mouse) {
+        ui.hover_text = if noted {
+            "Withdrawing as notes: one stack that can't be used. Click for items"
+        } else {
+            "Withdrawing as items. Click to withdraw as notes"
+        }
+        .to_string();
+        if left_clicked {
+            *action = Some(Command::ToggleBankNoted);
+        }
+    }
     // Loadouts: a menu to save, show, withdraw or delete them.
     let lr = Rect::new(bx + bw - 112.0, row2, 104.0, 28.0);
     let shown_l = ui.bank_loadout.and_then(|i| settings.loadouts.get(i));
@@ -377,7 +394,11 @@ mod tests {
 
     #[test]
     fn search_keeps_bank_indices() {
-        let line = |id| ItemStack { id, amount: 1 };
+        let line = |id| ItemStack {
+            id,
+            amount: 1,
+            noted: false,
+        };
         let bank = [
             line(ItemId::Logs),
             line(ItemId::Coins),

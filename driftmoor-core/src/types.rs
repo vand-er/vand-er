@@ -440,6 +440,18 @@ pub enum ItemId {
 pub struct ItemStack {
     pub id: ItemId,
     pub amount: u32,
+    /// A bank note for `id`: it stacks in the pack but can't be eaten, worn or used until a
+    /// bank (a deposit, or using it on a booth) swaps it back.
+    /// https://oldschool.runescape.wiki/w/Bank_note
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub noted: bool,
+}
+
+impl ItemStack {
+    /// True when more than one fits in a slot: stackable items, and any note.
+    pub fn stacks(&self) -> bool {
+        self.noted || self.id.def().stackable
+    }
 }
 
 /// What a hitsplat shows: a hit (red, blue for 0), healing, or poison (green).

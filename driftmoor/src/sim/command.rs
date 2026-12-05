@@ -54,6 +54,8 @@ pub enum Command {
     ToggleBankPlaceholders,
     /// The world map's route guide: plan a walk to the tile, or (`None`) clear it.
     SetRoute(Option<TilePos>),
+    /// The bank's Note/Item switch: withdraw as bank notes or as items.
+    ToggleBankNoted,
     /// Sets (or with `None` resets) the left-click option on a target, by name.
     SetLeftClick(String, Option<String>),
     /// Remove one placeholder, or (None) all of them.

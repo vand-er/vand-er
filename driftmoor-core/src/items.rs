@@ -1653,17 +1653,23 @@ impl Inventory {
     pub fn is_full(&self) -> bool {
         self.free_slots() == 0
     }
+    /// Whether the pack holds `id` as an item (notes don't count: they can't be used).
     pub fn contains(&self, id: ItemId) -> bool {
-        self.slots
-            .iter()
-            .flatten()
-            .any(|s| s.id == id && s.amount > 0)
+        self.count(id) > 0
     }
+    /// How many of `id` the pack holds as items, not counting notes.
     pub fn count(&self, id: ItemId) -> u32 {
+        self.count_as(id, false)
+    }
+    /// How many of `id` the pack holds as bank notes.
+    pub fn count_noted(&self, id: ItemId) -> u32 {
+        self.count_as(id, true)
+    }
+    fn count_as(&self, id: ItemId, noted: bool) -> u32 {
         self.slots
             .iter()
             .flatten()
-            .filter(|s| s.id == id)
+            .filter(|s| s.id == id && s.noted == noted)
             .map(|s| s.amount)
             .sum()
     }
@@ -1673,48 +1679,88 @@ impl Inventory {
             return;
         }
         if id.def().stackable {
-            self.overflow.push(ItemStack { id, amount });
+            self.overflow.push(ItemStack {
+                id,
+                amount,
+                noted: false,
+            });
         } else {
             for _ in 0..amount {
                 if !self.add(id, 1) {
-                    self.overflow.push(ItemStack { id, amount: 1 });
+                    self.overflow.push(ItemStack {
+                        id,
+                        amount: 1,
+                        noted: false,
+                    });
                 }
             }
         }
     }
 
+    /// Adds `amount` of `id` as items: stackable ones join their stack, others take a slot
+    /// each. False (and nothing added) when they don't fit.
     pub fn add(&mut self, id: ItemId, mut amount: u32) -> bool {
         if amount == 0 {
             return true;
         }
-        let def = id.def();
-        if def.stackable {
-            for slot in &mut self.slots {
-                if let Some(stack) = slot {
-                    if stack.id == id {
-                        stack.amount = stack.amount.saturating_add(amount);
-                        return true;
-                    }
-                }
+        if id.def().stackable {
+            return self.add_stacked(ItemStack {
+                id,
+                amount,
+                noted: false,
+            });
+        }
+        if self.free_slots() < amount as usize {
+            return false;
+        }
+        for slot in &mut self.slots {
+            if slot.is_none() && amount > 0 {
+                *slot = Some(ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                });
+                amount -= 1;
             }
-            for slot in &mut self.slots {
-                if slot.is_none() {
-                    *slot = Some(ItemStack { id, amount });
-                    return true;
-                }
-            }
-            false
+        }
+        true
+    }
+
+    /// Adds `amount` of `id` as bank notes, one stack in one slot. Items that already stack
+    /// have no note and come as themselves.
+    pub fn add_noted(&mut self, id: ItemId, amount: u32) -> bool {
+        if amount == 0 || id.def().stackable {
+            return self.add(id, amount);
+        }
+        self.add_stacked(ItemStack {
+            id,
+            amount,
+            noted: true,
+        })
+    }
+
+    /// Adds a stack as it is (a dropped note picked up stays a note).
+    pub fn add_stack(&mut self, stack: ItemStack) -> bool {
+        if stack.noted {
+            self.add_noted(stack.id, stack.amount)
         } else {
-            if self.free_slots() < amount as usize {
-                return false;
+            self.add(stack.id, stack.amount)
+        }
+    }
+
+    /// Joins the matching stack, or takes the first free slot.
+    fn add_stacked(&mut self, add: ItemStack) -> bool {
+        let same = |s: &ItemStack| s.id == add.id && s.noted == add.noted;
+        if let Some(stack) = self.slots.iter_mut().flatten().find(|s| same(s)) {
+            stack.amount = stack.amount.saturating_add(add.amount);
+            return true;
+        }
+        match self.slots.iter_mut().find(|s| s.is_none()) {
+            Some(slot) => {
+                *slot = Some(add);
+                true
             }
-            for slot in &mut self.slots {
-                if slot.is_none() && amount > 0 {
-                    *slot = Some(ItemStack { id, amount: 1 });
-                    amount -= 1;
-                }
-            }
-            true
+            None => false,
         }
     }
     /// Swaps two slots, as dragging one item onto another does.
@@ -1730,16 +1776,24 @@ impl Inventory {
         let item = self.slots[index]?;
         if item.amount > 1 {
             self.slots[index] = Some(ItemStack {
-                id: item.id,
                 amount: item.amount - 1,
+                ..item
             });
         } else {
             self.slots[index] = None;
         }
         Some(item.id)
     }
-    pub fn remove_amount(&mut self, id: ItemId, mut amount: u32) -> bool {
-        if self.count(id) < amount {
+    /// Removes `amount` of `id` carried as items (never notes); false if there aren't that many.
+    pub fn remove_amount(&mut self, id: ItemId, amount: u32) -> bool {
+        self.remove_as(id, amount, false)
+    }
+    /// Removes `amount` of `id` carried as notes; false if there aren't that many.
+    pub fn remove_noted(&mut self, id: ItemId, amount: u32) -> bool {
+        self.remove_as(id, amount, true)
+    }
+    fn remove_as(&mut self, id: ItemId, mut amount: u32, noted: bool) -> bool {
+        if self.count_as(id, noted) < amount {
             return false;
         }
         for slot in &mut self.slots {
@@ -1747,7 +1801,7 @@ impl Inventory {
                 break;
             }
             if let Some(stack) = slot {
-                if stack.id == id {
+                if stack.id == id && stack.noted == noted {
                     let take = stack.amount.min(amount);
                     stack.amount -= take;
                     amount -= take;

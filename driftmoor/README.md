@@ -85,6 +85,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
 | Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank (pack slots that differ are outlined red); Withdraw takes out what is missing and wears the gear |
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
+| Bank Note/Item switch | On Note, unstackable items come out as one stack of bank notes. Notes can be dropped, traded or sold but not eaten, worn or used; deposit them, or use them on a bank booth, to get the items back |
 | Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |
@@ -180,7 +181,7 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   kind and flashes it on hover; the search box finds places, shops and stations. Right-click the
   map and pick Set route here to plan a walk there: dots mark the way on the ground, the minimap
   and the map until you arrive (Clear route removes it).
-- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
+- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; a Note switch withdraws as bank notes; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).
 - **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),

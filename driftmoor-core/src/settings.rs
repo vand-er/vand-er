@@ -249,6 +249,9 @@ pub struct Settings {
     pub direct_chat: bool,
     /// Emptying a bank line leaves a greyed placeholder that keeps its slot.
     pub bank_placeholders: bool,
+    /// The bank's Note/Item switch: withdraw unstackable items as one stack of bank notes.
+    /// https://oldschool.runescape.wiki/w/Bank#Features
+    pub bank_withdraw_noted: bool,
     /// Saved gear and pack loadouts (the bank's Loadouts button).
     pub loadouts: Vec<crate::loadouts::Loadout>,
     /// Chosen left-click options: (target name, option), set from the Shift + right-click menu.
@@ -464,6 +467,7 @@ impl Default for Settings {
             shift_drop: true,
             direct_chat: false,
             bank_placeholders: false,
+            bank_withdraw_noted: false,
             loadouts: Vec::new(),
             left_click: Vec::new(),
             markers: Default::default(),

@@ -1,9 +1,13 @@
 //! The bank window: deposit and withdraw. A bank line can be a placeholder (amount 0):
 //! it keeps the item's slot, and the next deposit of that item fills it.
 //! https://oldschool.runescape.wiki/w/Bank#Placeholders
+//! With the Note switch on, unstackable items come out as one stack of bank notes, which a
+//! deposit (or using them on a booth) turns back into items.
+//! https://oldschool.runescape.wiki/w/Bank_note
 
 use crate::GameState;
 use crate::assets::anim::Act;
+use crate::sim::command::Command;
 use crate::types::{INVENTORY_SIZE, ItemId, ItemStack};
 use driftmoor_core::loadouts::{self, Loadout};
 
@@ -11,19 +15,23 @@ impl GameState {
     /// Deposits up to `amount` of the item in slot `idx`, from every slot that holds it.
     pub(super) fn deposit_slot(&mut self, idx: usize, amount: u32) {
         self.action.keep(Act::Bank, None, 3);
-        let Some(id) = self
-            .inventory
-            .slots
-            .get(idx)
-            .copied()
-            .flatten()
-            .map(|s| s.id)
-        else {
+        let Some(stack) = self.inventory.slots.get(idx).copied().flatten() else {
             return;
         };
-        let amount = amount.min(self.inventory.count(id));
-        if amount > 0 && self.inventory.remove_amount(id, amount) {
-            self.add_to_bank(ItemStack { id, amount });
+        let id = stack.id;
+        let removed = if stack.noted {
+            let amount = amount.min(self.inventory.count_noted(id));
+            (amount > 0 && self.inventory.remove_noted(id, amount)).then_some(amount)
+        } else {
+            let amount = amount.min(self.inventory.count(id));
+            (amount > 0 && self.inventory.remove_amount(id, amount)).then_some(amount)
+        };
+        if let Some(amount) = removed {
+            self.add_to_bank(ItemStack {
+                id,
+                amount,
+                noted: false,
+            });
         }
     }
 
@@ -50,8 +58,9 @@ impl GameState {
     }
 
     /// Every item stacks in the bank, so a deposit joins any existing stack (or placeholder)
-    /// of that item.
-    pub(crate) fn add_to_bank(&mut self, stack: ItemStack) {
+    /// of that item. Notes go in as the items they stand for.
+    pub(crate) fn add_to_bank(&mut self, mut stack: ItemStack) {
+        stack.noted = false;
         if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
             existing.amount += stack.amount;
         } else {
@@ -60,8 +69,9 @@ impl GameState {
     }
 
     /// Withdraws up to `amount` of bank line `bidx`: as many as there are and as fit. When
-    /// the line empties it stays as a placeholder if `placeholder`.
-    pub(super) fn withdraw(&mut self, bidx: usize, amount: u32, placeholder: bool) {
+    /// the line empties it stays as a placeholder if `placeholder`. With `noted`, unstackable
+    /// items come out as one stack of notes.
+    pub(super) fn withdraw(&mut self, bidx: usize, amount: u32, placeholder: bool, noted: bool) {
         self.action.keep(Act::Bank, None, 3);
         let Some(line) = self.bank.get(bidx).copied() else {
             return;
@@ -74,11 +84,16 @@ impl GameState {
             return;
         }
         let mut amount = amount.min(line.amount);
-        if !line.id.def().stackable {
+        if !line.id.def().stackable && !noted {
             // Each unstackable item takes a slot of its own.
             amount = amount.min(self.inventory.free_slots() as u32);
         }
-        if amount == 0 || !self.inventory.add(line.id, amount) {
+        let added = if noted {
+            self.inventory.add_noted(line.id, amount)
+        } else {
+            self.inventory.add(line.id, amount)
+        };
+        if amount == 0 || !added {
             self.log_game("You don't have enough inventory space.");
             return;
         }
@@ -122,9 +137,10 @@ impl GameState {
     fn take_from_bank(&mut self, id: ItemId, n: u32) -> Option<usize> {
         let line = self.bank.iter().position(|l| l.id == id && l.amount > 0)?;
         let before = self.inventory.slots.clone();
-        self.withdraw(line, n, self.settings.bank_placeholders);
+        // Loadouts take items, never notes, whatever the Note switch says.
+        self.withdraw(line, n, self.settings.bank_placeholders, false);
         (0..INVENTORY_SIZE).find(|&k| {
-            self.inventory.slots[k].is_some_and(|s| s.id == id)
+            self.inventory.slots[k].is_some_and(|s| s.id == id && !s.noted)
                 && before[k].is_none_or(|b| b.amount < self.inventory.slots[k].unwrap().amount)
         })
     }
@@ -142,7 +158,7 @@ impl GameState {
                 continue;
             }
             let slot = (0..INVENTORY_SIZE)
-                .find(|&k| self.inventory.slots[k].is_some_and(|s| s.id == stack.id))
+                .find(|&k| self.inventory.slots[k].is_some_and(|s| s.id == stack.id && !s.noted))
                 .or_else(|| self.take_from_bank(stack.id, stack.amount));
             match slot {
                 Some(k) => {
@@ -156,7 +172,7 @@ impl GameState {
             let Some(want) = *want else {
                 continue;
             };
-            if self.inventory.slots[k].is_some_and(|s| s.id == want.id) {
+            if self.inventory.slots[k].is_some_and(|s| s.id == want.id && !s.noted) {
                 continue;
             }
             let have = self.inventory.count(want.id);
@@ -179,5 +195,43 @@ impl GameState {
         if !missing.is_empty() {
             self.log_game(format!("Not in the bank: {}.", missing.join(", ")));
         }
+    }
+
+    fn noted_at(&self, idx: usize) -> bool {
+        self.inventory
+            .slots
+            .get(idx)
+            .copied()
+            .flatten()
+            .is_some_and(|s| s.noted)
+    }
+
+    /// Notes can't be eaten, worn or used on other items: only dropped, deposited, sold,
+    /// traded, or used on a bank booth (see `unnote_at_booth`).
+    pub(super) fn uses_a_note(&self, command: &Command) -> bool {
+        match *command {
+            Command::UseInventorySlot(i) => self.noted_at(i),
+            Command::UseItemOn(a, b) => self.noted_at(a) || self.noted_at(b),
+            _ => false,
+        }
+    }
+
+    /// A note used on a bank booth: swaps as many as fit back into items.
+    pub(crate) fn unnote_at_booth(&mut self, id: ItemId) {
+        let notes = self.inventory.count_noted(id);
+        // Swapping the whole stack frees its slot too.
+        let fit = self.inventory.free_slots() as u32 + 1;
+        let n = if notes <= fit { notes } else { fit - 1 };
+        if n == 0 {
+            self.log_game("You don't have enough inventory space.");
+            return;
+        }
+        self.inventory.remove_noted(id, n);
+        self.inventory.add(id, n);
+        self.action.keep(Act::Bank, None, 3);
+        self.log_game(format!(
+            "The bank swaps your notes for {n} x {}.",
+            id.def().name
+        ));
     }
 }

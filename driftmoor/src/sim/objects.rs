@@ -64,9 +64,16 @@ impl GameState {
             }
             return;
         }
-        if let Some(item) = self.pending_use.take() {
+        if let Some(stack) = self.pending_use.take() {
             self.pending_interaction = None;
-            self.use_item_on_object(item, &obj);
+            match (stack.noted, obj.kind) {
+                (false, _) => self.use_item_on_object(stack.id, &obj),
+                // https://oldschool.runescape.wiki/w/Bank_note#Conversion
+                (true, ObjectKind::BankBooth) => self.unnote_at_booth(stack.id),
+                (true, _) => {
+                    self.log_game("A bank note can't be used like that; a bank swaps it back.")
+                }
+            }
             return;
         }
         match obj.kind {
@@ -369,18 +376,15 @@ impl GameState {
     /// Ore picked for a furnace or bars for an anvil choose what is made there.
     pub(crate) fn use_item_on_object_queued(&mut self, slot: usize, obj_id: usize) {
         self.ui.selected_use = None;
-        let Some(item) = self
-            .inventory
-            .slots
-            .get(slot)
-            .copied()
-            .flatten()
-            .map(|s| s.id)
-        else {
+        let Some(stack) = self.inventory.slots.get(slot).copied().flatten() else {
             return;
         };
+        let item = stack.id;
         self.queue_object(obj_id);
-        self.pending_use = Some(item);
+        self.pending_use = Some(stack);
+        if stack.noted {
+            return;
+        }
         let kind = self
             .world
             .objects

@@ -334,12 +334,14 @@ impl Cr {
             out.push(ItemStack {
                 id: item,
                 amount: 1,
+                noted: false,
             });
         }
         if def.coins.1 > 0 && gen_range(0, 100) < 70 {
             out.push(ItemStack {
                 id: ItemId::Coins,
                 amount: gen_range(def.coins.0, def.coins.1 + 1),
+                noted: false,
             });
         }
         let rolls = if def.boss { 3 } else { 1 };
@@ -349,6 +351,7 @@ impl Cr {
                     out.push(ItemStack {
                         id: drop.item,
                         amount: gen_range(drop.min, drop.max + 1),
+                        noted: false,
                     });
                     break;
                 }

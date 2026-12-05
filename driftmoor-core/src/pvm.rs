@@ -156,14 +156,17 @@ impl PvmState {
             ItemStack {
                 id: ItemId::Coins,
                 amount: coins,
+                noted: false,
             },
             ItemStack {
                 id: ItemId::MindRune,
                 amount: 120,
+                noted: false,
             },
             ItemStack {
                 id: ItemId::AirRune,
                 amount: 150,
+                noted: false,
             },
         ];
         // One roll per lord slain plus one, each 1 in (450 - 58 x lords): about 1 in 15
@@ -181,7 +184,11 @@ impl PvmState {
                 rares.push(uniques.swap_remove(gen_range(0, uniques.len())));
             }
         }
-        items.extend(rares.iter().map(|&id| ItemStack { id, amount: 1 }));
+        items.extend(rares.iter().map(|&id| ItemStack {
+            id,
+            amount: 1,
+            noted: false,
+        }));
         for stack in &items {
             inv.add_or_overflow(stack.id, stack.amount);
         }

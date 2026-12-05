@@ -395,7 +395,7 @@ impl Tour {
                 .into_iter()
                 .enumerate()
                 {
-                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7 });
+                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7, noted: false });
                 }
                 g.bank[3].amount = 0;
                 // Weapons in tab 1, shields in tab 2.
@@ -409,7 +409,7 @@ impl Tour {
             "bank-search" => {
                 g.ui.bank_open = true;
                 for id in [ItemId::Logs, ItemId::Coins, ItemId::OakLogs, ItemId::Shrimps] {
-                    g.bank.push(ItemStack { id, amount: 20 });
+                    g.bank.push(ItemStack { id, amount: 20, noted: false });
                 }
                 g.ui.bank_search = Some("log".to_string());
             }
@@ -483,7 +483,7 @@ impl Tour {
                 g.teleport_player(at);
                 for (n, id) in item_models::all_items().into_iter().enumerate() {
                     let p = TilePos::new(at.x - 5 + (n % 10) as i32, at.y - 6 + (n / 10) as i32);
-                    g.world.spawn_ground_item(ItemStack { id, amount: 1 }, p);
+                    g.world.spawn_ground_item(ItemStack { id, amount: 1, noted: false }, p);
                 }
             }
             "item-icons" => {}

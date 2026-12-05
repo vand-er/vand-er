@@ -70,6 +70,7 @@ mod tests {
             ItemStack {
                 id: ItemId::BronzeSword,
                 amount: 1,
+                noted: false,
             },
         );
         let l = Loadout::capture(next_name(&[]), &eq, &inv);
