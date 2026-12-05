@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 10;
+pub const SAVE_VERSION: u32 = 11;
 
 fn default_true() -> bool {
     true
@@ -129,6 +129,11 @@ const STEPS: &[Step] = &[
     Step {
         to: 10,
         apply: |_| {},
+    },
+    // Version 11 keeps XP in tenths, as OSRS does (older saves hold whole XP).
+    Step {
+        to: 11,
+        apply: |d| d.skills.whole_xp_to_tenths(),
     },
 ];
 

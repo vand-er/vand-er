@@ -119,8 +119,6 @@ pub(crate) struct GameState {
     pub(crate) forge_choice: Option<crate::rules::smithing::Job>,
     /// The piece picked from a building plot's menu (else the best one is built).
     pub(crate) build_choice: Option<usize>,
-    /// XP in tenths not yet granted, per skill (a bronze bar is 6.2, a herb 12.5).
-    pub(crate) xp_tenths: std::collections::BTreeMap<Skill, u32>,
     /// Ticks before another potion can be drunk.
     pub(crate) drink_delay: u8,
     /// Ticks toward the next level of boosts wearing off.
@@ -411,7 +409,6 @@ impl GameState {
             forging: None,
             forge_choice: None,
             build_choice: None,
-            xp_tenths: Default::default(),
             drink_delay: 0,
             restore_ticks: 0,
             prayer_drain: 0,
@@ -541,13 +538,11 @@ impl GameState {
         self.announce_level_ups();
     }
 
-    /// Grants XP given in tenths, carrying the fraction to the next grant.
+    /// Grants XP given in tenths (a bronze bar is 6.2, an oak log 37.5); the skill keeps
+    /// the tenths, so they add up and are saved.
     pub(crate) fn grant_xp_tenths(&mut self, skill: Skill, tenths: u32) {
-        let acc = self.xp_tenths.entry(skill).or_insert(0);
-        *acc += tenths;
-        let whole = *acc / 10;
-        *acc %= 10;
-        self.grant_xp(skill, whole);
+        self.skills.add_xp_tenths(skill, tenths);
+        self.announce_level_ups();
     }
 
     /// Announces any level gained since the last check, whatever granted the XP
