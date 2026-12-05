@@ -58,9 +58,10 @@ pub const WALNUT_DARK: Color = Color::new(0.2, 0.12, 0.07, 1.0);
 pub const WALNUT_LIGHT: Color = Color::new(0.47, 0.31, 0.18, 1.0);
 pub const BRASS: Color = Color::new(0.79, 0.64, 0.29, 1.0);
 pub const BRASS_DARK: Color = Color::new(0.52, 0.4, 0.16, 1.0);
-pub const SLATE: Color = Color::new(0.2, 0.25, 0.24, 1.0);
-pub const SLATE_DARK: Color = Color::new(0.13, 0.16, 0.16, 1.0);
-pub const SLATE_LIGHT: Color = Color::new(0.3, 0.36, 0.34, 1.0);
+// The recessed panels (side panel, chatbox): warm dark browns that sit with the walnut frame.
+pub const SLATE: Color = Color::new(0.24, 0.2, 0.16, 1.0);
+pub const SLATE_DARK: Color = Color::new(0.15, 0.12, 0.09, 1.0);
+pub const SLATE_LIGHT: Color = Color::new(0.34, 0.28, 0.21, 1.0);
 pub const INK: Color = Color::new(0.93, 0.9, 0.8, 1.0);
 pub const HIGHLIGHT: Color = Color::new(0.98, 0.84, 0.42, 1.0);
 
@@ -440,4 +441,17 @@ pub fn spade(x: f32, y: f32, scale: f32) {
     draw_triangle(l, r, t, steel);
     draw_rectangle(x - 4.0 * k, y - 8.0 * k, 8.0 * k, 2.5 * k, steel);
     draw_triangle_lines(l, r, t, 1.0, BLACK);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panels_are_warm_brown() {
+        for c in [SLATE, SLATE_DARK, SLATE_LIGHT] {
+            assert!(c.r > c.g && c.g > c.b, "{c:?} is not a warm brown");
+        }
+        assert!(SLATE_DARK.r < SLATE.r && SLATE.r < SLATE_LIGHT.r);
+    }
 }
