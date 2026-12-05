@@ -109,7 +109,7 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(&mut b, p);
         } else if obj.depleted_ticks > 0 {
-            draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, pal::STUMP);
+            b.cylinder(p, 0.32, 0.28, 0.30, pal::STUMP);
         } else {
             draw_object(&mut b, obj.kind, p);
         }
@@ -168,40 +168,40 @@ fn boxy(b: &mut LitBatch, p: Vec3, y: f32, size: Vec3, col: Color) {
     b.cube(p + vec3(0.0, y, 0.0), size, col);
 }
 
-fn rock(p: Vec3, col: Color) {
-    draw_sphere(p + vec3(0.0, 0.35, 0.0), 0.45, None, col);
+fn rock(b: &mut LitBatch, p: Vec3, col: Color) {
+    b.sphere(p + vec3(0.0, 0.35, 0.0), 0.45, col);
 }
 
 fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
     let rgb = |r, g, b| Color::from_rgba(r, g, b, 255);
     match kind {
         ObjectKind::Tree => {
-            draw_cylinder(p + vec3(0.0, 0.6, 0.0), 0.18, 0.22, 1.2, None, pal::BARK);
-            draw_sphere(p + vec3(0.0, 1.65, 0.0), 0.78, None, pal::LEAVES);
+            b.cylinder(p, 0.22, 0.18, 1.2, pal::BARK);
+            b.sphere(p + vec3(0.0, 1.65, 0.0), 0.78, pal::LEAVES);
         }
         ObjectKind::OakTree => {
-            draw_cylinder(p + vec3(0.0, 0.7, 0.0), 0.26, 0.32, 1.4, None, pal::BARK);
-            draw_sphere(p + vec3(0.0, 1.95, 0.0), 1.05, None, pal::OAK_LEAVES);
+            b.cylinder(p, 0.32, 0.26, 1.4, pal::BARK);
+            b.sphere(p + vec3(0.0, 1.95, 0.0), 1.05, pal::OAK_LEAVES);
         }
         ObjectKind::WillowTree => {
-            draw_cylinder(p + vec3(0.0, 0.65, 0.0), 0.24, 0.30, 1.3, None, pal::BARK);
-            draw_sphere(p + vec3(0.0, 1.75, 0.0), 0.95, None, pal::WILLOW_LEAVES);
+            b.cylinder(p, 0.30, 0.24, 1.3, pal::BARK);
+            b.sphere(p + vec3(0.0, 1.75, 0.0), 0.95, pal::WILLOW_LEAVES);
         }
-        ObjectKind::CopperRock => rock(p, rgb(185, 105, 55)),
-        ObjectKind::TinRock => rock(p, rgb(175, 180, 185)),
-        ObjectKind::IronRock => rock(p, rgb(90, 58, 50)),
+        ObjectKind::CopperRock => rock(b, p, rgb(185, 105, 55)),
+        ObjectKind::TinRock => rock(b, p, rgb(175, 180, 185)),
+        ObjectKind::IronRock => rock(b, p, rgb(90, 58, 50)),
         ObjectKind::CoalRock => {
-            rock(p, rgb(70, 68, 66));
-            draw_sphere(p + vec3(0.12, 0.55, 0.1), 0.14, None, rgb(25, 25, 28));
-            draw_sphere(p + vec3(-0.15, 0.45, -0.1), 0.12, None, rgb(25, 25, 28));
+            rock(b, p, rgb(70, 68, 66));
+            b.sphere(p + vec3(0.12, 0.55, 0.1), 0.14, rgb(25, 25, 28));
+            b.sphere(p + vec3(-0.15, 0.45, -0.1), 0.12, rgb(25, 25, 28));
         }
         ObjectKind::Transport(kind) => draw_transport(b, kind, p),
         ObjectKind::FishingSpotNet => {
-            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, pal::FISHING_FOAM);
+            b.cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, pal::FISHING_FOAM);
         }
         ObjectKind::CookingRange | ObjectKind::Furnace => {
-            draw_cube(p + vec3(0.0, 0.55, 0.0), vec3(0.85, 1.1, 0.85), None, pal::HEARTH_STONE);
-            draw_cube(p + vec3(0.0, 0.45, 0.44), vec3(0.45, 0.45, 0.05), None, pal::FLAME_OUTER);
+            boxy(b, p, 0.55, vec3(0.85, 1.1, 0.85), pal::HEARTH_STONE);
+            b.cube(p + vec3(0.0, 0.45, 0.44), vec3(0.45, 0.45, 0.05), pal::FLAME_OUTER);
         }
         ObjectKind::BankBooth => boxy(b, p, 0.65, vec3(0.95, 1.3, 0.65), rgb(130, 90, 45)),
         ObjectKind::MarketBooth => {
@@ -458,5 +458,33 @@ fn pie(c: Vec2, r: f32, frac: f32) {
             c + vec2(a1.cos(), a1.sin()) * r,
             fill,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every kind of object in the world is built from lit faces in the batch (a raw
+    /// macroquad draw call would need a window and panic here), with something to see.
+    #[test]
+    fn every_world_object_is_built_from_lit_faces() {
+        let world = World::new();
+        let mut kinds: Vec<ObjectKind> = Vec::new();
+        for o in &world.objects {
+            // Fires flicker by the clock, which needs a window.
+            if o.kind != ObjectKind::Fire && !kinds.contains(&o.kind) {
+                kinds.push(o.kind);
+            }
+        }
+        assert!(kinds.len() > 20, "only {} kinds", kinds.len());
+        for kind in kinds {
+            let mut b = LitBatch::new();
+            draw_object(&mut b, kind, Vec3::ZERO);
+            assert!(b.faces() >= 6, "{kind:?} has {} faces", b.faces());
+        }
+        let mut b = LitBatch::new();
+        draw_built_piece(&mut b, Vec3::ZERO);
+        assert!(b.faces() > 0);
     }
 }
