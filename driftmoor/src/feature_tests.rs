@@ -1127,6 +1127,64 @@ fn no_retaliate_while_busy() -> Outcome {
     Err("the goblin never hit the player mid-walk".into())
 }
 
+/// Hitpoints regenerate 1 every 100 ticks below the maximum (OSRS wiki: Hitpoints).
+fn hp_regenerates() -> Outcome {
+    let mut s = Sim::new();
+    s.g.player_hp = 1;
+    s.tick(99);
+    check!(
+        s.g.player_hp == 1,
+        "healed before 100 ticks (hp {})",
+        s.g.player_hp
+    );
+    s.tick(1);
+    check!(
+        s.g.player_hp == 2,
+        "no hitpoint back after 100 ticks (hp {})",
+        s.g.player_hp
+    );
+    // Full health doesn't bank time toward a later heal.
+    let max = s.g.skills.get_level(Skill::Hitpoints);
+    s.g.player_hp = max;
+    s.tick(60);
+    s.g.player_hp = max - 1;
+    s.tick(50);
+    check!(
+        s.g.player_hp == max - 1,
+        "time spent at full health counted toward regen"
+    );
+    Ok(())
+}
+
+/// The overhead health bar shows only for a few ticks after a hit, not whenever HP is low.
+fn hp_bar_fades_after_combat() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::ToggleAutoRetaliate);
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.target_player = true;
+        n.attack_cooldown = 0;
+    }
+    s.tick(1);
+    check!(
+        s.g.shows_hp_bar(),
+        "no health bar right after being attacked"
+    );
+    // The fight ends: the goblin dies and nothing else attacks.
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.die();
+    }
+    s.g.player_hp = 5;
+    s.tick(20);
+    check!(
+        !s.g.shows_hp_bar(),
+        "the health bar stayed up after the fight"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -3598,6 +3656,16 @@ const SCENARIOS: &[Scenario] = &[
         "Combat",
         "No retaliating while walking away",
         no_retaliate_while_busy,
+    ),
+    (
+        "Combat",
+        "Hitpoints regenerate 1 per 100 ticks",
+        hp_regenerates,
+    ),
+    (
+        "Combat",
+        "The health bar fades after a fight",
+        hp_bar_fades_after_combat,
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),

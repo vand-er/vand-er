@@ -574,7 +574,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         );
     }
     let max_hp = state.skills.get_level(Skill::Hitpoints);
-    let player_hp_bar = if state.player_hp < max_hp {
+    let player_hp_bar = if state.shows_hp_bar() {
         Some(state.player_hp as f32 / max_hp as f32)
     } else {
         None

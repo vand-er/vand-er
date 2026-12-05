@@ -193,6 +193,10 @@ pub struct HudView<'a> {
     pub settings: &'a Settings,
     pub spec_energy: u8,
     pub spec_armed: bool,
+    /// Progress toward the next natural Hitpoint, 0..1, or None at full health.
+    pub hp_regen: Option<f32>,
+    /// Progress toward the next special attack restore, 0..1, or None when full.
+    pub spec_regen: Option<f32>,
     pub cam_yaw: f32,
 }
 

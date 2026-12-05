@@ -18,6 +18,8 @@ pub(super) fn draw_orbs(
         active_prayers,
         spec_energy,
         spec_armed,
+        hp_regen,
+        spec_regen,
         ..
     } = *v;
     let Input {
@@ -70,8 +72,13 @@ pub(super) fn draw_orbs(
             "Use special attack",
         ),
     ];
+    let regen = [hp_regen, None, None, spec_regen];
     for (i, (c, fill, col, glyph, value, lit, name)) in orbs.into_iter().enumerate() {
         frame::orb(c.x, c.y, fill, col, glyph, &value.to_string(), lit);
+        // Timer to the next restore: a thin arc clockwise from the top of the rim.
+        if let Some(p) = regen[i].filter(|p| *p > 0.0) {
+            draw_arc(c.x, c.y, 48, 17.0, -90.0, 2.0, 360.0 * p, col);
+        }
         if (mouse - c).length() < 18.0 {
             ui.hover_text = name.to_string();
             if left_clicked && i == 2 {

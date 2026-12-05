@@ -5,7 +5,13 @@ use crate::assets::anim::Act;
 use crate::banner_clash::BannerClashMatch;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;
+use crate::special_combat::SPEC_REGEN_TICKS;
 use crate::types::{HitSplat, Prayer, Skill};
+
+/// Ticks per natural Hitpoint. https://oldschool.runescape.wiki/w/Hitpoints
+pub(crate) const HP_REGEN_TICKS: u8 = 100;
+/// How long the overhead health bar lingers after the last hitsplat fades.
+const HP_BAR_TICKS: u8 = 8;
 
 impl GameState {
     /// Overhead text, level-up fireworks, hitsplats, attack, eat and bury delays, prayer drain.
@@ -28,6 +34,11 @@ impl GameState {
                 false
             }
         });
+        self.hp_bar_ticks = if self.player_hitsplats.is_empty() {
+            self.hp_bar_ticks.saturating_sub(1)
+        } else {
+            HP_BAR_TICKS
+        };
         self.attack_cooldown = self.attack_cooldown.saturating_sub(1);
         self.eat_delay = self.eat_delay.saturating_sub(1);
         self.bury_delay = self.bury_delay.saturating_sub(1);
@@ -120,6 +131,38 @@ impl GameState {
             self.pending_interaction = Some(attacker);
             self.attack_cooldown = self.equipment.attack_speed().div_ceil(2);
         }
+    }
+
+    /// One Hitpoint back every 100 ticks while below the maximum. Time at full health
+    /// doesn't count toward the next one.
+    pub(super) fn regenerate_hitpoints(&mut self) {
+        let max = self.skills.get_level(Skill::Hitpoints);
+        if self.player_hp >= max {
+            self.hp_regen_ticks = 0;
+            return;
+        }
+        self.hp_regen_ticks += 1;
+        if self.hp_regen_ticks >= HP_REGEN_TICKS {
+            self.hp_regen_ticks = 0;
+            self.player_hp += 1;
+        }
+    }
+
+    /// Progress toward the next natural Hitpoint (for the orb's timer), or None at full health.
+    pub(crate) fn hp_regen_progress(&self) -> Option<f32> {
+        (self.player_hp < self.skills.get_level(Skill::Hitpoints))
+            .then(|| self.hp_regen_ticks as f32 / HP_REGEN_TICKS as f32)
+    }
+
+    /// Progress toward the next special attack restore, or None when the bar is full.
+    pub(crate) fn spec_regen_progress(&self) -> Option<f32> {
+        (self.spec.spec_energy < 100)
+            .then(|| self.spec.regen_tick_counter as f32 / SPEC_REGEN_TICKS as f32)
+    }
+
+    /// Whether the overhead health bar is up: while hitsplats show and for a few ticks after.
+    pub(crate) fn shows_hp_bar(&self) -> bool {
+        self.hp_bar_ticks > 0 || !self.player_hitsplats.is_empty()
     }
 
     pub(super) fn tick_player_poison(&mut self) {

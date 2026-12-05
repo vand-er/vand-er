@@ -253,6 +253,8 @@ impl App {
                 settings: &state.settings,
                 spec_energy: state.spec.spec_energy,
                 spec_armed: state.spec.spec_armed,
+                hp_regen: state.hp_regen_progress(),
+                spec_regen: state.spec_regen_progress(),
                 cam_yaw: state.cam_yaw,
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)

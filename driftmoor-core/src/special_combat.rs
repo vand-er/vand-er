@@ -6,6 +6,9 @@ use crate::types::{ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, Skil
 use crate::world::World;
 use serde::{Deserialize, Serialize};
 
+/// Ticks between special attack restores (10% each).
+pub const SPEC_REGEN_TICKS: u8 = 50;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpecialState {
     pub spec_energy: u8, // 0..=100
@@ -30,7 +33,7 @@ impl Default for SpecialState {
 impl SpecialState {
     pub fn tick(&mut self) -> Option<u32> {
         self.regen_tick_counter += 1;
-        if self.regen_tick_counter >= 50 {
+        if self.regen_tick_counter >= SPEC_REGEN_TICKS {
             self.regen_tick_counter = 0;
             if self.spec_energy < 100 {
                 self.spec_energy = (self.spec_energy + 10).min(100);

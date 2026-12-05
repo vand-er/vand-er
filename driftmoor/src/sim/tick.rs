@@ -44,5 +44,8 @@ impl GameState {
         self.close_windows_when_away();
         self.world.tick();
         self.action.tick();
+
+        // Regeneration.
+        self.regenerate_hitpoints();
     }
 }

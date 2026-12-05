@@ -80,6 +80,10 @@ pub(crate) struct GameState {
     /// Who attacked the player this tick (an `AttackNpc` or `AttackBot` target), for Auto
     /// Retaliate. Cleared every tick.
     pub(crate) attacked_by: Option<PendingInteraction>,
+    /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
+    pub(crate) hp_regen_ticks: u8,
+    /// Ticks the overhead health bar stays up after the last hitsplat.
+    pub(crate) hp_bar_ticks: u8,
     pub(crate) pending_interaction: Option<PendingInteraction>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
     pub(crate) player_overhead: Option<(String, u8)>,
@@ -304,6 +308,8 @@ impl GameState {
             bury_delay: 0,
             gather_clock: None,
             attacked_by: None,
+            hp_regen_ticks: 0,
+            hp_bar_ticks: 0,
             pending_interaction: None,
             player_hitsplats: Vec::new(),
             player_overhead: None,
