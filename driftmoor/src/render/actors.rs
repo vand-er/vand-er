@@ -79,12 +79,8 @@ pub(crate) fn draw_creature_3d(
             }
             true
         }
-        NpcKind::Chicken | NpcKind::RabidRooster => {
-            let s = if kind == NpcKind::RabidRooster {
-                1.8
-            } else {
-                1.0
-            };
+        NpcKind::Chicken => {
+            let s = 1.0;
             draw_cube(
                 vec3(0.0, 0.32, 0.0) * s,
                 vec3(0.38, 0.28, 0.26) * s,

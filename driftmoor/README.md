@@ -111,7 +111,7 @@ done steps ticked and struck through, the current one highlighted with a hint. C
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, open the casket.
-- **Random events**: a genie with an XP lamp, a travelling baker, a tipsy miner, and the occasional rabid rooster.
+- **Random events**: every hour or two of play, a genie with an XP lamp, a travelling baker or a tipsy miner.
 - **Animations**: the player, NPCs and bots visibly walk, run, chop, mine, fish, cook, smith,
   swing, shoot, cast, eat, pray and more; creatures attack and die.
 - **Procedural music and sound effects**, and per-character JSON saves.

@@ -2,7 +2,7 @@
 
 use crate::GameState;
 use crate::banner_clash::{self, BannerClashMatch};
-use crate::combat::{Npc, NpcKind};
+use crate::combat::Npc;
 use crate::pvm;
 use crate::types::TilePos;
 
@@ -25,32 +25,14 @@ impl GameState {
         }
     }
 
-    /// Rolls and runs random events (only in safe areas), and clears defeated event roosters.
+    /// Rolls and runs random events: only in safe areas, never during a minigame.
     pub(super) fn tick_random_events(&mut self) {
-        let in_safe = !self.world.is_blightlands(self.player_pos) && !self.cw.active;
-        if let Some(re_msg) = self.random_events.tick(
-            self.player_pos,
-            in_safe,
-            &mut self.inventory,
-            &mut self.npcs,
-        ) {
+        let in_safe = !self.world.is_blightlands(self.player_pos)
+            && !self.cw.active
+            && self.pvm.ember_pit_wave == 0;
+        if let Some(re_msg) = self.random_events.tick(in_safe, &mut self.inventory) {
             self.log_game(re_msg);
-            // Make sure a freshly spawned rooster stands somewhere it can move.
-            if let Some(npc) = self.npcs.last_mut() {
-                if npc.kind == NpcKind::RabidRooster {
-                    npc.id = self.next_npc_id;
-                    self.next_npc_id += 1;
-                }
-                if npc.kind == NpcKind::RabidRooster && !self.world.is_tile_walkable(npc.pos) {
-                    npc.pos = self.player_pos;
-                    npc.prev_pos = self.player_pos;
-                    npc.spawn_pos = self.player_pos;
-                }
-            }
         }
-        // Random-event roosters don't respawn once defeated.
-        self.npcs
-            .retain(|n| !(n.kind == NpcKind::RabidRooster && !n.is_alive()));
     }
 
     /// Drops anything that didn't fit in the inventory at the player's feet.

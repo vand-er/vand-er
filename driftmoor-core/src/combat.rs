@@ -19,7 +19,6 @@ pub enum NpcKind {
     EmberImp,
     CinderHound,
     MagmaGolem,
-    RabidRooster,
     Pell,
     WarlordGrukk,
     Orrin,
@@ -94,8 +93,7 @@ impl NpcKind {
             | NpcKind::MagmaGolem
             | NpcKind::Magmaw
             | NpcKind::WarlordGrukk
-            | NpcKind::Vyrnax
-            | NpcKind::RabidRooster => true,
+            | NpcKind::Vyrnax => true,
             NpcKind::Creature(cr) => cr.def().boss,
             _ => false,
         }
@@ -470,21 +468,6 @@ impl NpcKind {
                 attackable: true,
                 respawn_ticks: 25,
             },
-            NpcKind::RabidRooster => NpcStats {
-                name: "Rabid Rooster",
-                combat_level: 19,
-                max_hp: 25,
-                attack: 18,
-                strength: 18,
-                defence: 15,
-                attack_bonus: 0,
-                strength_bonus: 0,
-                defence_bonus: 0,
-                attack_speed: 4,
-                aggressive: true,
-                attackable: true,
-                respawn_ticks: 9999,
-            },
             NpcKind::Chicken => NpcStats {
                 name: "Chicken",
                 combat_level: 1,
@@ -781,16 +764,6 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::RawBeef,
                     amount: 1,
-                });
-            }
-            NpcKind::RabidRooster => {
-                drops.push(ItemStack {
-                    id: ItemId::Bones,
-                    amount: 1,
-                });
-                drops.push(ItemStack {
-                    id: ItemId::Feather,
-                    amount: 50,
                 });
             }
             NpcKind::Chicken => {

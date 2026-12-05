@@ -1,15 +1,18 @@
-use crate::combat::{Npc, NpcKind};
 use crate::items::Inventory;
 use crate::rng::gen_range;
-use crate::types::{ItemId, Skill, SkillSet, TilePos};
+use crate::types::{ItemId, Skill, SkillSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RandomEventKind {
     Genie,
     TravellingBaker,
     TipsyMiner,
-    RabidRooster,
 }
+
+/// Random events come 1 to 2 hours of play apart, as in OSRS.
+/// https://oldschool.runescape.wiki/w/Random_events
+pub const EVENT_GAP_MIN: u32 = 6000;
+pub const EVENT_GAP_MAX: u32 = 12000;
 
 pub struct RandomEventManager {
     pub ticks_until_next_roll: u32,
@@ -18,19 +21,14 @@ pub struct RandomEventManager {
 impl Default for RandomEventManager {
     fn default() -> Self {
         Self {
-            ticks_until_next_roll: 120, // ~72 seconds of active play
+            // The first one an hour into play.
+            ticks_until_next_roll: EVENT_GAP_MIN,
         }
     }
 }
 
 impl RandomEventManager {
-    pub fn tick(
-        &mut self,
-        player_pos: TilePos,
-        in_safe_zone: bool,
-        inv: &mut Inventory,
-        npcs: &mut Vec<Npc>,
-    ) -> Option<String> {
+    pub fn tick(&mut self, in_safe_zone: bool, inv: &mut Inventory) -> Option<String> {
         if !in_safe_zone {
             return None;
         }
@@ -38,13 +36,12 @@ impl RandomEventManager {
             self.ticks_until_next_roll -= 1;
             return None;
         }
-        self.ticks_until_next_roll = gen_range(160, 280);
+        self.ticks_until_next_roll = gen_range(EVENT_GAP_MIN, EVENT_GAP_MAX + 1);
 
-        let kind = match gen_range(0, 4) {
+        let kind = match gen_range(0, 3) {
             0 => RandomEventKind::Genie,
             1 => RandomEventKind::TravellingBaker,
-            2 => RandomEventKind::TipsyMiner,
-            _ => RandomEventKind::RabidRooster,
+            _ => RandomEventKind::TipsyMiner,
         };
 
         match kind {
@@ -69,17 +66,6 @@ impl RandomEventManager {
                 inv.add_or_overflow(ItemId::Kebab, 1);
                 inv.add_or_overflow(ItemId::Beer, 1);
                 Some("Random Event - Tipsy Miner: 'Oy matey! Have a Kebab and a Beer!'".to_string())
-            }
-            RandomEventKind::RabidRooster => {
-                let next_id = npcs.iter().map(|n| n.id).max().unwrap_or(100) + 1;
-                let spawn = TilePos::new(player_pos.x + 1, player_pos.y);
-                let mut chicken = Npc::new(next_id, NpcKind::RabidRooster, spawn);
-                chicken.target_player = true;
-                npcs.push(chicken);
-                Some(
-                    "Random Event - Rabid Rooster: 'Bwak bwuk bwuk!' An Rabid Rooster attacks you!"
-                        .to_string(),
-                )
             }
         }
     }

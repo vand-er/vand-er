@@ -148,7 +148,6 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::Woman => ((145, 65, 115, 255), (225, 185, 150, 255)),
         NpcKind::Goblin => ((85, 125, 65, 255), (95, 145, 70, 255)),
         NpcKind::Cow => ((235, 230, 225, 255), (70, 50, 40, 255)),
-        NpcKind::RabidRooster => ((245, 245, 240, 255), (235, 35, 35, 255)),
         NpcKind::Chicken => ((245, 245, 240, 255), (220, 45, 35, 255)),
         NpcKind::GiantFrog => ((55, 135, 65, 255), (70, 165, 80, 255)),
         NpcKind::DarkWizard => ((30, 30, 38, 255), (55, 45, 65, 255)),

@@ -2691,6 +2691,54 @@ fn random_events() -> Outcome {
 
 // ------------------------------------------------------------------ the simulated MMO
 
+/// Random events come 1-2 hours of play apart, never set a monster on the player, and
+/// leave the Ember Pits alone (OSRS wiki: Random events).
+fn random_events_are_rare() -> Outcome {
+    use driftmoor_core::random_events::{EVENT_GAP_MAX, EVENT_GAP_MIN};
+    let mut s = Sim::new();
+    s.tank();
+    for _ in 0..30 {
+        let npcs = s.g.npcs.len();
+        s.g.random_events.ticks_until_next_roll = 1;
+        let n = s.g.chat_log.len();
+        check!(
+            s.until(5, |g| g
+                .chat_log
+                .iter()
+                .skip(n)
+                .any(|m| m.text.starts_with("Random Event"))),
+            "no random event when one was due"
+        );
+        check!(s.g.npcs.len() == npcs, "a random event spawned a monster");
+        let gap = s.g.random_events.ticks_until_next_roll;
+        check!(
+            (EVENT_GAP_MIN..=EVENT_GAP_MAX).contains(&gap),
+            "next event in {} ticks (want {}..={})",
+            gap,
+            EVENT_GAP_MIN,
+            EVENT_GAP_MAX
+        );
+        check!(EVENT_GAP_MIN >= 6000, "events closer than an hour apart");
+        s.g.inventory.slots.iter_mut().for_each(|x| *x = None);
+    }
+    let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
+    s.tp_next_to(epos)?;
+    s.act(Command::InteractObject(ent));
+    s.tick(1);
+    check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
+    s.g.random_events.ticks_until_next_roll = 1;
+    let n = s.g.chat_log.len();
+    s.tick(5);
+    check!(
+        !s.g.chat_log
+            .iter()
+            .skip(n)
+            .any(|m| m.text.starts_with("Random Event")),
+        "a random event interrupted the Ember Pits"
+    );
+    Ok(())
+}
+
 fn bots_live_their_lives() -> Outcome {
     let mut s = Sim::new();
     s.tank();
@@ -4786,6 +4834,7 @@ const SCENARIOS: &[Scenario] = &[
         treasure_trails,
     ),
     ("Minigames", "Random events and genie lamp", random_events),
+    ("Minigames", "Random events are rare and harmless", random_events_are_rare),
     ("MMO", "Bots move, train, and chat", bots_live_their_lives),
     (
         "MMO",

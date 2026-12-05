@@ -78,8 +78,8 @@ in the Blightlands.
     and decorative armour.
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, then open
   the reward casket.
-- **Random events**: a genie with an XP lamp, a travelling baker, a tipsy miner and the
-  occasional rabid rooster.
+- **Random events**: every hour or two of play, a genie with an XP lamp, a travelling baker
+  or a tipsy miner.
 - **Economy**: banks, general stores and specialist shops, a **Trading Post** with buy and
   sell offers that fill over time, and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels.
@@ -172,7 +172,7 @@ and hear is generated in code.*
 - 7 quests worth 18 quest points, each with a journal of its steps.
 - Slayer tasks from Master Orrin, with streaks.
 - Treasure trails dug up with a spade and paid out from a reward casket.
-- 4 random events, including a genie with an XP lamp and a rabid rooster.
+- 3 random events, including a genie with an XP lamp.
 - A Trading Post with buy and sell offers that fill over time.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
 - 38 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
@@ -244,7 +244,7 @@ and hear is generated in code.*
 | Keep: 10 killcount, Warlord Grukk | `src/keep.rs` |
 | Banner Clash: 3-minute rounds, Azure vs Crimson, tickets for armour | `src/banner_clash.rs` (`ticks_remaining = 300`), `src/keep.rs` |
 | 12 transport networks | `src/worldgen/transport.rs` (ships, 10 networks, wizards' portal) |
-| 4 random events | `src/random_events.rs` `enum RandomEventKind` |
+| 3 random events | `src/random_events.rs` `enum RandomEventKind` |
 | Treasure trails | `src/clues.rs` |
 | Trading Post offers fill over time; bot trade haggling | `src/economy.rs` `tick_market`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
