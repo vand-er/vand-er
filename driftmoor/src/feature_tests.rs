@@ -697,8 +697,10 @@ fn firemaking() -> Outcome {
         s.count(ItemId::RawShrimps) == 0,
         "couldn't cook on the fire"
     );
+    // It burns for 100 to 198 ticks from lighting (a seeded roll): wait out what's left.
+    let left = s.g.world.fire_left(here).ok_or("the first fire is already out")?;
     check!(
-        s.until(120, |g| !g
+        s.until(left + 1, |g| !g
             .world
             .objects
             .iter()
@@ -5424,6 +5426,74 @@ fn use_item_on_items_and_objects() -> Outcome {
     Ok(())
 }
 
+/// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
+/// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
+fn wells_and_fountains_fill_containers() -> Outcome {
+    let full = |g: &GameState, id: ItemId| g.inventory.count(id);
+    // Every fountain tile can be reached from a free tile beside it.
+    let s0 = Sim::new();
+    let world = &s0.g.world;
+    let fountains: Vec<TilePos> = (world.objects.iter())
+        .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
+        .map(|o| o.pos)
+        .collect();
+    check!(fountains.len() >= 4 * 4, "only {} fountain tiles", fountains.len());
+    for &f in &fountains {
+        let mut open = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)));
+        let reachable = open.any(|(dx, dy)| world.is_tile_walkable(TilePos::new(f.x + dx, f.y + dy)));
+        check!(reachable, "fountain tile {f:?} can't be reached");
+    }
+
+    // The well: Fill fills the buckets, one a tick, and leaves the vial alone.
+    let mut s = Sim::new();
+    let (well, pos) = s.obj(ObjectKind::Well)?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::Bucket, 2);
+    s.give(ItemId::Vial, 1);
+    s.act(Command::InteractObject(well));
+    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) >= 1), "the well filled nothing");
+    check!(full(&s.g, ItemId::BucketOfWater) == 1, "both buckets filled in one tick");
+    s.tick(1);
+    check!(full(&s.g, ItemId::BucketOfWater) == 2, "the second bucket didn't fill next tick");
+    s.tick(2);
+    check!(
+        s.count(ItemId::Vial) == 1 && s.g.pending_interaction.is_none(),
+        "the well touched the vial or kept going"
+    );
+    let vial = s.slot(ItemId::Vial)?;
+    s.act(Command::UseItemOnObject(vial, well));
+    s.tick(2);
+    check!(
+        s.log_has("vial won't reach") && s.count(ItemId::Vial) == 1,
+        "a vial on a well didn't say why it can't be filled"
+    );
+
+    // A fountain: a vial used on it fills only vials; Fill then does the bucket.
+    let mut s = Sim::new();
+    let (fountain, pos) = (s.g.world.objects.iter())
+        .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
+        .min_by_key(|o| o.pos.chebyshev_distance(s.g.player_pos))
+        .map(|o| (o.id, o.pos))
+        .ok_or("no fountain")?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::Vial, 2);
+    s.give(ItemId::Bucket, 1);
+    let vial = s.slot(ItemId::Vial)?;
+    s.act(Command::UseItemOnObject(vial, fountain));
+    check!(s.until(6, |g| full(g, ItemId::VialOfWater) == 2), "the fountain didn't fill both vials");
+    check!(s.count(ItemId::Bucket) == 1, "a vial used on the fountain filled the bucket too");
+    s.tick(2);
+    check!(s.g.pending_interaction.is_none(), "filling didn't stop");
+    s.act(Command::InteractObject(fountain));
+    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) == 1), "Fill at the fountain skipped the bucket");
+    // With nothing left to fill, a fresh click says so.
+    s.tick(2);
+    s.act(Command::InteractObject(fountain));
+    s.tick(2);
+    check!(s.log_has("nothing to fill"), "an empty-handed Fill said nothing");
+    Ok(())
+}
+
 /// Make-X: ten raw shrimps on a range, made 1, 5 or All at a time, one every 4 ticks,
 /// stopped by walking off (OSRS wiki: Make-All).
 fn make_x_cooks_a_batch() -> Outcome {
@@ -6157,6 +6227,7 @@ fn map_icons_mark_services_and_quests() -> Outcome {
         IconKind::Range,
         IconKind::Transport,
         IconKind::Dungeon,
+        IconKind::Water,
     ] {
         check!(count(k) > 0, "no {k:?} icons: {counts:?}");
     }
@@ -6558,6 +6629,77 @@ fn bank_x_amounts() -> Outcome {
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
     check!(s.g.settings.bank_last_x == 5, "the last X was lost on load");
+    Ok(())
+}
+
+/// A monster's health bar shows only in combat, not whenever its HP is below max (#53).
+fn npc_hp_bar_only_in_combat() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    let idx = s.g.npcs.iter().position(|n| n.id == id).ok_or("no goblin")?;
+    s.g.npcs[idx].current_hp = s.g.npcs[idx].kind.stats().max_hp - 1;
+    s.tick(1);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "a hurt goblin out of combat shows its health bar"
+    );
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    let mut seen = false;
+    for _ in 0..20 {
+        s.g.npcs[idx].current_hp = s.g.npcs[idx].current_hp.max(2);
+        s.tick(1);
+        if !s.g.npcs[idx].hitsplats.is_empty() {
+            seen = true;
+            break;
+        }
+    }
+    check!(seen, "the goblin was never hit");
+    check!(
+        s.g.npcs[idx].shows_hp_bar(),
+        "no health bar on a goblin being hit"
+    );
+    // Walk off: the fight ends and the bar fades though its HP is still down.
+    s.act(Command::ToggleAutoRetaliate);
+    s.g.pending_interaction = None;
+    s.g.fighting = None;
+    s.g.npcs[idx].target_player = false;
+    s.g.npcs[idx].current_hp = 1;
+    s.tick(20);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "the goblin's health bar stayed up after the fight"
+    );
+    Ok(())
+}
+
+/// The Display page's "Game client layout": Fixed (the default) or Resizable, saved with
+/// the character. https://oldschool.runescape.wiki/w/Update:Resizable_Mode
+fn client_layout_switches_and_is_saved() -> Outcome {
+    use driftmoor_core::settings::ClientLayout;
+    let mut s = Sim::new();
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "a new character doesn't start in Fixed"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Resizable));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "choosing Resizable didn't change the layout"
+    );
+    let json = driftmoor_core::save::to_json(&s.g.save_data())?;
+    let data = driftmoor_core::save::from_json(&json)?;
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "the layout was lost on load"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Fixed));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "choosing Fixed didn't put the fixed frame back"
+    );
     Ok(())
 }
 
@@ -9300,11 +9442,13 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
+    ("Interface", "The client layout switches between Fixed and Resizable and is saved", client_layout_switches_and_is_saved),
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
+    ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
@@ -9378,6 +9522,11 @@ const SCENARIOS: &[Scenario] = &[
         "Combat",
         "The health bar fades after a fight",
         hp_bar_fades_after_combat,
+    ),
+    (
+        "Combat",
+        "A monster's health bar shows only in combat",
+        npc_hp_bar_only_in_combat,
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),

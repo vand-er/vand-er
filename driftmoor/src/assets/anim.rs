@@ -1209,79 +1209,12 @@ pub struct Rig {
     pub head: Vec3,
 }
 
-const LIGHT: Vec3 = vec3(0.45, 0.8, 0.38);
-
-fn shade(c: Color, n: Vec3) -> Color {
-    let k = 0.72 + 0.28 * n.normalize_or_zero().dot(LIGHT.normalize()).max(0.0);
-    Color::new(c.r * k, c.g * k, c.b * k, c.a)
-}
-
 fn darker(c: Color, k: f32) -> Color {
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
-/// Collects shaded boxes into one mesh per character (one draw call).
-pub(super) struct Batch {
-    v: Vec<Vertex>,
-    i: Vec<u16>,
-    alpha: f32,
-    flash: f32,
-}
-
-impl Batch {
-    fn new(alpha: f32, flash: f32) -> Self {
-        Self { v: Vec::with_capacity(960), i: Vec::with_capacity(1440), alpha, flash }
-    }
-
-    fn tint(&self, c: Color) -> Color {
-        let f = self.flash;
-        Color::new(lerp(c.r, 0.95, f), lerp(c.g, 0.12, f), lerp(c.b, 0.1, f), c.a * self.alpha)
-    }
-
-    /// A box of `size` centred at `center` in the frame `m`.
-    pub(super) fn cube(&mut self, m: &Mat4, center: Vec3, size: Vec3, color: Color) {
-        let c = self.tint(color);
-        let o = m.transform_point3(center);
-        let ex = m.transform_vector3(vec3(size.x * 0.5, 0.0, 0.0));
-        let ey = m.transform_vector3(vec3(0.0, size.y * 0.5, 0.0));
-        let ez = m.transform_vector3(vec3(0.0, 0.0, size.z * 0.5));
-        for (n, a, b) in [(ex, ey, ez), (-ex, ez, ey), (ey, ez, ex), (-ey, ex, ez), (ez, ex, ey), (-ez, ey, ex)] {
-            if self.v.len() > 60_000 {
-                self.flush();
-            }
-            let base = self.v.len() as u16;
-            let col = shade(c, n);
-            let fc = o + n;
-            for (s, u) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-                self.v.push(Vertex::new2(fc + a * s + b * u, Vec2::ZERO, col));
-            }
-            self.i.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
-        }
-    }
-
-    /// A rod of thickness `w` from `a` to `b` in frame `m`.
-    pub(super) fn rod(&mut self, m: &Mat4, a: Vec3, b: Vec3, w: f32, color: Color) {
-        let d = b - a;
-        let len = d.length();
-        if len < 1e-4 {
-            return;
-        }
-        let y = d / len;
-        let x = if y.x.abs() < 0.9 { Vec3::X } else { Vec3::Z };
-        let z = x.cross(y).normalize();
-        let x = y.cross(z);
-        let frame = *m * Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), a.extend(1.0));
-        self.cube(&frame, vec3(0.0, len * 0.5, 0.0), vec3(w, len, w), color);
-    }
-
-    fn flush(&mut self) {
-        if self.i.is_empty() {
-            return;
-        }
-        let mesh = Mesh { vertices: std::mem::take(&mut self.v), indices: std::mem::take(&mut self.i), texture: None };
-        draw_mesh(&mesh);
-    }
-}
+/// Characters are lit like the rest of the world: one shared light and batch.
+pub(super) type Batch = crate::render::lit::LitBatch;
 
 const WOOD: Color = Color::new(0.48, 0.32, 0.17, 1.0);
 const IRON: Color = Color::new(0.58, 0.58, 0.62, 1.0);
@@ -1299,65 +1232,65 @@ fn draw_held(b: &mut Batch, m: &Mat4, held: Held, look: &Look) -> Vec3 {
             Some((shape, col)) => draw_weapon(b, m, shape, col),
         },
         Held::Axe => {
-            b.rod(m, tip(-0.1), tip(0.62), 0.05, WOOD);
-            b.cube(m, tip(0.55), vec3(0.16, 0.12, 0.04), IRON);
-            b.cube(m, tip(0.55) + vec3(-0.1, 0.0, 0.0), vec3(0.05, 0.2, 0.04), darker(IRON, 1.2));
+            b.rod_in(m, tip(-0.1), tip(0.62), 0.05, WOOD);
+            b.cube_in(m, tip(0.55), vec3(0.16, 0.12, 0.04), IRON);
+            b.cube_in(m, tip(0.55) + vec3(-0.1, 0.0, 0.0), vec3(0.05, 0.2, 0.04), darker(IRON, 1.2));
             tip(0.6)
         }
         Held::Pickaxe => {
-            b.rod(m, tip(-0.1), tip(0.62), 0.05, WOOD);
-            b.rod(m, tip(0.6) + vec3(-0.3, 0.06, 0.0), tip(0.6) + vec3(0.3, 0.06, 0.0), 0.06, IRON);
+            b.rod_in(m, tip(-0.1), tip(0.62), 0.05, WOOD);
+            b.rod_in(m, tip(0.6) + vec3(-0.3, 0.06, 0.0), tip(0.6) + vec3(0.3, 0.06, 0.0), 0.06, IRON);
             tip(0.62) + vec3(-0.3, 0.06, 0.0)
         }
         Held::Net => {
-            b.rod(m, tip(-0.05), tip(0.8), 0.04, WOOD);
-            b.cube(m, tip(0.98), vec3(0.32, 0.36, 0.03), Color::new(0.85, 0.85, 0.8, 0.8));
-            b.cube(m, tip(0.98), vec3(0.36, 0.04, 0.04), WOOD);
+            b.rod_in(m, tip(-0.05), tip(0.8), 0.04, WOOD);
+            b.cube_in(m, tip(0.98), vec3(0.32, 0.36, 0.03), Color::new(0.85, 0.85, 0.8, 0.8));
+            b.cube_in(m, tip(0.98), vec3(0.36, 0.04, 0.04), WOOD);
             tip(1.0)
         }
         Held::Pan => {
-            b.rod(m, tip(-0.02), tip(0.3), 0.04, DARK);
-            b.cube(m, tip(0.42), vec3(0.04, 0.26, 0.26), DARK);
-            b.cube(m, tip(0.42) + vec3(0.04, 0.0, 0.0), vec3(0.04, 0.12, 0.08), Color::new(0.95, 0.55, 0.45, 1.0));
+            b.rod_in(m, tip(-0.02), tip(0.3), 0.04, DARK);
+            b.cube_in(m, tip(0.42), vec3(0.04, 0.26, 0.26), DARK);
+            b.cube_in(m, tip(0.42) + vec3(0.04, 0.0, 0.0), vec3(0.04, 0.12, 0.08), Color::new(0.95, 0.55, 0.45, 1.0));
             tip(0.42)
         }
         Held::Tinderbox => {
-            b.cube(m, tip(0.06), vec3(0.12, 0.08, 0.1), Color::new(0.55, 0.4, 0.2, 1.0));
+            b.cube_in(m, tip(0.06), vec3(0.12, 0.08, 0.1), Color::new(0.55, 0.4, 0.2, 1.0));
             tip(0.1)
         }
         Held::Hammer => {
-            b.rod(m, tip(-0.05), tip(0.32), 0.04, WOOD);
-            b.cube(m, tip(0.32), vec3(0.18, 0.08, 0.08), DARK);
+            b.rod_in(m, tip(-0.05), tip(0.32), 0.04, WOOD);
+            b.cube_in(m, tip(0.32), vec3(0.18, 0.08, 0.08), DARK);
             tip(0.32)
         }
         Held::Tongs => {
-            b.rod(m, tip(0.0), tip(0.4), 0.03, DARK);
-            b.cube(m, tip(0.42), vec3(0.04, 0.06, 0.16), Color::new(1.0, 0.45, 0.15, 1.0));
+            b.rod_in(m, tip(0.0), tip(0.4), 0.03, DARK);
+            b.cube_in(m, tip(0.42), vec3(0.04, 0.06, 0.16), Color::new(1.0, 0.45, 0.15, 1.0));
             tip(0.42)
         }
         Held::Knife => {
-            b.rod(m, tip(-0.02), tip(0.08), 0.035, WOOD);
-            b.cube(m, tip(0.16), vec3(0.04, 0.14, 0.015), IRON);
+            b.rod_in(m, tip(-0.02), tip(0.08), 0.035, WOOD);
+            b.cube_in(m, tip(0.16), vec3(0.04, 0.14, 0.015), IRON);
             tip(0.22)
         }
         Held::Needle => {
-            b.rod(m, tip(0.0), tip(0.12), 0.015, IRON);
+            b.rod_in(m, tip(0.0), tip(0.12), 0.015, IRON);
             tip(0.12)
         }
         Held::Vial => {
-            b.cube(m, tip(0.02) + vec3(0.0, 0.06, 0.0), vec3(0.08, 0.16, 0.08), Color::new(0.4, 0.65, 0.95, 0.85));
+            b.cube_in(m, tip(0.02) + vec3(0.0, 0.06, 0.0), vec3(0.08, 0.16, 0.08), Color::new(0.4, 0.65, 0.95, 0.85));
             o
         }
         Held::Herb => {
-            b.cube(m, tip(0.06), vec3(0.03, 0.1, 0.08), Color::new(0.25, 0.6, 0.2, 1.0));
+            b.cube_in(m, tip(0.06), vec3(0.03, 0.1, 0.08), Color::new(0.25, 0.6, 0.2, 1.0));
             tip(0.06)
         }
         Held::Food => {
-            b.cube(m, tip(0.05), vec3(0.12, 0.08, 0.1), Color::new(0.8, 0.5, 0.3, 1.0));
+            b.cube_in(m, tip(0.05), vec3(0.12, 0.08, 0.1), Color::new(0.8, 0.5, 0.3, 1.0));
             tip(0.05)
         }
         Held::Bone => {
-            b.rod(m, tip(-0.08), tip(0.12), 0.05, Color::new(0.92, 0.9, 0.82, 1.0));
+            b.rod_in(m, tip(-0.08), tip(0.12), 0.05, Color::new(0.92, 0.9, 0.82, 1.0));
             tip(0.12)
         }
         Held::Bow => {
@@ -1367,55 +1300,55 @@ fn draw_held(b: &mut Batch, m: &Mat4, held: Held, look: &Look) -> Vec3 {
             let upper_tip = vec3(0.5, -0.14, 0.0);
             let lower = vec3(-0.5, -0.02, 0.0);
             let lower_tip = vec3(-0.5, -0.14, 0.0);
-            b.rod(m, vec3(-0.08, 0.0, 0.0), vec3(0.08, 0.0, 0.0), 0.06, darker(wood, 0.7));
-            b.rod(m, vec3(0.06, 0.0, 0.0), up, 0.045, wood);
-            b.rod(m, up, upper_tip, 0.035, wood);
-            b.rod(m, vec3(-0.06, 0.0, 0.0), lower, 0.045, wood);
-            b.rod(m, lower, lower_tip, 0.035, wood);
+            b.rod_in(m, vec3(-0.08, 0.0, 0.0), vec3(0.08, 0.0, 0.0), 0.06, darker(wood, 0.7));
+            b.rod_in(m, vec3(0.06, 0.0, 0.0), up, 0.045, wood);
+            b.rod_in(m, up, upper_tip, 0.035, wood);
+            b.rod_in(m, vec3(-0.06, 0.0, 0.0), lower, 0.045, wood);
+            b.rod_in(m, lower, lower_tip, 0.035, wood);
             o
         }
         Held::Arrow => {
-            b.rod(m, tip(-0.1), tip(0.55), 0.025, WOOD);
-            b.cube(m, tip(0.58), vec3(0.04, 0.07, 0.04), IRON);
+            b.rod_in(m, tip(-0.1), tip(0.55), 0.025, WOOD);
+            b.cube_in(m, tip(0.58), vec3(0.04, 0.07, 0.04), IRON);
             tip(0.6)
         }
         Held::Spade => {
-            b.rod(m, tip(-0.15), tip(0.75), 0.045, WOOD);
-            b.cube(m, tip(0.88), vec3(0.2, 0.24, 0.03), IRON);
+            b.rod_in(m, tip(-0.15), tip(0.75), 0.045, WOOD);
+            b.cube_in(m, tip(0.88), vec3(0.2, 0.24, 0.03), IRON);
             tip(0.98)
         }
         Held::Trowel => {
-            b.rod(m, tip(-0.02), tip(0.12), 0.035, WOOD);
-            b.cube(m, tip(0.2), vec3(0.07, 0.14, 0.02), IRON);
+            b.rod_in(m, tip(-0.02), tip(0.12), 0.035, WOOD);
+            b.cube_in(m, tip(0.2), vec3(0.07, 0.14, 0.02), IRON);
             tip(0.26)
         }
         Held::Scroll => {
-            b.cube(m, tip(0.0), vec3(0.03, 0.08, 0.36), Color::new(0.93, 0.89, 0.75, 1.0));
+            b.cube_in(m, tip(0.0), vec3(0.03, 0.08, 0.36), Color::new(0.93, 0.89, 0.75, 1.0));
             o
         }
         Held::Lamp => {
-            b.cube(m, tip(0.02), vec3(0.18, 0.08, 0.1), Color::new(0.9, 0.72, 0.25, 1.0));
-            b.cube(m, tip(0.02) + vec3(0.12, 0.03, 0.0), vec3(0.08, 0.03, 0.03), Color::new(0.9, 0.72, 0.25, 1.0));
+            b.cube_in(m, tip(0.02), vec3(0.18, 0.08, 0.1), Color::new(0.9, 0.72, 0.25, 1.0));
+            b.cube_in(m, tip(0.02) + vec3(0.12, 0.03, 0.0), vec3(0.08, 0.03, 0.03), Color::new(0.9, 0.72, 0.25, 1.0));
             o
         }
         Held::Ore => {
-            b.cube(m, tip(0.06), vec3(0.14, 0.12, 0.14), Color::new(0.55, 0.4, 0.32, 1.0));
+            b.cube_in(m, tip(0.06), vec3(0.14, 0.12, 0.14), Color::new(0.55, 0.4, 0.32, 1.0));
             o
         }
         Held::Log => {
-            b.rod(m, vec3(0.0, 0.0, -0.18), vec3(0.0, 0.0, 0.18), 0.09, WOOD);
+            b.rod_in(m, vec3(0.0, 0.0, -0.18), vec3(0.0, 0.0, 0.18), 0.09, WOOD);
             o
         }
         Held::Leather => {
-            b.cube(m, tip(0.04), vec3(0.2, 0.02, 0.2), Color::new(0.55, 0.36, 0.2, 1.0));
+            b.cube_in(m, tip(0.04), vec3(0.2, 0.02, 0.2), Color::new(0.55, 0.36, 0.2, 1.0));
             o
         }
         Held::Trap => {
-            b.cube(m, tip(0.1) + vec3(0.0, 0.0, -0.12), vec3(0.22, 0.18, 0.3), Color::new(0.45, 0.3, 0.15, 1.0));
+            b.cube_in(m, tip(0.1) + vec3(0.0, 0.0, -0.12), vec3(0.22, 0.18, 0.3), Color::new(0.45, 0.3, 0.15, 1.0));
             o
         }
         Held::Coin => {
-            b.cube(m, tip(0.04), vec3(0.08, 0.06, 0.08), Color::new(0.95, 0.8, 0.3, 1.0));
+            b.cube_in(m, tip(0.04), vec3(0.08, 0.06, 0.08), Color::new(0.95, 0.8, 0.3, 1.0));
             o
         }
     };
@@ -1433,52 +1366,52 @@ fn draw_weapon(b: &mut Batch, m: &Mat4, shape: WeaponShape, col: Color) -> Vec3 
                 WeaponShape::Scimitar => (0.62, 0.08),
                 _ => (0.68, 0.065),
             };
-            b.rod(m, tip(-0.12), tip(0.04), 0.04, hilt);
-            b.cube(m, tip(0.05), vec3(0.06, 0.04, 0.2), darker(col, 0.7));
-            b.cube(m, tip(0.07 + len * 0.5), vec3(w, len, 0.02), col);
+            b.rod_in(m, tip(-0.12), tip(0.04), 0.04, hilt);
+            b.cube_in(m, tip(0.05), vec3(0.06, 0.04, 0.2), darker(col, 0.7));
+            b.cube_in(m, tip(0.07 + len * 0.5), vec3(w, len, 0.02), col);
             if shape == WeaponShape::Scimitar {
-                b.cube(m, tip(0.07 + len) + vec3(0.03, 0.02, 0.0), vec3(w * 0.8, 0.1, 0.02), col);
+                b.cube_in(m, tip(0.07 + len) + vec3(0.03, 0.02, 0.0), vec3(w * 0.8, 0.1, 0.02), col);
             }
             tip(0.07 + len)
         }
         WeaponShape::Spear => {
-            b.rod(m, tip(-0.45), tip(1.0), 0.045, WOOD);
-            b.cube(m, tip(1.1), vec3(0.08, 0.22, 0.03), col);
+            b.rod_in(m, tip(-0.45), tip(1.0), 0.045, WOOD);
+            b.cube_in(m, tip(1.1), vec3(0.08, 0.22, 0.03), col);
             tip(1.2)
         }
         WeaponShape::Whip => {
-            b.rod(m, tip(-0.05), tip(0.12), 0.04, darker(col, 0.6));
-            b.rod(m, tip(0.12), tip(0.45) + vec3(0.06, 0.0, 0.0), 0.03, col);
-            b.rod(m, tip(0.45) + vec3(0.06, 0.0, 0.0), tip(0.85) + vec3(0.18, 0.0, 0.0), 0.02, col);
+            b.rod_in(m, tip(-0.05), tip(0.12), 0.04, darker(col, 0.6));
+            b.rod_in(m, tip(0.12), tip(0.45) + vec3(0.06, 0.0, 0.0), 0.03, col);
+            b.rod_in(m, tip(0.45) + vec3(0.06, 0.0, 0.0), tip(0.85) + vec3(0.18, 0.0, 0.0), 0.02, col);
             tip(0.85) + vec3(0.18, 0.0, 0.0)
         }
         WeaponShape::Flail => {
-            b.rod(m, tip(-0.05), tip(0.35), 0.045, WOOD);
-            b.rod(m, tip(0.35), tip(0.5) + vec3(0.04, 0.0, 0.0), 0.02, IRON);
-            b.cube(m, tip(0.56) + vec3(0.05, 0.0, 0.0), vec3(0.14, 0.14, 0.14), col);
+            b.rod_in(m, tip(-0.05), tip(0.35), 0.045, WOOD);
+            b.rod_in(m, tip(0.35), tip(0.5) + vec3(0.04, 0.0, 0.0), 0.02, IRON);
+            b.cube_in(m, tip(0.56) + vec3(0.05, 0.0, 0.0), vec3(0.14, 0.14, 0.14), col);
             tip(0.6)
         }
         WeaponShape::Greataxe | WeaponShape::Axe => {
             let big = shape == WeaponShape::Greataxe;
             let len = if big { 0.95 } else { 0.55 };
-            b.rod(m, tip(-0.12), tip(len), 0.05, WOOD);
+            b.rod_in(m, tip(-0.12), tip(len), 0.05, WOOD);
             let s = if big { 1.8 } else { 1.0 };
-            b.cube(m, tip(len - 0.05) + vec3(-0.08 * s, 0.0, 0.0), vec3(0.14 * s, 0.2 * s, 0.035), col);
+            b.cube_in(m, tip(len - 0.05) + vec3(-0.08 * s, 0.0, 0.0), vec3(0.14 * s, 0.2 * s, 0.035), col);
             tip(len)
         }
         WeaponShape::Pickaxe => {
-            b.rod(m, tip(-0.1), tip(0.6), 0.05, WOOD);
-            b.rod(m, tip(0.58) + vec3(-0.28, 0.05, 0.0), tip(0.58) + vec3(0.28, 0.05, 0.0), 0.055, col);
+            b.rod_in(m, tip(-0.1), tip(0.6), 0.05, WOOD);
+            b.rod_in(m, tip(0.58) + vec3(-0.28, 0.05, 0.0), tip(0.58) + vec3(0.28, 0.05, 0.0), 0.055, col);
             tip(0.6)
         }
         WeaponShape::Hammer | WeaponShape::Club => {
-            b.rod(m, tip(-0.05), tip(0.4), 0.05, WOOD);
-            b.cube(m, tip(0.42), vec3(0.16, 0.12, 0.12), col);
+            b.rod_in(m, tip(-0.05), tip(0.4), 0.05, WOOD);
+            b.cube_in(m, tip(0.42), vec3(0.16, 0.12, 0.12), col);
             tip(0.45)
         }
         WeaponShape::Bow => {
             // Carried at rest: held vertically like a staff.
-            b.rod(m, vec3(0.0, 0.55, 0.0), vec3(0.0, -0.55, 0.0), 0.045, col);
+            b.rod_in(m, vec3(0.0, 0.55, 0.0), vec3(0.0, -0.55, 0.0), 0.045, col);
             tip(0.55)
         }
     }
@@ -1496,7 +1429,7 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
         None,
         Color::from_rgba(0, 0, 0, (90.0 * alpha) as u8),
     );
-    let mut b = Batch::new(alpha, pose.flash);
+    let mut b = Batch::tinted(alpha, pose.flash);
     let base = Mat4::from_translation(pos) * Mat4::from_rotation_y(-yaw) * Mat4::from_scale(Vec3::splat(look.scale));
     let root = base
         * Mat4::from_translation(vec3(pose.x, pose.y, 0.0))
@@ -1545,8 +1478,8 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
                 bow = Some((hand.transform_point3(vec3(0.5, -0.14, 0.0)), hand.transform_point3(vec3(-0.5, -0.14, 0.0))));
             }
             if let (Some(sc), true) = (look.shield, pose.shield && held == Held::None) {
-                b.cube(&el, vec3(0.0, -0.14, -0.1), vec3(0.4, 0.44, 0.05), sc);
-                b.cube(&el, vec3(0.0, -0.14, -0.13), vec3(0.1, 0.1, 0.03), darker(sc, 0.6));
+                b.cube_in(&el, vec3(0.0, -0.14, -0.1), vec3(0.4, 0.44, 0.05), sc);
+                b.cube_in(&el, vec3(0.0, -0.14, -0.13), vec3(0.1, 0.1, 0.03), darker(sc, 0.6));
             }
         }
     }
@@ -1554,10 +1487,10 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
         let string = Color::new(0.9, 0.9, 0.85, 1.0);
         let id = Mat4::IDENTITY;
         if pose.drawn {
-            b.rod(&id, top, hands[0], 0.012, string);
-            b.rod(&id, hands[0], bottom, 0.012, string);
+            b.rod_in(&id, top, hands[0], 0.012, string);
+            b.rod_in(&id, hands[0], bottom, 0.012, string);
         } else {
-            b.rod(&id, top, bottom, 0.012, string);
+            b.rod_in(&id, top, bottom, 0.012, string);
         }
     }
     b.flush();

@@ -10,8 +10,7 @@ pub(super) fn draw(_ui: &mut UiState, v: &HudView, input: &Input, action: &mut O
         left_clicked,
         ..
     } = *input;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     text("Music", px, py + 16.0, 19.0, HIGHLIGHT);
     text("Now playing:", px, py + 50.0, 15.0, BRASS);

@@ -41,6 +41,20 @@ fn settings_saved_before_auto_retaliate_load_with_it_on() {
 }
 
 #[test]
+fn settings_saved_before_the_client_layout_load_in_fixed() {
+    let json = v2_with(|v| {
+        v["version"] = 3.into();
+        v["settings"] = serde_json::json!({ "display": { "status_bars": true } });
+    });
+    let data = save::from_json(&json).unwrap();
+    assert!(data.settings.display.status_bars);
+    assert_eq!(
+        data.settings.display.layout,
+        driftmoor_core::settings::ClientLayout::Fixed
+    );
+}
+
+#[test]
 fn a_save_from_the_original_small_map_moves_onto_the_continent() {
     let raw = v2_with(|v| {
         v["version"] = 0.into();

@@ -156,6 +156,8 @@ pub enum Command {
     ToggleAlert(u8),
     /// Switch one of the Settings tab's Display options.
     ToggleDisplay(driftmoor_core::settings::DisplayToggle),
+    /// Choose the game client layout: the fixed frame or a resizable view.
+    SetClientLayout(driftmoor_core::settings::ClientLayout),
     /// Step the "Hide loot under" threshold up (+) or down (-).
     LootThreshold(i8),
     /// Turn the music (true) or the sound effects (false) up (+) or down (-).

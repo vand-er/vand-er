@@ -80,6 +80,7 @@ fn label(cam: &Camera3D, pos: TilePos, height: f32, text: &str, size: f32, col: 
 
 /// The status line, and (with G) coordinates and names drawn over the world.
 pub fn draw_overlay(g: &GameState, cam: &Camera3D) {
+    let free = frame::layout().free;
     if g.creative_labels {
         let pp = g.player_pos;
         let r = 12;
@@ -113,8 +114,8 @@ pub fn draw_overlay(g: &GameState, cam: &Camera3D) {
         "CREATIVE  you {},{}{}  [T] teleport to mouse  [G] labels  ::tele x,y",
         g.player_pos.x, g.player_pos.y, mouse
     );
-    draw_rectangle(frame::VIEW_X, frame::VIEW_Y + frame::VIEW_H - 20.0, frame::VIEW_W, 20.0, Color::new(0.0, 0.0, 0.0, 0.6));
-    font::text(&line, frame::VIEW_X + 6.0, frame::VIEW_Y + frame::VIEW_H - 6.0, 16.0, Color::new(1.0, 0.85, 0.3, 1.0));
+    draw_rectangle(free.x, free.y + free.h - 20.0, free.w, 20.0, Color::new(0.0, 0.0, 0.0, 0.6));
+    font::text(&line, free.x + 6.0, free.y + free.h - 6.0, 16.0, Color::new(1.0, 0.85, 0.3, 1.0));
 }
 
 #[cfg(test)]

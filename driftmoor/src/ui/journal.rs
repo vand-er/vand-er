@@ -21,6 +21,7 @@ pub(super) fn draw_quest_journal(
     mouse: Vec2,
     clicked: bool,
 ) -> bool {
+    let free = crate::ui::frame::layout().free;
     let steps = q.steps();
     let current = quests.current_step(q, inv);
     let status = quests.status(q);
@@ -60,8 +61,8 @@ pub(super) fn draw_quest_journal(
         12.0
     };
     let h = (78.0 + steps_h + hint_h + items_h + footer_h).max(200.0);
-    let x = VIEW_X + (VIEW_W - w) / 2.0;
-    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    let x = free.x + (free.w - w) / 2.0;
+    let y = free.y + (free.h - h) / 2.0;
     wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     draw_rectangle(

@@ -916,6 +916,16 @@ fn item_model(id: ItemId) -> Vec<Part> {
             cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(250, 250, 250)),
             bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
         ],
+        I::Bucket => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.08, 0.1, 0.16, rgb(150, 150, 160)),
+            cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(70, 70, 78)),
+            bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
+        ],
+        I::BucketOfWater => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.08, 0.1, 0.16, rgb(150, 150, 160)),
+            cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(80, 140, 225)),
+            bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
+        ],
         I::Egg => vec![
             ball(vec3(0.0, 0.05, 0.0), 0.05, rgb(245, 238, 220)),
             ball(vec3(0.0, 0.085, 0.0), 0.04, rgb(245, 238, 220)),
@@ -1011,10 +1021,9 @@ fn item_model(id: ItemId) -> Vec<Part> {
 
 // ------------------------------------------------------------------ meshing
 
-const LIGHT: Vec3 = Vec3::new(0.45, 0.85, 0.3);
-
+/// Items are lit by the same light as the rest of the world.
 fn shade(c: Color, normal: Vec3) -> [u8; 4] {
-    let b = 0.5 + 0.5 * normal.normalize().dot(LIGHT.normalize()).max(0.0);
+    let b = crate::render::lit::brightness(normal);
     [
         (c.r * b * 255.0) as u8,
         (c.g * b * 255.0) as u8,

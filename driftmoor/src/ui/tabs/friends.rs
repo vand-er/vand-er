@@ -9,8 +9,7 @@ const ROWS: usize = 15;
 /// The friends list.
 pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
     let HudView { world, bots, .. } = *v;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     text(
         &format!("Friends ({} online)", bots.len()),

@@ -941,6 +941,20 @@ fn paint(k: &mut Canvas, id: ItemId) {
             k.line(12.0, 2.0, 19.0, 7.0, 0.3, IRON);
         }
         I::Egg => k.ellipse(12.0, 13.0, 5.5, 7.0, c(246, 238, 220)),
+        I::Bucket | I::BucketOfWater => {
+            k.poly(
+                &[(5.0, 7.0), (19.0, 7.0), (17.5, 20.0), (6.5, 20.0)],
+                c(150, 150, 160),
+            );
+            let inside = if id == I::Bucket {
+                c(70, 70, 78)
+            } else {
+                c(80, 140, 225)
+            };
+            k.ellipse(12.0, 7.5, 7.0, 1.8, inside);
+            k.line(5.0, 7.0, 12.0, 2.0, 0.3, IRON);
+            k.line(12.0, 2.0, 19.0, 7.0, 0.3, IRON);
+        }
         I::VialOfWater => vial(k, c(90, 150, 232)),
         I::AttackPotion => vial(k, c(70, 172, 232)),
         I::AttackPotion2 | I::AttackPotion1 => {

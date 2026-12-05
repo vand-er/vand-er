@@ -323,10 +323,10 @@ pub fn every_frame(g: &mut GameState, step: &str, frame: u32) {
     };
     g.player_hp = g.player_hp.max(50);
     match name {
-        "hurt" => g.player_hitsplats.push(crate::types::HitSplat { damage: 3, ticks_remaining: 3, kind: crate::types::SplatKind::Damage }),
+        "hurt" => g.player_hitsplats.push(crate::types::HitSplat::new(3, crate::types::SplatKind::Damage)),
         "npc-flinch" => {
             if let Some(i) = near(g, NpcKind::Goblin) {
-                g.npcs[i].hitsplats.push(crate::types::HitSplat { damage: 2, ticks_remaining: 3, kind: crate::types::SplatKind::Damage });
+                g.npcs[i].hitsplats.push(crate::types::HitSplat::new(2, crate::types::SplatKind::Damage));
             }
         }
         "npc-attack" | "creature-attack" => {

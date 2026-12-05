@@ -122,16 +122,8 @@ impl SpecialState {
                 );
                 let hit1 = ((d1 as f32) * 1.15).ceil() as u32;
                 let hit2 = ((d2 as f32) * 1.15).ceil() as u32;
-                hitsplats_out.push(HitSplat {
-                    damage: hit1,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
-                hitsplats_out.push(HitSplat {
-                    damage: hit2,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit1, SplatKind::Damage));
+                hitsplats_out.push(HitSplat::new(hit2, SplatKind::Damage));
                 // The poison itself is applied by the caller, and only when the spec lands.
                 let poison = if hit1 + hit2 > 0 { 6 } else { 0 };
                 Some((
@@ -157,11 +149,7 @@ impl SpecialState {
                     )
                 };
                 let hit = roll().max(roll());
-                hitsplats_out.push(HitSplat {
-                    damage: hit,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit, SplatKind::Damage));
                 Some((
                     hit,
                     format!("Special Attack ({}): {} damage!", spec_name, hit),
@@ -179,11 +167,7 @@ impl SpecialState {
                     false,
                 );
                 let hit = ((base as f32) * 1.35).ceil() as u32;
-                hitsplats_out.push(HitSplat {
-                    damage: hit,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit, SplatKind::Damage));
                 Some((
                     hit,
                     format!("Special Attack ({}): {} damage!", spec_name, hit),
@@ -201,11 +185,7 @@ impl SpecialState {
                     false,
                 );
                 let hit = ((base as f32) * 1.20).ceil() as u32;
-                hitsplats_out.push(HitSplat {
-                    damage: hit,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit, SplatKind::Damage));
                 Some((
                     hit,
                     format!("Special Attack ({}): {} damage!", spec_name, hit),
@@ -286,11 +266,7 @@ pub fn cast_ancient_spell(
             let max_hit = if is_ice_barrage { 30 } else { 25 };
             let dmg = gen_range(0, max_hit + 1);
             npc.current_hp = npc.current_hp.saturating_sub(dmg);
-            npc.hitsplats.push(HitSplat {
-                damage: dmg,
-                ticks_remaining: 3,
-                kind: SplatKind::Damage,
-            });
+            npc.hitsplats.push(HitSplat::new(dmg, SplatKind::Damage));
             if is_ice_barrage && dmg > 0 {
                 // Held in place for 32 ticks, as the top ice spell; it can still fight back.
                 // https://oldschool.runescape.wiki/w/Ice_Barrage

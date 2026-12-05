@@ -24,7 +24,7 @@ pub(super) fn draw(
         left_clicked,
         ..
     } = *input;
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     // Four pages: Game (saving, controls, alerts), Display (optional overlays), Media
     // (sound and screenshots) and Keys.
     let w = (pw - 12.0) / 4.0;
@@ -186,30 +186,45 @@ pub(super) fn draw(
     }
 }
 
-/// The Display page: a lit button per optional overlay.
+/// The Display page: the game client layout, a lit button per optional overlay, the loot
+/// threshold and the camera options.
 fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    use driftmoor_core::settings::{ClientLayout, DisplayToggle};
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     let Input {
         mouse,
         left_clicked,
         ..
     } = *input;
-    for (i, t) in driftmoor_core::settings::DisplayToggle::ALL
+    let half = (pw - 6.0) / 2.0;
+    // Game client layout: the fixed frame, or a view that fills the window.
+    for (i, layout) in [ClientLayout::Fixed, ClientLayout::Resizable]
         .into_iter()
         .enumerate()
     {
-        let r = Rect::new(px, py + 36.0 + i as f32 * 32.0, pw, 28.0);
+        let r = Rect::new(px + i as f32 * (half + 6.0), py + 32.0, half, 28.0);
+        let on = v.settings.display.layout == layout;
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+        centered(layout.label(), r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) && !on {
+            *action = Some(Command::SetClientLayout(layout));
+        }
+    }
+    // The overlays in two columns, lit while on.
+    let top = py + 70.0;
+    for (i, t) in DisplayToggle::ALL.into_iter().enumerate() {
+        let (col, line) = ((i % 2) as f32, (i / 2) as f32);
+        let r = Rect::new(px + col * (half + 6.0), top + line * 32.0, half, 28.0);
         let on = v.settings.display.get(t);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
-        let label = format!("{}: {}", t.label(), if on { "on" } else { "off" });
-        centered(&label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        centered(t.label(), r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
         if left_clicked && r.contains(mouse) {
             *action = Some(Command::ToggleDisplay(t));
         }
     }
     // "Hide loot under": - and + either side of the threshold.
-    let n = driftmoor_core::settings::DisplayToggle::ALL.len() as f32;
-    let row = py + 36.0 + n * 32.0;
+    let lines = DisplayToggle::ALL.len().div_ceil(2) as f32;
+    let row = top + lines * 32.0 + 4.0;
     let small = 34.0;
     let under = v.settings.display.hide_loot_under;
     let label = if under == 0 {
@@ -226,7 +241,6 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
     } // Camera: drag direction and far zoom side by side, then the zoom speed.
     let row = row + 44.0;
     text("Camera", px, row, 15.0, HIGHLIGHT);
-    let half = (pw - 6.0) / 2.0;
     let cam = v.settings.camera;
     let pairs = [
         (cam.invert_drag, "Invert drag", Command::ToggleInvertDrag),
@@ -254,7 +268,7 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
 
 /// The Sound page: music on or off, and the music and effect volumes.
 fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     let r = Rect::new(px, py + 36.0, pw, 28.0);
     let music_on = !v.settings.music_muted;
     frame::button(r.x, r.y, r.w, r.h, music_on, r.contains(input.mouse));
@@ -318,7 +332,7 @@ fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
 fn draw_keys(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
     use crate::input::bindings;
     use driftmoor_core::keybinds::ACTIONS;
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     if let Some(id) = ui.rebinding {
         if is_key_pressed(KeyCode::Escape) {
             ui.rebinding = None;

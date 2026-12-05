@@ -199,44 +199,44 @@ pub(super) fn leg(b: &mut Batch, hip: &Mat4, knee: &Mat4, look: &Look) {
     let sole = -look.body.frame().shin;
     if let Some(p) = look.gear.legs {
         let face = lighter(p.color, 1.12);
-        b.cube(hip, vec3(0.088, -0.2, 0.0), vec3(0.02, 0.28, 0.13), face);
-        b.cube(
+        b.cube_in(hip, vec3(0.088, -0.2, 0.0), vec3(0.02, 0.28, 0.13), face);
+        b.cube_in(
             knee,
             vec3(0.082, 0.0, 0.0),
             vec3(0.05, 0.09, 0.12),
             lighter(p.color, 1.2),
         );
-        b.cube(knee, vec3(0.08, -0.17, 0.0), vec3(0.02, 0.22, 0.11), face);
+        b.cube_in(knee, vec3(0.08, -0.17, 0.0), vec3(0.02, 0.22, 0.11), face);
         if p.cut == LegCut::Tassets {
             // A wide flap over the front of the thigh, edged in trim.
-            b.cube(
+            b.cube_in(
                 hip,
                 vec3(0.105, -0.12, 0.0),
                 vec3(0.03, 0.24, 0.19),
                 p.color,
             );
             if let Some(t) = p.trim {
-                b.cube(hip, vec3(0.108, -0.245, 0.0), vec3(0.034, 0.03, 0.195), t);
+                b.cube_in(hip, vec3(0.108, -0.245, 0.0), vec3(0.034, 0.03, 0.195), t);
             }
         } else if let Some(t) = p.trim {
-            b.cube(hip, vec3(0.092, -0.34, 0.0), vec3(0.024, 0.03, 0.14), t);
+            b.cube_in(hip, vec3(0.092, -0.34, 0.0), vec3(0.024, 0.03, 0.14), t);
         }
     }
     if let Some(c) = look.gear.boots {
-        b.cube(
+        b.cube_in(
             knee,
             vec3(0.05, sole + 0.045, 0.0),
             vec3(0.28, 0.11, 0.18),
             c,
         );
-        b.cube(knee, vec3(0.0, sole + 0.14, 0.0), vec3(0.18, 0.14, 0.17), c);
-        b.cube(
+        b.cube_in(knee, vec3(0.0, sole + 0.14, 0.0), vec3(0.18, 0.14, 0.17), c);
+        b.cube_in(
             knee,
             vec3(0.0, sole + 0.215, 0.0),
             vec3(0.19, 0.035, 0.18),
             lighter(c, 1.25),
         );
-        b.cube(
+        b.cube_in(
             knee,
             vec3(0.05, sole + 0.006, 0.0),
             vec3(0.285, 0.02, 0.185),
@@ -255,39 +255,39 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
         let c = p.color;
         match p.cut {
             Cut::Plate | Cut::Chest | Cut::Spiked => {
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.135, 0.4, 0.0),
                     vec3(0.03, 0.3, 0.34),
                     lighter(c, 1.1),
                 );
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.152, 0.4, 0.0),
                     vec3(0.02, 0.27, 0.05),
                     darker(c, 0.82),
                 );
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.0, 0.14, 0.0),
                     vec3(0.28, 0.06, 0.46),
                     darker(c, 0.85),
                 );
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.0, 0.2, 0.0),
                     vec3(0.275, 0.05, 0.455),
                     darker(c, 0.93),
                 );
                 if p.cut == Cut::Chest {
-                    b.cube(t, vec3(0.0, 0.6, 0.0), vec3(0.3, 0.06, 0.3), c);
+                    b.cube_in(t, vec3(0.0, 0.6, 0.0), vec3(0.3, 0.06, 0.3), c);
                 }
                 if let Some(tr) = p.trim {
-                    b.cube(t, vec3(0.142, 0.555, 0.0), vec3(0.03, 0.03, 0.34), tr);
+                    b.cube_in(t, vec3(0.142, 0.555, 0.0), vec3(0.03, 0.03, 0.34), tr);
                     for z in [0.17, -0.17] {
-                        b.cube(t, vec3(0.142, 0.4, z), vec3(0.03, 0.3, 0.03), tr);
+                        b.cube_in(t, vec3(0.142, 0.4, z), vec3(0.03, 0.3, 0.03), tr);
                     }
-                    b.cube(t, vec3(0.0, 0.112, 0.0), vec3(0.285, 0.02, 0.465), tr);
+                    b.cube_in(t, vec3(0.0, 0.112, 0.0), vec3(0.285, 0.02, 0.465), tr);
                 }
             }
             Cut::Mail => {
@@ -297,7 +297,7 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
                     for k in -2..=2 {
                         let z = k as f32 * 0.09 + off;
                         if z.abs() < 0.2 {
-                            b.cube(
+                            b.cube_in(
                                 t,
                                 vec3(0.133, y, z),
                                 vec3(0.012, 0.035, 0.05),
@@ -309,7 +309,7 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
             }
             Cut::Leather => {
                 // A laced front and a turned-down collar.
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.133, 0.42, 0.0),
                     vec3(0.012, 0.28, 0.025),
@@ -317,20 +317,20 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
                 );
                 for k in 0..4 {
                     let y = 0.32 + k as f32 * 0.065;
-                    b.cube(
+                    b.cube_in(
                         t,
                         vec3(0.137, y, 0.0),
                         vec3(0.012, 0.016, 0.08),
                         lighter(c, 1.35),
                     );
                 }
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.02, 0.57, 0.0),
                     vec3(0.27, 0.04, 0.4),
                     darker(c, 0.8),
                 );
-                b.cube(
+                b.cube_in(
                     t,
                     vec3(0.0, 0.13, 0.0),
                     vec3(0.27, 0.04, 0.45),
@@ -341,28 +341,28 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
     }
     if let Some((cloth, hem)) = g.cape {
         // A collar over the shoulders, the cape down the back, flaring out below the hips.
-        b.cube(
+        b.cube_in(
             t,
             vec3(-0.04, 0.59, 0.0),
             vec3(0.22, 0.05, 0.47),
             darker(cloth, 0.85),
         );
-        b.cube(t, vec3(-0.155, 0.34, 0.0), vec3(0.03, 0.48, 0.42), cloth);
+        b.cube_in(t, vec3(-0.155, 0.34, 0.0), vec3(0.03, 0.48, 0.42), cloth);
         let low =
             *t * Mat4::from_translation(vec3(-0.155, 0.12, 0.0)) * Mat4::from_rotation_z(-0.16);
-        b.cube(
+        b.cube_in(
             &low,
             vec3(-0.005, -0.24, 0.0),
             vec3(0.03, 0.42, 0.46),
             darker(cloth, 0.93),
         );
-        b.cube(
+        b.cube_in(
             &low,
             vec3(-0.008, -0.43, 0.0),
             vec3(0.034, 0.05, 0.465),
             hem,
         );
-        b.cube(
+        b.cube_in(
             &low,
             vec3(-0.01, -0.33, 0.0),
             vec3(0.034, 0.14, 0.14),
@@ -372,7 +372,7 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
     if let Some(stone) = g.amulet {
         let front = if g.body.is_some() { 0.17 } else { 0.14 };
         for z in [0.08f32, -0.08] {
-            b.rod(
+            b.rod_in(
                 t,
                 vec3(front - 0.02, 0.585, z),
                 vec3(front, 0.49, z * 0.15),
@@ -380,8 +380,8 @@ pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
                 CORD,
             );
         }
-        b.cube(t, vec3(front, 0.475, 0.0), vec3(0.03, 0.06, 0.055), stone);
-        b.cube(
+        b.cube_in(t, vec3(front, 0.475, 0.0), vec3(0.03, 0.06, 0.055), stone);
+        b.cube_in(
             t,
             vec3(front + 0.012, 0.485, 0.012),
             vec3(0.012, 0.018, 0.018),
@@ -398,39 +398,39 @@ pub(super) fn head(b: &mut Batch, h: &Mat4, look: &Look) {
     let Some(p) = look.gear.helm else { return };
     let c = p.color;
     // The shell stands well clear of the head inside it, so no skin shows through.
-    b.cube(h, vec3(0.005, 0.24, 0.0), vec3(0.39, 0.35, 0.35), c);
-    b.cube(
+    b.cube_in(h, vec3(0.005, 0.24, 0.0), vec3(0.39, 0.35, 0.35), c);
+    b.cube_in(
         h,
         vec3(0.0, 0.43, 0.0),
         vec3(0.32, 0.04, 0.3),
         darker(c, 0.92),
     );
     // The eye slit and breathing holes.
-    b.cube(h, vec3(0.201, 0.25, 0.0), vec3(0.01, 0.035, 0.24), DARK);
+    b.cube_in(h, vec3(0.201, 0.25, 0.0), vec3(0.01, 0.035, 0.24), DARK);
     for z in [0.045, -0.045] {
-        b.cube(h, vec3(0.201, 0.16, z), vec3(0.01, 0.02, 0.02), DARK);
+        b.cube_in(h, vec3(0.201, 0.16, z), vec3(0.01, 0.02, 0.02), DARK);
     }
     match p.cut {
-        0 => b.cube(
+        0 => b.cube_in(
             h,
             vec3(-0.01, 0.46, 0.0),
             vec3(0.2, 0.03, 0.18),
             lighter(c, 1.1),
         ),
-        1 => b.cube(
+        1 => b.cube_in(
             h,
             vec3(0.0, 0.46, 0.0),
             vec3(0.34, 0.04, 0.05),
             darker(c, 0.75),
         ),
         _ => {
-            b.cube(
+            b.cube_in(
                 h,
                 vec3(-0.02, 0.49, 0.0),
                 vec3(0.32, 0.1, 0.04),
                 darker(c, 0.75),
             );
-            b.cube(
+            b.cube_in(
                 h,
                 vec3(-0.18, 0.44, 0.0),
                 vec3(0.06, 0.08, 0.04),
@@ -439,8 +439,8 @@ pub(super) fn head(b: &mut Batch, h: &Mat4, look: &Look) {
         }
     }
     if let Some(t) = p.trim {
-        b.cube(h, vec3(0.005, 0.08, 0.0), vec3(0.395, 0.03, 0.355), t);
-        b.cube(h, vec3(0.202, 0.34, 0.0), vec3(0.012, 0.1, 0.04), t);
+        b.cube_in(h, vec3(0.005, 0.08, 0.0), vec3(0.395, 0.03, 0.355), t);
+        b.cube_in(h, vec3(0.202, 0.34, 0.0), vec3(0.012, 0.1, 0.04), t);
     }
 }
 
@@ -452,20 +452,20 @@ pub(super) fn arm(b: &mut Batch, sh: &Mat4, el: &Mat4, look: &Look) {
     if let Some(p) = look.gear.body {
         if matches!(p.cut, Cut::Plate | Cut::Chest | Cut::Spiked) {
             let wide = if p.cut == Cut::Chest { 1.2 } else { 1.0 };
-            b.cube(
+            b.cube_in(
                 sh,
                 vec3(0.0, -0.02, 0.0),
                 vec3(0.2, 0.12, 0.2) * wide,
                 lighter(p.color, 1.05),
             );
-            b.cube(
+            b.cube_in(
                 sh,
                 vec3(0.0, -0.095, 0.0),
                 vec3(0.18, 0.04, 0.18) * wide,
                 darker(p.color, 0.8),
             );
             if let Some(t) = p.trim {
-                b.cube(
+                b.cube_in(
                     sh,
                     vec3(0.0, -0.075, 0.0),
                     vec3(0.205, 0.02, 0.205) * wide,
@@ -473,13 +473,13 @@ pub(super) fn arm(b: &mut Batch, sh: &Mat4, el: &Mat4, look: &Look) {
                 );
             }
             if p.cut == Cut::Spiked {
-                b.cube(
+                b.cube_in(
                     sh,
                     vec3(0.0, 0.08, 0.0),
                     vec3(0.05, 0.1, 0.05),
                     darker(p.color, 0.7),
                 );
-                b.cube(
+                b.cube_in(
                     sh,
                     vec3(0.0, 0.15, 0.0),
                     vec3(0.025, 0.05, 0.025),
@@ -490,8 +490,8 @@ pub(super) fn arm(b: &mut Batch, sh: &Mat4, el: &Mat4, look: &Look) {
     }
     if let Some(c) = look.gear.gloves {
         let hand_y = -look.body.frame().forearm;
-        b.cube(el, vec3(0.0, hand_y, 0.0), vec3(0.14, 0.13, 0.14), c);
-        b.cube(
+        b.cube_in(el, vec3(0.0, hand_y, 0.0), vec3(0.14, 0.13, 0.14), c);
+        b.cube_in(
             el,
             vec3(0.0, hand_y + 0.08, 0.0),
             vec3(0.155, 0.06, 0.155),

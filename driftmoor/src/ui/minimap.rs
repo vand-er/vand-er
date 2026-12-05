@@ -47,7 +47,8 @@ pub(super) fn draw_minimap(
         left_clicked,
         ..
     } = *input;
-    let (map_r, map_cx, map_cy) = (MAP_R, MAP_CX, MAP_CY);
+    let l = frame::layout();
+    let (map_r, map_cx, map_cy) = (MAP_R, l.map_center().x, l.map_center().y);
     draw_disc(v);
     draw_rectangle(map_cx - 2.0, map_cy - 2.0, 4.0, 4.0, WHITE);
     let at = |p: TilePos| {
@@ -100,9 +101,10 @@ pub(super) fn draw_minimap(
             rim_arrow(map_cx, map_cy, map_r, d.normalize(), col);
         }
     }
-    frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
+    let compass = l.compass();
+    frame::compass(compass.x, compass.y, cam_yaw);
     world_map_orb(ui, player_pos, input);
-    if (mouse - vec2(COMPASS.0, COMPASS.1)).length() < 20.0 {
+    if (mouse - compass).length() < 20.0 {
         ui.hover_text = "Face north".to_string();
         if left_clicked {
             ui.reset_camera = true;
@@ -147,7 +149,7 @@ fn draw_disc(v: &HudView) {
         cam_yaw,
         ..
     } = *v;
-    let (map_r, c) = (MAP_R, vec2(MAP_CX, MAP_CY));
+    let (map_r, c) = (MAP_R, frame::layout().map_center());
     draw_circle(c.x, c.y, map_r + 6.0, BRASS_DARK);
     draw_circle(c.x, c.y, map_r + 3.0, BRASS);
     draw_circle(c.x, c.y, map_r, SLATE_DARK);
@@ -296,7 +298,7 @@ fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {
         left_clicked,
         ..
     } = *input;
-    let globe = vec2(MAP_CX + 70.0, MAP_CY + 74.0);
+    let globe = frame::layout().globe();
     draw_circle(globe.x, globe.y, 15.0, BRASS_DARK);
     draw_circle(globe.x, globe.y, 13.0, Color::new(0.2, 0.45, 0.75, 1.0));
     draw_circle(

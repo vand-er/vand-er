@@ -434,6 +434,10 @@ pub enum ItemId {
     BodyRune,
     /// Left where a fire burns out.
     WoodAsh,
+    // New items go last, and the last one is named in `every_item_is_listed_once`.
+    /// An empty bucket: fill it at a well or a fountain (see `rules::water`).
+    Bucket,
+    BucketOfWater,
     LeatherGloves,
     LeatherBoots,
     AmberAmulet,
@@ -441,7 +445,7 @@ pub enum ItemId {
 
 impl ItemId {
     /// Every item in the game, once each (the icon atlas, item search and tests use it).
-    pub const ALL: [ItemId; 128] = {
+    pub const ALL: [ItemId; 130] = {
         use ItemId as I;
         [
             I::Wool,
@@ -569,6 +573,8 @@ impl ItemId {
             I::BucketOfMilk,
             I::Egg,
             I::WoodAsh,
+            I::Bucket,
+            I::BucketOfWater,
             I::LeatherGloves,
             I::LeatherBoots,
             I::AmberAmulet,
@@ -605,11 +611,54 @@ pub enum SplatKind {
     MaxHit,
 }
 
+/// How many ticks a hitsplat shows: OSRS splats last one to two ticks (OSRS wiki: Hitsplat).
+pub const SPLAT_TICKS: u8 = 2;
+
+/// Ticks an overhead health bar stays up after the last hitsplat fades, so it shows only
+/// while in combat (OSRS wiki: Hitpoints).
+pub const HP_BAR_TICKS: u8 = 8;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HitSplat {
     pub damage: u32,
     pub ticks_remaining: u8,
     pub kind: SplatKind,
+    /// Dealt by or to the player. Hits others deal are drawn tinted (OSRS wiki: Hitsplat).
+    pub mine: bool,
+}
+
+impl HitSplat {
+    /// A splat the player dealt or took, shown for `SPLAT_TICKS`.
+    pub fn new(damage: u32, kind: SplatKind) -> Self {
+        Self {
+            damage,
+            ticks_remaining: SPLAT_TICKS,
+            kind,
+            mine: true,
+        }
+    }
+
+    /// A splat someone else dealt (a bot's hit on a monster): drawn tinted.
+    pub fn by_other(damage: u32, kind: SplatKind) -> Self {
+        Self {
+            mine: false,
+            ..Self::new(damage, kind)
+        }
+    }
+
+    /// Ages an actor's splats one tick and keeps its health bar up while they show and for
+    /// `HP_BAR_TICKS` after.
+    pub fn age(splats: &mut Vec<HitSplat>, hp_bar_ticks: &mut u8) {
+        splats.retain_mut(|h| {
+            h.ticks_remaining = h.ticks_remaining.saturating_sub(1);
+            h.ticks_remaining > 0
+        });
+        *hp_bar_ticks = if splats.is_empty() {
+            hp_bar_ticks.saturating_sub(1)
+        } else {
+            HP_BAR_TICKS
+        };
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -770,6 +819,33 @@ impl SkillSet {
         }
         let (from, to) = (Self::xp_for_level(lvl), Self::xp_for_level(lvl + 1));
         (self.get_xp(skill) - from) as f32 / (to - from) as f32
+    }
+}
+
+#[cfg(test)]
+mod splat_tests {
+    use super::*;
+
+    #[test]
+    fn a_splat_shows_two_ticks_and_the_bar_lingers_after() {
+        let (mut splats, mut bar) = (vec![HitSplat::new(4, SplatKind::Damage)], 0);
+        HitSplat::age(&mut splats, &mut bar);
+        assert_eq!(splats.len(), 1, "gone after one tick");
+        assert_eq!(bar, HP_BAR_TICKS);
+        HitSplat::age(&mut splats, &mut bar);
+        assert!(splats.is_empty(), "a splat outlived two ticks");
+        for _ in 0..HP_BAR_TICKS {
+            HitSplat::age(&mut splats, &mut bar);
+        }
+        assert_eq!(bar, 0, "the health bar stayed up out of combat");
+    }
+
+    #[test]
+    fn hits_by_others_are_marked() {
+        assert!(HitSplat::new(3, SplatKind::Damage).mine);
+        let other = HitSplat::by_other(3, SplatKind::Damage);
+        assert!(!other.mine);
+        assert_eq!(other.ticks_remaining, SPLAT_TICKS);
     }
 }
 

@@ -215,7 +215,7 @@ fn crystalspire(b: &mut Builder) {
     );
     // The market square with a fountain and stalls.
     b.plaza(p(84, 541), p(109, 552));
-    b.fill(p(89, 545), p(92, 547), Terrain::Water);
+    b.fountain(p(90, 545), 2, 2);
     for s in [p(86, 543), p(86, 550), p(103, 543), p(103, 550)] {
         b.object(s, O::SilkStall);
     }
