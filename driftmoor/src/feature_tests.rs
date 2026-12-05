@@ -6356,6 +6356,53 @@ fn trading_post_buys_anything_by_search() -> Outcome {
     Ok(())
 }
 
+/// The bank's X amount: Withdraw-X and Deposit-X ask for a number ("2k" is 2,000), which is
+/// remembered as the last X, kept with the character, and offered as Withdraw-n after.
+/// https://oldschool.runescape.wiki/w/Bank#Withdrawals
+fn bank_x_amounts() -> Outcome {
+    use crate::sim::command::BankX;
+    let mut s = Sim::new();
+    let (_, bpos) = s.obj(ObjectKind::BankBooth)?;
+    s.tp_next_to(bpos)?;
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.bank = vec![
+        ItemStack { id: ItemId::Coins, amount: 5000, noted: false },
+        ItemStack { id: ItemId::Logs, amount: 30, noted: false },
+    ];
+    s.g.ui.bank_open = true;
+    s.act(Command::BankAskX(BankX::Withdraw(0)));
+    check!(s.g.ui.bank_x == Some((BankX::Withdraw(0), String::new())), "no X prompt opened");
+    let typed = driftmoor_core::buy_offer::parse_amount("2k");
+    check!(typed == Some(2000), "2k didn't read as 2,000: {typed:?}");
+    s.act(Command::BankEnterX(BankX::Withdraw(0), 2000));
+    check!(s.g.ui.bank_x.is_none(), "the prompt stayed open");
+    check!(s.count(ItemId::Coins) == 2000, "Withdraw-X 2k took {} coins", s.count(ItemId::Coins));
+    check!(s.g.bank[0].amount == 3000, "the bank kept {} coins", s.g.bank[0].amount);
+    check!(s.g.settings.bank_last_x == 2000, "the X amount wasn't remembered");
+    // Deposit-X: 7 logs out with Withdraw-X, then 3 back with Deposit-X.
+    s.act(Command::BankEnterX(BankX::Withdraw(1), 7));
+    check!(s.count(ItemId::Logs) == 7, "Withdraw-X 7 took {} logs", s.count(ItemId::Logs));
+    let logs = s.slot(ItemId::Logs)?;
+    s.act(Command::BankEnterX(BankX::Deposit(logs), 3));
+    check!(s.count(ItemId::Logs) == 4, "Deposit-X 3 left {} logs", s.count(ItemId::Logs));
+    check!(s.g.settings.bank_last_x == 3, "the last X isn't the newest amount");
+    // The X button: left-clicks then move the last X.
+    s.act(Command::BankEnterX(BankX::LeftClick, 5));
+    check!(
+        s.g.ui.bank_quantity == crate::ui::BANK_LAST_X && s.g.ui.bank_amount(&s.g.settings) == 5,
+        "the X button doesn't move the last X"
+    );
+    // Withdraw-All with 28 free slots and 30 logs moves 28.
+    s.act(Command::DepositAll);
+    s.act(Command::WithdrawBankIndex(1, u32::MAX));
+    check!(s.count(ItemId::Logs) == 28, "Withdraw-All moved {} logs", s.count(ItemId::Logs));
+    // The last X is kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.settings.bank_last_x == 5, "the last X was lost on load");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8904,6 +8951,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "The bank's Note switch withdraws one stack of notes; a bank swaps them back",
         bank_notes_withdraw_as_one_stack,
+    ),
+    (
+        "Core",
+        "Withdraw-X and Deposit-X take a typed amount (k/m), remembered as the last X",
+        bank_x_amounts,
     ),
     (
         "Core",

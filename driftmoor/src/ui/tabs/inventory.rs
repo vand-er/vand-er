@@ -186,7 +186,7 @@ fn primary(ui: &UiState, v: &HudView, trading: bool, idx: usize, item: ItemId) -
     } else if ui.market_open {
         Command::MarketPlaceSell(item)
     } else if ui.bank_open {
-        Command::DepositInventorySlot(idx, ui.bank_quantity)
+        Command::DepositInventorySlot(idx, ui.bank_amount(v.settings))
     } else {
         Command::UseInventorySlot(idx)
     }
@@ -264,9 +264,14 @@ fn open_item_menu(
         );
         Some(o)
     } else if ui.bank_open {
-        let mut o = quantity::options("Deposit", name, &quantity::BANK, Some(count), |n| {
-            Command::DepositInventorySlot(idx, n)
-        });
+        let mut o = quantity::bank_options(
+            "Deposit",
+            name,
+            v.settings.bank_last_x,
+            Some(count),
+            |n| Command::DepositInventorySlot(idx, n),
+            crate::sim::command::BankX::Deposit(idx),
+        );
         // Food, potions and gear can still be used with the bank open.
         if let Some(verb) = bank_use_verb(item) {
             o.push(item_option(

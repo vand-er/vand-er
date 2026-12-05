@@ -5,6 +5,17 @@
 use crate::types::{CombatStyle, EquipSlot, ItemId, Prayer, Skill, TilePos};
 use driftmoor_core::settings::ChatFilter;
 
+/// What the bank's typed X amount is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BankX {
+    /// Withdraw that many of a bank line.
+    Withdraw(usize),
+    /// Deposit that many of the item in an inventory slot.
+    Deposit(usize),
+    /// The X quantity button: left-clicks then move the last X.
+    LeftClick,
+}
+
 #[derive(Debug, Clone)]
 pub enum Command {
     TradeWithBot(usize),
@@ -48,6 +59,10 @@ pub enum Command {
     DepositInventorySlot(usize, u32),
     /// Withdraw up to this many of a bank line (`u32::MAX` for all).
     WithdrawBankIndex(usize, u32),
+    /// Open the bank's amount prompt for a Withdraw-X, Deposit-X or the X button.
+    BankAskX(BankX),
+    /// The amount typed into the bank's prompt: remember it as the last X and use it.
+    BankEnterX(BankX, u32),
     /// Withdraw all of a bank line and leave a placeholder in its slot.
     WithdrawPlaceholder(usize),
     /// Turn "always leave placeholders" on or off.

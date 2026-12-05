@@ -7,11 +7,30 @@
 
 use crate::GameState;
 use crate::assets::anim::Act;
-use crate::sim::command::Command;
+use crate::sim::command::{BankX, Command};
 use crate::types::{INVENTORY_SIZE, ItemId, ItemStack};
 use driftmoor_core::loadouts::{self, Loadout};
 
 impl GameState {
+    /// The amount typed into the bank's X prompt: it becomes the last X (offered as
+    /// Withdraw-n and Deposit-n from then on) and is used at once.
+    /// https://oldschool.runescape.wiki/w/Bank#Withdrawals
+    pub(super) fn bank_enter_x(&mut self, target: BankX, n: u32) {
+        self.ui.bank_x = None;
+        if n == 0 {
+            return;
+        }
+        self.settings.bank_last_x = n;
+        match target {
+            BankX::Withdraw(idx) => {
+                let keep = self.settings.bank_placeholders;
+                self.withdraw(idx, n, keep, self.settings.bank_withdraw_noted)
+            }
+            BankX::Deposit(idx) => self.deposit_slot(idx, n),
+            BankX::LeftClick => self.ui.bank_quantity = crate::ui::BANK_LAST_X,
+        }
+    }
+
     /// Deposits up to `amount` of the item in slot `idx`, from every slot that holds it.
     pub(super) fn deposit_slot(&mut self, idx: usize, amount: u32) {
         self.action.keep(Act::Bank, None, 3);
