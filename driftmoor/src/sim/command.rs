@@ -27,6 +27,8 @@ pub enum Command {
     TakeGroundItem(usize),
     UseInventorySlot(usize),
     DropInventorySlot(usize),
+    /// Drag the item in one inventory slot onto another: the two swap.
+    SwapInventorySlots(usize, usize),
     UnequipSlot(EquipSlot),
     /// Deposit up to this many of the item in an inventory slot (`u32::MAX` for all).
     DepositInventorySlot(usize, u32),

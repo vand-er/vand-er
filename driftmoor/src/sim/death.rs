@@ -88,6 +88,7 @@ impl GameState {
                     | Command::SetChatFilter(_)
                     | Command::CycleGameFilter
                     | Command::ToggleChatTimestamps
+                    | Command::SwapInventorySlots(..)
             )
     }
 

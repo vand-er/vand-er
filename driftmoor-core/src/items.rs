@@ -1678,6 +1678,12 @@ impl Inventory {
             true
         }
     }
+    /// Swaps two slots, as dragging one item onto another does.
+    pub fn swap(&mut self, a: usize, b: usize) {
+        if a < self.slots.len() && b < self.slots.len() {
+            self.slots.swap(a, b);
+        }
+    }
     pub fn remove_one_at(&mut self, index: usize) -> Option<ItemId> {
         if index >= INVENTORY_SIZE {
             return None;

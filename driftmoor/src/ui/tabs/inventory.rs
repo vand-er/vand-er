@@ -1,4 +1,5 @@
-//! The inventory tab: 28 slots; left-click uses an item, right-click lists its options.
+//! The inventory tab: 28 slots; left-click uses an item, right-click lists its options, and
+//! dragging an item onto another slot swaps the two.
 
 use super::*;
 
@@ -20,6 +21,38 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
     let (px, py) = (PANEL_INNER_X, PANEL_Y + 6.0);
     let (cw, ch) = (PANEL_INNER_W / 4.0, 48.0);
     let trading = active_trade.is_some();
+    let slot_at = |p: Vec2| {
+        (0..INVENTORY_SIZE).find(|&i| {
+            let x = px + (i % 4) as f32 * cw;
+            let y = py - 2.0 + (i / 4) as f32 * ch;
+            Rect::new(x, y, cw, ch).contains(p)
+        })
+    };
+    // A held item follows the mouse once it has moved a few pixels; letting go over another
+    // slot swaps the two, and letting go where it was pressed is a click.
+    if !is_mouse_button_down(MouseButton::Left) && !is_mouse_button_released(MouseButton::Left) {
+        ui.inv_press = None;
+    }
+    let dragging = ui
+        .inv_press
+        .filter(|(_, at)| at.distance(mouse) > DRAG_PX && !trading);
+    if let Some((from, _)) = ui.inv_press
+        && is_mouse_button_released(MouseButton::Left)
+    {
+        ui.inv_press = None;
+        let over = slot_at(mouse);
+        match (dragging, over) {
+            (Some(_), Some(to)) if to != from => {
+                *action = Some(Command::SwapInventorySlots(from, to))
+            }
+            (None, Some(to)) if to == from => {
+                if let Some(stack) = inventory.slots[from] {
+                    click_item(ui, v, input, action, trading, from, stack.id);
+                }
+            }
+            _ => {}
+        }
+    }
     for idx in 0..INVENTORY_SIZE {
         let x = px + (idx % 4) as f32 * cw;
         let y = py - 2.0 + (idx / 4) as f32 * ch;
@@ -30,27 +63,54 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         if r.contains(mouse) {
             draw_rectangle(x, y, cw, ch, Color::new(1.0, 1.0, 1.0, 0.08));
         }
+        if dragging.is_some_and(|(from, _)| from == idx) {
+            // The slot shows empty while its item is under the mouse.
+            continue;
+        }
         item_cell(models, stack, x + (cw - 48.0) / 2.0, y, 48.0);
-        if !r.contains(mouse) {
+        if !r.contains(mouse) || dragging.is_some() {
             continue;
         }
         ui.hovered_item = Some(price_tip(stack.id, stack.amount));
         ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
-        let fletch = fletch_options(ui, v, trading, stack.id);
-        if left_clicked && fletch.len() > 1 {
-            // More than one thing to make: let the player choose.
-            quantity::open_menu(ui, input, fletch);
+        let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
+        let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
+        if left_clicked && shift && v.settings.shift_drop && !window {
+            *action = Some(Command::DropInventorySlot(idx));
         } else if left_clicked {
-            let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
-            let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
-            *action = Some(if shift && v.settings.shift_drop && !window {
-                Command::DropInventorySlot(idx)
-            } else {
-                primary(ui, v, trading, idx, stack.id)
-            });
+            // Acts on release, so a drag never uses the item.
+            ui.inv_press = Some((idx, mouse));
         } else if right_clicked && !menu_open {
             open_item_menu(ui, v, trading, idx, stack.id, input);
         }
+    }
+    // The item under the mouse while it is dragged.
+    if let Some((from, _)) = dragging
+        && let Some(stack) = inventory.slots[from]
+    {
+        item_cell(models, stack, mouse.x - 24.0, mouse.y - 24.0, 48.0);
+    }
+}
+
+/// Pixels the mouse moves with an item held before the item is dragged.
+const DRAG_PX: f32 = 5.0;
+
+/// A left click on the item in slot `idx`: a menu when it can make more than one thing,
+/// otherwise its primary action.
+fn click_item(
+    ui: &mut UiState,
+    v: &HudView,
+    input: &Input,
+    action: &mut Option<Command>,
+    trading: bool,
+    idx: usize,
+    item: ItemId,
+) {
+    let fletch = fletch_options(ui, v, trading, item);
+    if fletch.len() > 1 {
+        quantity::open_menu(ui, input, fletch);
+    } else {
+        *action = Some(primary(ui, v, trading, idx, item));
     }
 }
 

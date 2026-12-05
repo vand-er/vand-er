@@ -44,6 +44,7 @@ impl GameState {
             // Inventory and equipment.
             Command::UseInventorySlot(idx) => self.use_inventory_slot(idx),
             Command::DropInventorySlot(idx) => self.drop_inventory_slot(idx),
+            Command::SwapInventorySlots(a, b) => self.inventory.swap(a, b),
             Command::UnequipSlot(slot) => self.unequip(slot),
             Command::RubLamp(skill) => self.rub_lamp(skill),
             Command::CloseLamp => self.ui.lamp_open = false,

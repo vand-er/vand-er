@@ -159,6 +159,8 @@ pub struct UiState {
     pub skill_guide: Option<Skill>,
     /// The chat box shows "Congratulations" for this skill and level until a click.
     pub level_up_popup: Option<(Skill, u32)>,
+    /// The inventory slot pressed and where: a release there is a click, a drag swaps.
+    pub inv_press: Option<(usize, Vec2)>,
 }
 
 /// The item tooltip: its name, then what it fetches on the Trading Post and its shop
@@ -240,6 +242,7 @@ impl Default for UiState {
             lamp_open: false,
             skill_guide: None,
             level_up_popup: None,
+            inv_press: None,
         }
     }
 }

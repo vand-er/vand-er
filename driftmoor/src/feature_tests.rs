@@ -4814,6 +4814,32 @@ fn level_ups_name_unlocks() -> Outcome {
     Ok(())
 }
 
+fn drag_swaps_inventory_slots() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory.slots[0] = Some(ItemStack {
+        id: ItemId::Logs,
+        amount: 1,
+    });
+    s.g.inventory.slots[5] = Some(ItemStack {
+        id: ItemId::Shrimps,
+        amount: 1,
+    });
+    s.act(Command::SwapInventorySlots(0, 5));
+    check!(
+        s.g.inventory.slots[0].map(|x| x.id) == Some(ItemId::Shrimps)
+            && s.g.inventory.slots[5].map(|x| x.id) == Some(ItemId::Logs),
+        "the two slots didn't swap"
+    );
+    s.g.inventory.slots[7] = None;
+    s.act(Command::SwapInventorySlots(5, 7));
+    check!(
+        s.g.inventory.slots[5].is_none()
+            && s.g.inventory.slots[7].map(|x| x.id) == Some(ItemId::Logs),
+        "dragging onto an empty slot didn't move the item"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7438,6 +7464,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
     ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
     ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
+    ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

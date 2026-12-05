@@ -89,7 +89,8 @@ and kill counts by monster, with their value), logout, settings, an XP tracker (
 actions and time to the next level, and the XP drops switch) and music. Click a quest to open its journal page: every step in order,
 done steps ticked and struck through, the current one highlighted with a hint. Click a skill
 to open its guide: what every level unlocks, in red until you reach it. A level-up names what
-it unlocks in the chat, under a Congratulations box that a click closes. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
+it unlocks in the chat, under a Congratulations box that a click closes. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine;
+drag it onto another slot to swap the two.
 Left-clicking a monster above your combat level walks instead of attacking; the Settings tab
 changes where Attack goes, for monsters and for players. Max hits of 10 or more show a
 gold-trimmed hitsplat; that can be turned off in Settings too. While fighting, a box under the
