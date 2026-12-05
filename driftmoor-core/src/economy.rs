@@ -614,6 +614,68 @@ impl TradingPost {
             })
     }
 
+    /// Changes the unfilled part of an open offer to `remaining` more at `price` each, keeping
+    /// what has already gone through (and anything ready to collect) in the slot. A buy offer
+    /// gets the old unfilled coins back and sets the new cost aside; a sell offer returns or
+    /// takes items to match. Nothing changes if the new offer can't be paid for.
+    /// OSRS: Modify offer on a Grand Exchange slot (Poll 84, Jun 2025).
+    pub fn modify_offer(
+        &mut self,
+        idx: usize,
+        remaining: u32,
+        price: u32,
+        inv: &mut Inventory,
+    ) -> Result<String, &'static str> {
+        let Some(offer) = self.offers.get(idx) else {
+            return Err("There is no offer in that slot.");
+        };
+        if offer.quantity_filled >= offer.quantity_total {
+            return Err("That offer has finished: collect it instead.");
+        }
+        if remaining == 0 || price == 0 {
+            return Err("Choose a quantity and a price of at least 1 coin.");
+        }
+        let unfilled = offer.quantity_total - offer.quantity_filled;
+        let total = offer
+            .quantity_filled
+            .checked_add(remaining)
+            .ok_or("That offer is too big.")?;
+        if offer.is_buy {
+            let refund = unfilled as u64 * offer.price_each as u64;
+            let cost = remaining as u64 * price as u64;
+            if cost > u32::MAX as u64 {
+                return Err("That offer costs more coins than you can hold.");
+            }
+            let have = inv.count(ItemId::Coins) as u64 + refund;
+            if have < cost {
+                return Err("You don't have enough coins for this Trading Post offer.");
+            }
+            if cost >= refund {
+                inv.remove_amount(ItemId::Coins, (cost - refund) as u32);
+            } else {
+                inv.add_or_overflow(ItemId::Coins, (refund - cost) as u32);
+            }
+        } else if remaining > unfilled {
+            let more = remaining - unfilled;
+            if inv.count(offer.item) < more {
+                return Err("You don't have that many to sell.");
+            }
+            inv.remove_amount(offer.item, more);
+        } else if remaining < unfilled {
+            inv.add_or_overflow(offer.item, unfilled - remaining);
+        }
+        let offer = &mut self.offers[idx];
+        offer.quantity_total = total;
+        offer.price_each = price;
+        Ok(format!(
+            "Modified Trading Post {} offer: {}x {} @ {} gp ea.",
+            if offer.is_buy { "Buy" } else { "Sell" },
+            remaining,
+            offer.item.def().name,
+            price
+        ))
+    }
+
     /// Hands over an offer's ready items or coins, removing the offer once it is finished.
     /// Takes everything ready from every offer, for the bank (OSRS: Collect to bank).
     /// Finished offers leave their slots.

@@ -438,11 +438,14 @@ pub enum ItemId {
     /// An empty bucket: fill it at a well or a fountain (see `rules::water`).
     Bucket,
     BucketOfWater,
+    LeatherGloves,
+    LeatherBoots,
+    AmberAmulet,
 }
 
 impl ItemId {
     /// Every item in the game, once each (the icon atlas, item search and tests use it).
-    pub const ALL: [ItemId; 127] = {
+    pub const ALL: [ItemId; 130] = {
         use ItemId as I;
         [
             I::Wool,
@@ -572,6 +575,9 @@ impl ItemId {
             I::WoodAsh,
             I::Bucket,
             I::BucketOfWater,
+            I::LeatherGloves,
+            I::LeatherBoots,
+            I::AmberAmulet,
         ]
     };
 }
@@ -900,7 +906,7 @@ mod prayer_tests {
     fn every_item_is_listed_once() {
         let mut seen: Vec<usize> = ItemId::ALL.iter().map(|&id| id as usize).collect();
         seen.sort_unstable();
-        let last = ItemId::BucketOfWater as usize;
+        let last = ItemId::AmberAmulet as usize;
         assert_eq!(
             seen,
             (0..=last).collect::<Vec<_>>(),

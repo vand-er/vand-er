@@ -9,7 +9,8 @@
 //!
 //! Every model is built from the tile's seed: its turn, a size within 10% either way and
 //! the placing of its leaf lumps and branches, so trees are never copies of each other
-//! and never change between frames.
+//! and never change between frames. A felled tree's stump is drawn by
+//! `render::objects` (per-kind stumps).
 
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
@@ -124,31 +125,6 @@ pub(crate) fn draw_tree(b: &mut LitBatch, look: TreeLook, snow: bool, p: Vec3) {
         TreeLook::Dead => dead(b, &mut s),
         TreeLook::Pine => pine(b, &mut s),
     }
-    b.frame = saved;
-}
-
-/// A felled tree: its stump, with the pale cut on top, while it grows back.
-pub(crate) fn draw_stump(b: &mut LitBatch, look: TreeLook, p: Vec3) {
-    let mut s = Seeded::at(p);
-    let saved = b.frame;
-    b.frame = frame(&mut s, p);
-    let (r, _) = trunk_radii(look);
-    let bark = if look == TreeLook::Dead {
-        pal::DEAD_WOOD
-    } else {
-        pal::BARK
-    };
-    let h = 0.3;
-    shadow(b, r + 0.2);
-    b.cylinder_sides(Vec3::ZERO, r * 1.15, r, h, tone(bark, 0.9), 6);
-    b.cylinder_sides(
-        vec3(0.0, h, 0.0),
-        r * 0.82,
-        r * 0.82,
-        0.01,
-        pal::CUT_WOOD,
-        6,
-    );
     b.frame = saved;
 }
 
@@ -473,17 +449,6 @@ mod tests {
                 let n = build(look, k, k * 5).1.len();
                 assert!(n <= 320, "{look:?} has {n} triangles");
             }
-        }
-    }
-
-    #[test]
-    fn stumps_are_low_with_a_pale_cut() {
-        for look in LOOKS {
-            let mut b = LitBatch::new();
-            draw_stump(&mut b, look, vec3(3.5, 0.0, 4.5));
-            let tris = b.triangles();
-            assert!(tris.iter().all(|(t, _)| t.iter().all(|v| v.y < 0.4)));
-            assert!(tris.iter().any(|(_, c)| c.r > 0.55 && c.r > c.b + 0.15));
         }
     }
 

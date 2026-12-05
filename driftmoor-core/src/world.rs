@@ -1,5 +1,6 @@
 use crate::types::{ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
 use std::collections::{HashMap, VecDeque};
+pub use crate::stalls::Wares;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Terrain {
@@ -131,6 +132,8 @@ pub enum ObjectKind {
     Well,
     /// One tile of a fountain's basin; a fountain is a rectangle of these.
     Fountain(Basin),
+    /// A trader's stall you can browse (the silk stall is `SilkStall`). See `stalls`.
+    MarketStall(Wares),
 }
 
 /// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
@@ -250,6 +253,7 @@ impl ObjectKind {
             ObjectKind::Transport(t) => t.name(),
             ObjectKind::Well => "Well",
             ObjectKind::Fountain(_) => "Fountain",
+            ObjectKind::MarketStall(w) => w.stall_name(),
         }
     }
 
@@ -284,6 +288,7 @@ impl ObjectKind {
             ObjectKind::Waystone(_) => "Attune",
             ObjectKind::Transport(t) => t.action(),
             ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
+            ObjectKind::MarketStall(_) => "Browse",
         }
     }
 
@@ -306,6 +311,7 @@ impl ObjectKind {
                 | ObjectKind::BankBooth
                 | ObjectKind::MarketBooth
                 | ObjectKind::SilkStall
+                | ObjectKind::MarketStall(_)
                 | ObjectKind::Furnace
         )
     }

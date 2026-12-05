@@ -104,8 +104,8 @@ and nothing is stored. `render::rocks::ore_rock(b, p, Some(vein) | None)` builds
 (grey stone lumps with ore chunks; `None` is the mined-out rock).
 `render::trees::tree_look(world, kind, pos) -> Option<TreeLook>` picks Normal, Oak, Willow,
 Dead or Pine from where a tree stands (Blightlands, haunted lands via
-`worldgen::base::in_haunted_lands`, snow, sand); `draw_tree(b, look, snowy, p)` and
-`draw_stump(b, look, p)` build it on its tile's seed. Leaves stay above a standing player's
+`worldgen::base::in_haunted_lands`, snow, sand); `draw_tree(b, look, snowy, p)` builds it on its tile's
+seed (stumps stay in `objects::draw_stump`). Leaves stay above a standing player's
 head outside the trunk's own tile (tested against `Body::Human.frame()`).
 
 ### Two doors in and out

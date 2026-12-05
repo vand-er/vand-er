@@ -112,6 +112,10 @@ const STEPS: &[&str] = &[
     "shot:412,162,20,0.78,trees-snow",
     "shot:1155,443,20,0.78,trees-haunted",
     "shot:792,619,7,0.78,trees-close",
+    // Ardenmoor's market square, wide and close.
+    "shot:378,547,9,1.57,market",
+    "shot:389,558,14,-1.57,market-south",
+    "shot:396,557,6,-1.2,market-fish",
     "blightlands",
     "ember-pits",
     "dragon-lair",
