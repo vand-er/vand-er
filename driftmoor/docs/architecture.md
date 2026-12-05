@@ -13,8 +13,8 @@ Today:
 
 | Fact | Where | Why it hurts the 260 changes |
 | --- | --- | --- |
-| `main.rs` was 3,992 lines (3,337 after step 2). `GameState` holds every system, and `game_tick` alone is ~660 lines | `src/main.rs:94-2490` | Tick order, death, regen, eat delay, auto-retaliate and NPC chasing all have to be edited in the same function. Conflicts between parallel agents are guaranteed. |
-| Clicks are handled in `execute_action` (~600 lines) and `handle_object_interaction` (~320 lines) | `src/main.rs:1547`, `src/main.rs:1867` | Every skilling, bank and menu change touches one giant match. |
+| `main.rs` was 3,992 lines (2,408 after step 3). `GameState` holds every system, and `game_tick` alone is ~660 lines | `src/main.rs:94-2490` | Tick order, death, regen, eat delay, auto-retaliate and NPC chasing all have to be edited in the same function. Conflicts between parallel agents are guaranteed. |
+| Clicks were handled in `execute_action` (~600 lines) and `handle_object_interaction` (~320 lines); split in step 3 | `src/sim/commands/`, `src/sim/objects.rs` | Every skilling, bank and menu change touches one giant match. |
 | Rules modules import macroquad for `Color` and its global `rand::gen_range` | `items.rs`, `combat.rs`, `bots.rs`, `economy.rs`, `trade.rs` ... | The simulation can't be built or tested without the graphics crate, and random rolls aren't seeded per game. Tick-exact tests are luck. |
 | Rendering helpers live in `main.rs` next to rules (`draw_creature_3d`, `draw_transport`, `draw_hitsplats_and_name`) | `src/main.rs:2492-2920` | Terrain height and planes change rendering and pathing together. Today they are tangled. |
 | Content is code: items, recipes and stations are match arms spread across files | `items.rs`, `main.rs:762`, `main.rs:1547` | Adding bars, potions doses or fishing spots means editing logic, not data. |
@@ -152,8 +152,15 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    live in `sim/player.rs`, `sim/interaction.rs`, `sim/npc.rs` and `sim/minigames.rs`. Verified as a
    pure move: seeded 2,000-tick snapshots match the old code byte for byte. `talk_npc` and
    `tick_npcs` are still past 80 lines; step 3 and the combat epic split them.
-3. **Commands:** rename `ContextAction` to `Command`, and break `execute_action` and
-   `handle_object_interaction` into per-domain handlers.
+3. **Commands** (#275, done). `ContextAction` is now `Command` (`src/sim/command.rs`), applied by
+   `GameState::apply_command`, a one-line-per-command dispatcher in `sim/commands/` with handlers by
+   domain (targeting, trade, items, bank, shops, magic, combat, session). Object clicks live in
+   `sim/objects.rs`, one function per object. UI clicks, keys, the demo and the feature tests all
+   go through `apply_command`; bots still run their own logic and move onto Commands with the bot
+   work. Verified as a pure move with a seeded probe that sends every command and clicks three of
+   every object kind: byte-identical before and after. The probe also caught prayer drain summing
+   over a `HashSet`, which rounded differently per run; active prayers are now an ordered set.
+   `tick_npcs` (a tick phase, not a handler) is still past 80 lines; the combat epic splits it.
 4. **Create `driftmoor-core`** and move the pure modules over (`types`, `world`, `worldgen`,
    `quests`, `economy`, rules out of `combat`/`items`/`bots`), replacing `Color` with palette keys.
    Compile errors list exactly what was still coupled.

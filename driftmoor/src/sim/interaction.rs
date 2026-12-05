@@ -4,7 +4,7 @@
 use crate::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
-use crate::combat::{NpcKind, calculate_melee_hit};
+use crate::combat::{Npc, NpcKind, calculate_melee_hit};
 use crate::event::{Event, Sfx};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
@@ -233,110 +233,102 @@ impl GameState {
 
     /// Walks to an NPC and talks to it (quests, banks, shops, minigames).
     fn talk_npc(&mut self, npc_id: usize) {
-        if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
-            if self.player_pos.chebyshev_distance(npc.pos) <= 2 {
-                self.pending_interaction = None;
-                let talk = if npc.kind == NpcKind::Banker {
-                    Act::Bank
+        let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() else {
+            self.pending_interaction = None;
+            return;
+        };
+        if self.player_pos.chebyshev_distance(npc.pos) <= 2 {
+            self.pending_interaction = None;
+            let talk = if npc.kind == NpcKind::Banker {
+                Act::Bank
+            } else {
+                Act::Talk
+            };
+            self.action.play(talk, Some(npc.pos), 4);
+            self.converse(&npc);
+        } else if self.player_path.is_empty() {
+            // The NPC wandered off; follow it.
+            self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+        }
+    }
+
+    /// What talking to an NPC does: quest dialogue, a service window, or a greeting.
+    fn converse(&mut self, npc: &Npc) {
+        if let Some(reply) = self.quest_reply(npc.kind) {
+            self.log_game(reply);
+            return;
+        }
+        match npc.kind {
+            NpcKind::Pell => self.talk_to_herald(),
+            NpcKind::Banker => {
+                self.ui.bank_open = true;
+                self.window_anchor = Some(self.player_pos);
+            }
+            NpcKind::Shopkeeper => {
+                self.select_shop(npc.spawn_pos);
+                self.ui.shop_open = true;
+                self.window_anchor = Some(self.player_pos);
+            }
+            NpcKind::MarketClerk => {
+                self.ui.market_open = true;
+                self.window_anchor = Some(self.player_pos);
+            }
+            _ => {
+                self.log_game(format!("{}: Good day, adventurer!", npc.kind.stats().name));
+            }
+        }
+    }
+
+    /// Quest givers and the slayer master answer with a line of dialogue (and may hand out
+    /// items, XP or a task while doing so).
+    fn quest_reply(&mut self, kind: NpcKind) -> Option<String> {
+        let reply = match kind {
+            NpcKind::Cook => self
+                .quests
+                .interact_cook(&mut self.inventory, &mut self.skills),
+            NpcKind::Guildmaster => {
+                if self.quests.wyrmbane == QuestStatus::InProgress
+                    && matches!(
+                        self.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id),
+                        Some(ItemId::AntiDragonShield)
+                    )
+                {
+                    "Guildmaster: Slay Vyrnax in the north-east Volcanic Lair to earn the right to wear Starmetal Platebodies!".to_string()
                 } else {
-                    Act::Talk
-                };
-                self.action.play(talk, Some(npc.pos), 4);
-                match npc.kind {
-                    NpcKind::Cook => {
-                        let reply = self
-                            .quests
-                            .interact_cook(&mut self.inventory, &mut self.skills);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Guildmaster => {
-                        let reply = if self.quests.wyrmbane == QuestStatus::InProgress
-                            && matches!(
-                                self.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id),
-                                Some(ItemId::AntiDragonShield)
-                            ) {
-                            "Guildmaster: Slay Vyrnax in the north-east Volcanic Lair to earn the right to wear Starmetal Platebodies!".to_string()
-                        } else {
-                            self.quests.interact_guildmaster(&mut self.inventory)
-                        };
-                        self.log_game(reply);
-                    }
-                    NpcKind::Corwin => {
-                        let reply = self.quests.interact_corwin(&mut self.inventory);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Ada => {
-                        let reply = self
-                            .quests
-                            .interact_ada(&mut self.inventory, &mut self.skills);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Tomas => {
-                        let reply = self.quests.interact_tomas(&mut self.inventory);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Elsie => {
-                        let reply = self.quests.interact_elsie(&mut self.inventory);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Aldwin => {
-                        let reply = self.quests.interact_aldwin(&mut self.inventory);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Mirela => {
-                        let reply = self.quests.interact_mirela(&mut self.inventory);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Grubfoot => {
-                        let reply = self
-                            .quests
-                            .interact_grubfoot(&mut self.inventory, &mut self.skills);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Orrin => {
-                        let reply = self.pvm.assign_slayer_task(&self.skills);
-                        self.log_game(reply);
-                    }
-                    NpcKind::Pell if self.cw.active => {
-                        self.log_game("Herald Pell: A match is already under way!");
-                    }
-                    NpcKind::Pell => {
-                        if self.inventory.count(ItemId::ClashTicket) >= 5 {
-                            if let Ok(msg) = KeepState::exchange_clash_tickets(&mut self.inventory)
-                            {
-                                self.log_game(msg);
-                            }
-                        } else {
-                            let (spawn, msg) = self.cw.start_match(CwTeam::Azure);
-                            self.player_pos = spawn;
-                            self.player_prev_pos = spawn;
-                            self.player_path.clear();
-                            self.log_game(msg);
-                        }
-                    }
-                    NpcKind::Banker => {
-                        self.ui.bank_open = true;
-                        self.window_anchor = Some(self.player_pos);
-                    }
-                    NpcKind::Shopkeeper => {
-                        self.select_shop(npc.spawn_pos);
-                        self.ui.shop_open = true;
-                        self.window_anchor = Some(self.player_pos);
-                    }
-                    NpcKind::MarketClerk => {
-                        self.ui.market_open = true;
-                        self.window_anchor = Some(self.player_pos);
-                    }
-                    _ => {
-                        self.log_game(format!("{}: Good day, adventurer!", npc.kind.stats().name));
-                    }
+                    self.quests.interact_guildmaster(&mut self.inventory)
                 }
-            } else if self.player_path.is_empty() {
-                // The NPC wandered off; follow it.
-                self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+            }
+            NpcKind::Corwin => self.quests.interact_corwin(&mut self.inventory),
+            NpcKind::Ada => self
+                .quests
+                .interact_ada(&mut self.inventory, &mut self.skills),
+            NpcKind::Tomas => self.quests.interact_tomas(&mut self.inventory),
+            NpcKind::Elsie => self.quests.interact_elsie(&mut self.inventory),
+            NpcKind::Aldwin => self.quests.interact_aldwin(&mut self.inventory),
+            NpcKind::Mirela => self.quests.interact_mirela(&mut self.inventory),
+            NpcKind::Grubfoot => self
+                .quests
+                .interact_grubfoot(&mut self.inventory, &mut self.skills),
+            NpcKind::Orrin => self.pvm.assign_slayer_task(&self.skills),
+            _ => return None,
+        };
+        Some(reply)
+    }
+
+    /// Herald Pell trades in clash tickets, or starts a Banner Clash match.
+    fn talk_to_herald(&mut self) {
+        if self.cw.active {
+            self.log_game("Herald Pell: A match is already under way!");
+        } else if self.inventory.count(ItemId::ClashTicket) >= 5 {
+            if let Ok(msg) = KeepState::exchange_clash_tickets(&mut self.inventory) {
+                self.log_game(msg);
             }
         } else {
-            self.pending_interaction = None;
+            let (spawn, msg) = self.cw.start_match(CwTeam::Azure);
+            self.player_pos = spawn;
+            self.player_prev_pos = spawn;
+            self.player_path.clear();
+            self.log_game(msg);
         }
     }
 
