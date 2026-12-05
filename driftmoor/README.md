@@ -167,7 +167,7 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   entrances (click a station to pick a destination; right-click it for Last-destination).
   Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a
   ring's code with a glimmer staff wielded (sold in the Shimmering Glade); the travel log
-  lists the codes of rings you have visited. Charter fares go by distance, gliders are free, a balloon flight burns one log and needs
+  lists the codes of rings you have visited. Charter fares go by distance, gliders are free once you finish Star-Crossed Letters, a balloon flight burns one log and needs
   the Firemaking level for its stop, and a canoe is shaped on the spot with an axe: the
   higher your Woodcutting, the more stops it goes. City teleport spells (law runes) are in
   the spellbook and land a moment after the cast. Home Teleport is free but

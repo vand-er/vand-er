@@ -48,7 +48,7 @@ in the Blightlands.
   six **Crypt Lords**, **Warlord Grukk**, **Magmaw** of the Ember Pits, **Mossheart**,
   **Burrowmaw**, **Ursok the Ancient**, the **Frostwyrm** and the **Spirit Colossus**.
 - **12 ways to cross the map.** Ships, charter ships, spirit trees, fairy rings, gnome
-  gliders, canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
+  gliders (once a quest is done), canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
   a wizards' portal, plus **7 city teleport spells**, a free Home Teleport (on a 30-minute recharge) and a free Minigame Teleport to Banner Clash or the Ember Pits (20 minutes).
 - **Every action is animated.** **38 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,

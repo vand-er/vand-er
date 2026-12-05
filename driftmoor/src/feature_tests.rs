@@ -4466,8 +4466,15 @@ fn transport_fares() -> Outcome {
         s.g.player_pos == s.g.world.stations[b].arrive,
         "didn't arrive by charter"
     );
-    // Gliders are free.
+    // Gliders won't fly anyone before Star-Crossed Letters, then they're free.
     let gl = net(&s, "Gnome gliders");
+    trip(&mut s, gl[0], gl[1]);
+    check!(
+        s.g.player_pos == s.g.world.stations[gl[0]].arrive
+            && s.log_has("complete Star-Crossed Letters"),
+        "a glider flew before its quest was done"
+    );
+    s.g.quests.star_crossed_letters = QuestStatus::Completed;
     let coins = s.count(ItemId::Coins);
     trip(&mut s, gl[0], gl[1]);
     check!(s.count(ItemId::Coins) == coins, "the glider charged");
@@ -9191,7 +9198,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
-    ("Movement", "Charters charge by distance, gliders are free, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
+    ("Movement", "Charters charge by distance, gliders are free after a quest, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
