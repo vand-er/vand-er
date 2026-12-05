@@ -46,6 +46,7 @@ impl GameState {
             bank_tabs: self.bank_tabs.clone(),
             fairy_log: self.fairy_log.clone(),
             thread_used: self.thread_used,
+            music: self.music.clone(),
             appearance: self.appearance,
             herb_patches: self.herb_patches.clone(),
         }
@@ -148,6 +149,9 @@ impl GameState {
         self.bank_tabs = data.bank_tabs;
         self.fairy_log = data.fairy_log;
         self.thread_used = data.thread_used;
+        self.music = data.music;
+        self.music_area = None;
+        self.music_pick = None;
         self.appearance = data.appearance.normalised();
         self.herb_patches = data.herb_patches;
         self.teleporting = None;

@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 14;
+pub const SAVE_VERSION: u32 = 15;
 
 fn default_true() -> bool {
     true
@@ -81,6 +81,9 @@ pub struct SaveData {
     /// Added in version 14: items sewn on the current spool of thread (`rules::crafting`).
     #[serde(default)]
     pub thread_used: u8,
+    /// Added in version 15: the music tracks unlocked (`crate::music`).
+    #[serde(default)]
+    pub music: crate::music::MusicLog,
 }
 
 /// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
@@ -156,6 +159,11 @@ const STEPS: &[Step] = &[
     // Version 14 added `thread_used`.
     Step {
         to: 14,
+        apply: |_| {},
+    },
+    // Version 15 added `music`.
+    Step {
+        to: 15,
         apply: |_| {},
     },
 ];

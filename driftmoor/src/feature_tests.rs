@@ -5706,6 +5706,79 @@ fn ships_moor_at_the_gangplanks() -> Outcome {
 /// bit of floor reachable from the boss, bosses and Ember Pits waves on the floor, nothing
 /// else shut in with them, and the props searchable or plain scenery.
 /// https://oldschool.runescape.wiki/w/TzHaar_Fight_Cave (a closed space, one way in)
+/// Walking into an area unlocks its track once, with a chat line, and fades the music over
+/// to it; a track picked from the list plays until Area mode is back; unlocks are saved.
+/// https://oldschool.runescape.wiki/w/Music
+fn music_tracks_unlock_as_you_explore() -> Outcome {
+    use driftmoor_core::event::Event;
+    use driftmoor_core::music::{CAVES, MOOR, TRACKS, track_at};
+    let mut s = Sim::new();
+    s.g.start_session("Alice".to_string(), None);
+    let place = |s: &Sim, name: &str| {
+        s.g.world
+            .region_names
+            .iter()
+            .find(|r| r.name == name)
+            .map(|r| r.pos)
+            .unwrap()
+    };
+    // Out on the moor: the starting track, already unlocked.
+    let moor = (0..400)
+        .map(|x| TilePos::new(700 + x, 560))
+        .find(|&p| track_at(&s.g.world, p) == MOOR && s.g.world.is_tile_walkable(p))
+        .ok_or("no open moor")?;
+    s.g.player_pos = moor;
+    s.tick(1);
+    check!(s.g.music.count() == 1, "{} tracks unlocked at the start", s.g.music.count());
+    check!(
+        s.g.events.contains(&Event::Track(MOOR)),
+        "the moor's track didn't start"
+    );
+    check!(!s.log_has("unlocked a new music track"), "the starting track was announced");
+
+    // Into a town: its kingdom's track unlocks, once.
+    let town = place(&s, "Sandport");
+    let t = track_at(&s.g.world, town);
+    s.g.events.clear();
+    s.g.player_pos = town;
+    s.tick(1);
+    let line = format!("You have unlocked a new music track: {}.", TRACKS[t].name);
+    check!(s.log_has(&line), "no unlock message for {}", TRACKS[t].name);
+    check!(s.g.events.contains(&Event::Track(t)), "the music didn't follow the player");
+    check!(s.g.music.is_unlocked(t) && s.g.music.count() == 2, "the track didn't unlock");
+    s.g.player_pos = moor;
+    s.tick(1);
+    s.g.player_pos = town;
+    s.tick(1);
+    let told = s.g.chat_log.iter().filter(|m| m.text == line).count();
+    check!(told == 1, "the unlock was announced {told} times");
+
+    // Manual: a locked track won't play; an unlocked one plays wherever the player goes.
+    s.act(Command::PlayTrack(Some(CAVES)));
+    check!(s.g.music_pick.is_none(), "a locked track was picked");
+    s.g.events.clear();
+    s.act(Command::PlayTrack(Some(MOOR)));
+    check!(s.g.events.contains(&Event::Track(MOOR)), "the picked track didn't play");
+    s.g.events.clear();
+    s.g.player_pos = TilePos::new(town.x, crate::worldgen::DUNGEON_Y + 40);
+    s.tick(1);
+    check!(s.g.music.is_unlocked(CAVES), "going underground didn't unlock the caves");
+    check!(
+        !s.g.events.iter().any(|e| matches!(e, Event::Track(_))),
+        "Manual mode changed track"
+    );
+    s.act(Command::PlayTrack(None));
+    check!(s.g.events.contains(&Event::Track(CAVES)), "Area mode didn't return");
+
+    // Saved and loaded with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(s.g.music.count() == 1, "a new character kept the unlocks");
+    s.g.start_session("Again".to_string(), Some(data));
+    check!(s.g.music.count() == 3, "{} tracks after loading", s.g.music.count());
+    Ok(())
+}
+
 fn boss_arenas_are_enclosed() -> Outcome {
     use driftmoor_core::arenas::{ARENAS, Prop, arena_at};
     let mut s = Sim::new();
@@ -7386,6 +7459,99 @@ fn spellbook_shows_what_you_can_cast() -> Outcome {
     check!(!s.g.settings.spell_filter, "a new character has the filter on");
     s.g.start_session("Caster".to_string(), Some(data));
     check!(s.g.settings.spell_filter, "the filter wasn't kept with the save");
+    Ok(())
+}
+
+/// Agility shortcuts over, round and through the rock. Below the level the player is told
+/// the level they need and stays put; at it they cross to the far end in a few ticks
+/// (a walk clicked mid-way waits), get the XP, and can cross back. A climb goes over
+/// ground higher than either end.
+/// https://oldschool.runescape.wiki/w/Shortcuts
+fn agility_shortcuts() -> Outcome {
+    use driftmoor_core::shortcuts::{CROSSING_TICKS, SPOTS, ShortcutKind};
+    let mut s = Sim::new();
+    let placed = s.g.world.shortcuts.clone();
+    check!(
+        placed.len() == SPOTS.len(),
+        "{} of {} shortcuts placed",
+        placed.len(),
+        SPOTS.len()
+    );
+    for kind in [ShortcutKind::Climb, ShortcutKind::Ledge, ShortcutKind::Squeeze] {
+        let (i, sc) = placed
+            .iter()
+            .enumerate()
+            .find(|(_, sc)| sc.kind == kind)
+            .ok_or(format!("no {kind:?} shortcut"))?;
+        let end_obj = |s: &Sim, at: TilePos| {
+            s.g.world
+                .objects
+                .iter()
+                .find(|o| o.pos == at && o.kind == ObjectKind::Shortcut(kind, i as u16))
+                .map(|o| o.id)
+                .ok_or(format!("no {kind:?} object at {at:?}"))
+        };
+        let [a, b] = sc.ends;
+        // Every climb goes up or down a rock face, or over a ridge.
+        for c in placed.iter().filter(|c| c.kind == ShortcutKind::Climb) {
+            let h = |p: TilePos| s.g.world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+            let [ca, cb] = c.ends;
+            let top = c.gap().map(h).fold(f32::MIN, f32::max);
+            check!(
+                (h(ca) - h(cb)).abs() >= 0.5 || top > h(ca).max(h(cb)) + 0.3,
+                "the climb at {ca:?} crosses no height (ends {} and {}, top {top})",
+                h(ca),
+                h(cb)
+            );
+        }
+        // Too low: told the level, no move, no XP.
+        s.set_level(Skill::Agility, sc.level - 1);
+        s.tp(a);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        s.tick(3);
+        check!(
+            s.log_has(&format!("You need an Agility level of {}", sc.level)),
+            "no level message for the {kind:?}"
+        );
+        check!(
+            s.g.player_pos == a && s.xp(Skill::Agility) == xp0,
+            "crossed the {kind:?} below its level"
+        );
+        // At the level: across in one go, held there while crossing.
+        s.set_level(Skill::Agility, sc.level);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        check!(
+            s.until(3, |g| g.player_pos == b),
+            "the {kind:?} didn't take the player from {a:?} to {b:?} (at {:?})",
+            s.g.player_pos
+        );
+        check!(
+            s.g.agility_ticks > 0 && s.g.action.from.is_some(),
+            "the {kind:?} crossing wasn't shown as a crossing"
+        );
+        s.act(Command::WalkHere(a));
+        for _ in 1..CROSSING_TICKS {
+            s.tick(1);
+            if s.g.agility_ticks > 0 {
+                check!(s.g.player_pos == b, "walked off mid-way across the {kind:?}");
+            }
+        }
+        check!(
+            s.xp(Skill::Agility) > xp0,
+            "no Agility XP for the {kind:?}"
+        );
+        // And back the other way.
+        s.tick(3);
+        s.tp(b);
+        s.act(Command::InteractObject(end_obj(&s, b)?));
+        check!(
+            s.until(3, |g| g.player_pos == a),
+            "couldn't cross the {kind:?} back to {a:?}"
+        );
+        s.tick(CROSSING_TICKS as u32);
+    }
     Ok(())
 }
 
@@ -10150,6 +10316,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
     ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
     ("World", "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots", ships_moor_at_the_gangplanks),
+    ("World", "Music: an area's track unlocks on entry and the music follows; picked tracks, saved unlocks", music_tracks_unlock_as_you_explore),
     ("Combat", "Boss arenas are enclosed: walls with one way in, bosses and waves on the floor, props to search", boss_arenas_are_enclosed),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
@@ -10501,6 +10668,11 @@ const SCENARIOS: &[Scenario] = &[
         "Regression",
         "Agility log moves the player and is rate-limited",
         agility_log_bounded,
+    ),
+    (
+        "Agility",
+        "Shortcuts: level gate, crossing over the rock, and back",
+        agility_shortcuts,
     ),
     (
         "Regression",

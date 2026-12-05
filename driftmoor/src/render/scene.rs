@@ -52,12 +52,20 @@ impl Scene {
                 tick_alpha,
             );
         let player_act = state.action.act;
-        // Visual-only placement: walk across the log balance, lie where you fell.
-        if player_act == Act::Agility
+        // Visual-only placement: across the log balance or a shortcut (over the rock's
+        // heights, since the player stays on the ground), lie where you fell.
+        let mut sidle_face = None;
+        if player_act.carries_player()
             && let Some(from) = state.action.from {
-                let k = (player_anim.t / 2.0).clamp(0.0, 1.0);
-                player_world =
-                    tile_to_world_vec3(from).lerp(tile_to_world_vec3(state.player_pos), k);
+                let secs = if player_act == Act::Agility { 2.0 } else { player_act.period() };
+                let k = (player_anim.t / secs).clamp(0.0, 1.0);
+                let (a, b) = (tile_to_world_vec3(from), tile_to_world_vec3(state.player_pos));
+                player_world = a.lerp(b, k);
+                // Side on along a ledge: look square to the way across.
+                let along = (b - a).normalize_or_zero();
+                if player_act == Act::Sidle {
+                    sidle_face = Some(vec3(-along.z, 0.0, along.x));
+                }
             }
         // Standing on the ground: the camera, which looks at the player, follows the slope.
         player_world = on_ground(&state.world, player_world);
@@ -74,6 +82,7 @@ impl Scene {
             .filter(|_| !matches!(player_act, Act::None | Act::Death | Act::Firemake))
             .map(|t| tile_ground(&state.world, t))
             .or_else(|| demo.and_then(|d| d.player_look(player_world, state.cam_yaw)));
+        let player_face = sidle_face.map(|side| player_world + side).or(player_face);
         player_anim.update(
             dt,
             state.action.seq,

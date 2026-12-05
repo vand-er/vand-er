@@ -56,6 +56,8 @@ pub enum Event {
     Sound(Sfx),
     /// Background music switched on (`true`) or off.
     Music(bool),
+    /// Fade over to this music track (`crate::music::TRACKS`).
+    Track(crate::music::TrackId),
     /// Something the player asked to be told about: flash the edge of the game view.
     Alert,
 }

@@ -16,6 +16,7 @@ pub const STEPS: &[&str] = &[
     "crush@0.25", "crush@0.4", "lash@0.36", "punch@0.36", "guard@1.0", "ranged@0.35", "ranged@0.55",
     "cast@0.3", "cast@0.45", "teleport@0.6", "eat@0.6", "drink@0.6", "bury@0.6", "pray@0.6",
     "prayaltar@0.8", "pickup@0.45", "drop@0.45", "talk@0.5", "bank@0.3", "agility@0.8", "climb@0.4",
+    "clamber@0.8", "sidle@0.8", "squeeze@0.8",
     "board@0.45", "thieve@0.45", "farm@1.3", "laytrap@0.5", "dig@0.6", "runebind@0.9", "push@0.45",
     "loot@0.7", "read@0.5", "rub@0.5", "equip@0.45", "death@0.6", "death@1.5", "hurt", "npc-attack",
     "npc-death", "npc-flinch", "creature-attack", "bots", "bodies", "bodies-attack", "bodies-close",
@@ -174,6 +175,9 @@ pub fn setup(g: &mut GameState, step: &str) {
             Act::Agility
         }
         "climb" => Act::Climb,
+        "clamber" => Act::Clamber,
+        "sidle" => Act::Sidle,
+        "squeeze" => Act::Squeeze,
         "board" => Act::Board,
         "thieve" => {
             target = beside(g, |k| k == ObjectKind::SilkStall);
@@ -282,7 +286,7 @@ pub fn setup(g: &mut GameState, step: &str) {
     }
     if act != Act::None {
         g.action.play(act, target, hold);
-        if act == Act::Agility {
+        if act.carries_player() {
             g.action.from = Some(TilePos::new(g.player_pos.x - 2, g.player_pos.y));
         }
     }

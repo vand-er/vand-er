@@ -1,6 +1,7 @@
 //! Saves from older versions of the game still load, and saves round-trip unchanged.
 //! `fixtures/save_v2.json` was written by the game when saves were at version 2, and
-//! `fixtures/save_v11.json` at version 11 (the first with a chosen look).
+//! `fixtures/save_v11.json` at version 11 (the first with a chosen look), and
+//! `fixtures/save_v14.json` at version 14 (the last before music tracks were saved).
 
 use driftmoor_core::legacy::legacy;
 use driftmoor_core::save::{self, SAVE_VERSION};
@@ -9,6 +10,7 @@ use driftmoor_core::types::{ItemId, Skill, TilePos};
 
 const V2: &str = include_str!("fixtures/save_v2.json");
 const V11: &str = include_str!("fixtures/save_v11.json");
+const V14: &str = include_str!("fixtures/save_v14.json");
 
 /// The fixture with some of its fields replaced.
 fn v2_with(edit: impl FnOnce(&mut serde_json::Value)) -> String {
@@ -182,4 +184,19 @@ fn whole_xp_from_before_version_13_becomes_tenths() {
     let back = save::from_json(&save::to_json(&now).unwrap()).unwrap();
     assert_eq!(back.skills.get_xp_tenths(Skill::Mining), 175);
     assert_eq!(back.skills.get_xp(Skill::Woodcutting), 2000);
+}
+
+#[test]
+fn a_version_14_save_loads_with_only_the_starting_track() {
+    use driftmoor_core::music::{CAVES, MOOR, MusicLog};
+    let mut data = save::from_json(V14).unwrap();
+    assert_eq!(data.version, SAVE_VERSION);
+    assert_eq!(data.music, MusicLog::default());
+    assert!(data.music.is_unlocked(MOOR));
+    assert_eq!(data.music.count(), 1);
+    // Unlocks made since are kept with the save.
+    assert!(data.music.unlock(CAVES));
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert!(back.music.is_unlocked(CAVES));
+    assert_eq!(back.music.count(), 2);
 }

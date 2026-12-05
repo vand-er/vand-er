@@ -54,7 +54,7 @@ in the Blightlands.
   The ships are moored at the piers with a ramp down to the quay, sails half reefed, a
   crate or two on deck, and no two harbours with the same paintwork. Gliders sit on wooden
   launch platforms.
-- **Every action is animated.** **38 distinct action animations** for you, the NPCs and
+- **Every action is animated.** **42 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
   screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
@@ -91,6 +91,9 @@ in the Blightlands.
   your empty vials at a town fountain; the village well only takes a bucket.
 - **Thieving**: lift silk from the market stalls when the guards aren't looking. The
   squares are a mix of stalls (bread, fruit, fish, pots, spice, furs) you can browse.
+- **Agility shortcuts**: clamber up footholds over a ridge, edge along a ledge round a crag or
+  squeeze through a crack in a cave wall, each with its own Agility level, a little XP and
+  its own animation. They cut out a long walk round.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
@@ -115,6 +118,10 @@ in the Blightlands.
 - **Overflow protection**: items that don't fit in your inventory drop at your feet
   instead of vanishing.
 - **F1 help**: every control and a short getting-started guide, available at any time.
+- **12 music tracks that unlock as you explore.** Each kingdom has its own tune (a waltz
+  for the mill towns, bells for Whitehold, drums in the jungle), plus the moor, the caves,
+  the Blightlands and the boss arenas. Walk somewhere new and its track unlocks and fades in;
+  the music tab lists them with a counter and plays any you've heard.
 - **Procedural music and sound effects.**
 
 ### Controls
@@ -227,7 +234,7 @@ and hear is generated in code.*
 - 3 random events, including a genie with an XP lamp.
 - A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
-- 38 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
+- 42 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
 - No asset files: every model, icon, sound and tune is made in code. Item icons are rendered from the items' own ground models.
 - Per-character profiles, so several people can each start from zero.
 - Autosaves every minute, on logout and when you close the window.
@@ -301,7 +308,7 @@ and hear is generated in code.*
 | Trading Post offers fill over time; buy any item by search at your price; bot trade haggling | `driftmoor-core/src/economy.rs` `tick_market`, `fill_odds`; `driftmoor-core/src/buy_offer.rs`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
 | 43 towns/cities, 30+ dungeons, 100+ shops (109), 132 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 132 Bank booth objects |
-| 38 animated actions | `src/anim.rs` `enum Act` (39 variants including `None`) |
+| 42 animated actions | `src/anim.rs` `enum Act` (43 variants including `None`) |
 | Autosave every 60 s | `src/main.rs` `AUTOSAVE_SECS = 60.0`; `README.md` |
 | Profile folders | `README.md`; `src/save.rs` |
 | No asset files, procedural audio | `README.md`; `src/audio/mod.rs` |

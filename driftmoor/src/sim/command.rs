@@ -121,6 +121,8 @@ pub enum Command {
     /// Cast a combat spell at an NPC, walking into range first.
     CastOn(driftmoor_core::spells::CombatSpell, usize),
     ToggleMuteMusic,
+    /// Play a track from the music list (Manual mode), or `None` to follow the area again.
+    PlayTrack(Option<driftmoor_core::music::TrackId>),
     ToggleAutoRetaliate,
     /// Step the monster Attack option to its next choice.
     CycleNpcAttackOption,

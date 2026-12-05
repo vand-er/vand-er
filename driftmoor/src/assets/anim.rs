@@ -91,6 +91,12 @@ pub enum Act {
     Bank,
     Agility,
     Climb,
+    /// Hand over hand up and over a rock ridge (a climbing shortcut).
+    Clamber,
+    /// Side-on along a ledge, back to the rock (a ledge shortcut).
+    Sidle,
+    /// Crouched, crawling through a crack (a squeeze shortcut).
+    Squeeze,
     Board,
     Thieve,
     Farm,
@@ -114,7 +120,7 @@ impl Act {
             Act::Cook | Act::Smelt | Act::Smith | Act::Fletch | Act::Craft | Act::Herblore => 1.8,
             Act::Construct | Act::Farm | Act::Dig | Act::Runebind | Act::Read | Act::PrayAltar => 1.8,
             Act::Talk | Act::Bank => 1.8,
-            Act::Firemake | Act::Agility => 2.4,
+            Act::Firemake | Act::Agility | Act::Clamber | Act::Sidle | Act::Squeeze => 2.4,
             Act::Teleport => 1.8,
             Act::Death => 3.0,
             Act::Melee(_) | Act::Ranged | Act::Cast(_) => 0.9,
@@ -143,6 +149,12 @@ impl Act {
                 | Act::Talk
                 | Act::Bank
         )
+    }
+
+    /// Actions that carry the player from `ActionState::from` to where they stand: the
+    /// renderer slides them along and the walk cycle stays off.
+    pub fn carries_player(self) -> bool {
+        matches!(self, Act::Agility | Act::Clamber | Act::Sidle | Act::Squeeze)
     }
 
     /// Actions that only need the arms, so the legs keep walking underneath them.
@@ -647,7 +659,7 @@ pub fn pose(act: Act, t: f32, anim: &Animator, armed: bool) -> Pose {
     let period = act.period();
     let ph = if act.loops() { (t / period).fract() } else { (t / period).min(1.0) };
 
-    let body_act = if moving && !act.upper_body() && act != Act::Agility && act != Act::Death {
+    let body_act = if moving && !act.upper_body() && !act.carries_player() && act != Act::Death {
         Act::None
     } else {
         act
@@ -944,6 +956,43 @@ pub fn pose(act: Act, t: f32, anim: &Animator, armed: bool) -> Pose {
             p.sway = 0.1 * (t * 4.0).sin();
             p.head = 0.25;
         }
+        Act::Clamber => {
+            // Reaching up for holds one hand at a time, knees high, leaning into the rock.
+            let c = (t * 4.0).sin();
+            p.r = Arm { pitch: 2.3 + 0.45 * c, roll: 0.2, elbow: 0.5 - 0.3 * c };
+            p.l = Arm { pitch: 2.3 - 0.45 * c, roll: 0.2, elbow: 0.5 + 0.3 * c };
+            p.r_held = Held::None;
+            p.shield = false;
+            p.rl = Leg { hip: 0.7 + 0.5 * c, knee: -1.1 - 0.4 * c };
+            p.ll = Leg { hip: 0.7 - 0.5 * c, knee: -1.1 + 0.4 * c };
+            p.lean = 0.35;
+            p.head = -0.35;
+        }
+        Act::Sidle => {
+            // Arms spread flat against the rock behind, small side steps.
+            let c = (t * 5.0).sin();
+            p.r = Arm { pitch: -0.25, roll: 1.2, elbow: 0.1 };
+            p.l = Arm { pitch: -0.25, roll: 1.2, elbow: 0.1 };
+            p.r_held = Held::None;
+            p.shield = false;
+            p.rl = Leg { hip: 0.1 + 0.15 * c.max(0.0), knee: -0.25 * c.max(0.0) };
+            p.ll = Leg { hip: 0.1 + 0.15 * (-c).max(0.0), knee: -0.25 * (-c).max(0.0) };
+            p.sway = 0.12 * c;
+            p.lean = -0.12;
+            p.head_turn = 0.9;
+        }
+        Act::Squeeze => {
+            // Low and turned side-on, shuffling through, arms tucked in front.
+            let c = (t * 6.0).sin();
+            p.crouch(0.32);
+            p.r = Arm { pitch: 1.0 + 0.2 * c, roll: 0.1, elbow: 1.4 };
+            p.l = Arm { pitch: 1.0 - 0.2 * c, roll: 0.1, elbow: 1.4 };
+            p.r_held = Held::None;
+            p.shield = false;
+            p.lean = 0.5;
+            p.twist = 0.9;
+            p.head = 0.2;
+        }
         Act::Climb => {
             let c = (t * 7.0).sin();
             p.r = Arm { pitch: 2.6 + 0.35 * c, roll: 0.15, elbow: 0.4 };
@@ -1069,7 +1118,7 @@ pub fn pose(act: Act, t: f32, anim: &Animator, armed: bool) -> Pose {
         }
     }
 
-    if moving && body_act != Act::Agility && body_act != Act::Death {
+    if moving && !body_act.carries_player() && body_act != Act::Death {
         // Walking or running legs (and arm swing when the arms are free).
         let run = anim.running();
         p.walk_legs(anim.walk, run, (anim.speed / 1.5).clamp(0.0, 1.0));
@@ -1923,7 +1972,8 @@ mod tests {
             Act::Melee(Swing::Slash), Act::Melee(Swing::Crush), Act::Melee(Swing::Lash), Act::Melee(Swing::Punch),
             Act::Special(Spec::TwinFang), Act::Special(Spec::Lash), Act::Special(Spec::Earthsplitter),
             Act::Special(Spec::Rend), Act::Ranged, Act::Cast(Element::Fire), Act::Teleport, Act::Eat, Act::Drink, Act::Bury, Act::Pray,
-            Act::PrayAltar, Act::Pickup, Act::Drop, Act::Talk, Act::Bank, Act::Agility, Act::Climb, Act::Board,
+            Act::PrayAltar, Act::Pickup, Act::Drop, Act::Talk, Act::Bank, Act::Agility, Act::Climb, Act::Clamber,
+            Act::Sidle, Act::Squeeze, Act::Board,
             Act::Thieve, Act::Farm, Act::LayTrap, Act::Dig, Act::Runebind, Act::Push, Act::Loot, Act::Read,
             Act::Rub, Act::Equip, Act::Death,
         ];

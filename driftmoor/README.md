@@ -155,6 +155,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Crafting**: Bram the Tanner in Ashford's leather shop tans cowhides into leather for a
   coin each. Use a needle and thread on leather to sew gloves (level 1), boots (7) or a body
   (14); a spool of thread lasts five items.
+- **Agility shortcuts**: seven places where you can cross the rock instead of walking round:
+  footholds up and over a ridge (Clamber), a ledge round a crag (Sidle-along) and cracks in
+  cave walls (Squeeze-through). Each needs an Agility level (8 to 57), gives a little XP and
+  takes four ticks with its own animation.
 - **Construction**: take a hammer, planks and nails (Millbrook Tools sells both) to a
   building plot in Millbrook's builder's yard and build a stool, bookshelf, bench, crate or
   table, each with its own level. The piece stands for a minute until a buyer carts it off.
@@ -247,6 +251,11 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Your own look**: two builds, seven skin tones, seven hair styles (from bald to a long
   braid) in nine colours, five beards, and ten tunic, eight trouser and five boot colours.
   Picked when you make a character and kept with the save; the tailor changes it any time.
+- **Music by place**: 12 original synth tracks, one for each kingdom plus the open moor, the
+  caves, the Blightlands and the boss arenas. A track unlocks the first time you walk into its
+  area ("You have unlocked a new music track") and the music fades over as you cross into the
+  next place. The music tab lists them all, red until heard, with an unlocked count; click an
+  unlocked one to play it anywhere (Manual), or Area to follow your feet again. Unlocks are saved.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.

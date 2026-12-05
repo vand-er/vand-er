@@ -136,6 +136,8 @@ pub enum ObjectKind {
     MarketStall(Wares),
     /// A signpost at a road junction (an index into `World::signposts`). See `signposts`.
     Signpost(u16),
+    /// One end of an agility shortcut (an index into `World::shortcuts`). See `shortcuts`.
+    Shortcut(crate::shortcuts::ShortcutKind, u16),
     /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
     ArenaProp(crate::arenas::Prop),
 }
@@ -259,6 +261,7 @@ impl ObjectKind {
             ObjectKind::Fountain(_) => "Fountain",
             ObjectKind::MarketStall(w) => w.stall_name(),
             ObjectKind::Signpost(_) => "Signpost",
+            ObjectKind::Shortcut(k, _) => k.name(),
             ObjectKind::ArenaProp(p) => p.name(),
         }
     }
@@ -296,6 +299,7 @@ impl ObjectKind {
             ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
             ObjectKind::MarketStall(_) => "Browse",
             ObjectKind::Signpost(_) => "Read",
+            ObjectKind::Shortcut(k, _) => k.action(),
             ObjectKind::ArenaProp(p) => p.action(),
         }
     }
@@ -331,6 +335,7 @@ impl ObjectKind {
                 | ObjectKind::GateOpen
                 | ObjectKind::Fire
                 | ObjectKind::AgilityLogBalance
+                | ObjectKind::Shortcut(..)
                 | ObjectKind::FarmingHerbPatch
                 | ObjectKind::Grave
                 | ObjectKind::BoxTrap(_)
@@ -451,6 +456,8 @@ pub struct World {
     pub shops: Vec<crate::worldgen::ShopDef>,
     /// Signposts at road junctions (`ObjectKind::Signpost` indexes this).
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// Agility shortcuts (`ObjectKind::Shortcut` indexes this).
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// The ship moored at each gangplank that has water to float one (see `moorings`).
     pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
 }
@@ -522,6 +529,7 @@ impl World {
                     npc_spawns: built.spawns,
                     shops: built.shops,
                     signposts: built.signposts,
+                    shortcuts: built.shortcuts,
                     moorings: Vec::new(),
                 };
                 world.moorings = crate::moorings::moor_all(&world);
