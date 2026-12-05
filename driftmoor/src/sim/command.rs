@@ -52,6 +52,8 @@ pub enum Command {
     WithdrawPlaceholder(usize),
     /// Turn "always leave placeholders" on or off.
     ToggleBankPlaceholders,
+    /// The world map's route guide: plan a walk to the tile, or (`None`) clear it.
+    SetRoute(Option<TilePos>),
     /// Sets (or with `None` resets) the left-click option on a target, by name.
     SetLeftClick(String, Option<String>),
     /// Remove one placeholder, or (None) all of them.

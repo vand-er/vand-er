@@ -6138,6 +6138,47 @@ fn map_icons_mark_services_and_quests() -> Outcome {
     Ok(())
 }
 
+fn route_guide_leads_to_the_goal() -> Outcome {
+    let mut s = Sim::new();
+    let start = s.g.player_pos;
+    // Somewhere a long walk away: a town label far from the start.
+    let far = (s.g.world.labels.iter())
+        .filter(|l| l.pos.y < crate::types::SURFACE_H)
+        .map(|l| l.pos)
+        .filter(|p| start.manhattan_distance(*p) > 150)
+        .find(|p| s.g.world.is_tile_walkable(*p))
+        .ok_or("no far walkable label")?;
+    s.act(Command::SetRoute(Some(far)));
+    check!(!s.g.route.is_empty(), "no route planned to {far:?}");
+    let first = s.g.route.len();
+    check!(first > 100, "a route of only {first} tiles");
+    check!(
+        s.g.route.last().is_some_and(|g| g.manhattan_distance(far) <= 2),
+        "the route does not end at the goal"
+    );
+    // Walking along it eats the route up, and arriving clears it.
+    for _ in 0..4000 {
+        if s.g.route.is_empty() {
+            break;
+        }
+        let next = s.g.route[s.g.route.len().min(20) - 1];
+        s.act(Command::WalkHere(next));
+        s.tick(6);
+    }
+    check!(s.g.route.is_empty(), "the route never finished: {} left", s.g.route.len());
+    check!(
+        s.g.player_pos.manhattan_distance(far) <= 3,
+        "the walk ended at {:?}, not {far:?}",
+        s.g.player_pos
+    );
+    check!(s.log_has("end of your route"), "no arrival message");
+    s.act(Command::SetRoute(Some(start)));
+    check!(!s.g.route.is_empty(), "no route back");
+    s.act(Command::SetRoute(None));
+    check!(s.g.route.is_empty(), "Clear route left dots");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8691,6 +8732,11 @@ const SCENARIOS: &[Scenario] = &[
         "Interface",
         "Map icons mark services, transport and quest starts; the map search finds places",
         map_icons_mark_services_and_quests,
+    ),
+    (
+        "Interface",
+        "The world map's route guide plans a long walk and clears on arrival",
+        route_guide_leads_to_the_goal,
     ),
     (
         "Core",

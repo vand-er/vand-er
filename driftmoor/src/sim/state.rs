@@ -64,6 +64,8 @@ pub(crate) struct GameState {
     /// the run is drawn around corners instead of across them.
     pub(crate) player_mid_pos: Option<TilePos>,
     pub(crate) player_path: VecDeque<TilePos>,
+    /// The world map's route guide: the tiles still to walk, last one the goal.
+    pub(crate) route: Vec<TilePos>,
     pub(crate) player_hp: u32,
     pub(crate) prayer_points: f32,
     /// Run energy in units: 10,000 is 100% (`rules::energy`).
@@ -371,6 +373,7 @@ impl GameState {
             player_pos: legacy(34, 107),
             player_prev_pos: legacy(34, 107),
             player_mid_pos: None,
+            route: Vec::new(),
             player_path: VecDeque::new(),
             player_hp: 10,
             prayer_points: 1.0,

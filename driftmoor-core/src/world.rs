@@ -1267,9 +1267,15 @@ impl World {
     /// A* over 8 directions (no corner cutting), for bots and NPCs. Gives up after
     /// exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
-        self.find_path_until(start, goal, |p| {
+        self.find_path_until(start, goal, 60_000, |p| {
             p == goal || (adjacent_ok && p.is_adjacent(goal))
         })
+    }
+
+    /// A walking route across the continent to `goal` (or beside it) for the map's route
+    /// guide: the same A* with a far larger search. Empty when there is none.
+    pub fn long_route(&self, start: TilePos, goal: TilePos) -> VecDeque<TilePos> {
+        self.find_path_until(start, goal, 3_000_000, |p| p == goal || p.is_adjacent(goal))
     }
 
     /// The player's route to a clicked tile (or beside it, with `adjacent_ok`). The search
@@ -1483,6 +1489,7 @@ impl World {
         &self,
         start: TilePos,
         goal: TilePos,
+        limit: usize,
         done: impl Fn(TilePos) -> bool,
     ) -> VecDeque<TilePos> {
         use std::cmp::Reverse;
@@ -1517,7 +1524,7 @@ impl World {
                 continue;
             }
             visited_count += 1;
-            if visited_count > 60_000 {
+            if visited_count > limit {
                 break;
             }
             if done(curr) {

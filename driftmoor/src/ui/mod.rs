@@ -465,6 +465,8 @@ pub struct HudView<'a> {
     pub clue_target: Option<TilePos>,
     /// Where the tracked quest step's target stands (Quest guidance).
     pub quest_target: Option<TilePos>,
+    /// The route guide's tiles still to walk.
+    pub route: &'a [TilePos],
 }
 
 /// The mouse this frame.
@@ -550,8 +552,8 @@ pub fn draw_hud_and_handle_ui(
             v.clue_target,
             v.quest_target,
             map_icons::quest_icons(v),
-            mouse,
-            left_clicked,
+            v.route,
+            &input,
         );
     }
     if let Some(q) = ui.quest_journal

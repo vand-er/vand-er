@@ -100,6 +100,7 @@ impl GameState {
                     None => format!("Left-click on {target} is back to normal."),
                 });
             }
+            Command::SetRoute(goal) => self.set_route(goal),
             Command::ToggleBankPlaceholders => {
                 self.settings.bank_placeholders = !self.settings.bank_placeholders
             }

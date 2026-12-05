@@ -177,7 +177,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels and
   icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances and
   quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
-  kind and flashes it on hover; the search box finds places, shops and stations.
+  kind and flashes it on hover; the search box finds places, shops and stations. Right-click the
+  map and pick Set route here to plan a walk there: dots mark the way on the ground, the minimap
+  and the map until you arrive (Clear route removes it).
 - **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).

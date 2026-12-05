@@ -321,6 +321,7 @@ impl App {
                 destination: state.player_path.back().copied(),
                 clue_target: state.clue_target(),
                 quest_target: state.quest_target().map(|(p, _)| p),
+                route: &state.route,
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };

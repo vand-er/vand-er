@@ -68,6 +68,13 @@ pub(super) fn draw_minimap(
             super::map_icons::draw_icon(icon.kind, icon.quest, p, 5.0);
         }
     }
+    // The route guide's next stretch, as dots.
+    for p in v.route.iter().step_by(2) {
+        let d = at(*p);
+        if d.length() < map_r - 4.0 && crate::worldgen::same_area(*p, player_pos) {
+            draw_circle(map_cx + d.x, map_cy + d.y, 1.6, Color::new(1.0, 0.85, 0.25, 1.0));
+        }
+    }
     if let Some(dest) = v.destination {
         let d = at(dest);
         if d.length() < map_r - 4.0 {

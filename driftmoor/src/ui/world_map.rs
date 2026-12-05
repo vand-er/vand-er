@@ -112,9 +112,10 @@ pub(super) fn draw_world_map(
     clue: Option<TilePos>,
     quest: Option<TilePos>,
     quest_icons: Vec<driftmoor_core::map_icons::MapIcon>,
-    mouse: Vec2,
-    clicked: bool,
+    route: &[TilePos],
+    input: &Input,
 ) {
+    let (mouse, clicked) = (input.mouse, input.left_clicked);
     if ui.world_map_tex.is_none() {
         ui.world_map_tex = Some(build_world_map(world));
     }
@@ -169,7 +170,9 @@ pub(super) fn draw_world_map(
     draw_labels(world, view, zoom, &to_screen);
     let mut icons = map_icons::cached(&mut ui.map_icons, world).to_vec();
     icons.extend(quest_icons);
+    draw_route(route, view, &to_screen);
     let map = ui.world_map.as_mut().unwrap();
+    let on_key = map.key_open || Rect::new(view.x, view.y + view.h - 36.0, 72.0, 36.0).contains(mouse);
     let flash = draw_key(map, mouse, clicked);
     draw_icons(&icons, map.hidden, flash, view, zoom, mouse, &to_screen);
     // The carried clue's dig spot.
@@ -191,6 +194,29 @@ pub(super) fn draw_world_map(
     if view.contains(me) {
         draw_circle(me.x, me.y, 5.0, BLACK);
         draw_circle(me.x, me.y, 3.5, WHITE);
+    }
+    // Right-click the map: walk a route there (Set route here), or clear it.
+    if input.right_clicked && !input.menu_open && view.contains(mouse) && !on_key {
+        let t = center + (mouse - view.center()) / zoom;
+        let tile = TilePos::new(t.x.floor() as i32, t.y.floor() as i32);
+        let white = WHITE;
+        let mut options = vec![MenuOption {
+            label: "Set route here".to_string(),
+            target_name: String::new(),
+            target_color: white,
+            target_level: None,
+            action: Command::SetRoute(Some(tile)),
+        }];
+        if !route.is_empty() {
+            options.push(MenuOption {
+                label: "Clear route".to_string(),
+                target_name: String::new(),
+                target_color: white,
+                target_level: None,
+                action: Command::SetRoute(None),
+            });
+        }
+        quantity::open_menu(ui, input, options);
     }
     let (close, whole) = draw_title_bar(mouse, zoom <= min_zoom + 1e-3);
     let map = ui.world_map.as_mut().unwrap();
@@ -554,4 +580,28 @@ fn draw_search(
         }
     }
     None
+}
+
+/// The route guide's way ahead: a dotted line on the map, ringed at the goal.
+fn draw_route(route: &[TilePos], view: Rect, to_screen: &dyn Fn(Vec2) -> Vec2) {
+    let Some(goal) = route.last() else {
+        return;
+    };
+    let col = Color::new(1.0, 0.85, 0.25, 1.0);
+    let at = |p: &TilePos| to_screen(vec2(p.x as f32 + 0.5, p.y as f32 + 0.5));
+    let mut last: Option<Vec2> = None;
+    for p in route.iter().filter(|p| p.y < crate::types::SURFACE_H) {
+        let s = at(p);
+        // A dot every few pixels however far the map is zoomed.
+        if last.is_some_and(|l| l.distance(s) < 5.0) || !view.contains(s) {
+            continue;
+        }
+        draw_circle(s.x, s.y, 2.2, BLACK);
+        draw_circle(s.x, s.y, 1.5, col);
+        last = Some(s);
+    }
+    let g = at(goal);
+    if view.contains(g) {
+        draw_circle_lines(g.x, g.y, 6.0, 2.0, col);
+    }
 }
