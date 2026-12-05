@@ -13,64 +13,17 @@ use crate::types::{
     ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer, SidebarTab,
     Skill, SkillSet, TilePos,
 };
+use crate::sim::command::Command;
 use crate::world::World;
 use macroquad::prelude::*;
 use std::collections::HashSet;
-
-#[derive(Debug, Clone)]
-pub enum ContextAction {
-    TradeWithBot(usize),
-    TradeOfferInvSlot(usize),
-    TradeAccept,
-    TradeDecline,
-    ToggleLeaderboard,
-    WalkHere(TilePos),
-    InteractObject(usize),
-    AttackNpc(usize),
-    AttackBot(usize),
-    TalkNpc(usize),
-    TakeGroundItem(usize),
-    UseInventorySlot(usize),
-    DropInventorySlot(usize),
-    UnequipSlot(EquipSlot),
-    DepositInventorySlot(usize),
-    WithdrawBankIndex(usize),
-    DepositAll,
-    CloseBank,
-    ShopBuyIndex(usize),
-    ShopSellSlot(usize),
-    CloseShop,
-    MarketPlaceBuy(ItemId, u32),
-    MarketPlaceSell(ItemId),
-    MarketCollectSlot(usize),
-    CloseGe,
-    TogglePrayer(Prayer),
-    SetCombatStyle(CombatStyle),
-    CastHomeTeleport,
-    CastFlameBolt,
-    CastFrostStorm,
-    CastCrimsonDrain,
-    ToggleSpecialAttack,
-    CastGustBolt,
-    ToggleMuteMusic,
-    SaveGame,
-    LoadGame,
-    /// Save and close the game.
-    Logout,
-    /// Take a transport network to the given stop (index into `World::stations`).
-    Travel(usize),
-    /// Cast a city teleport (index into `spells::TELEPORTS`).
-    CastTeleport(usize),
-    /// Print an examine text in the chat.
-    Examine(String),
-}
 
 #[derive(Debug, Clone)]
 pub struct MenuOption {
     pub label: String,
     pub target_name: String,
     pub target_color: Color,
-    pub action: ContextAction,
+    pub action: Command,
 }
 
 pub struct RightClickMenu {
@@ -291,8 +244,8 @@ pub fn draw_hud_and_handle_ui(
     spec_energy: u8,
     spec_armed: bool,
     cam_yaw: f32,
-) -> Option<ContextAction> {
-    let mut action: Option<ContextAction> = None;
+) -> Option<Command> {
+    let mut action: Option<Command> = None;
     let (mx, my) = mouse_position();
     let mouse = vec2(mx, my);
     let clicked = is_mouse_button_pressed(MouseButton::Left);
@@ -409,7 +362,7 @@ pub fn draw_hud_and_handle_ui(
     if left_clicked && on_map {
         let tx = player_pos.x + ((mx - map_cx) / tile_px).round() as i32;
         let ty = player_pos.y + ((my - map_cy) / tile_px).round() as i32;
-        action = Some(ContextAction::WalkHere(TilePos::new(tx, ty)));
+        action = Some(Command::WalkHere(TilePos::new(tx, ty)));
     }
 
     // ---------------------------------------------------------------- orbs
@@ -465,7 +418,7 @@ pub fn draw_hud_and_handle_ui(
             if left_clicked && i == 2 {
                 *running = !*running;
             } else if left_clicked && i == 3 {
-                action = Some(ContextAction::ToggleSpecialAttack);
+                action = Some(Command::ToggleSpecialAttack);
             }
         }
     }
@@ -474,7 +427,7 @@ pub fn draw_hud_and_handle_ui(
     let draw_tab_row = |ui: &mut UiState,
                         tabs: &[Option<(SidebarTab, TabIcon, &str)>],
                         y: f32,
-                        action: &mut Option<ContextAction>| {
+                        action: &mut Option<Command>| {
         let w = SIDE_W / tabs.len() as f32;
         for (i, slot) in tabs.iter().enumerate() {
             let r = Rect::new(SIDE_X + i as f32 * w, y, w, TAB_H);
@@ -489,7 +442,7 @@ pub fn draw_hud_and_handle_ui(
                 ui.hover_text = name.to_string();
                 if left_clicked {
                     if *tab == SidebarTab::Leaderboard {
-                        *action = Some(ContextAction::ToggleLeaderboard);
+                        *action = Some(Command::ToggleLeaderboard);
                     }
                     ui.active_tab = *tab;
                 }
@@ -536,32 +489,32 @@ pub fn draw_hud_and_handle_ui(
                         };
                         if left_clicked {
                             action = Some(if active_trade.is_some() {
-                                ContextAction::TradeOfferInvSlot(idx)
+                                Command::TradeOfferInvSlot(idx)
                             } else if ui.shop_open {
-                                ContextAction::ShopSellSlot(idx)
+                                Command::ShopSellSlot(idx)
                             } else if ui.market_open {
-                                ContextAction::MarketPlaceSell(stack.id)
+                                Command::MarketPlaceSell(stack.id)
                             } else if ui.bank_open {
-                                ContextAction::DepositInventorySlot(idx)
+                                Command::DepositInventorySlot(idx)
                             } else {
-                                ContextAction::UseInventorySlot(idx)
+                                Command::UseInventorySlot(idx)
                             });
                         } else if right_clicked && !menu_open {
                             // Every option, as in the game view (drop is never a misclick).
                             let first = ui.hover_text.split(" / ").next().unwrap_or_default();
                             let verb = first.strip_suffix(def.name).unwrap_or(first).to_string();
                             let primary = if active_trade.is_some() {
-                                ContextAction::TradeOfferInvSlot(idx)
+                                Command::TradeOfferInvSlot(idx)
                             } else if ui.shop_open {
-                                ContextAction::ShopSellSlot(idx)
+                                Command::ShopSellSlot(idx)
                             } else if ui.market_open {
-                                ContextAction::MarketPlaceSell(stack.id)
+                                Command::MarketPlaceSell(stack.id)
                             } else if ui.bank_open {
-                                ContextAction::DepositInventorySlot(idx)
+                                Command::DepositInventorySlot(idx)
                             } else {
-                                ContextAction::UseInventorySlot(idx)
+                                Command::UseInventorySlot(idx)
                             };
-                            let item = |label: &str, action: ContextAction| MenuOption {
+                            let item = |label: &str, action: Command| MenuOption {
                                 label: label.to_string(),
                                 target_name: def.name.to_string(),
                                 target_color: Color::new(1.0, 0.56, 0.25, 1.0),
@@ -569,8 +522,8 @@ pub fn draw_hud_and_handle_ui(
                             };
                             let options = vec![
                                 item(&verb, primary),
-                                item("Drop ", ContextAction::DropInventorySlot(idx)),
-                                item("Examine ", ContextAction::Examine(crate::help::item_examine(stack.id))),
+                                item("Drop ", Command::DropInventorySlot(idx)),
+                                item("Examine ", Command::Examine(crate::help::item_examine(stack.id))),
                             ];
                             ui.context_menu = Some(RightClickMenu {
                                 x: mx.min(FRAME_W - 252.0),
@@ -688,7 +641,7 @@ pub fn draw_hud_and_handle_ui(
                         ui.hover_text = format!("Remove {}", item.id.def().name);
                         ui.hovered_item = Some(item.id.def().name.to_string());
                         if left_clicked {
-                            action = Some(ContextAction::UnequipSlot(slot));
+                            action = Some(Command::UnequipSlot(slot));
                         }
                     }
                 } else {
@@ -767,7 +720,7 @@ pub fn draw_hud_and_handle_ui(
                 centered(name, r.x + r.w / 2.0, r.y + 24.0, 17.0, INK);
                 centered(desc, r.x + r.w / 2.0, r.y + 44.0, 13.0, HIGHLIGHT);
                 if left_clicked && r.contains(mouse) {
-                    action = Some(ContextAction::SetCombatStyle(*style));
+                    action = Some(Command::SetCombatStyle(*style));
                 }
             }
             // Special attack bar
@@ -803,7 +756,7 @@ pub fn draw_hud_and_handle_ui(
             if r.contains(mouse) {
                 ui.hover_text = "Use special attack".to_string();
                 if left_clicked {
-                    action = Some(ContextAction::ToggleSpecialAttack);
+                    action = Some(Command::ToggleSpecialAttack);
                 }
             }
         }
@@ -863,49 +816,49 @@ pub fn draw_hud_and_handle_ui(
                     ui.hover_text = format!("{} (level {})", p.name(), p.required_level());
                 }
                 if left_clicked && unlocked && r.contains(mouse) {
-                    action = Some(ContextAction::TogglePrayer(*p));
+                    action = Some(Command::TogglePrayer(*p));
                 }
             }
         }
         SidebarTab::Magic => {
             text("Spellbook", px, py + 16.0, 19.0, HIGHLIGHT);
-            let spells: [(&str, &str, Color, ContextAction); 5] = [
+            let spells: [(&str, &str, Color, Command); 5] = [
                 (
                     "Home Teleport",
                     "Free",
                     Color::new(0.55, 0.8, 1.0, 1.0),
-                    ContextAction::CastHomeTeleport,
+                    Command::CastHomeTeleport,
                 ),
                 (
                     "Gust Bolt",
                     "1 Air, 1 Mind",
                     INK,
-                    ContextAction::CastGustBolt,
+                    Command::CastGustBolt,
                 ),
                 (
                     "Flame Bolt",
                     "3 Fire, 2 Air, 1 Mind",
                     Color::new(1.0, 0.6, 0.25, 1.0),
-                    ContextAction::CastFlameBolt,
+                    Command::CastFlameBolt,
                 ),
                 (
                     "Frost Storm",
                     "4 Death, 2 Blood, 6 Water",
                     Color::new(0.6, 0.9, 1.0, 1.0),
-                    ContextAction::CastFrostStorm,
+                    Command::CastFrostStorm,
                 ),
                 (
                     "Crimson Drain",
                     "2 Death, 4 Blood",
                     Color::new(1.0, 0.35, 0.35, 1.0),
-                    ContextAction::CastCrimsonDrain,
+                    Command::CastCrimsonDrain,
                 ),
             ];
             // Combat spells and teleports in a grid of buttons; hover for the rune cost.
             let teleports = crate::spells::TELEPORTS.iter().enumerate().map(|(i, t)| {
-                (t.name, t.rune_text(), Color::new(0.75, 0.6, 1.0, 1.0), ContextAction::CastTeleport(i))
+                (t.name, t.rune_text(), Color::new(0.75, 0.6, 1.0, 1.0), Command::CastTeleport(i))
             });
-            let all: Vec<(&str, String, Color, ContextAction)> = spells
+            let all: Vec<(&str, String, Color, Command)> = spells
                 .into_iter()
                 .map(|(n, c, col, a)| (n, c.to_string(), col, a))
                 .chain(teleports)
@@ -991,14 +944,14 @@ pub fn draw_hud_and_handle_ui(
                 INK,
             );
             if left_clicked && r.contains(mouse) {
-                action = Some(ContextAction::ToggleMuteMusic);
+                action = Some(Command::ToggleMuteMusic);
             }
         }
         SidebarTab::Settings => {
             text("Settings", px, py + 16.0, 19.0, HIGHLIGHT);
-            let buttons: [(&str, ContextAction); 2] = [
-                ("Save game (F5)", ContextAction::SaveGame),
-                ("Load game (F9)", ContextAction::LoadGame),
+            let buttons: [(&str, Command); 2] = [
+                ("Save game (F5)", Command::SaveGame),
+                ("Load game (F9)", Command::LoadGame),
             ];
             for (i, (label, act)) in buttons.into_iter().enumerate() {
                 let y = py + 34.0 + i as f32 * 48.0;
@@ -1105,7 +1058,7 @@ pub fn draw_hud_and_handle_ui(
             if r.contains(mouse) {
                 ui.hover_text = "Save and logout".to_string();
                 if left_clicked {
-                    action = Some(ContextAction::Logout);
+                    action = Some(Command::Logout);
                 }
             }
         }
@@ -1211,7 +1164,7 @@ pub fn draw_hud_and_handle_ui(
         let (bw, bh) = (500.0, 380.0);
         let (bx, by, close) = modal("The Bank of Driftmoor", bw, bh, mouse, left_clicked);
         if close {
-            action = Some(ContextAction::CloseBank);
+            action = Some(Command::CloseBank);
         }
         let cell = 54.0;
         let cols = 9;
@@ -1242,7 +1195,7 @@ pub fn draw_hud_and_handle_ui(
                 ui.hover_text = format!("Withdraw {}", stack.id.def().name);
                 ui.hovered_item = Some(stack.id.def().name.to_string());
                 if left_clicked {
-                    action = Some(ContextAction::WithdrawBankIndex(i));
+                    action = Some(Command::WithdrawBankIndex(i));
                 }
             }
             item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
@@ -1263,7 +1216,7 @@ pub fn draw_hud_and_handle_ui(
             INK,
         );
         if left_clicked && dep.contains(mouse) {
-            action = Some(ContextAction::DepositAll);
+            action = Some(Command::DepositAll);
         }
         if max_scroll > 0 {
             text(
@@ -1286,7 +1239,7 @@ pub fn draw_hud_and_handle_ui(
         let (bw, bh) = (500.0, 28.0 + 14.0 + rows as f32 * (cell + 12.0));
         let (bx, by, close) = modal(&shop.name, bw, bh, mouse, left_clicked);
         if close {
-            action = Some(ContextAction::CloseShop);
+            action = Some(Command::CloseShop);
         }
         for (i, stack) in shop.stock.iter().enumerate() {
             let x = bx + 8.0 + (i % cols) as f32 * cell;
@@ -1303,7 +1256,7 @@ pub fn draw_hud_and_handle_ui(
                 );
                 ui.hovered_item = Some(def.name.to_string());
                 if left_clicked {
-                    action = Some(ContextAction::ShopBuyIndex(i));
+                    action = Some(Command::ShopBuyIndex(i));
                 }
             }
             item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
@@ -1320,7 +1273,7 @@ pub fn draw_hud_and_handle_ui(
         let (bw, bh) = (560.0, 380.0);
         let (bx, by, close) = modal("Trading Post", bw, bh, mouse, left_clicked);
         if close {
-            action = Some(ContextAction::CloseGe);
+            action = Some(Command::CloseGe);
         }
         text(
             "Click an item in your inventory to sell it. Quick buys:",
@@ -1356,7 +1309,7 @@ pub fn draw_hud_and_handle_ui(
                 HIGHLIGHT,
             );
             if left_clicked && r.contains(mouse) {
-                action = Some(ContextAction::MarketPlaceBuy(*item, *qty));
+                action = Some(Command::MarketPlaceBuy(*item, *qty));
             }
         }
         text(
@@ -1422,7 +1375,7 @@ pub fn draw_hud_and_handle_ui(
                 if r.contains(mouse) {
                     ui.hover_text = format!("Collect from {} offer", offer.item.def().name);
                     if left_clicked {
-                        action = Some(ContextAction::MarketCollectSlot(i));
+                        action = Some(Command::MarketCollectSlot(i));
                     }
                 }
             } else {
@@ -1446,7 +1399,7 @@ pub fn draw_hud_and_handle_ui(
             left_clicked,
         );
         if close {
-            action = Some(ContextAction::TradeDecline);
+            action = Some(Command::TradeDecline);
         }
         for (side, (title, items, x)) in [
             ("Your offer", &trade.player_offer, bx + 10.0),
@@ -1512,7 +1465,7 @@ pub fn draw_hud_and_handle_ui(
             Color::new(0.5, 1.0, 0.5, 1.0),
         );
         if left_clicked && acc.contains(mouse) {
-            action = Some(ContextAction::TradeAccept);
+            action = Some(Command::TradeAccept);
         }
         let dec = frame::button(
             bx + 300.0,
@@ -1530,7 +1483,7 @@ pub fn draw_hud_and_handle_ui(
             Color::new(1.0, 0.5, 0.45, 1.0),
         );
         if left_clicked && dec.contains(mouse) {
-            action = Some(ContextAction::TradeDecline);
+            action = Some(Command::TradeDecline);
         }
     }
 

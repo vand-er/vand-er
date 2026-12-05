@@ -118,7 +118,7 @@ pub fn draw_overlay(g: &GameState, cam: &Camera3D) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::ContextAction;
+    use crate::sim::command::Command;
 
     #[test]
     fn creative_walks_through_walls_and_teleports() {
@@ -131,7 +131,7 @@ mod tests {
             .map(|(dx, dy)| TilePos::new(start.x + dx, start.y + dy))
             .find(|p| !g.world.get_terrain(*p).is_walkable())
             .expect("a wall near Millbrook");
-        g.execute_action(ContextAction::WalkHere(wall));
+        g.apply_command(Command::WalkHere(wall));
         for _ in 0..60 {
             g.game_tick();
         }

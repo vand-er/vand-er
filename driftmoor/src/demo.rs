@@ -44,7 +44,7 @@ use crate::banner_clash::{self, CwTeam};
 use crate::combat::NpcKind;
 use crate::quests::{QuestId, QuestStatus};
 use crate::types::{EquipSlot, ItemId, ItemStack, Prayer, SidebarTab, Skill, TilePos};
-use crate::ui::ContextAction;
+use crate::sim::command::Command;
 use crate::world::{ObjectKind, TransportKind};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
@@ -702,7 +702,7 @@ impl Demo {
         loop {
             if let Some(p) = self.on_screen(path[i], 0.0) {
                 let tile = path[i];
-                self.click_at(t, p, false, move |g| g.execute_action(ContextAction::WalkHere(tile)));
+                self.click_at(t, p, false, move |g| g.apply_command(Command::WalkHere(tile)));
                 // The camera follows a moment later, turning partly toward the walk.
                 let dir = vec2((tile.x - g.player_pos.x) as f32, (tile.y - g.player_pos.y) as f32);
                 if !self.hand.still && self.hand.turn.is_none() && dir.length() > 2.0 && self.hand.rng.chance(0.55) {
@@ -729,7 +729,7 @@ impl Demo {
         let Some(n) = g.npcs.iter().find(|n| n.id == id) else { return false };
         let h = 0.9 * npc_scale(n.kind);
         let Some(p) = self.on_screen(n.pos, h) else { return false };
-        self.click_at(t, p, true, move |g| g.execute_action(ContextAction::AttackNpc(id)));
+        self.click_at(t, p, true, move |g| g.apply_command(Command::AttackNpc(id)));
         true
     }
 
@@ -913,7 +913,7 @@ impl Demo {
             g.cam_dist_target = d * zoom;
         };
         if std::env::var("DRIFTMOOR_DEMO_MUSIC").is_ok_and(|v| v == "0") && !g.music_muted {
-            g.execute_action(ContextAction::ToggleMuteMusic);
+            g.apply_command(Command::ToggleMuteMusic);
         }
         let hand = &mut self.hand;
         match self.scene.as_str() {
@@ -1404,7 +1404,7 @@ impl Demo {
                         let pos = g.world.objects.iter().find(|o| o.id == id).map(|o| o.pos);
                         let h = if self.scene == "chop" { 1.4 } else { 0.3 };
                         if let Some(p) = pos.and_then(|p| self.on_screen(p, h)) {
-                            self.click_at(t, p, true, move |g| g.execute_action(ContextAction::InteractObject(id)));
+                            self.click_at(t, p, true, move |g| g.apply_command(Command::InteractObject(id)));
                             self.step += 1;
                             self.next_click = t + 1.5;
                         }
@@ -1466,7 +1466,7 @@ impl Demo {
                     self.step = 2;
                 }
                 if self.step == 2 && g.attack_cooldown == 0 && self.later.is_empty() {
-                    g.execute_action(ContextAction::CastFlameBolt);
+                    g.apply_command(Command::CastFlameBolt);
                 }
             }
             "map" => self.script_map(t),
@@ -1503,7 +1503,7 @@ impl Demo {
                 }
                 if self.step == 0 && t > 3.0 {
                     // A whip spec on whatever is in front of you.
-                    self.click_at(t, SPEC_ORB, true, |g| g.execute_action(ContextAction::ToggleSpecialAttack));
+                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.step = 1;
                 }
             }
@@ -1515,7 +1515,7 @@ impl Demo {
                         self.next_click = t + 1.5;
                     }
                     if self.step == 0 && t > 2.2 {
-                        self.click_at(t, SPEC_ORB, true, |g| g.execute_action(ContextAction::ToggleSpecialAttack));
+                        self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
                         self.step = 1;
                     }
                 } else if self.step < 2 {
@@ -1525,7 +1525,7 @@ impl Demo {
                     // Over to the chest.
                     if let Some((chest, cpos)) = Self::object_near(g, g.player_pos, |k| k == ObjectKind::CryptChest) {
                         if let Some(p) = self.on_screen(cpos, 0.6) {
-                            self.click_at(t, p, true, move |g| g.execute_action(ContextAction::InteractObject(chest)));
+                            self.click_at(t, p, true, move |g| g.apply_command(Command::InteractObject(chest)));
                             self.step = 3;
                         } else if self.walk_toward(t, g, cpos, 5, 10) {
                             self.next_click = t + 1.5;
@@ -1542,13 +1542,13 @@ impl Demo {
                     let fighting = g.pending_interaction.is_some();
                     if !fighting && t >= self.next_click && t > 1.2 && pos.chebyshev_distance(g.player_pos) <= 6 {
                         if let Some(p) = self.on_screen(pos, 1.0) {
-                            self.click_at(t, p, true, move |g| g.execute_action(ContextAction::AttackBot(id)));
+                            self.click_at(t, p, true, move |g| g.apply_command(Command::AttackBot(id)));
                             self.next_click = t + 2.0;
                         }
                     }
                 }
                 if (self.step == 0 && t > 3.5) || (self.step == 1 && t > 7.0 && g.spec.spec_energy >= 50) {
-                    self.click_at(t, SPEC_ORB, true, |g| g.execute_action(ContextAction::ToggleSpecialAttack));
+                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.step += 1;
                 }
             }
@@ -1648,13 +1648,13 @@ impl Demo {
             0 if t > 1.4 => {
                 if let Some((door_id, door)) = Self::object_near(g, g.player_pos, |k| k == ObjectKind::KeepDoor) {
                     if let Some(p) = self.on_screen(door, 1.0) {
-                        self.click_at(t, p, true, move |g| g.execute_action(ContextAction::InteractObject(door_id)));
+                        self.click_at(t, p, true, move |g| g.apply_command(Command::InteractObject(door_id)));
                         self.step = 1;
                         self.next_click = t + 2.2;
                     } else {
                         self.step = 1;
                         self.next_click = t + 0.2;
-                        g.execute_action(ContextAction::InteractObject(door_id));
+                        g.apply_command(Command::InteractObject(door_id));
                     }
                 }
             }
@@ -1664,12 +1664,12 @@ impl Demo {
                 self.next_click = t + 0.7;
             }
             2 if t >= self.next_click => {
-                self.click_at(t, prayer_button(8), true, |g| g.execute_action(ContextAction::TogglePrayer(Prayer::WardMelee)));
+                self.click_at(t, prayer_button(8), true, |g| g.apply_command(Command::TogglePrayer(Prayer::WardMelee)));
                 self.step = 3;
                 self.next_click = t + 0.5;
             }
             3 if t >= self.next_click => {
-                self.click_at(t, prayer_button(4), true, |g| g.execute_action(ContextAction::TogglePrayer(Prayer::TitansMight)));
+                self.click_at(t, prayer_button(4), true, |g| g.apply_command(Command::TogglePrayer(Prayer::TitansMight)));
                 self.step = 4;
                 self.next_click = t + 0.6;
             }
@@ -1685,7 +1685,7 @@ impl Demo {
             5.. if t >= self.next_click => {
                 // Spec whenever there's 25% to spend; keep hitting him.
                 if g.spec.spec_energy >= 25 && !g.spec.spec_armed {
-                    self.click_at(t, SPEC_ORB, true, |g| g.execute_action(ContextAction::ToggleSpecialAttack));
+                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.next_click = t + self.hand.rng.range(1.6, 2.6);
                 } else if let Some(id) = self.target.filter(|_| g.pending_interaction.is_none()) {
                     self.click_npc(t, g, id);
@@ -1717,7 +1717,7 @@ impl Demo {
                 let foe = g.bots.iter().take(10).step_by(2).min_by_key(|b| b.pos.chebyshev_distance(g.player_pos)).map(|b| (b.id, b.pos));
                 if let Some((id, pos)) = foe {
                     if let Some(p) = self.on_screen(pos, 1.0) {
-                        self.click_at(t, p, true, move |g| g.execute_action(ContextAction::AttackBot(id)));
+                        self.click_at(t, p, true, move |g| g.apply_command(Command::AttackBot(id)));
                     }
                 }
                 self.step = 1;
@@ -1726,7 +1726,7 @@ impl Demo {
             1 if t >= self.next_click => {
                 let flag = g.cw.crimson_flag_pos;
                 if let Some(p) = self.on_screen(flag, 0.0) {
-                    self.click_at(t, p, false, move |g| g.execute_action(ContextAction::WalkHere(flag)));
+                    self.click_at(t, p, false, move |g| g.apply_command(Command::WalkHere(flag)));
                     self.step = 2;
                 } else if self.walk_toward(t, g, flag, 5, 10) {
                     self.next_click = t + 1.2;

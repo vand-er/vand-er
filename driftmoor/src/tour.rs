@@ -10,7 +10,8 @@ use crate::combat::NpcKind;
 use crate::item_models::{self, ItemModels};
 use crate::login::LoginScreen;
 use crate::types::{ItemId, ItemStack, SidebarTab, TilePos};
-use crate::ui::{ChatFilter, ContextAction, MenuOption, RightClickMenu};
+use crate::sim::command::Command;
+use crate::ui::{ChatFilter, MenuOption, RightClickMenu};
 use macroquad::prelude::*;
 
 /// Frames to let a screen settle (camera interpolation, icons) before capturing it.
@@ -287,23 +288,23 @@ impl Tour {
             "shop" => g.ui.shop_open = true,
             "trading-post" => {
                 g.inventory.add_or_overflow(ItemId::Coins, 100_000);
-                g.execute_action(ContextAction::MarketPlaceBuy(ItemId::Shrimps, 10));
+                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
                 g.inventory.add_or_overflow(ItemId::Logs, 1);
-                g.execute_action(ContextAction::MarketPlaceSell(ItemId::Logs));
+                g.apply_command(Command::MarketPlaceSell(ItemId::Logs));
                 g.ui.market_open = true;
             }
             "trade-window" => {
                 let bot = g.bots[0].id;
                 g.bots[0].pos = TilePos::new(home.x + 1, home.y);
                 g.bots[0].prev_pos = g.bots[0].pos;
-                g.execute_action(ContextAction::TradeWithBot(bot));
+                g.apply_command(Command::TradeWithBot(bot));
                 if let Some(slot) = g
                     .inventory
                     .slots
                     .iter()
                     .position(|s| s.map(|s| s.id) == Some(ItemId::Coins))
                 {
-                    g.execute_action(ContextAction::TradeOfferInvSlot(slot));
+                    g.apply_command(Command::TradeOfferInvSlot(slot));
                 }
             }
             "context-menu" => {
@@ -317,25 +318,25 @@ impl Tour {
                             label: "Attack ".into(),
                             target_name: "Goblin (level-2)".into(),
                             target_color: YELLOW,
-                            action: ContextAction::CastHomeTeleport,
+                            action: Command::CastHomeTeleport,
                         },
                         MenuOption {
                             label: "Take ".into(),
                             target_name: "Bones".into(),
                             target_color: ORANGE,
-                            action: ContextAction::CastHomeTeleport,
+                            action: Command::CastHomeTeleport,
                         },
                         MenuOption {
                             label: "Trade with ".into(),
                             target_name: "MillbrookGuide (level-34)".into(),
                             target_color: WHITE,
-                            action: ContextAction::CastHomeTeleport,
+                            action: Command::CastHomeTeleport,
                         },
                         MenuOption {
                             label: "Walk here".into(),
                             target_name: String::new(),
                             target_color: WHITE,
-                            action: ContextAction::CastHomeTeleport,
+                            action: Command::CastHomeTeleport,
                         },
                     ],
                 });

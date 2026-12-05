@@ -1,5 +1,5 @@
 //! Feature harness: every feature the README promises is exercised here by driving a
-//! headless game through the same `ContextAction`s that mouse clicks produce, then
+//! headless game through the same `Command`s that mouse clicks produce, then
 //! advancing real 600 ms game ticks.
 //!
 //! Run all scenarios and get a pass/fail report:
@@ -13,7 +13,7 @@ use crate::combat::NpcKind;
 use crate::keep;
 use crate::quests::QuestStatus;
 use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
-use crate::ui::ContextAction;
+use crate::sim::command::Command;
 use crate::world::ObjectKind;
 
 type Outcome = Result<(), String>;
@@ -50,8 +50,8 @@ impl Sim {
         }
     }
 
-    fn act(&mut self, a: ContextAction) {
-        self.g.execute_action(a);
+    fn act(&mut self, a: Command) {
+        self.g.apply_command(a);
     }
 
     /// Ticks until `f` holds (true) or `max` ticks pass (false).
@@ -182,7 +182,7 @@ impl Sim {
         if self.g.player_pos.chebyshev_distance(pos) > 1 {
             self.tp_next_to(pos)?;
         }
-        self.act(ContextAction::AttackNpc(id));
+        self.act(Command::AttackNpc(id));
         let mut last = pos;
         for _ in 0..max_ticks {
             match self.g.npcs.iter().find(|n| n.id == id) {
@@ -190,7 +190,7 @@ impl Sim {
                 _ => return Ok(last),
             }
             if self.g.pending_interaction.is_none() {
-                self.act(ContextAction::AttackNpc(id));
+                self.act(Command::AttackNpc(id));
             }
             self.g.player_hp = self.g.skills.get_level(Skill::Hitpoints);
             self.tick(1);
@@ -207,7 +207,7 @@ fn walking_and_running() -> Outcome {
     s.g.running = false;
     let goal = TilePos::new(start.x + 6, start.y);
     check!(s.g.world.is_tile_walkable(goal), "test goal is blocked");
-    s.act(ContextAction::WalkHere(goal));
+    s.act(Command::WalkHere(goal));
     s.tick(3);
     check!(
         s.g.player_pos.chebyshev_distance(start) == 3,
@@ -221,7 +221,7 @@ fn walking_and_running() -> Outcome {
     );
     s.g.running = true;
     let energy = s.g.run_energy;
-    s.act(ContextAction::WalkHere(start));
+    s.act(Command::WalkHere(start));
     s.tick(2);
     check!(
         s.g.player_pos.chebyshev_distance(goal) == 4,
@@ -250,7 +250,7 @@ fn pathfinding_long_distance() -> Outcome {
 fn home_teleport() -> Outcome {
     let mut s = Sim::new();
     s.tp(legacy(80, 60));
-    s.act(ContextAction::CastHomeTeleport);
+    s.act(Command::CastHomeTeleport);
     check!(
         s.g.player_pos.chebyshev_distance(legacy(32, 107)) <= 2,
         "home teleport landed at {:?}",
@@ -289,7 +289,7 @@ fn gather(kind: ObjectKind, product: ItemId, skill: Skill, tool: Option<ItemId>)
     let (id, pos) = s.obj(kind)?;
     s.tp_next_to(pos)?;
     let before = s.xp(skill);
-    s.act(ContextAction::InteractObject(id));
+    s.act(Command::InteractObject(id));
     check!(
         s.until(120, |g| g.inventory.count(product) > 0),
         "no {:?} after 120 ticks at {:?}",
@@ -325,7 +325,7 @@ fn tree_and_rock_depletion() -> Outcome {
     s.tank();
     let (id, pos) = s.obj(ObjectKind::CopperRock)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::InteractObject(id));
+    s.act(Command::InteractObject(id));
     let depleted = s.until(120, |g| {
         g.world
             .objects
@@ -352,7 +352,7 @@ fn cooking() -> Outcome {
     let before = s.xp(Skill::Cooking);
     // New characters already carry a few cooked shrimps.
     let shrimps_before = s.count(ItemId::Shrimps);
-    s.act(ContextAction::InteractObject(id));
+    s.act(Command::InteractObject(id));
     s.tick(2);
     check!(s.count(ItemId::RawShrimps) == 0, "raw shrimps not used");
     let cooked = s.count(ItemId::Shrimps) > shrimps_before || s.count(ItemId::BurntShrimps) > 0;
@@ -370,7 +370,7 @@ fn firemaking() -> Outcome {
     s.give(ItemId::Logs, 1);
     let slot = s.slot(ItemId::Logs)?;
     let before = s.xp(Skill::Firemaking);
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     let here = s.g.player_pos;
     check!(
         s.g.world
@@ -384,7 +384,7 @@ fn firemaking() -> Outcome {
     // Cook on the fire, then it burns out.
     s.give(ItemId::RawShrimps, 1);
     let (fire, _) = s.obj(ObjectKind::Fire)?;
-    s.act(ContextAction::InteractObject(fire));
+    s.act(Command::InteractObject(fire));
     s.tick(2);
     check!(
         s.count(ItemId::RawShrimps) == 0,
@@ -408,7 +408,7 @@ fn smithing() -> Outcome {
     let (id, pos) = s.obj(ObjectKind::Furnace)?;
     s.tp_next_to(pos)?;
     let swords = s.count(ItemId::BronzeSword);
-    s.act(ContextAction::InteractObject(id));
+    s.act(Command::InteractObject(id));
     s.tick(2);
     check!(
         s.count(ItemId::BronzeSword) > swords,
@@ -433,7 +433,7 @@ fn use_item_skill(
     // Chance-based skills (Hunter) may need a few tries.
     for _ in 0..20 {
         let slot = s.slot(tool)?;
-        s.act(ContextAction::UseInventorySlot(slot));
+        s.act(Command::UseInventorySlot(slot));
         if s.count(product) > 0 {
             break;
         }
@@ -465,7 +465,7 @@ fn hunter() -> Outcome {
     // The trap is laid, springs a few ticks later and comes back; it may need a few tries.
     for _ in 0..20 {
         let slot = s.slot(ItemId::BoxTrap)?;
-        s.act(ContextAction::UseInventorySlot(slot));
+        s.act(Command::UseInventorySlot(slot));
         check!(s.count(ItemId::BoxTrap) == 0, "box trap wasn't laid");
         check!(
             s.until(20, |g| g.inventory.contains(ItemId::BoxTrap)),
@@ -485,7 +485,7 @@ fn construction() -> Outcome {
     s.give(ItemId::Hammer, 1);
     s.give(ItemId::Plank, 2);
     let slot = s.slot(ItemId::Hammer)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::Plank) == 1, "plank not used");
     check!(s.xp(Skill::Construction) > 0, "no Construction XP");
     Ok(())
@@ -496,14 +496,14 @@ fn herblore_and_potions() -> Outcome {
     s.give(ItemId::GrimySagewort, 1);
     s.give(ItemId::VialOfWater, 1);
     let slot = s.slot(ItemId::GrimySagewort)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::CleanSagewort) == 1, "herb not cleaned");
     let slot = s.slot(ItemId::CleanSagewort)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::AttackPotion) == 1, "no attack potion");
     check!(s.xp(Skill::Herblore) > 0, "no Herblore XP");
     let slot = s.slot(ItemId::AttackPotion)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::AttackPotion) == 0, "potion not drunk");
     Ok(())
 }
@@ -520,7 +520,7 @@ fn object_skill(
     let (id, pos) = s.obj(kind)?;
     s.tp_next_to(pos)?;
     let before = s.xp(skill);
-    s.act(ContextAction::InteractObject(id));
+    s.act(Command::InteractObject(id));
     s.tick(2);
     check!(s.xp(skill) > before, "no {:?} XP from {:?}", skill, kind);
     check!(after(&s), "{}", what);
@@ -574,10 +574,10 @@ fn prayer() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Bones, 1);
     let slot = s.slot(ItemId::Bones)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.xp(Skill::Prayer) > 0, "burying bones gave no XP");
     s.set_level(Skill::Prayer, 20);
-    s.act(ContextAction::TogglePrayer(Prayer::HardyHide));
+    s.act(Command::TogglePrayer(Prayer::HardyHide));
     check!(
         s.g.active_prayers.contains(&Prayer::HardyHide),
         "prayer didn't activate"
@@ -587,7 +587,7 @@ fn prayer() -> Outcome {
     check!(s.g.prayer_points < points, "prayer points didn't drain");
     let (altar, pos) = s.obj(ObjectKind::Altar)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::InteractObject(altar));
+    s.act(Command::InteractObject(altar));
     s.tick(1);
     check!(s.g.prayer_points >= 19.0, "altar didn't recharge prayer");
     Ok(())
@@ -598,7 +598,7 @@ fn prayer() -> Outcome {
 fn melee_combat_and_drops() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    s.act(ContextAction::SetCombatStyle(CombatStyle::Aggressive));
+    s.act(Command::SetCombatStyle(CombatStyle::Aggressive));
     let str_before = s.xp(Skill::Strength);
     let hp_before = s.xp(Skill::Hitpoints);
     let died_at = s.kill(NpcKind::Cow, 200)?;
@@ -614,7 +614,7 @@ fn melee_combat_and_drops() -> Outcome {
             .find(|gi| gi.stack.id == ItemId::Cowhide && gi.pos == died_at)
             .map(|gi| gi.id)
             .ok_or("cow dropped no cowhide")?;
-    s.act(ContextAction::TakeGroundItem(hide));
+    s.act(Command::TakeGroundItem(hide));
     check!(
         s.until(20, |g| g.inventory.count(ItemId::Cowhide) > 0),
         "couldn't pick up the cowhide"
@@ -629,7 +629,7 @@ fn combat_styles() -> Outcome {
     ] {
         let mut s = Sim::new();
         s.tank();
-        s.act(ContextAction::SetCombatStyle(style));
+        s.act(Command::SetCombatStyle(style));
         let before = s.xp(skill);
         s.kill(NpcKind::Cow, 200)?;
         check!(
@@ -663,7 +663,7 @@ fn ranged_combat() -> Outcome {
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 100);
     let (id, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::AttackNpc(id));
+    s.act(Command::AttackNpc(id));
     s.tick(12);
     let left =
         s.g.equipment
@@ -685,7 +685,7 @@ fn ranged_combat() -> Outcome {
     );
     // The last arrow is fired, not thrown away.
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 1);
-    s.act(ContextAction::AttackNpc(id));
+    s.act(Command::AttackNpc(id));
     s.tick(6);
     check!(
         !s.g.equipment.worn.contains_key(&EquipSlot::Ammo),
@@ -705,7 +705,7 @@ fn magic_spells() -> Outcome {
         s.count(ItemId::MindRune),
         s.count(ItemId::FireRune),
     );
-    s.act(ContextAction::CastGustBolt);
+    s.act(Command::CastGustBolt);
     check!(
         s.count(ItemId::AirRune) == air - 1 && s.count(ItemId::MindRune) == mind - 1,
         "Gust Bolt didn't use runes"
@@ -714,7 +714,7 @@ fn magic_spells() -> Outcome {
         s.until(10, |g| g.attack_cooldown == 0),
         "spell delay never ended"
     );
-    s.act(ContextAction::CastFlameBolt);
+    s.act(Command::CastFlameBolt);
     check!(
         s.count(ItemId::FireRune) == fire - 3,
         "Flame Bolt didn't use runes"
@@ -731,7 +731,7 @@ fn elder_spells() -> Outcome {
     s.give(ItemId::WaterRune, 20);
     let (_, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::CastFrostStorm);
+    s.act(Command::CastFrostStorm);
     check!(
         s.count(ItemId::DeathRune) == 16,
         "Frost Storm didn't use 4 death runes"
@@ -740,7 +740,7 @@ fn elder_spells() -> Outcome {
         s.until(10, |g| g.attack_cooldown == 0),
         "spell delay never ended"
     );
-    s.act(ContextAction::CastCrimsonDrain);
+    s.act(Command::CastCrimsonDrain);
     check!(
         s.count(ItemId::BloodRune) == 14,
         "Crimson Drain didn't use 4 blood runes"
@@ -752,11 +752,11 @@ fn special_attack() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     s.equip(EquipSlot::Weapon, ItemId::VenomfangDagger, 1);
-    s.act(ContextAction::ToggleSpecialAttack);
+    s.act(Command::ToggleSpecialAttack);
     check!(s.g.spec.spec_armed, "special attack didn't arm");
     let (id, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::AttackNpc(id));
+    s.act(Command::AttackNpc(id));
     s.tick(3);
     check!(
         s.g.spec.spec_energy < 100,
@@ -785,7 +785,7 @@ fn equipment_and_requirements() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::IronScimitar, 1);
     let slot = s.slot(ItemId::IronScimitar)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(
         s.g.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(ItemId::IronScimitar),
         "couldn't wield an iron scimitar"
@@ -794,7 +794,7 @@ fn equipment_and_requirements() -> Outcome {
         s.count(ItemId::BronzeSword) == 1,
         "the old weapon didn't go back to the inventory"
     );
-    s.act(ContextAction::UnequipSlot(EquipSlot::Weapon));
+    s.act(Command::UnequipSlot(EquipSlot::Weapon));
     check!(
         !s.g.equipment.worn.contains_key(&EquipSlot::Weapon),
         "unequip failed"
@@ -802,7 +802,7 @@ fn equipment_and_requirements() -> Outcome {
     s.give(ItemId::StarmetalPlatebody, 1);
     s.set_level(Skill::Defence, 60);
     let slot = s.slot(ItemId::StarmetalPlatebody)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(
         !s.g.equipment.worn.contains_key(&EquipSlot::Body),
         "a starmetal platebody was worn without Wyrmbane"
@@ -814,7 +814,7 @@ fn eating_heals() -> Outcome {
     let mut s = Sim::new();
     s.g.player_hp = 3;
     let slot = s.slot(ItemId::Shrimps)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.g.player_hp > 3, "eating didn't heal");
     Ok(())
 }
@@ -863,7 +863,7 @@ fn banking() -> Outcome {
             .unwrap_or(0);
     check!(coins_in_bank > 0, "starting bank has no coins");
     let slot = s.slot(ItemId::Coins)?;
-    s.act(ContextAction::DepositInventorySlot(slot));
+    s.act(Command::DepositInventorySlot(slot));
     check!(s.count(ItemId::Coins) == 0, "deposit didn't remove coins");
     let idx =
         s.g.bank
@@ -871,12 +871,12 @@ fn banking() -> Outcome {
             .position(|b| b.id == ItemId::Coins)
             .ok_or("coins missing from bank")?;
     let total = s.g.bank[idx].amount;
-    s.act(ContextAction::WithdrawBankIndex(idx));
+    s.act(Command::WithdrawBankIndex(idx));
     check!(
         s.count(ItemId::Coins) == total,
         "stackable withdraw should take the whole stack"
     );
-    s.act(ContextAction::DepositAll);
+    s.act(Command::DepositAll);
     check!(
         s.g.inventory.free_slots() == 28,
         "deposit-all left items behind"
@@ -893,12 +893,12 @@ fn general_store() -> Outcome {
             .position(|st| st.id == ItemId::Knife)
             .ok_or("shop has no knife")?;
     let coins = s.count(ItemId::Coins);
-    s.act(ContextAction::ShopBuyIndex(idx));
+    s.act(Command::ShopBuyIndex(idx));
     check!(s.count(ItemId::Knife) == 1, "couldn't buy a knife");
     check!(s.count(ItemId::Coins) < coins, "knife was free");
     let coins = s.count(ItemId::Coins);
     let slot = s.slot(ItemId::Knife)?;
-    s.act(ContextAction::ShopSellSlot(slot));
+    s.act(Command::ShopSellSlot(slot));
     check!(
         s.count(ItemId::Knife) == 0 && s.count(ItemId::Coins) > coins,
         "couldn't sell the knife back"
@@ -925,7 +925,7 @@ fn general_store() -> Outcome {
 fn trading_post() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(ContextAction::MarketPlaceBuy(ItemId::Shrimps, 10));
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
     check!(!s.g.market.offers.is_empty(), "buy offer not placed");
     check!(
         s.until(300, |g| g
@@ -936,13 +936,13 @@ fn trading_post() -> Outcome {
         "buy offer never filled"
     );
     let before = s.count(ItemId::Shrimps);
-    s.act(ContextAction::MarketCollectSlot(0));
+    s.act(Command::MarketCollectSlot(0));
     check!(
         s.count(ItemId::Shrimps) > before,
         "couldn't collect bought shrimps"
     );
     s.give(ItemId::Logs, 1);
-    s.act(ContextAction::MarketPlaceSell(ItemId::Logs));
+    s.act(Command::MarketPlaceSell(ItemId::Logs));
     check!(
         s.count(ItemId::Logs) == 0,
         "sell offer didn't take the logs"
@@ -955,11 +955,11 @@ fn bot_trading() -> Outcome {
     let bot = s.g.bots[0].id;
     let bpos = s.g.bots[0].pos;
     s.tp_next_to(bpos)?;
-    s.act(ContextAction::TradeWithBot(bot));
+    s.act(Command::TradeWithBot(bot));
     check!(s.g.active_trade.is_some(), "trade window didn't open");
     let slot = s.slot(ItemId::Coins)?;
-    s.act(ContextAction::TradeOfferInvSlot(slot));
-    s.act(ContextAction::TradeDecline);
+    s.act(Command::TradeOfferInvSlot(slot));
+    s.act(Command::TradeDecline);
     check!(s.g.active_trade.is_none(), "decline didn't close the trade");
     check!(
         s.count(ItemId::Coins) == 25,
@@ -967,7 +967,7 @@ fn bot_trading() -> Outcome {
     );
     // A fair offer is accepted.
     s.give(ItemId::Coins, 1_000_000);
-    s.act(ContextAction::TradeWithBot(bot));
+    s.act(Command::TradeWithBot(bot));
     let wanted: u32 =
         s.g.active_trade
             .as_ref()
@@ -981,9 +981,9 @@ fn bot_trading() -> Outcome {
             break;
         }
         let slot = s.slot(ItemId::Coins)?;
-        s.act(ContextAction::TradeOfferInvSlot(slot));
+        s.act(Command::TradeOfferInvSlot(slot));
     }
-    s.act(ContextAction::TradeAccept);
+    s.act(Command::TradeAccept);
     check!(s.g.active_trade.is_none(), "fair trade wasn't completed");
     check!(
         wanted > 0 && s.log_has("Accepted trade"),
@@ -1008,7 +1008,7 @@ fn ground_items_and_full_inventory() -> Outcome {
         "overflow wasn't dropped at the player's feet"
     );
     let slot = s.slot(ItemId::Logs)?;
-    s.act(ContextAction::DropInventorySlot(slot));
+    s.act(Command::DropInventorySlot(slot));
     check!(
         s.g.world
             .ground_items
@@ -1025,7 +1025,7 @@ fn talk_to(s: &mut Sim, kind: NpcKind) -> Outcome {
     let (id, pos) = s.npc(kind)?;
     s.tp_next_to(pos)?;
     let n = s.g.chat_log.len();
-    s.act(ContextAction::TalkNpc(id));
+    s.act(Command::TalkNpc(id));
     check!(
         s.until(20, |g| g.chat_log.len() > n),
         "{:?} said nothing",
@@ -1062,7 +1062,7 @@ fn quest_wyrmbane() -> Outcome {
         "no anti-dragon shield"
     );
     let slot = s.slot(ItemId::AntiDragonShield)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     talk_to(&mut s, NpcKind::Guildmaster)?;
     check!(
         s.count(ItemId::AntiDragonShield) == 0,
@@ -1083,7 +1083,7 @@ fn quest_wyrmbane() -> Outcome {
     );
     s.give(ItemId::StarmetalPlatebody, 1);
     let slot = s.slot(ItemId::StarmetalPlatebody)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(
         s.g.equipment.worn.get(&EquipSlot::Body).map(|b| b.id) == Some(ItemId::StarmetalPlatebody),
         "platebody still locked after the quest"
@@ -1127,7 +1127,7 @@ fn crypt_chest() -> Outcome {
     }
     let (chest, cpos) = s.obj(ObjectKind::CryptChest)?;
     s.tp_next_to(cpos)?;
-    s.act(ContextAction::InteractObject(chest));
+    s.act(Command::InteractObject(chest));
     s.tick(1);
     check!(
         s.log_has("must defeat"),
@@ -1136,7 +1136,7 @@ fn crypt_chest() -> Outcome {
     s.kill(NpcKind::Morvane, 600)?;
     s.tp_next_to(cpos)?;
     let coins = s.count(ItemId::Coins);
-    s.act(ContextAction::InteractObject(chest));
+    s.act(Command::InteractObject(chest));
     s.tick(1);
     check!(s.count(ItemId::Coins) > coins, "chest gave no loot");
     Ok(())
@@ -1146,14 +1146,14 @@ fn keep_door_and_warlord() -> Outcome {
     let mut s = Sim::new();
     let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
     s.tp_next_to(dpos)?;
-    s.act(ContextAction::InteractObject(door));
+    s.act(Command::InteractObject(door));
     s.tick(1);
     check!(
         s.g.player_pos != keep::KEEP_THRONE_ROOM,
         "entered without killcount"
     );
     s.g.keep.keep_kc = 10;
-    s.act(ContextAction::InteractObject(door));
+    s.act(Command::InteractObject(door));
     s.tick(1);
     check!(
         s.g.player_pos == keep::KEEP_THRONE_ROOM,
@@ -1242,7 +1242,7 @@ fn treasure_trails() -> Outcome {
     s.give(ItemId::ClueScroll, 1);
     s.give(ItemId::Spade, 1);
     let slot = s.slot(ItemId::ClueScroll)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.log_has("Clue Scroll:"), "reading the clue showed no hint");
     // Dig at every listed spot until the trail pays out.
     let spots = [
@@ -1259,7 +1259,7 @@ fn treasure_trails() -> Outcome {
         for spot in spots {
             s.tp(spot);
             let spade = s.slot(ItemId::Spade)?;
-            s.act(ContextAction::UseInventorySlot(spade));
+            s.act(Command::UseInventorySlot(spade));
         }
     }
     check!(
@@ -1268,7 +1268,7 @@ fn treasure_trails() -> Outcome {
     );
     let coins = s.count(ItemId::Coins);
     let slot = s.slot(ItemId::RewardCasket)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::Coins) > coins, "casket had no coins");
     Ok(())
 }
@@ -1290,7 +1290,7 @@ fn random_events() -> Outcome {
     let total = s.g.skills.total_level();
     let xp: u32 = Skill::ALL.iter().map(|&k| s.xp(k)).sum();
     let slot = s.slot(ItemId::GenieLamp)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     let xp_after: u32 = Skill::ALL.iter().map(|&k| s.xp(k)).sum();
     check!(
         xp_after > xp || s.g.skills.total_level() > total,
@@ -1348,7 +1348,7 @@ fn blightlands_pvp() -> Outcome {
     // In town, players can't be attacked.
     let bot = s.g.bots[0].id;
     s.tp_next_to(s.g.bots[0].pos)?;
-    s.act(ContextAction::AttackBot(bot));
+    s.act(Command::AttackBot(bot));
     s.tick(1);
     check!(
         s.log_has("can only attack other players"),
@@ -1386,7 +1386,7 @@ fn leaderboard() -> Outcome {
             .all(|w| w[0].total_level >= w[1].total_level),
         "leaderboard isn't sorted"
     );
-    s.act(ContextAction::ToggleLeaderboard);
+    s.act(Command::ToggleLeaderboard);
     check!(s.g.ui.leaderboard_open, "H didn't open the leaderboard");
     Ok(())
 }
@@ -1410,14 +1410,14 @@ fn save_and_load() -> Outcome {
         id: ItemId::Wool,
         amount: 9,
     });
-    s.act(ContextAction::SaveGame);
+    s.act(Command::SaveGame);
     check!(
         s.log_has("Game saved"),
         "save failed: {:?}",
         s.g.chat_log.last().map(|m| m.text.clone())
     );
     let mut t = Sim::new();
-    t.act(ContextAction::LoadGame);
+    t.act(Command::LoadGame);
     check!(
         t.log_has("Game loaded"),
         "load failed: {:?}",
@@ -1470,7 +1470,7 @@ fn profiles_are_separate() -> Outcome {
     a.g.start_session("Alice".to_string(), None);
     a.give(ItemId::IronOre, 5);
     a.g.skills.add_xp(Skill::Mining, 2000);
-    a.act(ContextAction::Logout);
+    a.act(Command::Logout);
     check!(
         dir.join("profiles/Alice.json").exists(),
         "logging out didn't write profiles/Alice.json"
@@ -1478,7 +1478,7 @@ fn profiles_are_separate() -> Outcome {
     let mut b = Sim::new();
     b.g.start_session("Bob".to_string(), None);
     b.give(ItemId::Logs, 2);
-    b.act(ContextAction::SaveGame);
+    b.act(Command::SaveGame);
     let names: Vec<String> = crate::save::list_profiles().into_iter().map(|p| p.name).collect();
     check!(
         names.len() == 2 && names.contains(&"Alice".to_string()) && names.contains(&"Bob".to_string()),
@@ -1486,7 +1486,7 @@ fn profiles_are_separate() -> Outcome {
         names
     );
     // Loading Bob's save doesn't bring Alice's ore along.
-    b.act(ContextAction::LoadGame);
+    b.act(Command::LoadGame);
     check!(
         b.count(ItemId::IronOre) == 0 && b.count(ItemId::Logs) == 2,
         "profiles share data"
@@ -1592,13 +1592,13 @@ fn no_trade_dupe_on_load() -> Outcome {
         std::env::set_var("DRIFTMOOR_DATA_DIR", &dir);
     }
     let mut s = Sim::new();
-    s.act(ContextAction::SaveGame);
+    s.act(Command::SaveGame);
     s.tp_next_to(s.g.bots[0].pos)?;
-    s.act(ContextAction::TradeWithBot(s.g.bots[0].id));
+    s.act(Command::TradeWithBot(s.g.bots[0].id));
     let slot = s.slot(ItemId::Coins)?;
-    s.act(ContextAction::TradeOfferInvSlot(slot));
-    s.act(ContextAction::LoadGame);
-    s.act(ContextAction::TradeDecline);
+    s.act(Command::TradeOfferInvSlot(slot));
+    s.act(Command::LoadGame);
+    s.act(Command::TradeDecline);
     check!(
         s.count(ItemId::Coins) == 25,
         "loading mid-trade duplicated coins ({} coins)",
@@ -1662,7 +1662,7 @@ fn quest_wool_for_the_weaver() -> Outcome {
             .find(|gi| gi.stack.id == ItemId::Wool && gi.pos == died)
             .map(|gi| gi.id)
             .ok_or("sheep dropped no wool")?;
-    s.act(ContextAction::TakeGroundItem(wool));
+    s.act(Command::TakeGroundItem(wool));
     check!(
         s.until(20, |g| g.inventory.count(ItemId::Wool) == 1),
         "couldn't pick up wool"
@@ -1701,7 +1701,7 @@ fn quest_the_sealed_letter() -> Outcome {
     s.give(ItemId::RawEssence, 5);
     let (altar, apos) = s.obj(ObjectKind::AirRunebindingAltar)?;
     s.tp_next_to(apos)?;
-    s.act(ContextAction::InteractObject(altar));
+    s.act(Command::InteractObject(altar));
     s.tick(1);
     check!(
         s.count(ItemId::RawEssence) == 5,
@@ -1717,7 +1717,7 @@ fn quest_the_sealed_letter() -> Outcome {
         "quest didn't complete"
     );
     s.tp_next_to(apos)?;
-    s.act(ContextAction::InteractObject(altar));
+    s.act(Command::InteractObject(altar));
     s.tick(1);
     check!(
         s.count(ItemId::RawEssence) == 0 && s.count(ItemId::AirRune) > 40,
@@ -1763,7 +1763,7 @@ fn ember_pits() -> Outcome {
     );
     let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
     s.tp_next_to(epos)?;
-    s.act(ContextAction::InteractObject(ent));
+    s.act(Command::InteractObject(ent));
     s.tick(1);
     check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
     let mut cape_at = None;
@@ -1821,13 +1821,13 @@ fn venom_and_antipoison() -> Outcome {
         s.g.spec.spec_energy = 100;
         s.g.attack_cooldown = 0;
         if !s.g.spec.spec_armed {
-            s.act(ContextAction::ToggleSpecialAttack);
+            s.act(Command::ToggleSpecialAttack);
         }
         let pos = s.g.npcs.iter().find(|n| n.id == id).map_or(pos, |n| n.pos);
         if s.g.player_pos.chebyshev_distance(pos) > 1 {
             s.tp_next_to(pos)?;
         }
-        s.act(ContextAction::AttackNpc(id));
+        s.act(Command::AttackNpc(id));
         s.tick(1);
         poisoned =
             s.g.npcs
@@ -1843,7 +1843,7 @@ fn venom_and_antipoison() -> Outcome {
     s.g.spec.player_poison_dmg = 3;
     s.give(ItemId::Antipoison, 1);
     let slot = s.slot(ItemId::Antipoison)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     check!(
         s.g.spec.player_poison_dmg == 0,
         "antipoison didn't cure poison"
@@ -1855,10 +1855,10 @@ fn whip_special() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     s.equip(EquipSlot::Weapon, ItemId::VoidlashWhip, 1);
-    s.act(ContextAction::ToggleSpecialAttack);
+    s.act(Command::ToggleSpecialAttack);
     let (id, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::AttackNpc(id));
+    s.act(Command::AttackNpc(id));
     s.tick(3);
     check!(s.log_has("Lash"), "whip special didn't fire");
     check!(s.g.spec.spec_energy == 50, "whip special should cost 50%");
@@ -1871,7 +1871,7 @@ fn projectiles_fly() -> Outcome {
     s.give(ItemId::FireRune, 3);
     let (_, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    s.act(ContextAction::CastFlameBolt);
+    s.act(Command::CastFlameBolt);
     check!(!s.g.projectiles.is_empty(), "no projectile for Flame Bolt");
     Ok(())
 }
@@ -1902,10 +1902,10 @@ fn trading_post_six_slots() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 1_000_000);
     for _ in 0..6 {
-        s.act(ContextAction::MarketPlaceBuy(ItemId::Logs, 1));
+        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
     }
     check!(s.g.market.offers.len() == 6, "couldn't fill 6 slots");
-    s.act(ContextAction::MarketPlaceBuy(ItemId::Logs, 1));
+    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
     check!(
         s.g.market.offers.len() == 6 && s.log_has("slots are full"),
         "a 7th offer was accepted"
@@ -2017,11 +2017,11 @@ fn ember_pits_survive_save_load() -> Outcome {
     }
     let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
     s.tp_next_to(epos)?;
-    s.act(ContextAction::InteractObject(ent));
+    s.act(Command::InteractObject(ent));
     s.tick(1);
     check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
-    s.act(ContextAction::SaveGame);
-    s.act(ContextAction::LoadGame);
+    s.act(Command::SaveGame);
+    s.act(Command::LoadGame);
     s.tick(1);
     let imps =
         s.g.npcs
@@ -2049,7 +2049,7 @@ fn ember_pits_resume_after_load() -> Outcome {
     s.tank();
     let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
     s.tp_next_to(epos)?;
-    s.act(ContextAction::InteractObject(ent));
+    s.act(Command::InteractObject(ent));
     s.tick(2);
     check!(
         s.g.pvm.ember_pit_wave == 1,
@@ -2058,8 +2058,8 @@ fn ember_pits_resume_after_load() -> Outcome {
     );
     let wave1 = s.g.pvm.ember_wave_npcs.clone();
     check!(wave1.len() == 2, "wave 1 should have 2 imps");
-    s.act(ContextAction::SaveGame);
-    s.act(ContextAction::LoadGame);
+    s.act(Command::SaveGame);
+    s.act(Command::LoadGame);
     s.tick(1);
     let orphans = wave1
         .iter()
@@ -2095,15 +2095,15 @@ fn ember_pits_load_doesnt_skip_or_orphan() -> Outcome {
     // A: load a pre-pits save while wave 1 is alive.
     let mut s = Sim::new();
     s.tank();
-    s.act(ContextAction::SaveGame);
+    s.act(Command::SaveGame);
     check!(s.log_has("Game saved"), "save failed");
     let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
     s.tp_next_to(epos)?;
-    s.act(ContextAction::InteractObject(ent));
+    s.act(Command::InteractObject(ent));
     s.tick(1);
     let ids = s.g.pvm.ember_wave_npcs.clone();
     check!(!ids.is_empty(), "wave 1 didn't spawn");
-    s.act(ContextAction::LoadGame);
+    s.act(Command::LoadGame);
     s.tick(1);
     let orphans: Vec<usize> =
         s.g.npcs
@@ -2117,12 +2117,12 @@ fn ember_pits_load_doesnt_skip_or_orphan() -> Outcome {
         orphans
     );
     // B: a save taken at wave 5 must not load straight into 'conquered'.
-    s.act(ContextAction::InteractObject(ent));
+    s.act(Command::InteractObject(ent));
     s.tick(1);
     s.g.pvm.ember_pit_wave = 5;
-    s.act(ContextAction::SaveGame);
+    s.act(Command::SaveGame);
     let mut t = Sim::new();
-    t.act(ContextAction::LoadGame);
+    t.act(Command::LoadGame);
     t.tick(2);
     std::fs::remove_dir_all(&dir).ok();
     check!(
@@ -2146,7 +2146,7 @@ fn spells_respect_attack_cooldown() -> Outcome {
         .current_hp = 1000;
     s.tp_next_to(pos)?;
     for _ in 0..10 {
-        s.act(ContextAction::CastFrostStorm);
+        s.act(Command::CastFrostStorm);
     }
     let casts = (40 - s.count(ItemId::DeathRune)) / 4;
     check!(
@@ -2217,7 +2217,7 @@ fn grukk_not_attackable_through_wall() -> Outcome {
             n.pos = legacy(117, 16);
         }
         if s.g.pending_interaction.is_none() {
-            s.act(ContextAction::AttackNpc(gid));
+            s.act(Command::AttackNpc(gid));
         }
         s.tick(1);
     }
@@ -2250,14 +2250,14 @@ fn venomfang_spec_poison_once_and_only_on_hit() -> Outcome {
         s.g.attack_cooldown = 0;
         s.g.spec.spec_energy = 100;
         if !s.g.spec.spec_armed {
-            s.act(ContextAction::ToggleSpecialAttack);
+            s.act(Command::ToggleSpecialAttack);
         }
         let before = s.g.chat_log.len();
         let gpos = s.g.npcs.iter().find(|n| n.id == gid).unwrap().pos;
         if s.g.player_pos.chebyshev_distance(gpos) > 1 {
             s.tp_next_to(gpos)?;
         }
-        s.act(ContextAction::AttackNpc(gid));
+        s.act(Command::AttackNpc(gid));
         s.tick(1);
         let Some(msg) = s.g.chat_log[before..]
             .iter()
@@ -2325,7 +2325,7 @@ fn frost_storm_freezes_movement() -> Outcome {
         s.tp(spot);
         // Spells now have an attack delay; let it pass between attempts.
         s.g.attack_cooldown = 0;
-        s.act(ContextAction::CastFrostStorm);
+        s.act(Command::CastFrostStorm);
         if s.g
             .npcs
             .iter()
@@ -2396,9 +2396,9 @@ fn load_does_not_duplicate_dropped_items() -> Outcome {
     let before = s.count(ItemId::Coins);
     s.give(ItemId::Coins, 10_000);
     let total = before + 10_000;
-    s.act(ContextAction::SaveGame);
+    s.act(Command::SaveGame);
     let slot = s.slot(ItemId::Coins)?;
-    s.act(ContextAction::DropInventorySlot(slot));
+    s.act(Command::DropInventorySlot(slot));
     let gid =
         s.g.world
             .ground_items
@@ -2406,9 +2406,9 @@ fn load_does_not_duplicate_dropped_items() -> Outcome {
             .find(|g| g.stack.id == ItemId::Coins && g.pos == s.g.player_pos)
             .map(|g| g.id)
             .ok_or("no ground coins")?;
-    s.act(ContextAction::LoadGame);
+    s.act(Command::LoadGame);
     check!(s.log_has("Game loaded"), "load failed");
-    s.act(ContextAction::TakeGroundItem(gid));
+    s.act(Command::TakeGroundItem(gid));
     s.tick(2);
     let after = s.count(ItemId::Coins);
     std::fs::remove_dir_all(&dir).ok();
@@ -2432,20 +2432,20 @@ fn bot_trade_market_arbitrage() -> Outcome {
     s.g.inventory = crate::items::Inventory::default();
     s.give(ItemId::Coins, 100);
     s.tp_next_to(bpos)?;
-    s.act(ContextAction::TradeWithBot(bid));
+    s.act(Command::TradeWithBot(bid));
     check!(s.g.active_trade.is_some(), "trade didn't open");
     let slot = s.slot(ItemId::Coins)?;
-    s.act(ContextAction::TradeOfferInvSlot(slot));
-    s.act(ContextAction::TradeAccept);
+    s.act(Command::TradeOfferInvSlot(slot));
+    s.act(Command::TradeAccept);
     if s.g.active_trade.is_some() {
         // The bot refuses a lowball offer: nothing to flip.
-        s.act(ContextAction::TradeDecline);
+        s.act(Command::TradeDecline);
         check!(s.count(ItemId::Coins) == 100, "decline lost coins");
         return Ok(());
     }
     let spent = 100 - s.count(ItemId::Coins);
     let hides = s.count(ItemId::Cowhide);
-    s.act(ContextAction::MarketPlaceSell(ItemId::Cowhide));
+    s.act(Command::MarketPlaceSell(ItemId::Cowhide));
     check!(
         s.until(500, |g| g
             .market
@@ -2454,7 +2454,7 @@ fn bot_trade_market_arbitrage() -> Outcome {
             .is_some_and(|o| o.quantity_filled >= o.quantity_total)),
         "sell never filled"
     );
-    s.act(ContextAction::MarketCollectSlot(0));
+    s.act(Command::MarketCollectSlot(0));
     let coins = s.count(ItemId::Coins);
     check!(
         coins <= 100,
@@ -2471,9 +2471,9 @@ fn non_stackable_ground_items_stay_separate() -> Outcome {
     s.g.inventory = crate::items::Inventory::default();
     s.give(ItemId::BronzeSword, 2);
     let a = s.slot(ItemId::BronzeSword)?;
-    s.act(ContextAction::DropInventorySlot(a));
+    s.act(Command::DropInventorySlot(a));
     let b = s.slot(ItemId::BronzeSword)?;
-    s.act(ContextAction::DropInventorySlot(b));
+    s.act(Command::DropInventorySlot(b));
     let here = s.g.player_pos;
     let piles: Vec<(usize, u32)> =
         s.g.world
@@ -2486,7 +2486,7 @@ fn non_stackable_ground_items_stay_separate() -> Outcome {
         s.give(ItemId::Logs, 1);
     }
     let gid = piles[0].0;
-    s.act(ContextAction::TakeGroundItem(gid));
+    s.act(Command::TakeGroundItem(gid));
     s.tick(2);
     check!(
         s.count(ItemId::BronzeSword) == 1,
@@ -2502,16 +2502,16 @@ fn bank_closes_when_player_leaves() -> Outcome {
     let mut s = Sim::new();
     let (bid, bpos) = s.npc(NpcKind::Banker)?;
     s.tp_next_to(bpos)?;
-    s.act(ContextAction::TalkNpc(bid));
+    s.act(Command::TalkNpc(bid));
     check!(s.until(10, |g| g.ui.bank_open), "bank never opened");
-    s.act(ContextAction::CastHomeTeleport);
+    s.act(Command::CastHomeTeleport);
     s.tick(1);
     s.tp(legacy(108, 139));
     s.tick(1);
     let far = s.g.player_pos.chebyshev_distance(bpos);
     let open = s.g.ui.bank_open;
     let coins = s.count(ItemId::Coins);
-    s.act(ContextAction::DepositAll);
+    s.act(Command::DepositAll);
     check!(
         !open,
         "bank still open {} tiles from the banker; DepositAll moved {} coins to bank (inv now {})",
@@ -2525,10 +2525,10 @@ fn bank_closes_when_player_leaves() -> Outcome {
 fn market_sell_can_be_cancelled() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::EmberCape, 1);
-    s.act(ContextAction::MarketPlaceSell(ItemId::EmberCape));
+    s.act(Command::MarketPlaceSell(ItemId::EmberCape));
     check!(s.count(ItemId::EmberCape) == 0, "sell didn't take the cape");
     // Collecting an offer that has not filled at all should abort it and return the item.
-    s.act(ContextAction::MarketCollectSlot(0));
+    s.act(Command::MarketCollectSlot(0));
     check!(
         s.count(ItemId::EmberCape) == 1,
         "no way to get an unfilled sell offer's item back (offers: {:?})",
@@ -2547,7 +2547,7 @@ fn equip_ammo_merges() -> Outcome {
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 10);
     s.give(ItemId::BronzeArrow, 50);
     let slot = s.slot(ItemId::BronzeArrow)?;
-    s.act(ContextAction::UseInventorySlot(slot));
+    s.act(Command::UseInventorySlot(slot));
     let worn =
         s.g.equipment
             .worn
@@ -2565,7 +2565,7 @@ fn equip_ammo_merges() -> Outcome {
     while s.g.inventory.free_slots() > 0 {
         s.give(ItemId::Logs, 1);
     }
-    s.act(ContextAction::UnequipSlot(EquipSlot::Ammo));
+    s.act(Command::UnequipSlot(EquipSlot::Ammo));
     check!(
         s.count(ItemId::BronzeArrow) == 65 && !s.g.equipment.worn.contains_key(&EquipSlot::Ammo),
         "unequip refused: inv {} arrows, worn {:?}",
@@ -2594,10 +2594,10 @@ fn shop_stock_persists_and_unique() -> Outcome {
     s.g.inventory = crate::items::Inventory::default();
     s.give(ItemId::StarmetalScimitar, 1);
     let slot = s.slot(ItemId::StarmetalScimitar)?;
-    s.act(ContextAction::ShopSellSlot(slot));
-    s.act(ContextAction::SaveGame);
+    s.act(Command::ShopSellSlot(slot));
+    s.act(Command::SaveGame);
     let mut t = Sim::new();
-    t.act(ContextAction::LoadGame);
+    t.act(Command::LoadGame);
     let has =
         t.g.shop
             .stock
@@ -2616,7 +2616,7 @@ fn shop_stock_persists_and_unique() -> Outcome {
 fn market_collect_full_inventory_reports_failure() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(ContextAction::MarketPlaceBuy(ItemId::Shrimps, 10));
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
     check!(
         s.until(300, |g| g
             .market
@@ -2628,7 +2628,7 @@ fn market_collect_full_inventory_reports_failure() -> Outcome {
     while s.g.inventory.free_slots() > 0 {
         s.give(ItemId::Logs, 1);
     }
-    s.act(ContextAction::MarketCollectSlot(0));
+    s.act(Command::MarketCollectSlot(0));
     check!(
         !s.log_has("Collected 0x"),
         "collect with full inventory said: {:?}",
@@ -2642,7 +2642,7 @@ fn box_trap_is_not_infinite() -> Outcome {
     s.give(ItemId::BoxTrap, 1);
     for _ in 0..100 {
         if let Ok(i) = s.slot(ItemId::BoxTrap) {
-            s.act(ContextAction::UseInventorySlot(i));
+            s.act(Command::UseInventorySlot(i));
         }
     }
     let caught = s.count(ItemId::Sparkhopper);
@@ -2719,7 +2719,7 @@ fn night_stalker_loot_reachable() -> Outcome {
             .map(|gi| (gi.id, gi.pos))
             .ok_or("no 300 coin drop")?;
     let before = s.count(ItemId::Coins);
-    s.act(ContextAction::TakeGroundItem(gid));
+    s.act(Command::TakeGroundItem(gid));
     s.tick(20);
     check!(
         s.count(ItemId::Coins) >= before + 300,
@@ -2746,7 +2746,7 @@ fn banner_clash_afk_gets_nothing() -> Outcome {
     s.tank();
     talk_to(&mut s, NpcKind::Pell)?;
     check!(s.g.cw.active, "match didn't start");
-    s.act(ContextAction::CastHomeTeleport);
+    s.act(Command::CastHomeTeleport);
     s.tick(1);
     check!(!banner_clash::in_arena(s.g.player_pos), "still in arena");
     let away = s.g.player_pos;
@@ -2804,7 +2804,7 @@ fn grukk_not_killable_through_walls() -> Outcome {
                 }
             }
         } else if s.g.pending_interaction.is_none() {
-            s.act(ContextAction::AttackNpc(id));
+            s.act(Command::AttackNpc(id));
         }
         s.tick(1);
     }
@@ -2821,10 +2821,10 @@ fn keep_door_while_grukk_dead() -> Outcome {
     }
     let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
     s.tp_next_to(dpos)?;
-    s.act(ContextAction::InteractObject(door));
+    s.act(Command::InteractObject(door));
     s.tick(1);
     let kc = s.g.keep.keep_kc;
-    s.act(ContextAction::InteractObject(door));
+    s.act(Command::InteractObject(door));
     s.tick(30);
     let got_out = s.g.player_pos.chebyshev_distance(dpos) <= 1;
     check!(
@@ -2842,13 +2842,13 @@ fn keep_throne_room_has_an_exit() -> Outcome {
     s.g.keep.keep_kc = 10;
     let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
     s.tp_next_to(dpos)?;
-    s.act(ContextAction::InteractObject(door));
+    s.act(Command::InteractObject(door));
     s.tick(1);
     check!(
         keep::in_throne_room(s.g.player_pos),
         "didn't enter the throne room"
     );
-    s.act(ContextAction::InteractObject(door));
+    s.act(Command::InteractObject(door));
     s.tick(2);
     check!(
         s.g.player_pos.chebyshev_distance(dpos) <= 1 && s.g.keep.keep_kc == 0,
@@ -2865,7 +2865,7 @@ fn agility_log_bounded() -> Outcome {
     s.tp_next_to(pos)?;
     let start = s.g.player_pos;
     for _ in 0..100 {
-        s.act(ContextAction::InteractObject(id));
+        s.act(Command::InteractObject(id));
         s.tick(1);
     }
     let xp = s.xp(Skill::Agility);
@@ -2906,8 +2906,8 @@ fn interact_while_walking() -> Outcome {
     let (id, pos) = s.obj(ObjectKind::Tree)?;
     s.tp_next_to(pos)?;
     let dest = far_walkable(&s, s.g.player_pos, 8, 12)?;
-    s.act(ContextAction::WalkHere(dest));
-    s.act(ContextAction::InteractObject(id));
+    s.act(Command::WalkHere(dest));
+    s.act(Command::InteractObject(id));
     s.tick(40);
     check!(
         s.count(ItemId::Logs) > 0,
@@ -2934,8 +2934,8 @@ fn interact_while_walking() -> Outcome {
             .map(|g| g.id)
             .ok_or("no ground item")?;
     let dest = far_walkable(&s, here, 6, 10)?;
-    s.act(ContextAction::WalkHere(dest));
-    s.act(ContextAction::TakeGroundItem(gid));
+    s.act(Command::WalkHere(dest));
+    s.act(Command::TakeGroundItem(gid));
     s.tick(30);
     check!(
         s.count(ItemId::Bones) > before,
@@ -2952,8 +2952,8 @@ fn attack_adjacent_while_walking() -> Outcome {
     let (id, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
     let dest = far_walkable(&s, s.g.player_pos, 10, 14)?;
-    s.act(ContextAction::WalkHere(dest));
-    s.act(ContextAction::AttackNpc(id));
+    s.act(Command::WalkHere(dest));
+    s.act(Command::AttackNpc(id));
     let max = NpcKind::Cow.stats().max_hp;
     let mut farthest = 0;
     let mut hit = false;
@@ -2988,7 +2988,7 @@ fn attack_bot_with_bow() -> Outcome {
             .ok_or("no PKer")?;
     s.tp(bpos);
     let str0 = s.xp(Skill::Strength);
-    s.act(ContextAction::AttackBot(bid));
+    s.act(Command::AttackBot(bid));
     s.tick(30);
     let left =
         s.g.equipment
@@ -3016,7 +3016,7 @@ fn trade_far_bot() -> Outcome {
             .ok_or("no merchant")?;
     let start = far_walkable(&s, bpos, 8, 10)?;
     s.tp(start);
-    s.act(ContextAction::TradeWithBot(bid));
+    s.act(Command::TradeWithBot(bid));
     let opened = s.until(30, |g| g.active_trade.is_some());
     let d =
         s.g.bots
@@ -3147,7 +3147,7 @@ fn run_single_tile() -> Outcome {
     s.g.run_energy = 50.0;
     let here = s.g.player_pos;
     let dest = far_walkable(&s, here, 1, 1)?;
-    s.act(ContextAction::WalkHere(dest));
+    s.act(Command::WalkHere(dest));
     s.tick(1);
     check!(s.g.player_pos == dest, "didn't move to {:?}", dest);
     check!(

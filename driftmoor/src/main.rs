@@ -69,8 +69,9 @@ use types::{
     ChatMessage, CombatStyle, EquipSlot, HitSplat, ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH,
     Prayer, Skill, SkillSet, TICK_DURATION, TilePos,
 };
+use sim::command::Command;
 use ui::{
-    ContextAction, MenuOption, RightClickMenu, UiState, draw_hud_and_handle_ui, in_game_view,
+    MenuOption, RightClickMenu, UiState, draw_hud_and_handle_ui, in_game_view,
 };
 use legacy::legacy;
 use world::{TransportKind, ObjectKind, Terrain, World};
@@ -212,7 +213,7 @@ impl GameState {
         Self::with_sound(sfx)
     }
 
-    /// A game with no window or audio, driven entirely through `execute_action` and
+    /// A game with no window or audio, driven entirely through `apply_command` and
     /// `game_tick` (used by the feature tests).
     #[cfg(test)]
     fn new_headless() -> Self {
@@ -792,7 +793,7 @@ impl GameState {
         self.travel_from = Some(si);
         match dests.len() {
             0 => self.log_game("It doesn't lead anywhere right now."),
-            1 => self.execute_action(ContextAction::Travel(dests[0])),
+            1 => self.apply_command(Command::Travel(dests[0])),
             _ => {
                 let cost = self.world.stations[si].cost;
                 let options = dests
@@ -805,7 +806,7 @@ impl GameState {
                             self.world.stations[d].name.to_string()
                         },
                         target_color: Color::from_rgba(120, 220, 255, 255),
-                        action: ContextAction::Travel(d),
+                        action: Command::Travel(d),
                     })
                     .collect();
                 self.ui.context_menu = Some(RightClickMenu {
@@ -1224,9 +1225,9 @@ impl GameState {
             }
         }
     }
-    fn execute_action(&mut self, action: ContextAction) {
+    fn apply_command(&mut self, action: Command) {
         match action {
-            ContextAction::WalkHere(tile) => {
+            Command::WalkHere(tile) => {
                 self.pending_interaction = None;
                 self.player_path = if self.creative {
                     creative::straight_path(self.player_pos, tile)
@@ -1234,7 +1235,7 @@ impl GameState {
                     self.world.find_path(self.player_pos, tile, false)
                 };
             }
-            ContextAction::InteractObject(obj_id) => {
+            Command::InteractObject(obj_id) => {
                 if let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::Object(obj_id));
                     // A new click always replaces any earlier walk.
@@ -1245,7 +1246,7 @@ impl GameState {
                     };
                 }
             }
-            ContextAction::AttackNpc(npc_id) => {
+            Command::AttackNpc(npc_id) => {
                 if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::AttackNpc(npc_id));
                     if !self.in_attack_reach(npc.pos) {
@@ -1255,7 +1256,7 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::AttackBot(bot_id) => {
+            Command::AttackBot(bot_id) => {
                 if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::AttackBot(bot_id));
                     if !self.in_attack_reach(bot.pos) {
@@ -1265,7 +1266,7 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::TalkNpc(npc_id) => {
+            Command::TalkNpc(npc_id) => {
                 if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
                     self.pending_interaction = Some(PendingInteraction::TalkNpc(npc_id));
                     if self.player_pos.chebyshev_distance(npc.pos) > 2 {
@@ -1275,7 +1276,7 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::TradeWithBot(bot_id) => {
+            Command::TradeWithBot(bot_id) => {
                 if let Some(old) = self.active_trade.take() {
                     old.cancel(&mut self.inventory);
                 }
@@ -1293,12 +1294,12 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::TradeOfferInvSlot(idx) => {
+            Command::TradeOfferInvSlot(idx) => {
                 if let Some(trade) = &mut self.active_trade {
                     trade.add_player_item(idx, &mut self.inventory);
                 }
             }
-            ContextAction::TradeAccept => {
+            Command::TradeAccept => {
                 if let Some(mut trade) = self.active_trade.take() {
                     trade.player_accepted = true;
                     trade.update_bot_acceptance();
@@ -1315,13 +1316,13 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::TradeDecline => {
+            Command::TradeDecline => {
                 if let Some(trade) = self.active_trade.take() {
                     trade.cancel(&mut self.inventory);
                     self.log_game("Declined trade.");
                 }
             }
-            ContextAction::ToggleLeaderboard => {
+            Command::ToggleLeaderboard => {
                 self.ui.leaderboard_open = !self.ui.leaderboard_open;
                 self.ui.active_tab = if self.ui.leaderboard_open {
                     types::SidebarTab::Leaderboard
@@ -1329,7 +1330,7 @@ impl GameState {
                     types::SidebarTab::Inventory
                 };
             }
-            ContextAction::TakeGroundItem(gid) => {
+            Command::TakeGroundItem(gid) => {
                 if let Some(g) = self
                     .world
                     .ground_items
@@ -1345,7 +1346,7 @@ impl GameState {
                     };
                 }
             }
-            ContextAction::UseInventorySlot(idx) => {
+            Command::UseInventorySlot(idx) => {
                 let Some(stack) = self.inventory.slots.get(idx).and_then(|s| *s) else {
                     return;
                 };
@@ -1486,13 +1487,13 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::DropInventorySlot(idx) => {
+            Command::DropInventorySlot(idx) => {
                 if let Some(stack) = self.inventory.slots[idx].take() {
                     self.world.spawn_ground_item(stack, self.player_pos);
                     self.action.play(Act::Drop, None, 2);
                 }
             }
-            ContextAction::UnequipSlot(slot) => {
+            Command::UnequipSlot(slot) => {
                 if let Some(item) = self.equipment.worn.get(&slot).copied() {
                     self.action.play(Act::Equip, None, 2);
                     let fits = !self.inventory.is_full()
@@ -1505,7 +1506,7 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::DepositInventorySlot(idx) => {
+            Command::DepositInventorySlot(idx) => {
                 self.action.keep(Act::Bank, None, 3);
                 if let Some(stack) = self.inventory.slots[idx].take() {
                     if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
@@ -1515,7 +1516,7 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::WithdrawBankIndex(bidx) => {
+            Command::WithdrawBankIndex(bidx) => {
                 self.action.keep(Act::Bank, None, 3);
                 if bidx < self.bank.len() {
                     let id = self.bank[bidx].id;
@@ -1536,7 +1537,7 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::DepositAll => {
+            Command::DepositAll => {
                 self.action.keep(Act::Bank, None, 3);
                 for idx in 0..types::INVENTORY_SIZE {
                     if let Some(stack) = self.inventory.slots[idx].take() {
@@ -1548,8 +1549,8 @@ impl GameState {
                     }
                 }
             }
-            ContextAction::CloseBank => self.ui.bank_open = false,
-            ContextAction::ShopBuyIndex(sidx) => {
+            Command::CloseBank => self.ui.bank_open = false,
+            Command::ShopBuyIndex(sidx) => {
                 self.action.keep(Act::Bank, None, 3);
                 match self.shop.buy_from_shop(sidx, &mut self.inventory) {
                     Ok(msg) => {
@@ -1559,7 +1560,7 @@ impl GameState {
                     Err(err) => self.log_game(err),
                 }
             }
-            ContextAction::ShopSellSlot(idx) => {
+            Command::ShopSellSlot(idx) => {
                 self.action.keep(Act::Bank, None, 3);
                 match self.shop.sell_to_shop(idx, &mut self.inventory) {
                     Ok(msg) => {
@@ -1569,8 +1570,8 @@ impl GameState {
                     Err(err) => self.log_game(err),
                 }
             }
-            ContextAction::CloseShop => self.ui.shop_open = false,
-            ContextAction::MarketPlaceBuy(item, qty) => {
+            Command::CloseShop => self.ui.shop_open = false,
+            Command::MarketPlaceBuy(item, qty) => {
                 self.action.keep(Act::Bank, None, 3);
                 match self.market.create_buy_offer(item, qty, &mut self.inventory) {
                     Ok(msg) => {
@@ -1580,7 +1581,7 @@ impl GameState {
                     Err(err) => self.log_game(err),
                 }
             }
-            ContextAction::MarketPlaceSell(item) => {
+            Command::MarketPlaceSell(item) => {
                 self.action.keep(Act::Bank, None, 3);
                 match self.market.create_sell_offer(item, &mut self.inventory) {
                     Ok(msg) => {
@@ -1590,7 +1591,7 @@ impl GameState {
                     Err(err) => self.log_game(err),
                 }
             }
-            ContextAction::MarketCollectSlot(idx) => {
+            Command::MarketCollectSlot(idx) => {
                 self.action.keep(Act::Bank, None, 3);
                 match self.market.collect_offer(idx, &mut self.inventory) {
                     Ok(msg) => {
@@ -1600,8 +1601,8 @@ impl GameState {
                     Err(err) => self.log_game(err),
                 }
             }
-            ContextAction::CloseGe => self.ui.market_open = false,
-            ContextAction::TogglePrayer(p) => {
+            Command::CloseGe => self.ui.market_open = false,
+            Command::TogglePrayer(p) => {
                 if self.active_prayers.contains(&p) {
                     self.active_prayers.remove(&p);
                 } else if self.prayer_points > 0.0 {
@@ -1611,8 +1612,8 @@ impl GameState {
                     self.log_game("You need to recharge your Prayer at an altar.");
                 }
             }
-            ContextAction::SetCombatStyle(style) => self.combat_style = style,
-            ContextAction::CastTeleport(i) => {
+            Command::SetCombatStyle(style) => self.combat_style = style,
+            Command::CastTeleport(i) => {
                 let Some(spell) = crate::spells::TELEPORTS.get(i) else { return };
                 if self.skills.get_level(Skill::Magic) < spell.level {
                     self.log_game(format!("You need a Magic level of {} to cast {}.", spell.level, spell.name));
@@ -1639,20 +1640,20 @@ impl GameState {
                 self.grant_xp(Skill::Magic, spell.xp);
                 self.log_game(format!("You cast {}.", spell.name));
             }
-            ContextAction::CastHomeTeleport => {
+            Command::CastHomeTeleport => {
                 self.teleport_player(legacy(32, 107));
                 self.action.play(Act::Teleport, None, 4);
                 self.log_game("You cast Home Teleport.");
             }
-            ContextAction::CastGustBolt
-            | ContextAction::CastFlameBolt
-            | ContextAction::CastFrostStorm
-            | ContextAction::CastCrimsonDrain
+            Command::CastGustBolt
+            | Command::CastFlameBolt
+            | Command::CastFrostStorm
+            | Command::CastCrimsonDrain
                 if self.attack_cooldown > 0 =>
             {
                 self.log_game("You can't cast that yet.");
             }
-            ContextAction::CastGustBolt => {
+            Command::CastGustBolt => {
                 if self.inventory.contains(ItemId::AirRune)
                     && self.inventory.contains(ItemId::MindRune)
                 {
@@ -1701,7 +1702,7 @@ impl GameState {
                     self.log_game("You do not have enough Air and Mind runes to cast Gust Bolt.");
                 }
             }
-            ContextAction::CastFlameBolt => {
+            Command::CastFlameBolt => {
                 if self.inventory.count(ItemId::FireRune) >= 3
                     && self.inventory.count(ItemId::AirRune) >= 2
                     && self.inventory.contains(ItemId::MindRune)
@@ -1754,7 +1755,7 @@ impl GameState {
                     );
                 }
             }
-            ContextAction::ToggleSpecialAttack => {
+            Command::ToggleSpecialAttack => {
                 let weapon = self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
                 match special_combat::SpecialState::weapon_spec_cost(weapon) {
                     None => self.log_game("Your weapon has no special attack."),
@@ -1764,8 +1765,8 @@ impl GameState {
                     Some(_) => self.spec.spec_armed = !self.spec.spec_armed,
                 }
             }
-            ContextAction::CastFrostStorm | ContextAction::CastCrimsonDrain => {
-                let ice = matches!(action, ContextAction::CastFrostStorm);
+            Command::CastFrostStorm | Command::CastCrimsonDrain => {
+                let ice = matches!(action, Command::CastFrostStorm);
                 match special_combat::cast_ancient_spell(
                     ice,
                     self.player_pos,
@@ -1799,20 +1800,20 @@ impl GameState {
                     Err(e) => self.log_game(e),
                 }
             }
-            ContextAction::ToggleMuteMusic => {
+            Command::ToggleMuteMusic => {
                 self.music_muted = !self.music_muted;
                 self.emit(Event::Music(!self.music_muted));
             }
-            ContextAction::Logout => {
+            Command::Logout => {
                 // Items offered in a trade go back to the pack before saving.
                 if let Some(t) = self.active_trade.take() {
                     t.cancel(&mut self.inventory);
                 }
-                self.execute_action(ContextAction::SaveGame);
+                self.apply_command(Command::SaveGame);
             }
-            ContextAction::Travel(dest) => self.travel(dest),
-            ContextAction::Examine(text) => self.log_game(text),
-            ContextAction::SaveGame => {
+            Command::Travel(dest) => self.travel(dest),
+            Command::Examine(text) => self.log_game(text),
+            Command::SaveGame => {
                 if self.active_trade.is_some() {
                     self.log_game("Finish or decline your trade before saving.");
                     return;
@@ -1822,7 +1823,7 @@ impl GameState {
                     Err(e) => self.log_game(format!("Save failed: {}", e)),
                 }
             }
-            ContextAction::LoadGame => match save::load_profile(&self.profile) {
+            Command::LoadGame => match save::load_profile(&self.profile) {
                 Ok(data) => {
                     self.apply_save(data);
                     self.log_game("Game loaded.");
@@ -2335,7 +2336,7 @@ async fn main() {
             continue;
         }
         if is_quit_requested() {
-            state.execute_action(ContextAction::Logout);
+            state.apply_command(Command::Logout);
             break;
         }
         if get_time() >= next_autosave {
@@ -2369,10 +2370,10 @@ async fn main() {
         let tick_alpha = (tick_accumulator / TICK_DURATION).clamp(0.0, 1.0);
         state.projectiles.retain_mut(|p| p.update(dt));
         if is_key_pressed(KeyCode::F5) {
-            state.execute_action(ContextAction::SaveGame);
+            state.apply_command(Command::SaveGame);
         }
         if is_key_pressed(KeyCode::F9) {
-            state.execute_action(ContextAction::LoadGame);
+            state.apply_command(Command::LoadGame);
         }
         if is_key_pressed(KeyCode::F1) {
             state.help.toggle_controls();
@@ -2409,10 +2410,10 @@ async fn main() {
             }
         }
         if !state.ui.typing_chat && is_key_pressed(KeyCode::M) {
-            state.execute_action(ContextAction::ToggleMuteMusic);
+            state.apply_command(Command::ToggleMuteMusic);
         }
         if !state.ui.typing_chat && is_key_pressed(KeyCode::H) {
-            state.execute_action(ContextAction::ToggleLeaderboard);
+            state.apply_command(Command::ToggleLeaderboard);
         }
         if is_key_pressed(KeyCode::Enter) {
             if state.ui.typing_chat {
@@ -3097,7 +3098,7 @@ async fn main() {
                         label: "Take ".to_string(),
                         target_name: g.stack.id.def().name.to_string(),
                         target_color: Color::from_rgba(255, 144, 64, 255),
-                        action: ContextAction::TakeGroundItem(g.id),
+                        action: Command::TakeGroundItem(g.id),
                     });
                 }
                 let mouse = vec2(mx, my);
@@ -3118,21 +3119,21 @@ async fn main() {
                         label: "Examine ".to_string(),
                         target_name: stats.name.to_string(),
                         target_color: YELLOW,
-                        action: ContextAction::Examine(help::npc_examine(npc.kind)),
+                        action: Command::Examine(help::npc_examine(npc.kind)),
                     });
                     if stats.attackable {
                         options.push(MenuOption {
                             label: "Attack ".to_string(),
                             target_name: format!("{} (level-{})", stats.name, stats.combat_level),
                             target_color: YELLOW,
-                            action: ContextAction::AttackNpc(npc.id),
+                            action: Command::AttackNpc(npc.id),
                         });
                     } else {
                         options.push(MenuOption {
                             label: "Talk-to ".to_string(),
                             target_name: stats.name.to_string(),
                             target_color: YELLOW,
-                            action: ContextAction::TalkNpc(npc.id),
+                            action: Command::TalkNpc(npc.id),
                         });
                     }
                 }
@@ -3154,14 +3155,14 @@ async fn main() {
                                 bot.skills.combat_level()
                             ),
                             target_color: RED,
-                            action: ContextAction::AttackBot(bot.id),
+                            action: Command::AttackBot(bot.id),
                         });
                     }
                     options.push(MenuOption {
                         label: "Trade with ".to_string(),
                         target_name: format!("{} (level-{})", bot.name, bot.skills.combat_level()),
                         target_color: WHITE,
-                        action: ContextAction::TradeWithBot(bot.id),
+                        action: Command::TradeWithBot(bot.id),
                     });
                 }
                 let picked_obj = state.world.object_at(hovered_tile).or_else(|| {
@@ -3182,27 +3183,27 @@ async fn main() {
                             label: format!("{} ", obj.kind.default_action()),
                             target_name: format!("{}{}", obj.kind.name(), short),
                             target_color: if short.is_empty() { SKYBLUE } else { Color::new(1.0, 0.45, 0.35, 1.0) },
-                            action: ContextAction::InteractObject(obj.id),
+                            action: Command::InteractObject(obj.id),
                         });
                     }
                     examines.push(MenuOption {
                         label: "Examine ".to_string(),
                         target_name: obj.kind.name().to_string(),
                         target_color: SKYBLUE,
-                        action: ContextAction::Examine(help::object_examine(obj.kind)),
+                        action: Command::Examine(help::object_examine(obj.kind)),
                     });
                 }
                 options.push(MenuOption {
                     label: "Walk here".to_string(),
                     target_name: String::new(),
                     target_color: WHITE,
-                    action: ContextAction::WalkHere(hovered_tile),
+                    action: Command::WalkHere(hovered_tile),
                 });
                 options.extend(examines);
                 state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_name);
                 if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
                     let primary = options[0].action.clone();
-                    state.execute_action(primary);
+                    state.apply_command(primary);
                 } else if is_mouse_button_pressed(MouseButton::Right) {
                     state.ui.context_menu = Some(RightClickMenu {
                         x: mx.min(frame::VIEW_X + frame::VIEW_W - 252.0),
@@ -3305,8 +3306,8 @@ async fn main() {
             )
         };
         if let Some(ui_action) = ui_action {
-            let logout = matches!(ui_action, ContextAction::Logout);
-            state.execute_action(ui_action);
+            let logout = matches!(ui_action, Command::Logout);
+            state.apply_command(ui_action);
             if logout {
                 login = Some(login::LoginScreen::new());
             }

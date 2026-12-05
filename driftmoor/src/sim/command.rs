@@ -1,0 +1,53 @@
+//! Everything a player can ask the game to do. UI clicks, key presses and the demo's scripted
+//! hand all produce a `Command`, and `GameState::apply_command` routes it to the handler for its
+//! domain (see `sim/commands/`). One door in: see docs/architecture.md, "Two doors in and out".
+
+use crate::types::{CombatStyle, EquipSlot, ItemId, Prayer, TilePos};
+
+#[derive(Debug, Clone)]
+pub enum Command {
+    TradeWithBot(usize),
+    TradeOfferInvSlot(usize),
+    TradeAccept,
+    TradeDecline,
+    ToggleLeaderboard,
+    WalkHere(TilePos),
+    InteractObject(usize),
+    AttackNpc(usize),
+    AttackBot(usize),
+    TalkNpc(usize),
+    TakeGroundItem(usize),
+    UseInventorySlot(usize),
+    DropInventorySlot(usize),
+    UnequipSlot(EquipSlot),
+    DepositInventorySlot(usize),
+    WithdrawBankIndex(usize),
+    DepositAll,
+    CloseBank,
+    ShopBuyIndex(usize),
+    ShopSellSlot(usize),
+    CloseShop,
+    MarketPlaceBuy(ItemId, u32),
+    MarketPlaceSell(ItemId),
+    MarketCollectSlot(usize),
+    CloseGe,
+    TogglePrayer(Prayer),
+    SetCombatStyle(CombatStyle),
+    CastHomeTeleport,
+    CastFlameBolt,
+    CastFrostStorm,
+    CastCrimsonDrain,
+    ToggleSpecialAttack,
+    CastGustBolt,
+    ToggleMuteMusic,
+    SaveGame,
+    LoadGame,
+    /// Save and close the game.
+    Logout,
+    /// Take a transport network to the given stop (index into `World::stations`).
+    Travel(usize),
+    /// Cast a city teleport (index into `spells::TELEPORTS`).
+    CastTeleport(usize),
+    /// Print an examine text in the chat.
+    Examine(String),
+}
