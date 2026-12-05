@@ -6078,6 +6078,27 @@ fn bot_trading() -> Outcome {
         let slot = s.slot(ItemId::Coins)?;
         s.act(Command::TradeOfferInvSlot(slot, 100));
     }
+    // Taking coins back makes the offer short again, and puts them in the pack.
+    let before = s.count(ItemId::Coins);
+    let line = (s.g.active_trade.as_ref().unwrap().player_offer.iter())
+        .position(|o| o.id == ItemId::Coins)
+        .ok_or("no coins offered")?;
+    s.act(Command::TradeRemoveOffer(line, 100));
+    check!(
+        s.count(ItemId::Coins) == before + 100,
+        "Remove didn't give the coins back"
+    );
+    let slot = s.slot(ItemId::Coins)?;
+    s.act(Command::TradeOfferInvSlot(slot, 100));
+    let (mine, theirs) = s.g.active_trade.as_ref().unwrap().values();
+    check!(mine >= theirs, "the value line says {mine} gp against {theirs} gp");
+    // The first Accept opens the second screen; nothing changes hands yet.
+    let coins = s.count(ItemId::Coins);
+    s.act(Command::TradeAccept);
+    check!(
+        s.g.active_trade.as_ref().is_some_and(|t| t.confirming) && s.count(ItemId::Coins) == coins,
+        "the first Accept should only open the confirm screen"
+    );
     s.act(Command::TradeAccept);
     check!(s.g.active_trade.is_none(), "fair trade wasn't completed");
     check!(
@@ -7655,6 +7676,7 @@ fn bot_trade_market_arbitrage() -> Outcome {
     check!(s.g.active_trade.is_some(), "trade didn't open");
     let slot = s.slot(ItemId::Coins)?;
     s.act(Command::TradeOfferInvSlot(slot, 100));
+    s.act(Command::TradeAccept);
     s.act(Command::TradeAccept);
     if s.g.active_trade.is_some() {
         // The bot refuses a lowball offer: nothing to flip.

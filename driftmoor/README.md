@@ -171,7 +171,7 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
 - **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
-  and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price).
+  and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).
 - **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),
   The Night Watch, Wool for the Weaver, Star-Crossed Letters, The Sealed Letter and Goblin
   Truce. Finishing a quest restores your run energy and cures poison. Slayer tasks come from

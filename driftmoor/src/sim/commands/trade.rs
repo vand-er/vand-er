@@ -1,4 +1,4 @@
-//! Trading with bots: offer, add items, accept or decline.
+//! Trading with bots: offer and take back items, accept twice (offer, then confirm) or decline.
 
 use crate::GameState;
 use crate::PendingInteraction;
@@ -42,7 +42,12 @@ impl GameState {
         };
         trade.player_accepted = true;
         trade.update_bot_acceptance();
-        if trade.bot_accepted {
+        if trade.bot_accepted && !trade.confirming {
+            // On to the second screen to check the deal.
+            trade.confirming = true;
+            trade.player_accepted = false;
+            self.active_trade = Some(trade);
+        } else if trade.bot_accepted {
             self.emit(Event::Sound(Sfx::Coins));
             let msg = trade.complete(&mut self.inventory);
             self.log_game(msg);

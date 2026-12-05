@@ -1,3 +1,8 @@
+//! Trading with a bot over two screens: first both sides offer items (yours can be taken
+//! back) with a value line for each; once the bot accepts, a second screen lists the
+//! whole deal to confirm before anything changes hands.
+//! https://oldschool.runescape.wiki/w/Trading
+
 use crate::bots::{BotRole, SimBot};
 use crate::items::Inventory;
 use crate::rng::gen_range;
@@ -11,6 +16,8 @@ pub struct TradeSession {
     pub bot_offer: Vec<ItemStack>,
     pub player_accepted: bool,
     pub bot_accepted: bool,
+    /// On the second screen, checking the deal before it is made.
+    pub confirming: bool,
 }
 
 impl TradeSession {
@@ -87,7 +94,34 @@ impl TradeSession {
             bot_offer,
             player_accepted: false,
             bot_accepted: false,
+            confirming: false,
         }
+    }
+
+    /// Takes up to `amount` of offered line `offer_idx` back into the pack. Changing the
+    /// offer goes back to the first screen.
+    pub fn remove_player_item(&mut self, offer_idx: usize, amount: u32, inv: &mut Inventory) {
+        let Some(line) = self.player_offer.get(offer_idx).copied() else {
+            return;
+        };
+        let n = amount.min(line.amount);
+        inv.add_or_overflow(line.id, n);
+        if n == line.amount {
+            self.player_offer.remove(offer_idx);
+        } else {
+            self.player_offer[offer_idx].amount -= n;
+        }
+        self.player_accepted = false;
+        self.confirming = false;
+        self.update_bot_acceptance();
+    }
+
+    /// What each side's offer is worth to the bot: (yours, theirs).
+    pub fn values(&self) -> (u32, u32) {
+        (
+            offer_value(&self.player_offer),
+            offer_value(&self.bot_offer),
+        )
     }
 
     /// Offers up to `amount` of the item in inventory slot `inv_idx` (from every slot
@@ -105,22 +139,14 @@ impl TradeSession {
                     });
                 }
                 self.player_accepted = false;
+                self.confirming = false;
                 self.update_bot_acceptance();
             }
         }
     }
 
     pub fn update_bot_acceptance(&mut self) {
-        let player_val: u32 = self
-            .player_offer
-            .iter()
-            .map(|s| trade_value(s.id) * s.amount)
-            .sum();
-        let bot_val: u32 = self
-            .bot_offer
-            .iter()
-            .map(|s| trade_value(s.id) * s.amount)
-            .sum();
+        let (player_val, bot_val) = self.values();
         // Bots want a fair deal: at least the full value of what they give.
         self.bot_accepted = player_val >= bot_val;
     }
@@ -181,6 +207,14 @@ pub fn build_leaderboard(
             },
         )
         .collect()
+}
+
+/// What a list of items is worth to a bot.
+pub fn offer_value(items: &[ItemStack]) -> u32 {
+    items
+        .iter()
+        .map(|s| trade_value(s.id).saturating_mul(s.amount))
+        .fold(0u32, u32::saturating_add)
 }
 
 /// What a bot thinks an item is worth in coins.

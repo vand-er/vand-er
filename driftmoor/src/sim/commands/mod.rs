@@ -41,6 +41,11 @@ impl GameState {
                 self.path_goal = None;
                 self.pending_interaction = Some(crate::PendingInteraction::FollowBot(id));
             }
+            Command::TradeRemoveOffer(idx, n) => {
+                if let Some(trade) = &mut self.active_trade {
+                    trade.remove_player_item(idx, n, &mut self.inventory);
+                }
+            }
             Command::TradeOfferInvSlot(idx, n) => self.trade_offer_slot(idx, n),
             Command::Fletch(recipe) => self.fletch(recipe),
             Command::SelectUse(slot) => {

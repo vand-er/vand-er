@@ -12,6 +12,8 @@ pub enum Command {
     FollowBot(usize),
     /// Offer up to this many of the item in an inventory slot.
     TradeOfferInvSlot(usize, u32),
+    /// Take up to this many of an offered line back.
+    TradeRemoveOffer(usize, u32),
     TradeAccept,
     /// Make one batch of a fletching recipe (an index into `rules::fletching::RECIPES`).
     Fletch(usize),
