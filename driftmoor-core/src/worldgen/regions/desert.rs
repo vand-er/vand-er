@@ -412,6 +412,7 @@ fn dunerest(b: &mut Builder) {
             (ItemId::Knife, 5),
             (ItemId::Tinderbox, 5),
             (ItemId::LeatherBody, 3),
+            (ItemId::AmberAmulet, 2),
         ],
     );
     b.object(t(956, 833), ObjectKind::SilkStall);

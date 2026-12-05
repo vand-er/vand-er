@@ -781,6 +781,50 @@ fn item_model(id: ItemId) -> Vec<Part> {
         I::ChaosRune => rune(rgb(235, 150, 40)),
         I::CosmicRune => rune(rgb(215, 215, 70)),
         I::BodyRune => rune(rgb(120, 90, 170)),
+        I::LeatherGloves => {
+            let mut v = Vec::new();
+            for z in [-0.09f32, 0.09] {
+                v.push(bx(vec3(0.03, 0.025, z), vec3(0.16, 0.05, 0.11), LEATHER));
+                v.push(bx(
+                    vec3(0.06, 0.025, z + 0.07 * z.signum()),
+                    vec3(0.06, 0.04, 0.04),
+                    LEATHER,
+                ));
+                v.push(bx(vec3(-0.08, 0.03, z), vec3(0.07, 0.06, 0.12), DARK_WOOD));
+            }
+            v
+        }
+        I::LeatherBoots => {
+            let mut v = Vec::new();
+            for z in [-0.08f32, 0.08] {
+                v.push(bx(vec3(0.0, 0.03, z), vec3(0.26, 0.06, 0.11), LEATHER));
+                v.push(bx(vec3(-0.08, 0.1, z), vec3(0.1, 0.14, 0.11), LEATHER));
+                v.push(bx(vec3(0.0, 0.004, z), vec3(0.27, 0.01, 0.115), DARK_WOOD));
+            }
+            v
+        }
+        I::AmberAmulet => vec![
+            bx(
+                vec3(-0.05, 0.006, 0.0),
+                vec3(0.2, 0.012, 0.22),
+                rgb(120, 95, 50),
+            ),
+            bx(
+                vec3(-0.05, 0.008, 0.0),
+                vec3(0.16, 0.012, 0.18),
+                rgb(60, 50, 40),
+            ),
+            bx(
+                vec3(0.08, 0.02, 0.0),
+                vec3(0.08, 0.04, 0.07),
+                rgb(205, 120, 30),
+            ),
+            bx(
+                vec3(0.06, 0.035, 0.0),
+                vec3(0.02, 0.01, 0.02),
+                rgb(250, 200, 110),
+            ),
+        ],
         I::WoodAsh => vec![
             bx(
                 vec3(0.0, 0.02, 0.0),

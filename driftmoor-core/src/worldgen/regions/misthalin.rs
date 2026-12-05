@@ -660,6 +660,8 @@ fn ashford(b: &mut Builder) {
         (819, 475),
         &[
             (I::LeatherBody, 5),
+            (I::LeatherGloves, 5),
+            (I::LeatherBoots, 5),
             (I::Needle, 10),
             (I::Wool, 20),
             (I::Cowhide, 10),

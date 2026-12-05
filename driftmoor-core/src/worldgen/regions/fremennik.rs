@@ -368,6 +368,7 @@ fn snowy_north(b: &mut Builder) {
         t(c.x, c.y - 10),
         &[
             (ItemId::LeatherBody, 3),
+            (ItemId::LeatherBoots, 3),
             (ItemId::CookedMeat, 15),
             (ItemId::Tinderbox, 5),
             (ItemId::Logs, 30),

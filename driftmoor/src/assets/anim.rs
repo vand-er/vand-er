@@ -9,7 +9,7 @@
 //!
 //! Local model space: +x is forward, +y is up, +z is the character's right.
 
-use super::bodies;
+use super::{armour, bodies};
 use crate::types::{HitSplat, ItemId, TilePos};
 use macroquad::prelude::*;
 use std::f32::consts::{PI, TAU};
@@ -277,6 +277,8 @@ pub struct Look {
     pub body: super::bodies::Body,
     /// Picks small per-character differences within a body (0 for none).
     pub variant: u8,
+    /// Worn armour, cape and jewellery.
+    pub gear: super::armour::Gear,
 }
 
 // ---------------------------------------------------------------------------
@@ -1484,6 +1486,7 @@ fn draw_weapon(b: &mut Batch, m: &Mat4, shape: WeaponShape, col: Color) -> Vec3 
 
 /// Draws a jointed humanoid at `pos` facing `yaw` in `pose`.
 pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
+    let look = &armour::dress(look);
     let alpha = pose.alpha.clamp(0.0, 1.0);
     draw_cylinder(
         pos + vec3(0.0, 0.02, 0.0),
@@ -1504,17 +1507,20 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
         let hip = root * Mat4::from_translation(vec3(0.0, f.hip, f.hip_z * side)) * Mat4::from_rotation_z(leg.hip);
         let knee = hip * Mat4::from_translation(vec3(0.0, -f.thigh, 0.0)) * Mat4::from_rotation_z(leg.knee);
         bodies::leg(&mut b, &hip, &knee, look);
+        armour::leg(&mut b, &hip, &knee, look);
     }
     let torso = root
         * Mat4::from_translation(vec3(0.0, f.hip, 0.0))
         * Mat4::from_rotation_z(-pose.lean - f.hunch)
         * Mat4::from_rotation_y(pose.twist);
     bodies::torso(&mut b, &torso, look);
+    armour::torso(&mut b, &torso, look);
     let head = torso
         * Mat4::from_translation(vec3(0.0, f.neck, 0.0))
         * Mat4::from_rotation_y(pose.head_turn)
         * Mat4::from_rotation_z(-pose.head + f.hunch * 0.8);
     bodies::head(&mut b, &head, look);
+    armour::head(&mut b, &head, look);
     let mut hands = [Vec3::ZERO; 2];
     let mut r_tip = Vec3::ZERO;
     let mut bow: Option<(Vec3, Vec3)> = None;
@@ -1528,6 +1534,7 @@ pub fn draw_humanoid(pos: Vec3, yaw: f32, look: &Look, pose: &Pose) -> Rig {
             * Mat4::from_rotation_z(arm.pitch);
         let el = sh * Mat4::from_translation(vec3(0.0, -f.upper_arm, 0.0)) * Mat4::from_rotation_z(arm.elbow);
         bodies::arm(&mut b, &sh, &el, look);
+        armour::arm(&mut b, &sh, &el, look);
         let hand = el * Mat4::from_translation(vec3(0.0, -f.forearm, 0.0)) * Mat4::from_rotation_z(grip);
         hands[n] = hand.transform_point3(Vec3::ZERO);
         if side > 0.0 {

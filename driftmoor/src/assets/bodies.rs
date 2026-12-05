@@ -160,6 +160,7 @@ pub fn npc_look(
         scale,
         body: shape,
         variant,
+        gear: super::armour::Gear::NONE,
     }
 }
 

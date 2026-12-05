@@ -504,26 +504,17 @@ pub(crate) fn draw_bots(
             obj.map_or(0, |o| o.id as u32 + 1)
         };
         ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
+        let weapon = bot.worn.iter().find(|w| w.0 == EquipSlot::Weapon).map(|w| w.1);
         let attack = foe.map(|_| {
             let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
-            (assets::anim::Swing::Slash, s.min(0.9))
+            (assets::anim::swing_for(weapon), s.min(0.9))
         });
-        let look = assets::anim::Look {
-            shirt: render::palette::rgb(bot.shirt_color),
-            legs: render::palette::rgb(bot.legs_color),
-            skin: Color::from_rgba(225, 185, 150, 255),
-            hair: Some(Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255)),
-            weapon: Some((
-                assets::anim::WeaponShape::Sword,
-                render::palette::rgb(bot.weapon_color),
-            )),
-            shield: bot
-                .has_shield
-                .then_some(render::palette::rgb(bot.weapon_color)),
-            scale: 1.0,
-            body: assets::bodies::Body::Human,
-            variant: 0,
-        };
+        let look = assets::armour::worn_look(
+            (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color)),
+            Color::from_rgba(225, 185, 150, 255),
+            Some(Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255)),
+            bot.worn.iter().copied(),
+        );
         let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
         let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
         if act != Act::None {
@@ -535,31 +526,16 @@ pub(crate) fn draw_bots(
     }
 }
 
-/// The player, in their worn weapon and shield.
+/// The player, in everything they wear.
 pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Scene) {
     let (dt, player_world, player_act, showing_death) =
         (s.dt, s.player_world, s.player_act, s.showing_death);
-    let weapon_id = state.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
-    let look = assets::anim::Look {
-        shirt: Color::from_rgba(45, 95, 50, 255),
-        legs: Color::from_rgba(75, 55, 40, 255),
-        skin: Color::from_rgba(230, 190, 155, 255),
-        hair: Some(Color::from_rgba(95, 62, 32, 255)),
-        weapon: weapon_id.map(|id| {
-            (
-                assets::anim::weapon_shape(id),
-                render::palette::item_color(id),
-            )
-        }),
-        shield: state
-            .equipment
-            .worn
-            .get(&EquipSlot::Shield)
-            .map(|s| render::palette::item_color(s.id)),
-        scale: 1.0,
-        body: assets::bodies::Body::Human,
-        variant: 0,
-    };
+    let look = assets::armour::worn_look(
+        (Color::from_rgba(45, 95, 50, 255), Color::from_rgba(75, 55, 40, 255)),
+        Color::from_rgba(230, 190, 155, 255),
+        Some(Color::from_rgba(95, 62, 32, 255)),
+        state.equipment.worn.iter().map(|(slot, w)| (*slot, w.id)),
+    );
     let pose_act = if player_act == Act::Death && !showing_death {
         Act::None
     } else {

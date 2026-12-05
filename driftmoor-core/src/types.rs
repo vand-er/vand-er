@@ -434,11 +434,14 @@ pub enum ItemId {
     BodyRune,
     /// Left where a fire burns out.
     WoodAsh,
+    LeatherGloves,
+    LeatherBoots,
+    AmberAmulet,
 }
 
 impl ItemId {
     /// Every item in the game, once each (the icon atlas, item search and tests use it).
-    pub const ALL: [ItemId; 125] = {
+    pub const ALL: [ItemId; 128] = {
         use ItemId as I;
         [
             I::Wool,
@@ -566,6 +569,9 @@ impl ItemId {
             I::BucketOfMilk,
             I::Egg,
             I::WoodAsh,
+            I::LeatherGloves,
+            I::LeatherBoots,
+            I::AmberAmulet,
         ]
     };
 }
@@ -824,7 +830,7 @@ mod prayer_tests {
     fn every_item_is_listed_once() {
         let mut seen: Vec<usize> = ItemId::ALL.iter().map(|&id| id as usize).collect();
         seen.sort_unstable();
-        let last = ItemId::WoodAsh as usize;
+        let last = ItemId::AmberAmulet as usize;
         assert_eq!(
             seen,
             (0..=last).collect::<Vec<_>>(),
