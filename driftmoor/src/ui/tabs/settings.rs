@@ -44,7 +44,7 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         centered(label, r.x + r.w / 2.0, r.y + 26.0, 18.0, INK);
         if left_clicked && r.contains(mouse) {
             if i == 0 {
-                *running = !*running;
+                *action = Some(Command::ToggleRun);
             } else {
                 *action = Some(Command::ToggleMuteMusic);
             }

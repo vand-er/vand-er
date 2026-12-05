@@ -64,7 +64,8 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Arrow keys | Rotate / tilt the camera |
 | Middle mouse drag | Rotate (drag sideways) / tilt (drag up and down) the camera |
 | Mouse wheel / + - / PgUp PgDn | Smooth zoom, from close-up to a whole town (the wheel only zooms over the 3D view) |
-| Run orb / R | Toggle running |
+| Run orb / R | Toggle running (needs 1% energy) |
+| Ctrl + click | Run (or walk, with run on) just that once |
 | W / globe by the minimap | World map |
 | Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?") |
 | H | Leaderboard |

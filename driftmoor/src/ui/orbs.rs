@@ -82,7 +82,7 @@ pub(super) fn draw_orbs(
         if (mouse - c).length() < 18.0 {
             ui.hover_text = name.to_string();
             if left_clicked && i == 2 {
-                *running = !*running;
+                *action = Some(Command::ToggleRun);
             } else if left_clicked && i == 3 {
                 *action = Some(Command::ToggleSpecialAttack);
             }

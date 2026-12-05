@@ -79,7 +79,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         let primary = options[0].action.clone();
         // A click anywhere uses up an armed spell, cast or not.
         state.ui.armed_spell = None;
-        state.apply_command(primary);
+        super::apply_click(state, primary);
     } else if is_mouse_button_pressed(MouseButton::Right) {
         let menu_h = 24.0 + 22.0 * options.len().max(8) as f32;
         state.ui.context_menu = Some(RightClickMenu {

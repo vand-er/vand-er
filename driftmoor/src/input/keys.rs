@@ -31,7 +31,7 @@ pub(crate) fn hotkeys(state: &mut GameState) {
         }
     }
     if !state.ui.typing_chat && is_key_pressed(KeyCode::R) {
-        state.running = !state.running;
+        state.apply_command(Command::ToggleRun);
     }
     if !state.ui.typing_chat && is_key_pressed(KeyCode::W) {
         ui::WorldMapView::toggle(&mut state.ui.world_map, state.player_pos);

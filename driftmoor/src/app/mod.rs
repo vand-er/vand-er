@@ -261,7 +261,7 @@ impl App {
         };
         if let Some(ui_action) = ui_action {
             let logout = matches!(ui_action, Command::Logout) && !state.logout_blocked();
-            state.apply_command(ui_action);
+            input::apply_click(state, ui_action);
             if logout {
                 self.login = Some(login::LoginScreen::new());
             }

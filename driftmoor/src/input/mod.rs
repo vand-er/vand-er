@@ -20,3 +20,12 @@ pub(crate) fn handle(state: &mut GameState, dt: f32) {
     }
     keys::mouse_camera(state, dt);
 }
+
+/// Applies a command from a click, noting whether Ctrl was held so a walk runs (or walks)
+/// that once against the run setting.
+pub(crate) fn apply_click(state: &mut GameState, cmd: crate::sim::command::Command) {
+    if cmd.starts_walk() {
+        state.run_invert = is_key_down(KeyCode::LeftControl) || is_key_down(KeyCode::RightControl);
+    }
+    state.apply_command(cmd);
+}

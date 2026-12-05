@@ -102,7 +102,8 @@ in the Blightlands.
 | Middle mouse drag | Rotate the camera |
 | Mouse wheel | Smooth zoom |
 | Arrow keys | Turn and tilt the camera |
-| R / run orb | Toggle running |
+| R / run orb | Toggle running (needs 1% energy) |
+| Ctrl + click | Run (or walk, with run on) just that once |
 | W / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions) |
 | H | Leaderboard |

@@ -3539,6 +3539,43 @@ fn unreachable_click_walks_to_the_shore() -> Outcome {
     Ok(())
 }
 
+/// Run won't go on under 1% energy, and Ctrl on a click runs or walks that trip once
+/// against the setting (#178).
+fn run_toggle_and_ctrl_click() -> Outcome {
+    use driftmoor_core::rules::energy::MAX;
+    let mut s = Sim::new();
+    s.g.running = false;
+    s.g.run_energy = MAX / 100 - 1;
+    s.act(Command::ToggleRun);
+    check!(
+        !s.g.running && s.log_has("too tired to run"),
+        "run went on with under 1% energy"
+    );
+    s.g.run_energy = MAX;
+    s.act(Command::ToggleRun);
+    check!(s.g.running, "run didn't go on with full energy");
+    s.act(Command::ToggleRun);
+    // Walking, but Ctrl held on the click: this trip runs.
+    let a = s.g.player_pos;
+    let b = tile_in_line(&s, a, 6)?;
+    s.act(Command::WalkHere(b));
+    s.g.run_invert = true;
+    s.tick(1);
+    check!(
+        s.g.player_pos.chebyshev_distance(a) == 2,
+        "a Ctrl-click should run while run is off"
+    );
+    s.until(10, |g| g.player_path.is_empty());
+    check!(!s.g.run_invert, "the one-off run outlasted the trip");
+    s.act(Command::WalkHere(a));
+    s.tick(1);
+    check!(
+        s.g.player_pos.chebyshev_distance(b) == 1,
+        "an ordinary click should walk again"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6133,6 +6170,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
+    ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),

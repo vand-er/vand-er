@@ -52,9 +52,23 @@ impl GameState {
         }
     }
 
+    /// Run on or off. It needs at least 1% energy to go on.
+    /// https://oldschool.runescape.wiki/w/Run
+    pub(crate) fn toggle_run(&mut self) {
+        if self.running {
+            self.running = false;
+        } else if self.run_energy < energy::MAX / 100 {
+            self.log_game("You're too tired to run.");
+        } else {
+            self.running = true;
+        }
+    }
+
     /// Walks one tile, or runs two while run is on and energy lasts.
     pub(super) fn move_player(&mut self) {
-        let steps = if self.running && self.run_energy > 0 && !self.player_path.is_empty() {
+        // Ctrl on the click runs (or walks) this one trip against the setting.
+        let run = self.running != self.run_invert;
+        let steps = if run && self.run_energy > 0 && !self.player_path.is_empty() {
             2
         } else {
             1
@@ -70,6 +84,9 @@ impl GameState {
                     break;
                 }
             }
+        }
+        if self.player_path.is_empty() {
+            self.run_invert = false;
         }
         // Only a real 2-tile running step costs energy; any other tick restores some.
         let agility = self.skills.get_level(Skill::Agility);

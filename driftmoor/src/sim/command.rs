@@ -45,6 +45,8 @@ pub enum Command {
     SetCombatStyle(CombatStyle),
     CastHomeTeleport,
     ToggleSpecialAttack,
+    /// Run on or off (it won't go on with under 1% energy).
+    ToggleRun,
     /// Pick a combat spell to cast at the next thing clicked (None puts it away).
     ArmSpell(Option<driftmoor_core::spells::CombatSpell>),
     /// Cast a combat spell at an NPC, walking into range first.
@@ -72,4 +74,22 @@ pub enum Command {
     CloseLamp,
     /// Send a random-event visitor away.
     DismissNpc(usize),
+}
+
+impl Command {
+    /// Commands that send the player walking somewhere (Ctrl on the click runs or walks
+    /// that once, against the run setting).
+    pub fn starts_walk(&self) -> bool {
+        matches!(
+            self,
+            Command::WalkHere(_)
+                | Command::InteractObject(_)
+                | Command::AttackNpc(_)
+                | Command::AttackBot(_)
+                | Command::TalkNpc(_)
+                | Command::TakeGroundItem(_)
+                | Command::TradeWithBot(_)
+                | Command::CastOn(..)
+        )
+    }
 }

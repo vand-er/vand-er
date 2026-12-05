@@ -63,6 +63,9 @@ pub(crate) struct GameState {
     /// Run energy in units: 10,000 is 100% (`rules::energy`).
     pub(crate) run_energy: u32,
     pub(crate) running: bool,
+    /// Ctrl was held on the last walking click: this trip runs if run is off, or walks if
+    /// it is on. Cleared when the trip ends.
+    pub(crate) run_invert: bool,
     pub(crate) skills: SkillSet,
     pub(crate) inventory: Inventory,
     pub(crate) equipment: Equipment,
@@ -326,6 +329,7 @@ impl GameState {
             prayer_points: 1.0,
             run_energy: crate::rules::energy::MAX,
             running: true,
+            run_invert: false,
             skills: SkillSet::default(),
             inventory,
             equipment,
