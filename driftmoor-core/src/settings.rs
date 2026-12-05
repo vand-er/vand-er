@@ -161,6 +161,22 @@ impl CameraOptions {
 pub const VOLUME_STEPS: u8 = 10;
 
 impl Settings {
+    /// The option chosen as the left-click for `target`, if any.
+    pub fn left_click_for(&self, target: &str) -> Option<&str> {
+        (self.left_click.iter())
+            .find(|(t, _)| t == target)
+            .map(|(_, o)| o.as_str())
+    }
+
+    /// Makes `option` the left-click on `target`; `None` puts the default back.
+    pub fn set_left_click(&mut self, target: &str, option: Option<&str>) {
+        self.left_click.retain(|(t, _)| t != target);
+        if let Some(o) = option {
+            self.left_click
+                .push((target.to_string(), o.trim().to_string()));
+        }
+    }
+
     /// True when this pile is not drawn: its item is on the hide list, or it is worth
     /// less than "Hide loot under" and not highlighted.
     pub fn hides_pile(&self, g: &GroundItem) -> bool {
@@ -235,6 +251,8 @@ pub struct Settings {
     pub bank_placeholders: bool,
     /// Saved gear and pack loadouts (the bank's Loadouts button).
     pub loadouts: Vec<crate::loadouts::Loadout>,
+    /// Chosen left-click options: (target name, option), set from the Shift + right-click menu.
+    pub left_click: Vec<(String, String)>,
     /// Marked tiles and objects and highlighted monsters.
     pub markers: crate::markers::Markers,
     /// Take a screenshot on its own at these moments.
@@ -438,6 +456,7 @@ impl Default for Settings {
             direct_chat: false,
             bank_placeholders: false,
             loadouts: Vec::new(),
+            left_click: Vec::new(),
             markers: Default::default(),
             auto_shots: AutoShots::default(),
             keybinds: Default::default(),

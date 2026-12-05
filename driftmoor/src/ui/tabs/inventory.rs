@@ -101,12 +101,18 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         ui.hovered_item = Some(price_tip(stack.id, stack.amount));
         let heal = stack.id.def().heal_amount;
         ui.hovered_heal = (heal > 0).then_some(heal);
+        let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
         ui.hover_text = match ui.selected_use {
             Some((_, picked)) => format!("Use {} -> {}", picked.def().name, stack.id.def().name),
-            None => hover_label(ui, trading, stack.id, v.shop),
+            None => match swapped_click(v, idx, stack.id) {
+                Some((verb, _)) if !window => format!(
+                    "{verb} {} / right-click for more options",
+                    stack.id.def().name
+                ),
+                _ => hover_label(ui, trading, stack.id, v.shop),
+            },
         };
         let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
-        let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
         if left_clicked && shift && v.settings.shift_drop && !window {
             *action = Some(Command::DropInventorySlot(idx));
         } else if left_clicked {
@@ -150,7 +156,20 @@ fn click_item(
         return;
     }
     // Making more than one thing opens the Make-X menu (`sim::making`).
-    *action = Some(primary(ui, v, trading, idx, item));
+    let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
+    *action = Some(match swapped_click(v, idx, item) {
+        Some((_, cmd)) if !window => cmd,
+        _ => primary(ui, v, trading, idx, item),
+    });
+}
+
+/// The left-click the player chose for this item (Shift + right-click), outside windows.
+fn swapped_click(v: &HudView, idx: usize, item: ItemId) -> Option<(&'static str, Command)> {
+    match v.settings.left_click_for(item.def().name)? {
+        "Use" => Some(("Use", Command::SelectUse(Some(idx)))),
+        "Drop" => Some(("Drop", Command::DropInventorySlot(idx))),
+        _ => None,
+    }
 }
 
 /// What a left-click does with the item in slot `idx`, given the windows that are open.
@@ -265,8 +284,9 @@ fn open_item_menu(
         quantity::open_menu(ui, input, options);
         return;
     }
-    let first = ui.hover_text.split(" / ").next().unwrap_or_default();
-    let verb = first.strip_suffix(name).unwrap_or(first).to_string();
+    let verb = hover_label(ui, trading, item, v.shop);
+    let verb = verb.split(" / ").next().unwrap_or_default();
+    let verb = verb.strip_suffix(name).unwrap_or(verb).to_string();
     let mut options = fletch_options(ui, v, trading, item);
     options.extend([
         item_option(&verb, name, primary(ui, v, trading, idx, item)),
@@ -278,10 +298,37 @@ fn open_item_menu(
             Command::Examine(crate::ui::help::item_examine(item)),
         ),
     ]);
+    // The chosen left-click goes first, as it is what a left-click does.
+    if let Some((want, _)) = swapped_click(v, idx, item)
+        && let Some(i) = options.iter().position(|o| o.label.trim() == want)
+    {
+        let o = options.remove(i);
+        options.insert(0, o);
+    }
     if is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift) {
         options.extend(tag_options(v, item));
+        options.extend(left_click_choices(v, item));
     }
     quantity::open_menu(ui, input, options);
+}
+
+/// Shift + right-click: make Use or Drop the item's left-click, or put it back.
+fn left_click_choices(v: &HudView, item: ItemId) -> Vec<MenuOption> {
+    let name = item.def().name;
+    let current = v.settings.left_click_for(name);
+    let mut options: Vec<MenuOption> = ["Use", "Drop"]
+        .into_iter()
+        .filter(|&verb| current != Some(verb))
+        .map(|verb| {
+            let set = Command::SetLeftClick(name.to_string(), Some(verb.to_string()));
+            item_option("Left-click ", &format!("{verb} {name}"), set)
+        })
+        .collect();
+    if current.is_some() {
+        let reset = Command::SetLeftClick(name.to_string(), None);
+        options.push(item_option("Reset left-click ", name, reset));
+    }
+    options
 }
 
 /// Shift + right-click: tag the item in one of the marker colours, or untag it.

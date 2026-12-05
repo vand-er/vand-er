@@ -93,6 +93,13 @@ impl GameState {
             }
             Command::ShowLoadout(i) => self.ui.bank_loadout = i,
             Command::WithdrawLoadout(i) => self.withdraw_loadout(i),
+            Command::SetLeftClick(target, option) => {
+                self.settings.set_left_click(&target, option.as_deref());
+                self.log_game(match option {
+                    Some(o) => format!("Left-click on {target} is now {}.", o.trim()),
+                    None => format!("Left-click on {target} is back to normal."),
+                });
+            }
             Command::ToggleBankPlaceholders => {
                 self.settings.bank_placeholders = !self.settings.bank_placeholders
             }

@@ -6008,6 +6008,51 @@ fn loadouts_restore_gear_and_pack() -> Outcome {
     Ok(())
 }
 
+fn left_click_swaps_persist() -> Outcome {
+    let mut s = Sim::new();
+    let orrin = s
+        .g
+        .npcs
+        .iter()
+        .find(|n| n.kind == crate::combat::NpcKind::Orrin)
+        .map(|n| n.pos)
+        .expect("Orrin");
+    let menu = |s: &Sim, shift| crate::input::menus::labels_at(&s.g, orrin, shift);
+    check!(menu(&s, false)[0] == "Talk-to Orrin (Slayer Master)", "Talk-to is not the default: {:?}", menu(&s, false));
+    check!(
+        menu(&s, true).contains(&"Left-click Assignment Orrin (Slayer Master)".to_string()),
+        "Shift + right-click offers no swap: {:?}",
+        menu(&s, true)
+    );
+    s.act(Command::SetLeftClick(
+        "Orrin (Slayer Master)".to_string(),
+        Some("Assignment".to_string()),
+    ));
+    check!(
+        menu(&s, false)[0] == "Assignment Orrin (Slayer Master)",
+        "the swap did not move Assignment first: {:?}",
+        menu(&s, false)
+    );
+    check!(
+        menu(&s, true).contains(&"Reset left-click Orrin (Slayer Master)".to_string()),
+        "no reset offered"
+    );
+    s.act(Command::SetLeftClick("Shrimps".to_string(), Some("Drop".to_string())));
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        menu(&s, false)[0] == "Assignment Orrin (Slayer Master)",
+        "the swap was lost on load"
+    );
+    check!(
+        s.g.settings.left_click_for("Shrimps") == Some("Drop"),
+        "the item swap was lost on load"
+    );
+    s.act(Command::SetLeftClick("Orrin (Slayer Master)".to_string(), None));
+    check!(menu(&s, false)[0] == "Talk-to Orrin (Slayer Master)", "reset did not put Talk-to back");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8546,6 +8591,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Loadouts save, show and withdraw gear and pack",
         loadouts_restore_gear_and_pack,
+    ),
+    (
+        "Core",
+        "Left-click swaps reorder menus and survive a reload",
+        left_click_swaps_persist,
     ),
     (
         "Core",

@@ -185,10 +185,88 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     options.extend(right_click);
     options.extend(examines);
     options.extend(loot_marks);
+    apply_left_click(&state.settings, &mut options);
     if hover.shift {
+        let swaps = left_click_options(&state.settings, &options);
         options.extend(marker_options(state, hover));
+        options.extend(swaps);
     }
     options
+}
+
+/// The menu labels for a tile, as shown (for tests).
+#[cfg(test)]
+pub(crate) fn labels_at(
+    state: &GameState,
+    tile: crate::types::TilePos,
+    shift: bool,
+) -> Vec<String> {
+    let hover = Hover {
+        cam: None,
+        tile,
+        mouse: Vec2::ZERO,
+        tick_alpha: 1.0,
+        shift,
+    };
+    (menu_options(state, &hover).iter())
+        .map(|o| format!("{}{}", o.label, o.target_name))
+        .collect()
+}
+
+/// Verbs that can't be made the left-click (or are left-click already).
+const NOT_SWAPPABLE: &[&str] = &[
+    "Examine",
+    "Walk here",
+    "Take",
+    "Highlight",
+    "Unhighlight",
+    "Hide",
+    "Unhide",
+];
+
+/// Moves the option the player chose as the left-click on its target to the top.
+pub(crate) fn apply_left_click(
+    settings: &driftmoor_core::settings::Settings,
+    options: &mut Vec<MenuOption>,
+) {
+    let chosen = options.iter().position(|o| {
+        (settings.left_click_for(&o.target_name)).is_some_and(|want| o.label.trim() == want)
+    });
+    if let Some(i) = chosen {
+        let o = options.remove(i);
+        options.insert(0, o);
+    }
+}
+
+/// Shift + right-click: make any other option the left-click on its target, or reset it.
+pub(crate) fn left_click_options(
+    settings: &driftmoor_core::settings::Settings,
+    options: &[MenuOption],
+) -> Vec<MenuOption> {
+    let mut out: Vec<MenuOption> = Vec::new();
+    let mut targets: Vec<&str> = Vec::new();
+    for (i, o) in options.iter().enumerate() {
+        let verb = o.label.trim();
+        if o.target_name.is_empty() || NOT_SWAPPABLE.contains(&verb) {
+            continue;
+        }
+        if !targets.contains(&o.target_name.as_str()) {
+            targets.push(&o.target_name);
+        }
+        let shown = format!("{verb} {}", o.target_name);
+        if i == 0 || out.iter().any(|x| x.target_name == shown) {
+            continue;
+        }
+        let set = Command::SetLeftClick(o.target_name.clone(), Some(verb.to_string()));
+        out.push(opt("Left-click ", shown, o.target_color, set));
+    }
+    for t in targets {
+        if settings.left_click_for(t).is_some() {
+            let reset = Command::SetLeftClick(t.to_string(), None);
+            out.push(opt("Reset left-click ", t, WHITE, reset));
+        }
+    }
+    out
 }
 
 /// Shift + right-click: mark the tile, the object on it and the monsters under the mouse.
@@ -541,6 +619,20 @@ mod tests {
             .iter()
             .map(|o| o.label.trim().to_string())
             .collect()
+    }
+
+    #[test]
+    fn a_chosen_left_click_moves_to_the_top() {
+        let mut state = GameState::new_headless();
+        assert_eq!(menu_on(&state, NpcKind::Orrin)[0], "Talk-to");
+        state
+            .settings
+            .set_left_click("Orrin (Slayer Master)", Some("Assignment"));
+        let m = menu_on(&state, NpcKind::Orrin);
+        assert_eq!(m[0], "Assignment", "{m:?}");
+        assert!(m.contains(&"Talk-to".to_string()), "{m:?}");
+        state.settings.set_left_click("Orrin (Slayer Master)", None);
+        assert_eq!(menu_on(&state, NpcKind::Orrin)[0], "Talk-to");
     }
 
     #[test]

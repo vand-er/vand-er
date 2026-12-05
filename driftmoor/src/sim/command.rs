@@ -52,6 +52,8 @@ pub enum Command {
     WithdrawPlaceholder(usize),
     /// Turn "always leave placeholders" on or off.
     ToggleBankPlaceholders,
+    /// Sets (or with `None` resets) the left-click option on a target, by name.
+    SetLeftClick(String, Option<String>),
     /// Remove one placeholder, or (None) all of them.
     ReleasePlaceholders(Option<usize>),
     /// Put an item in a bank tab (0 takes it out of its tab).
