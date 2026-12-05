@@ -186,6 +186,8 @@ pub struct UiState {
     pub quest_journal: Option<QuestId>,
     /// The prayer book is choosing quick-prayers instead of switching prayers.
     pub quick_prayer_setup: bool,
+    /// The Worn Equipment tab is showing the full equipment stats instead of the slots.
+    pub equipment_stats: bool,
     /// The lamp's skill picker is showing.
     pub lamp_open: bool,
     /// The tailor's makeover window, while open.
@@ -318,6 +320,7 @@ impl Default for UiState {
             map_icons: None,
             quest_journal: None,
             quick_prayer_setup: false,
+            equipment_stats: false,
             lamp_open: false,
             makeover: None,
             reward: None,

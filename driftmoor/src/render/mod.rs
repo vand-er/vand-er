@@ -2,6 +2,7 @@
 //! plus the one text drawer every screen uses.
 
 pub mod actors;
+pub mod arenas;
 pub mod camera;
 pub mod effects;
 pub mod lit;

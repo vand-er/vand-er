@@ -634,6 +634,16 @@ impl Builder {
         self.occupant[tile_index(p.x, p.y)] = id;
         Some(id)
     }
+    /// Take away the object on a tile, if there is one (an arena wall going up over a tree).
+    pub fn remove_object(&mut self, p: TilePos) {
+        if !self.occupied(p) {
+            return;
+        }
+        let i = tile_index(p.x, p.y);
+        let id = self.occupant[i];
+        self.objects.retain(|o| o.id != id);
+        self.occupant[i] = 0;
+    }
     /// A well on paving: replaces whatever was there (an old water tile, say).
     pub fn well(&mut self, p: TilePos) -> Option<usize> {
         self.set_raw(p, Terrain::StoneFloor);
@@ -1128,6 +1138,7 @@ pub fn generate() -> Built {
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
     regions::build_all(&mut b);
+    crate::arenas::build(&mut b);
     transport::build(&mut b);
     place_signposts(&mut b);
     base::decorate(&mut b);

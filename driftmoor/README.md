@@ -102,7 +102,8 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Esc | Close menus and windows |
 
 Sidebar tabs: combat styles, Auto Retaliate and special attack, skills (an icon and level per
-skill; hover for the XP to the next level), quests, inventory, equipment, prayers (a glyph each,
+skill; hover for the XP to the next level), quests, inventory, equipment (an Equipment stats
+button lists every attack, defence, strength, magic damage and prayer bonus), prayers (a glyph each,
 faded until unlocked, glowing while on) and the spellbook (spell icons by level, darkened when you
 lack the level or runes; the tooltip shows each rune held and needed and the max hit, and a Filter
 button hides spells you can't cast); the bottom row adds the leaderboard, friends, a loot tracker (drops
@@ -217,6 +218,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
+  The big fights are walled in, each with one way in and its own sky: Vyrnax sits in a ring
+  of crags with lava seeping in along the walls; the Crypt Lords guard a dark stone hall with
+  a sarcophagus each, pillars and braziers; the Ember Pits are a lava-rimmed crater.
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, open the casket.
 - **Random events**: every hour or two of play, a visitor appears beside you: a genie
   whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk to
@@ -233,6 +237,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   their axe or pickaxe, traders with an amber amulet. Pures (Defence 1) skip the metal and
   the shield, and the raider brawlers fight bare-fisted in gloves. Leather gloves and boots
   are sold in Ashford and Hrimstead, and amber amulets in Dunerest.
+- **Icons match the ground**: every inventory, bank and shop icon is drawn at start-up from
+  the same little 3D model you see when the item lies on the floor, lit from the top-left
+  with a dark outline, so a dropped bronze sword looks like the one in your pack. Potions
+  show their colour on the ground too.
 - **Bots have their own faces**: each bot has its own build, skin, hair style and colour,
   and beard, from the same choices you get, fixed by its name so it looks the same every
   time you play. About half are clean-shaven and only a few have gone grey.
