@@ -897,6 +897,75 @@ impl Builder {
         });
     }
 
+    /// Fishing spots are patches of water by a walkable shore, fished from the land
+    /// (https://oldschool.runescape.wiki/w/Fishing_spot). Regions place them on the shore
+    /// tile itself, so move each one onto the nearest free water tile (up to two tiles
+    /// away) that has walkable land beside it, or drop it when there is none.
+    fn spots_onto_water(&mut self) {
+        const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        let mut keep = vec![true; self.objects.len()];
+        for i in 0..self.objects.len() {
+            let o = &self.objects[i];
+            if o.kind != ObjectKind::FishingSpotNet {
+                continue;
+            }
+            let from = o.pos;
+            let fishable = |b: &Self, p: TilePos| {
+                b.get(p) == Some(Terrain::Water)
+                    && (!b.occupied(p) || p == from)
+                    && SIDES
+                        .iter()
+                        .any(|&(dx, dy)| b.open_shore(TilePos::new(p.x + dx, p.y + dy)))
+            };
+            if fishable(self, from) {
+                continue;
+            }
+            // Nearest first: the four sides, then the diagonals, then two tiles out.
+            let mut near: Vec<TilePos> = (-2..=2i32)
+                .flat_map(|dy| (-2..=2i32).map(move |dx| TilePos::new(from.x + dx, from.y + dy)))
+                .filter(|&p| p != from)
+                .collect();
+            near.sort_by_key(|p| {
+                let (dx, dy) = ((p.x - from.x).abs(), (p.y - from.y).abs());
+                (dx.max(dy), dx + dy)
+            });
+            // Moving off the shore frees that tile, so it can be the bank fished from.
+            let id = self.occupant[tile_index(from.x, from.y)];
+            self.occupant[tile_index(from.x, from.y)] = 0;
+            match near.into_iter().find(|&p| fishable(self, p)) {
+                Some(to) => {
+                    self.occupant[tile_index(to.x, to.y)] = id;
+                    self.objects[i].pos = to;
+                }
+                None => keep[i] = false,
+            }
+        }
+        let mut k = keep.into_iter();
+        self.objects.retain(|_| k.next().unwrap_or(true));
+    }
+
+    /// Whether `p` is walkable land that opens onto more than a walled-in pocket, so a
+    /// player can stand there to fish.
+    fn open_shore(&self, p: TilePos) -> bool {
+        const ROOMY: usize = 16;
+        if !self.walkable(p) {
+            return false;
+        }
+        let mut seen = vec![p];
+        let mut next = 0;
+        while next < seen.len() && seen.len() < ROOMY {
+            let at = seen[next];
+            next += 1;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(at.x + dx, at.y + dy);
+                if self.walkable(n) && !seen.contains(&n) {
+                    seen.push(n);
+                }
+            }
+        }
+        seen.len() >= ROOMY
+    }
+
     /// Turn everything into the parts a `World` needs.
     pub fn finish(mut self) -> Built {
         // A later pass may have flooded the shore under a fishing spot; drop any
@@ -910,6 +979,7 @@ impl Builder {
                     .iter()
                     .any(|(dx, dy)| dry(o.pos.x + dx, o.pos.y + dy))
         });
+        self.spots_onto_water();
         // Walls drawn after a creature was placed can land on top of it: move such
         // spawns to the nearest open tile, or drop them.
         let tiles = &self.tiles;

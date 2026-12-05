@@ -688,7 +688,7 @@ fn firemaking() -> Outcome {
     }
     check!(s.xp(Skill::Firemaking) > before, "no Firemaking XP");
     check!(s.count(ItemId::Logs) < 3, "logs not used");
-    // Cook on the fire, then it burns out.
+    // Cook on the fire, then it burns out (a fire lasts 100-198 ticks).
     s.give(ItemId::RawShrimps, 1);
     let (fire, _) = s.obj(ObjectKind::Fire)?;
     s.act(Command::InteractObject(fire));
@@ -698,7 +698,7 @@ fn firemaking() -> Outcome {
         "couldn't cook on the fire"
     );
     check!(
-        s.until(120, |g| !g
+        s.until(200, |g| !g
             .world
             .objects
             .iter()
@@ -6536,6 +6536,34 @@ fn bank_x_amounts() -> Outcome {
     Ok(())
 }
 
+/// Fishing spots are moving water beside a walkable shore, fished from the land.
+/// https://oldschool.runescape.wiki/w/Fishing_spot
+fn fishing_spots_sit_on_water() -> Outcome {
+    let s = Sim::new();
+    let w = &s.g.world;
+    let spots: Vec<TilePos> = w
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::FishingSpotNet)
+        .map(|o| o.pos)
+        .collect();
+    check!(spots.len() >= 20, "only {} fishing spots", spots.len());
+    for p in spots {
+        check!(
+            w.get_terrain(p) == crate::world::Terrain::Water,
+            "the spot at {p:?} sits on {:?}",
+            w.get_terrain(p)
+        );
+        check!(
+            [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|&(dx, dy)| w.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy))),
+            "no shore to fish the spot at {p:?} from"
+        );
+    }
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9246,6 +9274,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Follow a bot until another click", follow_a_bot),
     ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
     ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
+    ("Skills", "Fishing spots sit on water beside a walkable shore", fishing_spots_sit_on_water),
     ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
