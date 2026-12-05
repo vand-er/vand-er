@@ -15,8 +15,9 @@ pub(crate) fn handle(state: &mut GameState, dt: f32) {
     if !state.ui.bank_open {
         state.ui.bank_search = None;
     }
-    if let Some(query) = &mut state.ui.bank_search {
-        // Typing in the bank search box; Enter does not open the chat.
+    let map_search = (state.ui.world_map.as_mut()).and_then(|m| m.search.as_mut());
+    if let Some(query) = state.ui.bank_search.as_mut().or(map_search) {
+        // Typing in the bank or world map search box; Enter does not open the chat.
         while let Some(c) = get_char_pressed() {
             if !c.is_control() && query.len() < 30 {
                 query.push(c);

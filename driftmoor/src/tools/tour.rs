@@ -492,7 +492,7 @@ impl Tour {
             }
             "world-map-zoomed" => {
                 g.teleport_player(home);
-                g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.6, center: vec2(home.x as f32, home.y as f32 - 60.0), drag_from: None });
+                g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.6, center: vec2(home.x as f32, home.y as f32 - 60.0), ..crate::ui::WorldMapView::whole() });
             }
             step if step.starts_with("place:") => {
                 g.ui.world_map = None;

@@ -58,6 +58,16 @@ pub(super) fn draw_minimap(
             tile_px(v),
         )
     };
+    // Map icons near the player (and in the same area: surface or a dungeon).
+    let mut icons = super::map_icons::cached(&mut ui.map_icons, v.world).to_vec();
+    icons.extend(super::map_icons::quest_icons(v));
+    for icon in &icons {
+        let d = at(icon.pos);
+        if d.length() < map_r - 8.0 && crate::worldgen::same_area(icon.pos, player_pos) {
+            let p = vec2(map_cx + d.x, map_cy + d.y);
+            super::map_icons::draw_icon(icon.kind, icon.quest, p, 5.0);
+        }
+    }
     if let Some(dest) = v.destination {
         let d = at(dest);
         if d.length() < map_r - 4.0 {

@@ -41,6 +41,7 @@ pub(crate) fn hotkeys(state: &mut GameState) {
         let closed = state.ui.context_menu.take().is_some()
             || state.ui.bank_search.take().is_some()
             || state.help.close_top()
+            || (state.ui.world_map.as_mut()).is_some_and(|m| m.search.take().is_some())
             || state.ui.world_map.take().is_some();
         if closed {
             // That was the topmost thing.

@@ -1585,7 +1585,7 @@ impl Demo {
         match self.step {
             0 if t > 0.4 => {
                 self.click_at(t, GLOBE, true, |g| {
-                    g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.0, center: vec2(g.player_pos.x as f32, g.player_pos.y as f32), drag_from: None });
+                    g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.0, center: vec2(g.player_pos.x as f32, g.player_pos.y as f32), ..crate::ui::WorldMapView::whole() });
                 });
                 self.step = 1;
                 self.next_click = t + 1.6;

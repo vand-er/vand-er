@@ -11,6 +11,7 @@ pub mod help;
 mod journal;
 mod lamp;
 mod make_menu;
+pub(crate) mod map_icons;
 mod market;
 mod menu;
 mod minimap;
@@ -163,6 +164,8 @@ pub struct UiState {
     pub world_map: Option<WorldMapView>,
     /// The world map picture, built the first time the map is opened.
     pub world_map_tex: Option<Texture2D>,
+    /// The world's map icons, worked out the first time a map is drawn.
+    pub map_icons: Option<Vec<driftmoor_core::map_icons::MapIcon>>,
     /// The quest whose journal page is open (click a quest in the Quests tab).
     pub quest_journal: Option<QuestId>,
     /// The prayer book is choosing quick-prayers instead of switching prayers.
@@ -222,7 +225,9 @@ impl UiState {
     /// tracker, area banner and XP drops stay hidden then, so they never cover a close button.
     /// Keys are going into a text box (chat or the bank search), not to hotkeys.
     pub fn typing(&self) -> bool {
-        self.typing_chat || self.bank_search.is_some()
+        self.typing_chat
+            || self.bank_search.is_some()
+            || (self.world_map.as_ref()).is_some_and(|m| m.search.is_some())
     }
 
     pub fn covers_view(&self, trading: bool) -> bool {
@@ -272,6 +277,7 @@ impl Default for UiState {
             reset_camera: false,
             world_map: None,
             world_map_tex: None,
+            map_icons: None,
             quest_journal: None,
             quick_prayer_setup: false,
             lamp_open: false,
@@ -543,6 +549,7 @@ pub fn draw_hud_and_handle_ui(
             v.player_pos,
             v.clue_target,
             v.quest_target,
+            map_icons::quest_icons(v),
             mouse,
             left_clicked,
         );

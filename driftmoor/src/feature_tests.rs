@@ -6088,6 +6088,56 @@ fn quest_guidance_points_at_the_next_step() -> Outcome {
     Ok(())
 }
 
+fn map_icons_mark_services_and_quests() -> Outcome {
+    use driftmoor_core::map_icons::{IconKind, quest_icons, search, world_icons};
+    let mut s = Sim::new();
+    let icons = world_icons(&s.g.world);
+    let count = |k: IconKind| icons.iter().filter(|i| i.kind == k).count();
+    let counts: Vec<_> = IconKind::ALL.iter().map(|&k| (k, count(k))).collect();
+    eprintln!("map icons: {counts:?}");
+    for k in [
+        IconKind::Bank,
+        IconKind::Shop,
+        IconKind::Altar,
+        IconKind::Anvil,
+        IconKind::Furnace,
+        IconKind::Range,
+        IconKind::Transport,
+        IconKind::Dungeon,
+    ] {
+        check!(count(k) > 0, "no {k:?} icons: {counts:?}");
+    }
+    // A bank's booths share one icon.
+    for a in icons.iter().filter(|i| i.kind == IconKind::Bank) {
+        let close = (icons.iter())
+            .filter(|b| b.kind == IconKind::Bank && b.pos != a.pos)
+            .any(|b| (a.pos.x - b.pos.x).abs().max((a.pos.y - b.pos.y).abs()) <= 8);
+        check!(!close, "two bank icons at {:?}", a.pos);
+    }
+    // Quest starts follow the quest's progress.
+    let tomas = |s: &Sim| {
+        quest_icons(s.g.npcs.iter().map(|n| (n.kind, n.pos)), &s.g.quests)
+            .into_iter()
+            .find(|i| i.name == "Star-Crossed Letters")
+            .and_then(|i| i.quest)
+    };
+    check!(
+        tomas(&s) == Some(QuestStatus::NotStarted),
+        "no quest-start icon: {:?}",
+        tomas(&s)
+    );
+    talk_to(&mut s, NpcKind::Tomas)?;
+    check!(tomas(&s) == Some(QuestStatus::InProgress), "the icon did not change");
+    // Search finds places by part of their name, any case.
+    let found = search(&s.g.world, &icons, "MILLB", 8);
+    check!(
+        found.first().is_some_and(|(n, _)| n == "Millbrook"),
+        "search for MILLB: {found:?}"
+    );
+    check!(search(&s.g.world, &icons, "  ", 8).is_empty(), "blank search matched");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8636,6 +8686,11 @@ const SCENARIOS: &[Scenario] = &[
         "Interface",
         "Quest guidance points at the next step's target",
         quest_guidance_points_at_the_next_step,
+    ),
+    (
+        "Interface",
+        "Map icons mark services, transport and quest starts; the map search finds places",
+        map_icons_mark_services_and_quests,
     ),
     (
         "Core",

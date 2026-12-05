@@ -174,7 +174,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   menu), on its own 20-minute recharge.
 - **Minimap**: turns with the camera (the compass shows north), with walls and fences as white
   lines, gates and doors as red ones, and a red flag where you are walking.
-- **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
+- **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels and
+  icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances and
+  quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
+  kind and flashes it on hover; the search box finds places, shops and stations.
 - **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).

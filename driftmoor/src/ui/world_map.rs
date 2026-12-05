@@ -9,6 +9,12 @@ pub struct WorldMapView {
     /// The tile at the centre of the view.
     pub center: Vec2,
     pub drag_from: Option<Vec2>,
+    /// The search box's text while it is being typed in.
+    pub search: Option<String>,
+    /// The Key of icons is open.
+    pub key_open: bool,
+    /// Icon kinds switched off in the Key (`IconKind::bit`).
+    pub hidden: u16,
 }
 
 /// Height of the world map's title bar; the map itself is drawn below it.
@@ -22,7 +28,7 @@ impl WorldMapView {
             None => Some(WorldMapView {
                 zoom: 1.0,
                 center: vec2(around.x as f32, around.y as f32),
-                drag_from: None,
+                ..Self::whole()
             }),
         };
     }
@@ -44,6 +50,9 @@ impl WorldMapView {
             zoom: Self::fit_zoom(),
             center: Self::world_center(),
             drag_from: None,
+            search: None,
+            key_open: false,
+            hidden: 0,
         }
     }
 
@@ -53,7 +62,8 @@ impl WorldMapView {
             self.zoom = 1.0;
             self.center = home;
         } else {
-            *self = Self::whole();
+            self.zoom = Self::fit_zoom();
+            self.center = Self::world_center();
         }
     }
 
@@ -101,6 +111,7 @@ pub(super) fn draw_world_map(
     player_pos: TilePos,
     clue: Option<TilePos>,
     quest: Option<TilePos>,
+    quest_icons: Vec<driftmoor_core::map_icons::MapIcon>,
     mouse: Vec2,
     clicked: bool,
 ) {
@@ -156,6 +167,11 @@ pub(super) fn draw_world_map(
         },
     );
     draw_labels(world, view, zoom, &to_screen);
+    let mut icons = map_icons::cached(&mut ui.map_icons, world).to_vec();
+    icons.extend(quest_icons);
+    let map = ui.world_map.as_mut().unwrap();
+    let flash = draw_key(map, mouse, clicked);
+    draw_icons(&icons, map.hidden, flash, view, zoom, mouse, &to_screen);
     // The carried clue's dig spot.
     if let Some(clue) = clue {
         let at = to_screen(vec2(clue.x as f32 + 0.5, clue.y as f32 + 0.5));
@@ -177,6 +193,12 @@ pub(super) fn draw_world_map(
         draw_circle(me.x, me.y, 3.5, WHITE);
     }
     let (close, whole) = draw_title_bar(mouse, zoom <= min_zoom + 1e-3);
+    let map = ui.world_map.as_mut().unwrap();
+    if let Some(pos) = draw_search(map, world, &icons, whole, mouse, clicked) {
+        map.center = vec2(pos.x as f32 + 0.5, pos.y as f32 + 0.5);
+        map.zoom = map.zoom.max(2.0);
+        map.search = None;
+    }
     if clicked && whole.contains(mouse) {
         map.toggle_whole(home);
     }
@@ -312,13 +334,7 @@ fn draw_title_bar(mouse: Vec2, showing_all: bool) -> (Rect, Rect) {
         MAP_BAR_H,
         Color::new(0.08, 0.06, 0.04, 1.0),
     );
-    text(
-        "World map - drag to move, scroll to zoom",
-        VIEW_X + 8.0,
-        VIEW_Y + 18.0,
-        16.0,
-        HIGHLIGHT,
-    );
+    text("World map", VIEW_X + 8.0, VIEW_Y + 18.0, 16.0, HIGHLIGHT);
     let close = Rect::new(VIEW_X + VIEW_W - 30.0, VIEW_Y + 2.0, 26.0, 22.0);
     frame::button(
         close.x,
@@ -350,4 +366,192 @@ fn draw_title_bar(mouse: Vec2, showing_all: bool) -> (Rect, Rect) {
         INK,
     );
     (close, whole)
+}
+
+/// Icons smaller than this many pixels across are not drawn (unless flashed by the Key).
+const ICON_MIN_ZOOM: f32 = 0.9;
+
+/// The map icons in view, minus kinds switched off in the Key. The kind hovered in the Key
+/// flashes, at any zoom. Hovering an icon names it.
+fn draw_icons(
+    icons: &[driftmoor_core::map_icons::MapIcon],
+    hidden: u16,
+    flash: Option<driftmoor_core::map_icons::IconKind>,
+    view: Rect,
+    zoom: f32,
+    mouse: Vec2,
+    to_screen: &dyn Fn(Vec2) -> Vec2,
+) {
+    let r = (zoom * 3.0).clamp(5.0, 8.0);
+    let blink = (get_time() * 6.0).sin() > 0.0;
+    let mut hovered = None;
+    for icon in icons {
+        let flashing = flash == Some(icon.kind);
+        let shown = icon.kind.bit() & hidden == 0 && zoom >= ICON_MIN_ZOOM;
+        if icon.pos.y >= crate::types::SURFACE_H || !(shown || flashing) {
+            continue;
+        }
+        let at = to_screen(vec2(icon.pos.x as f32 + 0.5, icon.pos.y as f32 + 0.5));
+        if !view.contains(at) {
+            continue;
+        }
+        if flashing && blink {
+            draw_circle_lines(at.x, at.y, r + 4.0, 2.0, WHITE);
+        }
+        map_icons::draw_icon(icon.kind, icon.quest, at, r);
+        if at.distance(mouse) <= r + 1.0 {
+            hovered = Some((icon, at));
+        }
+    }
+    if let Some((icon, at)) = hovered {
+        let label = match icon.quest {
+            Some(q) => format!("{} ({})", icon.name, quest_status_word(q)),
+            None => icon.name.clone(),
+        };
+        let w = measure_text(&label, None, 15, 1.0).width + 10.0;
+        let x = (at.x + 10.0).min(view.x + view.w - w - 2.0);
+        let y = (at.y - 24.0).max(view.y + 2.0);
+        draw_rectangle(x, y, w, 20.0, Color::new(0.05, 0.04, 0.03, 0.9));
+        draw_rectangle_lines(x, y, w, 20.0, 1.0, BRASS_DARK);
+        text(&label, x + 5.0, y + 15.0, 15.0, WHITE);
+    }
+}
+
+fn quest_status_word(q: crate::quests::QuestStatus) -> &'static str {
+    match q {
+        crate::quests::QuestStatus::NotStarted => "not started",
+        crate::quests::QuestStatus::InProgress => "in progress",
+        crate::quests::QuestStatus::Completed => "complete",
+    }
+}
+
+/// The Key button at the bottom left and, when open, a line per icon kind: click one to
+/// show or hide it. Returns the kind under the mouse, which flashes on the map.
+fn draw_key(
+    map: &mut WorldMapView,
+    mouse: Vec2,
+    clicked: bool,
+) -> Option<driftmoor_core::map_icons::IconKind> {
+    use driftmoor_core::map_icons::IconKind;
+    let view = WorldMapView::area();
+    let button = Rect::new(view.x + 6.0, view.y + view.h - 30.0, 60.0, 24.0);
+    frame::button(
+        button.x,
+        button.y,
+        button.w,
+        button.h,
+        map.key_open,
+        button.contains(mouse),
+    );
+    centered("Key", button.x + button.w / 2.0, button.y + 17.0, 16.0, INK);
+    if clicked && button.contains(mouse) {
+        map.key_open = !map.key_open;
+    }
+    if !map.key_open {
+        return None;
+    }
+    let (row_h, w) = (22.0, 170.0);
+    let h = 8.0 + IconKind::ALL.len() as f32 * row_h;
+    let panel = Rect::new(button.x, button.y - 6.0 - h, w, h);
+    draw_rectangle(
+        panel.x,
+        panel.y,
+        panel.w,
+        panel.h,
+        Color::new(0.08, 0.06, 0.04, 0.92),
+    );
+    draw_rectangle_lines(panel.x, panel.y, panel.w, panel.h, 1.5, BRASS_DARK);
+    let mut flash = None;
+    for (i, kind) in IconKind::ALL.into_iter().enumerate() {
+        let row = Rect::new(
+            panel.x + 4.0,
+            panel.y + 4.0 + i as f32 * row_h,
+            w - 8.0,
+            row_h,
+        );
+        let on = kind.bit() & map.hidden == 0;
+        if row.contains(mouse) {
+            draw_rectangle(row.x, row.y, row.w, row.h, Color::new(1.0, 1.0, 1.0, 0.08));
+            flash = Some(kind);
+            if clicked {
+                map.hidden ^= kind.bit();
+            }
+        }
+        let quest = (kind == IconKind::Quest).then_some(crate::quests::QuestStatus::NotStarted);
+        map_icons::draw_icon(kind, quest, vec2(row.x + 11.0, row.y + row_h / 2.0), 7.0);
+        let col = if on {
+            WHITE
+        } else {
+            Color::new(0.5, 0.5, 0.5, 1.0)
+        };
+        text(kind.label(), row.x + 24.0, row.y + 16.0, 15.0, col);
+    }
+    flash
+}
+
+/// The search box in the title bar, left of `whole`: click it to type a place, shop or
+/// station; matches are listed under it. Enter or a click on a match returns where it is.
+fn draw_search(
+    map: &mut WorldMapView,
+    world: &World,
+    icons: &[driftmoor_core::map_icons::MapIcon],
+    whole: Rect,
+    mouse: Vec2,
+    clicked: bool,
+) -> Option<TilePos> {
+    let bx = Rect::new(whole.x - 196.0, whole.y, 190.0, 22.0);
+    draw_rectangle(bx.x, bx.y, bx.w, bx.h, Color::new(0.16, 0.13, 0.1, 1.0));
+    draw_rectangle_lines(bx.x, bx.y, bx.w, bx.h, 1.0, BRASS_DARK);
+    if clicked && bx.contains(mouse) && map.search.is_none() {
+        map.search = Some(String::new());
+    }
+    let Some(query) = map.search.clone() else {
+        text(
+            "Search...",
+            bx.x + 6.0,
+            bx.y + 16.0,
+            15.0,
+            Color::new(0.6, 0.55, 0.45, 1.0),
+        );
+        return None;
+    };
+    let caret = if (get_time() * 2.0).fract() < 0.5 {
+        "|"
+    } else {
+        ""
+    };
+    text(
+        &format!("{query}{caret}"),
+        bx.x + 6.0,
+        bx.y + 16.0,
+        15.0,
+        WHITE,
+    );
+    let found = driftmoor_core::map_icons::search(world, icons, &query, 8);
+    if is_key_pressed(KeyCode::Enter) {
+        return found.first().map(|(_, p)| *p);
+    }
+    for (i, (name, pos)) in found.iter().enumerate() {
+        let r = Rect::new(bx.x, bx.y + bx.h + 2.0 + i as f32 * 22.0, 260.0, 22.0);
+        let over = r.contains(mouse);
+        let bg = if over { 0.22 } else { 0.1 };
+        draw_rectangle(
+            r.x,
+            r.y,
+            r.w,
+            r.h,
+            Color::new(bg, bg * 0.85, bg * 0.6, 0.95),
+        );
+        text(
+            name,
+            r.x + 6.0,
+            r.y + 16.0,
+            15.0,
+            if over { HIGHLIGHT } else { WHITE },
+        );
+        if over && clicked {
+            return Some(*pos);
+        }
+    }
+    None
 }
