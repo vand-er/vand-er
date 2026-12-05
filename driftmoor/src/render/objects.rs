@@ -5,6 +5,7 @@ use crate::ui::clash_hud;
 use crate::render::camera::tile_to_world_vec3;
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
+use crate::render::trees::{self, TreeLook};
 use crate::types::TilePos;
 use crate::world::{ObjectKind, Terrain, TransportKind, TrapState, World};
 use macroquad::prelude::*;
@@ -111,6 +112,11 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         if let Some(wares) = crate::render::market_stalls::wares_of(obj.kind) {
             let front = driftmoor_core::stalls::front(world, obj.pos);
             crate::render::market_stalls::draw_stall(wares, front, obj.depleted_ticks == 0, p);
+        } else if let (0, Some(look)) = (
+            obj.depleted_ticks,
+            trees::tree_look(world, obj.kind, obj.pos),
+        ) {
+            trees::draw_tree(&mut b, look, trees::snowy(world, obj.pos), p);
         } else if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(&mut b, p);
         } else if obj.depleted_ticks > 0 && ore_vein(obj.kind).is_some() {
@@ -199,18 +205,10 @@ fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
 /// An object's model; `t` (the clock in seconds) moves the ones that flicker or ripple.
 fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
     match kind {
-        ObjectKind::Tree => {
-            b.cylinder(p, 0.22, 0.18, 1.2, pal::BARK);
-            b.sphere(p + vec3(0.0, 1.65, 0.0), 0.78, pal::LEAVES);
-        }
-        ObjectKind::OakTree => {
-            b.cylinder(p, 0.32, 0.26, 1.4, pal::BARK);
-            b.sphere(p + vec3(0.0, 1.95, 0.0), 1.05, pal::OAK_LEAVES);
-        }
-        ObjectKind::WillowTree => {
-            b.cylinder(p, 0.30, 0.24, 1.3, pal::BARK);
-            b.sphere(p + vec3(0.0, 1.75, 0.0), 0.95, pal::WILLOW_LEAVES);
-        }
+        // Without a world to place them in, trees take their usual look.
+        ObjectKind::Tree => trees::draw_tree(b, TreeLook::Normal, false, p),
+        ObjectKind::OakTree => trees::draw_tree(b, TreeLook::Oak, false, p),
+        ObjectKind::WillowTree => trees::draw_tree(b, TreeLook::Willow, false, p),
         ObjectKind::CopperRock
         | ObjectKind::TinRock
         | ObjectKind::IronRock

@@ -164,17 +164,7 @@ pub fn paint(b: &mut Builder) {
     .collect();
     paint_ground_polygon(b, &desert, Terrain::Sand);
     // The haunted lands east of the holy river: dark grass and two great swamps.
-    let haunted: Vec<TilePos> = [
-        (3402, 3600),
-        (3740, 3600),
-        (3740, 3150),
-        (3420, 3170),
-        (3430, 3330),
-    ]
-    .iter()
-    .map(|&(x, y)| at(x, y))
-    .collect();
-    paint_ground_polygon(b, &haunted, Terrain::DarkGrass);
+    paint_ground_polygon(b, &haunted_lands(), Terrain::DarkGrass);
     b.blob(at(3460, 3395), 36, 48, Terrain::Swamp, true);
     b.blob(at(3525, 3215), 48, 26, Terrain::Swamp, true);
     // Elven forest west of the Arandar range; the gnome woods; the swamp south of the castle.
@@ -454,6 +444,43 @@ const TRUNK_ROADS: &[&[(i32, i32)]] = &[
     &[(2640, 3260), (2660, 3190), (2665, 3165)],
 ];
 
+/// The haunted lands east of the holy river, in atlas coordinates.
+const HAUNTED_LANDS: [(i32, i32); 5] = [
+    (3402, 3600),
+    (3740, 3600),
+    (3740, 3150),
+    (3420, 3170),
+    (3430, 3330),
+];
+
+fn haunted_lands() -> Vec<TilePos> {
+    HAUNTED_LANDS.iter().map(|&(x, y)| at(x, y)).collect()
+}
+
+/// Whether `pos` lies in the haunted lands east of the holy river: the dark grass and
+/// swamps round the ghost port and the vampire towns. Drawing uses it to wither trees.
+pub fn in_haunted_lands(pos: TilePos) -> bool {
+    inside_polygon(&haunted_lands(), pos)
+}
+
+/// Whether the middle of tile `pos` is inside the polygon `pts` (even-odd rule, the
+/// same test `paint_ground_polygon` fills by).
+fn inside_polygon(pts: &[TilePos], pos: TilePos) -> bool {
+    let (fx, fy) = (pos.x as f32 + 0.5, pos.y as f32 + 0.5);
+    let mut inside = false;
+    for i in 0..pts.len() {
+        let (a, c) = (pts[i], pts[(i + 1) % pts.len()]);
+        let (ay, cy) = (a.y as f32, c.y as f32);
+        if (ay <= fy && cy > fy) || (cy <= fy && ay > fy) {
+            let x = a.x as f32 + (fy - ay) / (cy - ay) * (c.x - a.x) as f32;
+            if fx < x {
+                inside = !inside;
+            }
+        }
+    }
+    inside
+}
+
 /// Paint ground (not water) inside a polygon.
 fn paint_ground_polygon(b: &mut Builder, pts: &[TilePos], t: Terrain) {
     let y0 = pts.iter().map(|p| p.y).min().unwrap().max(0);
@@ -537,5 +564,28 @@ pub fn decorate(b: &mut Builder) {
                 _ => {}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_haunted_lands_lie_east_of_the_holy_river() {
+        // The ghost port and the swamp towns are inside; the river towns to the west,
+        // the far north and the desert are not.
+        assert!(in_haunted_lands(at(3600, 3400)));
+        assert!(in_haunted_lands(at(3480, 3220)));
+        assert!(!in_haunted_lands(at(3200, 3400)));
+        assert!(!in_haunted_lands(at(3600, 3700)));
+        assert!(!in_haunted_lands(at(3300, 3000)));
+        // The middle of the painted polygon is inside.
+        let pts = haunted_lands();
+        let mid = TilePos::new(
+            pts.iter().map(|p| p.x).sum::<i32>() / pts.len() as i32,
+            pts.iter().map(|p| p.y).sum::<i32>() / pts.len() as i32,
+        );
+        assert!(in_haunted_lands(mid));
     }
 }
