@@ -165,6 +165,28 @@ pub struct Settings {
     pub bot_chatter: bool,
     /// How many tiles around the player the world is drawn before it fades out.
     pub view_distance: u8,
+    /// Which alerts chime and flash the game view.
+    pub alerts: Alerts,
+}
+
+/// The alerts the player wants: going idle, a full inventory and low Hitpoints.
+/// Only the full inventory is on to begin with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Alerts {
+    pub idle: bool,
+    pub inventory_full: bool,
+    pub low_hp: bool,
+}
+
+impl Default for Alerts {
+    fn default() -> Self {
+        Self {
+            idle: false,
+            inventory_full: true,
+            low_hp: false,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -186,6 +208,7 @@ impl Default for Settings {
             bot_names: false,
             bot_chatter: true,
             view_distance: VIEW_DISTANCE.1,
+            alerts: Alerts::default(),
         }
     }
 }

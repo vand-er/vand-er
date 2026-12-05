@@ -114,6 +114,14 @@ impl GameState {
             Command::ToggleBotNames => self.settings.bot_names = !self.settings.bot_names,
             Command::ToggleBotChatter => self.settings.bot_chatter = !self.settings.bot_chatter,
             Command::ViewDistance(steps) => self.settings.step_view_distance(steps),
+            Command::ToggleAlert(which) => {
+                let a = &mut self.settings.alerts;
+                match which {
+                    0 => a.idle = !a.idle,
+                    1 => a.inventory_full = !a.inventory_full,
+                    _ => a.low_hp = !a.low_hp,
+                }
+            }
             Command::LookDirection(dir) => self.cam_yaw = crate::render::camera::look_yaw(dir),
             Command::ZoomMinimap(steps) => self.settings.zoom_minimap(steps),
             Command::ResetXpTracker => self.xp_tracker.reset(&self.skills),

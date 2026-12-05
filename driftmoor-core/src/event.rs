@@ -13,6 +13,8 @@ pub enum Sfx {
     ChopMine,
     LevelUp,
     Coins,
+    /// The alert chime (Settings > Alerts).
+    Alert,
 }
 
 impl Sfx {
@@ -31,4 +33,6 @@ pub enum Event {
     Sound(Sfx),
     /// Background music switched on (`true`) or off.
     Music(bool),
+    /// Something the player asked to be told about: flash the edge of the game view.
+    Alert,
 }

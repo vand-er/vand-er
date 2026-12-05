@@ -8,6 +8,7 @@ pub struct SoundBank {
     pub chop_mine: Option<Sound>,
     pub level_up: Option<Sound>,
     pub coin_jingle: Option<Sound>,
+    pub alert: Option<Sound>,
     pub bgm_theme: Option<Sound>,
 }
 
@@ -86,6 +87,13 @@ impl SoundBank {
             load_sound_from_bytes(&synth_tone_seq(&[(1318.5, 0.06), (1567.98, 0.11)], 0.15))
                 .await
                 .ok();
+        // Three falling notes, soft enough to hear over the music.
+        let alert = load_sound_from_bytes(&synth_tone_seq(
+            &[(987.77, 0.09), (783.99, 0.09), (659.25, 0.22)],
+            0.1,
+        ))
+        .await
+        .ok();
 
         // Original pastoral theme in G major (8 bars, loops)
         const G3: f32 = 196.00;
@@ -161,6 +169,7 @@ impl SoundBank {
             chop_mine,
             level_up,
             coin_jingle,
+            alert,
             bgm_theme,
         }
     }
@@ -174,6 +183,7 @@ impl SoundBank {
             chop_mine: None,
             level_up: None,
             coin_jingle: None,
+            alert: None,
             bgm_theme: None,
         }
     }
@@ -204,6 +214,7 @@ impl SoundBank {
             Sfx::ChopMine => &self.chop_mine,
             Sfx::LevelUp => &self.level_up,
             Sfx::Coins => &self.coin_jingle,
+            Sfx::Alert => &self.alert,
         });
     }
 

@@ -39,10 +39,10 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         (music_on, "Music: on", "Music: off"),
     ];
     for (i, (on, on_label, off_label)) in toggles.into_iter().enumerate() {
-        let r = Rect::new(px + i as f32 * (half + 6.0), y, half, 40.0);
+        let r = Rect::new(px + i as f32 * (half + 6.0), y, half, 32.0);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
         let label = if on { on_label } else { off_label };
-        centered(label, r.x + r.w / 2.0, r.y + 26.0, 18.0, INK);
+        centered(label, r.x + r.w / 2.0, r.y + 22.0, 18.0, INK);
         if left_clicked && r.contains(mouse) {
             if i == 0 {
                 *action = Some(Command::ToggleRun);
@@ -64,15 +64,17 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
             Command::CyclePlayerAttackOption,
         ),
     ];
-    text("Attack option", px, y + 64.0, 15.0, HIGHLIGHT);
+    // Option rows, 30 px apart under the "Attack option" heading.
+    let row_y = |k: f32| y + 58.0 + k * 30.0;
+    text("Attack option", px, y + 52.0, 15.0, HIGHLIGHT);
     for (i, (who, opt, cmd)) in attack_rows.into_iter().enumerate() {
-        let r = Rect::new(px, y + 72.0 + i as f32 * 31.0, pw, 28.0);
+        let r = Rect::new(px, row_y(i as f32), pw, 28.0);
         let label = format!("{}: {}", who, opt.label());
         if text_button_small(&label, r, input) {
             *action = Some(cmd);
         }
     }
-    let r = Rect::new(px, y + 72.0 + 2.0 * 31.0, pw, 28.0);
+    let r = Rect::new(px, row_y(2.0), pw, 28.0);
     let label = if v.settings.shift_drop {
         "Shift-click drop: on"
     } else {
@@ -82,7 +84,7 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         *action = Some(Command::ToggleShiftDrop);
     }
     // Two smaller toggles share the last row.
-    let row = y + 72.0 + 3.0 * 31.0;
+    let row = row_y(3.0);
     let pairs = [
         (
             v.settings.max_hit_trim,
@@ -103,7 +105,7 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         }
     }
     // Bots: name labels over their heads, and their overhead chat.
-    let row = y + 72.0 + 4.0 * 31.0;
+    let row = row_y(4.0);
     let pairs = [
         (v.settings.bot_names, "Bot names", Command::ToggleBotNames),
         (
@@ -120,7 +122,7 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
         }
     }
     // How far the world is drawn: - and + either side of the distance.
-    let row = y + 72.0 + 5.0 * 31.0;
+    let row = row_y(5.0);
     let small = 34.0;
     let less = Rect::new(px, row, small, 28.0);
     let more = Rect::new(px + pw - small, row, small, 28.0);
@@ -131,5 +133,21 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
     }
     if text_button_small("+", more, input) {
         *action = Some(Command::ViewDistance(1));
+    }
+    // Alerts: lit while on (a chime and a flash around the game view).
+    let row = row_y(6.0);
+    let third = (pw - 8.0) / 3.0;
+    let alerts = [
+        (v.settings.alerts.idle, "Idle alert"),
+        (v.settings.alerts.inventory_full, "Full alert"),
+        (v.settings.alerts.low_hp, "HP alert"),
+    ];
+    for (i, (on, name)) in alerts.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (third + 4.0), row, third, 28.0);
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+        centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) {
+            *action = Some(Command::ToggleAlert(i as u8));
+        }
     }
 }

@@ -4913,6 +4913,47 @@ fn view_distance_setting() -> Outcome {
     Ok(())
 }
 
+fn alerts_chime_once() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.settings.alerts.idle = true;
+    s.g.settings.alerts.low_hp = true;
+    let (id, pos) = s.obj(ObjectKind::Tree)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(120, |g| g.inventory.count(ItemId::Logs) > 0),
+        "no logs"
+    );
+    s.tick(5);
+    let idle = |s: &Sim| {
+        (s.g.chat_log.iter())
+            .filter(|m| m.text.contains("now idle"))
+            .count()
+    };
+    check!(
+        idle(&s) == 1,
+        "{} idle alerts when the tree fell, not 1",
+        idle(&s)
+    );
+    check!(
+        s.g.events.contains(&driftmoor_core::event::Event::Alert),
+        "the idle alert didn't flash the view"
+    );
+    // The inventory filling up alerts by default.
+    let free = s.g.inventory.free_slots() as u32;
+    s.give(ItemId::Bones, free);
+    s.tick(1);
+    check!(
+        s.log_has("Your inventory is full"),
+        "no full-inventory alert"
+    );
+    s.g.player_hp = 1;
+    s.tick(1);
+    check!(s.log_has("running low"), "no low-Hitpoints alert");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7541,6 +7582,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
     ("World", "A dungeon never shows or takes the name of the surface beside it", dungeons_hide_the_surface),
     ("Interface", "The Settings tab's view distance steps between 20 and 60 tiles", view_distance_setting),
+    ("Interface", "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low", alerts_chime_once),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

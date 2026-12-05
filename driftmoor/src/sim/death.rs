@@ -79,6 +79,7 @@ impl GameState {
                     | Command::ToggleBotNames
                     | Command::ToggleBotChatter
                     | Command::ViewDistance(_)
+                    | Command::ToggleAlert(_)
                     | Command::LookDirection(_)
                     | Command::ZoomMinimap(_)
                     | Command::ResetXpTracker

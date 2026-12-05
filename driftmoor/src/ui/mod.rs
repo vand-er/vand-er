@@ -161,6 +161,8 @@ pub struct UiState {
     pub level_up_popup: Option<(Skill, u32)>,
     /// The inventory slot pressed and where: a release there is a click, a drag swaps.
     pub inv_press: Option<(usize, Vec2)>,
+    /// When the last alert went off: the game view's edge flashes for a moment.
+    pub alert_flash: Option<f64>,
 }
 
 /// The item tooltip: its name, then what it fetches on the Trading Post and its shop
@@ -243,6 +245,7 @@ impl Default for UiState {
             skill_guide: None,
             level_up_popup: None,
             inv_press: None,
+            alert_flash: None,
         }
     }
 }
@@ -461,6 +464,14 @@ pub fn draw_hud_and_handle_ui(
     draw_frame_around_view();
 
     overlays::draw_overlays(ui, v);
+    if let Some(t0) = ui.alert_flash {
+        let age = (get_time() - t0) as f32;
+        if age < ALERT_FLASH_SECS {
+            alert_border(age);
+        } else {
+            ui.alert_flash = None;
+        }
+    }
     if let Some((t0, at, red)) = ui.click_mark {
         let age = (get_time() - t0) as f32;
         if age < CROSS_LIFE {
@@ -520,6 +531,18 @@ pub fn draw_hud_and_handle_ui(
 
     ui.leaderboard_open = ui.active_tab == SidebarTab::Leaderboard;
     action
+}
+
+/// Seconds the game view's edge flashes after an alert.
+const ALERT_FLASH_SECS: f32 = 1.8;
+
+/// A red border pulsing three times around the game view.
+fn alert_border(age: f32) {
+    let pulse = (age / ALERT_FLASH_SECS * 3.0 * std::f32::consts::TAU).cos() * 0.5 + 0.5;
+    let fade = 1.0 - age / ALERT_FLASH_SECS;
+    let col = Color::new(0.9, 0.15, 0.1, 0.75 * pulse * fade);
+    let v = frame::view_rect();
+    draw_rectangle_lines(v.x + 2.0, v.y + 2.0, v.w - 4.0, v.h - 4.0, 6.0, col);
 }
 
 /// The frame is drawn around the game view (never over it).

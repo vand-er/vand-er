@@ -162,6 +162,8 @@ pub(crate) struct GameState {
     pub(crate) sfx: SoundBank,
     /// What happened since the frame loop last looked (sounds, music). See `event.rs`.
     pub(crate) events: Vec<Event>,
+    /// What the alerts saw last tick.
+    pub(crate) alert_state: crate::sim::alerts::AlertState,
     /// The player's options, saved with the character.
     pub(crate) settings: Settings,
     pub(crate) spec: special_combat::SpecialState,
@@ -417,6 +419,7 @@ impl GameState {
             cam_drag_from: None,
             sfx,
             events: Vec::new(),
+            alert_state: Default::default(),
             settings: Settings::default(),
             spec: special_combat::SpecialState::default(),
             random_events: random_events::RandomEventManager::default(),
@@ -452,6 +455,7 @@ impl GameState {
                 Event::Sound(s) => self.sfx.play(s),
                 Event::Music(true) => self.sfx.start_music(),
                 Event::Music(false) => self.sfx.stop_music(),
+                Event::Alert => self.ui.alert_flash = Some(macroquad::time::get_time()),
             }
         }
     }
