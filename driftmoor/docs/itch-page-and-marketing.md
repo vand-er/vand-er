@@ -138,16 +138,16 @@ Post texts are in `PROMOTION.md`. Always attach `itch/media/driftmoor-loop.gif` 
 
 ## Open to-dos
 
-1. **Re-upload the web build.** Live wasm = build-25/26, which lacks the camera fix (commit `5af2c05`:
-   inverted middle-drag, no stuck drags). Fix is in build-27+; latest is **build-29**
-   (`https://github.com/vand-er/vand-er/releases/download/build-29/driftmoor-web.zip`). On itch: delete the old zip,
-   upload the new one, tick "This file will be played in the browser". Browser saves are not affected.
-   The user must do this; check by comparing the live `driftmoor.wasm` md5 with the release zip's.
+1. **Web build uploads use butler.** CI's `web` job pushes every build with `driftmoor/web/push_itch.sh`
+   (channel `weedpeninmypocket/driftmoor:html5`) once the repo has a `BUTLER_API_KEY` secret. Until then the
+   live wasm stays at whatever was last uploaded (build-25/26 when last checked, older than the camera fix
+   `5af2c05`). Check it by comparing the live `driftmoor.wasm` md5 with the release zip's, or `butler status
+   weedpeninmypocket/driftmoor`. See `web-build.md`.
 2. **Banner subtitle**: resolved (user uploaded the "legally distinct" variant). The other three
    (`itch-banner-lineup-{every-player-bot,nobody-real,r-u-a-bot}@2x.png`) and `itch-banner@2x.png` (pkers, the
    earlier pick) are unused alternates. Re-render command: `MEDIA.md` banner section with `DRIFTMOOR_DEMO=lineup`,
    `CROP=112,304`, `TITLE_LIFT=24`.
-3. **Optional**: upload `Driftmoor-windows.zip`, `Driftmoor-macos.zip`, `Driftmoor-linux.tar.gz` as downloads
-   (untick "played in browser", set platform) to appear in desktop listings.
+3. **Optional**: push `Driftmoor-windows.zip`, `Driftmoor-macos.zip`, `Driftmoor-linux.tar.gz` as downloads with
+   butler (channels `windows`, `mac`, `linux`) to appear in desktop listings.
 4. **Optional page polish** the user hasn't done: bold section labels; put `driftmoor-loop.gif` under the first paragraph.
 5. Add a devlog / "you asked, i added it" post when suggestions land.

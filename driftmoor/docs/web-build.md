@@ -97,7 +97,10 @@ Autosave: `driftmoor/src/main.rs:74-79`. `AUTOSAVE_SECS` is 60.0 on desktop and 
 
 - Kind of project: **HTML**. Upload `driftmoor-web.zip` and tick **This file will be played in the browser**.
 - Embed: viewport **1020 x 671**, **Fullscreen button** on, *SharedArrayBuffer support* off (not needed).
-- itch does not pull from GitHub. After code changes, a person must re-upload the zip from the latest release (or a local build) on the itch dashboard. Agents cannot do this.
+- **Uploads go through butler, never the dashboard.** `driftmoor/web/push_itch.sh` installs butler if needed, builds `dist/web` and runs `butler push dist/web weedpeninmypocket/driftmoor:html5 --userversion <short sha>`. Butler diffs against the last push, so only changed files upload. Flags: `--no-build` (push the existing `dist/web`), `--dry-run`. `ITCH_TARGET` overrides the target.
+- **CI pushes automatically.** The `web` job in `release.yml` runs `push_itch.sh --no-build` after building, so every push to the branch that touches the game updates itch. It is skipped while the repo has no `BUTLER_API_KEY` secret.
+- **Agents:** after pushing game changes, CI updates itch for you; don't upload by hand. To push from a session (for example when CI is down), the session needs `BUTLER_API_KEY` (an itch.io API key) and network access to `broth.itch.zone`, `itch.io` and `api.itch.io`. Never paste the key into chat, a commit or a file.
+- The `html5` channel's upload must have **This file will be played in the browser** ticked once on the itch dashboard; later butler pushes to that channel keep it.
 
 ## Gotchas (things that break or misbehave on wasm)
 

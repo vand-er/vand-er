@@ -96,6 +96,8 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -109,6 +111,12 @@ jobs:
         with:
           name: web
           path: dist/driftmoor-web.zip
+
+      # Pushes the browser build to itch.io with butler. Skipped until the repo has a
+      # BUTLER_API_KEY secret (an itch.io API key).
+      - name: Push to itch.io
+        if: ${{ env.BUTLER_API_KEY != '' }}
+        run: driftmoor/web/push_itch.sh --no-build
 
   release:
     needs: [build, web]

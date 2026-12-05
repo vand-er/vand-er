@@ -49,7 +49,11 @@ which writes `dist/web/` (serve it with `python3 -m http.server -d dist/web` to 
 and `dist/driftmoor-web.zip` with `index.html` at its root. If `wasm-opt` (binaryen) is
 installed it shrinks the `.wasm` too. Every release also carries a ready-made `driftmoor-web.zip`.
 
-On itch.io: *Kind of project* **HTML**, upload the zip and tick **This file will be played in
+To publish, push it with [butler](https://itch.io/docs/butler/):
+`BUTLER_API_KEY=<key> driftmoor/web/push_itch.sh` builds and pushes to the `html5` channel. The
+release workflow does the same on every push once the repo has a `BUTLER_API_KEY` secret.
+
+On itch.io: *Kind of project* **HTML**; on the html5 upload, tick **This file will be played in
 the browser**. Embed options: viewport **1020 × 671** (the game's fixed frame; a bigger
 viewport or fullscreen shows it centred, or fills it in the Resizable layout), enable the **Fullscreen button**, and leave
 *SharedArrayBuffer support* off (not needed).
