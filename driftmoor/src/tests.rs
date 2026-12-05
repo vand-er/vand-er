@@ -67,6 +67,7 @@ mod tests {
                 &skills,
                 &bonus,
                 CombatStyle::Aggressive,
+                crate::rules::attack_type::MeleeType::Slash,
                 &prayers,
                 1,
                 0,

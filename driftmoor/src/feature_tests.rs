@@ -2212,6 +2212,27 @@ fn monsters_grow_tolerant() -> Outcome {
     Ok(())
 }
 
+fn styles_pick_attack_types() -> Outcome {
+    use driftmoor_core::rules::attack_type::MeleeType;
+    let mut s = Sim::new();
+    s.equip(EquipSlot::Weapon, ItemId::SteelScimitar, 1);
+    for (style, want) in [
+        (CombatStyle::Accurate, MeleeType::Slash),
+        (CombatStyle::Controlled, MeleeType::Stab),
+    ] {
+        s.act(Command::SetCombatStyle(style));
+        s.tick(1);
+        let got = s.g.melee_attack_type();
+        check!(got == want, "a scimitar on {:?} attacks with {:?}", style, got);
+    }
+    s.g.equipment.worn.remove(&EquipSlot::Weapon);
+    check!(
+        s.g.melee_attack_type() == MeleeType::Crush,
+        "fists don't crush"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -2577,6 +2598,8 @@ fn bosses_drop_uniques() -> Outcome {
         ] {
             s.set_level(sk, 99);
         }
+        // A crushing weapon, against Grukk's plate.
+        s.equip(EquipSlot::Weapon, ItemId::UlrichsFlail, 1);
         let died_at = s.kill(boss, 1500)?;
         check!(
             s.g.world
@@ -4726,6 +4749,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Each special-attack hit has its own hitsplat", spec_hits_splat_separately),
     ("Combat", "Weak monsters ignore strong players", strong_players_are_ignored),
     ("Combat", "Monsters grow tolerant after 10 minutes", monsters_grow_tolerant),
+    ("Combat", "Combat styles pick stab, slash or crush", styles_pick_attack_types),
     (
         "Combat",
         "Arrows land after the bow hit delay",

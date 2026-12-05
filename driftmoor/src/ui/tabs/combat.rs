@@ -35,11 +35,12 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         .unwrap_or("Unarmed");
     text(weapon, px, py + 36.0, 15.0, INK);
     let styles = [
-        (CombatStyle::Accurate, "Accurate", "Trains Attack"),
-        (CombatStyle::Aggressive, "Aggressive", "Trains Strength"),
-        (CombatStyle::Defensive, "Defensive", "Trains Defence"),
-        (CombatStyle::Controlled, "Controlled", "Trains all three"),
+        (CombatStyle::Accurate, "Accurate", "Attack"),
+        (CombatStyle::Aggressive, "Aggressive", "Strength"),
+        (CombatStyle::Defensive, "Defensive", "Defence"),
+        (CombatStyle::Controlled, "Controlled", "all three"),
     ];
+    let weapon_id = equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
     for (i, (style, name, desc)) in styles.iter().enumerate() {
         let x = px + (i % 2) as f32 * (pw / 2.0);
         let y = py + 50.0 + (i / 2) as f32 * 62.0;
@@ -52,7 +53,19 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             Rect::new(x, y, pw / 2.0 - 4.0, 56.0).contains(mouse),
         );
         centered(name, r.x + r.w / 2.0, r.y + 24.0, 17.0, INK);
-        centered(desc, r.x + r.w / 2.0, r.y + 44.0, 13.0, HIGHLIGHT);
+        // The attack type, then the skill the style trains.
+        let kind = if weapon_id == Some(ItemId::Shortbow) {
+            "Ranged"
+        } else {
+            crate::rules::attack_type::weapon_melee_type(weapon_id, *style).name()
+        };
+        centered(
+            &format!("{} - {}", kind, desc),
+            r.x + r.w / 2.0,
+            r.y + 44.0,
+            13.0,
+            HIGHLIGHT,
+        );
         if left_clicked && r.contains(mouse) {
             *action = Some(Command::SetCombatStyle(*style));
         }

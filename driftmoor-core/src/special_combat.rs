@@ -2,6 +2,7 @@ use crate::combat::{Npc, calculate_melee_hit};
 use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rng::gen_range;
+use crate::rules::attack_type::MeleeType;
 use crate::types::{
     ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, SkillSet, SplatKind, TilePos,
 };
@@ -65,6 +66,7 @@ impl SpecialState {
         skills: &SkillSet,
         equipment: &Equipment,
         style: CombatStyle,
+        attack_type: MeleeType,
         prayers: &ActivePrayers,
         target_def_level: u32,
         target_def_bonus: i32,
@@ -89,6 +91,7 @@ impl SpecialState {
                     skills,
                     &bonus,
                     style,
+                    attack_type,
                     prayers,
                     target_def_level,
                     target_def_bonus,
@@ -98,6 +101,7 @@ impl SpecialState {
                     skills,
                     &bonus,
                     style,
+                    attack_type,
                     prayers,
                     target_def_level,
                     target_def_bonus,
@@ -132,6 +136,7 @@ impl SpecialState {
                         skills,
                         &bonus,
                         style,
+                        attack_type,
                         prayers,
                         target_def_level,
                         target_def_bonus,
@@ -154,6 +159,7 @@ impl SpecialState {
                     skills,
                     &bonus,
                     style,
+                    attack_type,
                     prayers,
                     target_def_level,
                     target_def_bonus,
@@ -175,6 +181,7 @@ impl SpecialState {
                     skills,
                     &bonus,
                     style,
+                    attack_type,
                     prayers,
                     target_def_level,
                     target_def_bonus,

@@ -1,6 +1,7 @@
 use crate::items::EquipmentBonus;
 use crate::rng::gen_range;
 use crate::rules::accuracy::roll_hit;
+use crate::rules::attack_type::MeleeType;
 use crate::types::{
     ActivePrayers, CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos,
 };
@@ -83,6 +84,62 @@ pub struct NpcStats {
 }
 
 impl NpcKind {
+    /// How this monster attacks in melee.
+    pub fn melee_type(self) -> MeleeType {
+        use crate::creatures::Shape as S;
+        match self {
+            NpcKind::Creature(cr) => match cr.def().shape {
+                S::Spider | S::Scorpion | S::Insect | S::Serpent | S::Bird | S::Bat => {
+                    MeleeType::Stab
+                }
+                S::Giant | S::Crab | S::Blob | S::Ghost => MeleeType::Crush,
+                S::Humanoid | S::Skeleton | S::Quadruped | S::Bear | S::Dragon | S::Demon => {
+                    MeleeType::Slash
+                }
+            },
+            NpcKind::Guard | NpcKind::Chicken | NpcKind::EmberImp => MeleeType::Stab,
+            NpcKind::NightStalker
+            | NpcKind::CinderHound
+            | NpcKind::Raider
+            | NpcKind::WarlordGrukk
+            | NpcKind::Vyrnax
+            | NpcKind::LesserDemon
+            | NpcKind::Sheep => MeleeType::Slash,
+            _ => MeleeType::Crush,
+        }
+    }
+
+    /// Defence bonus against one melee type: the base bonus shifted by what the body is
+    /// weak or strong against (bones and shells break under crush, scales turn blades,
+    /// soft bodies soak up blunt blows).
+    pub fn melee_defence(self, t: MeleeType) -> i32 {
+        use crate::creatures::Shape as S;
+        let base = self.stats().defence_bonus;
+        // (stab, slash, crush)
+        let shift = match self {
+            NpcKind::Creature(cr) => match cr.def().shape {
+                S::Skeleton => (20, 10, -20),
+                S::Crab | S::Scorpion | S::Insect | S::Spider => (10, 15, -15),
+                S::Blob | S::Serpent | S::Ghost => (-10, 0, 15),
+                S::Dragon => (-10, 10, 10),
+                S::Quadruped | S::Bear | S::Bird | S::Bat => (5, -10, 5),
+                S::Giant => (-10, 5, 5),
+                S::Humanoid | S::Demon => (0, 0, 0),
+            },
+            // Armoured fighters shrug off blades but dent under crush.
+            NpcKind::Guard | NpcKind::Raider | NpcKind::WarlordGrukk => (5, 10, -10),
+            NpcKind::MagmaGolem | NpcKind::Magmaw => (10, 15, -15),
+            NpcKind::Vyrnax => (-10, 10, 10),
+            NpcKind::Cow | NpcKind::Sheep => (5, -10, 5),
+            _ => (0, 0, 0),
+        };
+        base + match t {
+            MeleeType::Stab => shift.0,
+            MeleeType::Slash => shift.1,
+            MeleeType::Crush => shift.2,
+        }
+    }
+
     /// Bosses, minigame waves and random-event monsters fight anyone, whatever their level
     /// and however long the player has been about (OSRS wiki: Tolerance, exceptions).
     pub fn always_aggressive(self) -> bool {
@@ -948,10 +1005,14 @@ impl Npc {
         self.respawn_timer == 0 && self.current_hp > 0
     }
 }
+/// One melee hit of `attack_type`; `target_def_bonus` is the target's defence against that
+/// type.
+#[allow(clippy::too_many_arguments)]
 pub fn calculate_melee_hit(
     skills: &SkillSet,
     bonus: &EquipmentBonus,
     style: CombatStyle,
+    attack_type: MeleeType,
     prayers: &ActivePrayers,
     target_def_level: u32,
     target_def_bonus: i32,
@@ -983,11 +1044,7 @@ pub fn calculate_melee_hit(
         _ => 0.0,
     };
     let effective_att = att_lvl + style_att + 8.0;
-    let best_att_bonus = bonus
-        .attack_slash
-        .max(bonus.attack_stab)
-        .max(bonus.attack_crush);
-    let attack_roll = (effective_att * ((best_att_bonus + 64) as f32)) as i32;
+    let attack_roll = (effective_att * ((bonus.attack_bonus(attack_type) + 64) as f32)) as i32;
     let effective_def = (target_def_level + 9) as f32;
     let defence_roll = (effective_def * ((target_def_bonus + 64) as f32)) as i32;
     if !roll_hit(attack_roll.max(0) as u32, defence_roll.max(0) as u32) {
@@ -1004,6 +1061,7 @@ pub fn calculate_melee_hit(
 pub fn calculate_npc_hit(
     npc: NpcStats,
     style: AttackStyle,
+    melee_type: MeleeType,
     player_skills: &SkillSet,
     player_bonus: &EquipmentBonus,
     player_style: CombatStyle,
@@ -1035,8 +1093,7 @@ pub fn calculate_npc_hit(
     let (effective_def, def_bonus) = match style {
         AttackStyle::Melee => (
             def_lvl + style_def + 8.0,
-            (player_bonus.defence_stab + player_bonus.defence_slash + player_bonus.defence_crush)
-                / 3,
+            player_bonus.defence_bonus(melee_type),
         ),
         AttackStyle::Ranged => (def_lvl + style_def + 8.0, player_bonus.defence_ranged),
         // Magic defence is 70% Magic level and 30% Defence.
@@ -1053,4 +1110,55 @@ pub fn calculate_npc_hit(
         return 0;
     }
     gen_range(0, max_hit + 1)
+}
+
+#[cfg(test)]
+mod attack_type_tests {
+    use super::*;
+    use crate::creatures::Cr;
+
+    #[test]
+    fn the_attack_roll_uses_the_chosen_type() {
+        crate::rng::seed(7);
+        let mut skills = SkillSet::default();
+        skills.add_xp(Skill::Attack, SkillSet::xp_for_level(60));
+        skills.add_xp(Skill::Strength, SkillSet::xp_for_level(60));
+        let bonus = EquipmentBonus {
+            attack_crush: 120,
+            melee_strength: 40,
+            ..Default::default()
+        };
+        let prayers = ActivePrayers::new();
+        let landed = |t| {
+            (0..2000)
+                .filter(|_| {
+                    calculate_melee_hit(
+                        &skills,
+                        &bonus,
+                        CombatStyle::Accurate,
+                        t,
+                        &prayers,
+                        60,
+                        60,
+                        false,
+                    ) > 0
+                })
+                .count()
+        };
+        let crush = landed(MeleeType::Crush);
+        let stab = landed(MeleeType::Stab);
+        assert!(crush > stab + 300, "crush landed {crush}, stab {stab}");
+    }
+
+    #[test]
+    fn skeletons_are_weak_to_crush() {
+        let skeleton = Cr::ALL
+            .iter()
+            .find(|c| c.def().shape == crate::creatures::Shape::Skeleton)
+            .copied()
+            .expect("a skeleton");
+        let k = NpcKind::Creature(skeleton);
+        assert!(k.melee_defence(MeleeType::Crush) < k.melee_defence(MeleeType::Slash));
+        assert!(k.melee_defence(MeleeType::Crush) < k.melee_defence(MeleeType::Stab));
+    }
 }

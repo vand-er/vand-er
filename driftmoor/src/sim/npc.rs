@@ -122,6 +122,7 @@ impl GameState {
                         let dmg = calculate_npc_hit(
                             stats,
                             style,
+                            npc.kind.melee_type(),
                             &self.skills,
                             &player_bonus,
                             self.combat_style,

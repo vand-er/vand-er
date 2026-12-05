@@ -6,6 +6,7 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::quests::QuestStatus;
+use crate::rules::attack_type::{MeleeType, weapon_melee_type};
 use crate::rules::{accuracy, hit_delay};
 use crate::sim::state::GameState;
 use crate::types::{CombatStyle, EquipSlot, ItemId, Skill, TilePos};
@@ -20,6 +21,14 @@ impl GameState {
         matches!(
             self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
             Some(ItemId::Shortbow)
+        )
+    }
+
+    /// Stab, slash or crush: what the worn weapon does in the chosen combat style.
+    pub(crate) fn melee_attack_type(&self) -> MeleeType {
+        weapon_melee_type(
+            self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+            self.combat_style,
         )
     }
 

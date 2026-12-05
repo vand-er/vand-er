@@ -89,15 +89,18 @@ impl GameState {
         self.attack_cooldown = self.equipment.attack_speed();
         self.play_attack(false, npc_pos);
         let bonus = self.equipment.total_bonuses();
+        let attack_type = self.melee_attack_type();
+        let def_bonus = self.npcs[idx].kind.melee_defence(attack_type);
         // A special can hit more than once; each hit lands with its own hitsplat.
         let mut spec_hits = Vec::new();
         let hits: Vec<u32> = if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
             &self.skills,
             &self.equipment,
             self.combat_style,
+            attack_type,
             &self.active_prayers,
             stats.defence,
-            stats.defence_bonus,
+            def_bonus,
             &mut spec_hits,
         ) {
             self.log_game(spec_msg);
@@ -116,9 +119,10 @@ impl GameState {
                 &self.skills,
                 &bonus,
                 self.combat_style,
+                attack_type,
                 &self.active_prayers,
                 stats.defence,
-                stats.defence_bonus,
+                def_bonus,
                 false,
             )]
         };
@@ -183,6 +187,7 @@ impl GameState {
             &self.skills,
             &self.equipment.total_bonuses(),
             self.combat_style,
+            self.melee_attack_type(),
             &self.active_prayers,
             def_lvl,
             BOT_DEFENCE_BONUS,
