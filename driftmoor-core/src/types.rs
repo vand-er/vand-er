@@ -332,11 +332,20 @@ pub struct ItemStack {
     pub amount: u32,
 }
 
+/// What a hitsplat shows: a hit (red, blue for 0), healing, or poison (green).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SplatKind {
+    #[default]
+    Damage,
+    Heal,
+    Poison,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HitSplat {
     pub damage: u32,
     pub ticks_remaining: u8,
-    pub is_heal: bool,
+    pub kind: SplatKind,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

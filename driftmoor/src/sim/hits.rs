@@ -5,7 +5,7 @@
 use crate::GameState;
 use crate::PendingInteraction;
 use crate::event::{Event, Sfx};
-use crate::types::{HitSplat, ItemId, ItemStack};
+use crate::types::{HitSplat, ItemId, ItemStack, SplatKind};
 
 /// Who a hit lands on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +52,7 @@ impl GameState {
                     self.player_hitsplats.push(HitSplat {
                         damage: hit.damage,
                         ticks_remaining: 3,
-                        is_heal: false,
+                        kind: SplatKind::Damage,
                     });
                 }
             }
@@ -76,7 +76,7 @@ impl GameState {
         npc.hitsplats.push(HitSplat {
             damage: dmg,
             ticks_remaining: 3,
-            is_heal: false,
+            kind: SplatKind::Damage,
         });
         npc.target_player = true;
         if npc.current_hp == 0 {
@@ -104,7 +104,7 @@ impl GameState {
         bot.hitsplats.push(HitSplat {
             damage: dmg,
             ticks_remaining: 3,
-            is_heal: false,
+            kind: SplatKind::Damage,
         });
         if bot.current_hp == 0 {
             self.defeat_bot(bidx);

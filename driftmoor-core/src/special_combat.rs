@@ -2,7 +2,9 @@ use crate::combat::{Npc, calculate_melee_hit};
 use crate::items::{Equipment, Inventory};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rng::gen_range;
-use crate::types::{ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, SkillSet, TilePos};
+use crate::types::{
+    ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, SkillSet, SplatKind, TilePos,
+};
 use crate::world::World;
 use serde::{Deserialize, Serialize};
 
@@ -14,8 +16,8 @@ pub struct SpecialState {
     pub spec_energy: u8, // 0..=100
     pub spec_armed: bool,
     pub regen_tick_counter: u8,
-    pub player_poison_dmg: u32,
-    pub poison_tick_counter: u8,
+    /// The player's poison.
+    pub poison: crate::rules::poison::Poison,
 }
 
 impl Default for SpecialState {
@@ -24,8 +26,7 @@ impl Default for SpecialState {
             spec_energy: 100,
             spec_armed: false,
             regen_tick_counter: 0,
-            player_poison_dmg: 0,
-            poison_tick_counter: 0,
+            poison: Default::default(),
         }
     }
 }
@@ -40,16 +41,7 @@ impl SpecialState {
             }
         }
 
-        if self.player_poison_dmg > 0 {
-            self.poison_tick_counter += 1;
-            if self.poison_tick_counter >= 30 {
-                self.poison_tick_counter = 0;
-                let dmg = self.player_poison_dmg;
-                self.player_poison_dmg = self.player_poison_dmg.saturating_sub(1);
-                return Some(dmg);
-            }
-        }
-        None
+        self.poison.tick()
     }
 
     pub fn weapon_spec_cost(weapon: Option<ItemId>) -> Option<(u8, &'static str)> {
@@ -113,12 +105,12 @@ impl SpecialState {
                 hitsplats_out.push(HitSplat {
                     damage: hit1,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Damage,
                 });
                 hitsplats_out.push(HitSplat {
                     damage: hit2,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Damage,
                 });
                 // The poison itself is applied by the caller, and only when the spec lands.
                 let poison = if hit1 + hit2 > 0 { 6 } else { 0 };
@@ -147,7 +139,7 @@ impl SpecialState {
                 hitsplats_out.push(HitSplat {
                     damage: hit,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Damage,
                 });
                 Some((
                     hit,
@@ -168,7 +160,7 @@ impl SpecialState {
                 hitsplats_out.push(HitSplat {
                     damage: hit,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Damage,
                 });
                 Some((
                     hit,
@@ -189,7 +181,7 @@ impl SpecialState {
                 hitsplats_out.push(HitSplat {
                     damage: hit,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Damage,
                 });
                 Some((
                     hit,
@@ -267,7 +259,7 @@ pub fn cast_ancient_spell(
             npc.hitsplats.push(HitSplat {
                 damage: dmg,
                 ticks_remaining: 3,
-                is_heal: false,
+                kind: SplatKind::Damage,
             });
             npc.target_player = true;
             if is_ice_barrage && dmg > 0 {

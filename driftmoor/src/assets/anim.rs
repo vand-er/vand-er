@@ -358,7 +358,7 @@ impl Animator {
         }
         // Flinch when a hitsplat appears that wasn't there before.
         let expected = if tick != self.seen_tick { self.seen_surviving } else { self.seen_splats };
-        if hits.len() > expected && hits.iter().any(|h| !h.is_heal) {
+        if hits.len() > expected && hits.iter().any(|h| h.kind != crate::types::SplatKind::Heal) {
             self.flinch = 0.0;
         } else {
             self.flinch += dt;

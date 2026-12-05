@@ -920,7 +920,7 @@ fn special_attack() -> Outcome {
 fn poison() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    s.g.spec.player_poison_dmg = 4;
+    s.g.spec.poison.inflict(4);
     let hp = s.g.player_hp;
     s.tick(35);
     check!(s.g.player_hp < hp, "poison did no damage");
@@ -1818,6 +1818,71 @@ fn bot_death_plays_in_place() -> Outcome {
     check!(
         s.g.bots[0].current_hp == s.g.bots[0].max_hp,
         "the bot came back hurt"
+    );
+    Ok(())
+}
+
+fn poison_hits_every_30_ticks_and_fades() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.spec.poison.inflict(2);
+    let hp = s.g.player_hp;
+    s.tick(29);
+    check!(s.g.player_hp == hp, "poison hit before 30 ticks");
+    s.tick(1);
+    check!(
+        s.g.player_hp == hp - 2,
+        "first poison hit wasn't 2 at tick 30"
+    );
+    // Severity 10: five hits of 2, then five of 1, then cured. Hold off HP regeneration.
+    for _ in 0..30 * 9 {
+        s.g.hp_regen_ticks = 0;
+        s.tick(1);
+    }
+    check!(
+        s.g.player_hp == hp - 15,
+        "poison starting at 2 dealt {} (want 15)",
+        hp - s.g.player_hp
+    );
+    check!(!s.g.spec.poison.is_active(), "poison never wore off");
+    Ok(())
+}
+
+fn poison_can_kill() -> Outcome {
+    let mut s = Sim::new();
+    stand_in_the_wild(&mut s)?;
+    s.g.player_hp = 3;
+    s.g.spec.poison.inflict(4);
+    check!(
+        s.until(40, |g| g.dying_ticks > 0),
+        "poison left the player on {} HP",
+        s.g.player_hp
+    );
+    Ok(())
+}
+
+fn poison_splats_are_green() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.spec.poison.inflict(3);
+    s.tick(30);
+    check!(
+        s.g.player_hitsplats
+            .iter()
+            .any(|h| h.kind == crate::types::SplatKind::Poison && h.damage == 3),
+        "no green poison splat on the player"
+    );
+    // A guard: bots hunt cows and goblins, which could die and drop the poison.
+    let (gid, _) = s.npc(NpcKind::Guard)?;
+    let n = s.g.npcs.iter_mut().find(|n| n.id == gid).unwrap();
+    n.poison.inflict(2);
+    s.tick(30);
+    let n = s.g.npcs.iter().find(|n| n.id == gid).unwrap();
+    check!(
+        n.hitsplats
+            .iter()
+            .any(|h| h.kind == crate::types::SplatKind::Poison && h.damage == 2),
+        "no green poison splat on the guard at tick 30"
     );
     Ok(())
 }
@@ -2851,19 +2916,19 @@ fn venom_and_antipoison() -> Outcome {
             s.g.npcs
                 .iter()
                 .find(|n| n.id == id)
-                .map(|n| n.poison)
+                .map(|n| n.poison.severity)
                 .unwrap_or(0);
         if poisoned > 0 {
             break;
         }
     }
     check!(poisoned > 0, "Venomfang special didn't poison the target");
-    s.g.spec.player_poison_dmg = 3;
+    s.g.spec.poison.inflict(3);
     s.give(ItemId::Antipoison, 1);
     let slot = s.slot(ItemId::Antipoison)?;
     s.act(Command::UseInventorySlot(slot));
     check!(
-        s.g.spec.player_poison_dmg == 0,
+        !s.g.spec.poison.is_active(),
         "antipoison didn't cure poison"
     );
     Ok(())
@@ -3179,11 +3244,11 @@ fn npc_poison_cleared_on_death() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     let (id, _) = s.npc(NpcKind::Goblin)?;
-    s.g.npcs.iter_mut().find(|n| n.id == id).unwrap().poison = 6;
+    s.g.npcs.iter_mut().find(|n| n.id == id).unwrap().poison.inflict(6);
     s.kill_id(id, 200)?;
     let kc = s.g.keep.keep_kc;
     s.tp(legacy(32, 107));
-    let poison_after_death = s.g.npcs.iter().find(|n| n.id == id).unwrap().poison;
+    let poison_after_death = s.g.npcs.iter().find(|n| n.id == id).unwrap().poison.severity;
     s.tick(200);
     check!(
         poison_after_death == 0 && s.g.keep.keep_kc == kc,
@@ -3262,8 +3327,7 @@ fn venomfang_spec_poison_once_and_only_on_hit() -> Outcome {
         {
             let n = s.g.npcs.iter_mut().find(|n| n.id == gid).unwrap();
             n.current_hp = 22;
-            n.poison = 0;
-            n.poison_timer = 0;
+            n.poison.cure();
         }
         s.g.attack_cooldown = 0;
         s.g.spec.spec_energy = 100;
@@ -3291,11 +3355,11 @@ fn venomfang_spec_poison_once_and_only_on_hit() -> Outcome {
         let (h1, h2) = (nums[nums.len() - 3], nums[nums.len() - 2]);
         let n = s.g.npcs.iter().find(|n| n.id == gid).unwrap();
         let lost = 22 - n.current_hp;
-        if h1 + h2 == 0 && n.poison > 0 {
+        if h1 + h2 == 0 && n.poison.is_active() {
             miss_poisoned = true;
         }
         if h1 + h2 > 0 && h1 + h2 < 10 && lost > h1 + h2 {
-            extra_dmg = Some((h1, h2, lost, n.poison));
+            extra_dmg = Some((h1, h2, lost, n.poison.severity));
         }
         if miss_poisoned && extra_dmg.is_some() {
             break;
@@ -3378,7 +3442,7 @@ fn frost_storm_freezes_movement() -> Outcome {
 
 fn death_cures_poison() -> Outcome {
     let mut s = Sim::new();
-    s.g.spec.player_poison_dmg = 3;
+    s.g.spec.poison.inflict(3);
     let (gid, pos) = s.npc(NpcKind::Guard)?;
     s.tp_next_to(pos)?;
     let mut died = false;
@@ -3392,14 +3456,14 @@ fn death_cures_poison() -> Outcome {
             died = true;
             break;
         }
-        s.g.spec.player_poison_dmg = 3;
+        s.g.spec.poison.inflict(3);
     }
     check!(died, "never died");
     check!(s.until(10, respawned), "didn't respawn");
     check!(
-        s.g.spec.player_poison_dmg == 0,
+        !s.g.spec.poison.is_active(),
         "still poisoned ({}) after dying and respawning",
-        s.g.spec.player_poison_dmg
+        s.g.spec.poison.severity
     );
     Ok(())
 }
@@ -4290,6 +4354,9 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Minigame deaths are safe", minigame_death_is_safe),
     ("Combat", "Respawning restores prayer, special and run", respawn_restores_stats),
     ("Combat", "Bots play their death before going home", bot_death_plays_in_place),
+    ("Combat", "Poison hits every 30 ticks and fades", poison_hits_every_30_ticks_and_fades),
+    ("Combat", "Poison can kill", poison_can_kill),
+    ("Combat", "Poison splats are green", poison_splats_are_green),
     (
         "Combat",
         "Arrows land after the bow hit delay",

@@ -11,8 +11,7 @@ use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
 use crate::render::effects::draw_firework;
 use crate::render::scene::Scene;
 use crate::tools::demo::Demo;
-use crate::types::HitSplat;
-use crate::types::{EquipSlot, Skill, TICK_DURATION};
+use crate::types::{EquipSlot, HitSplat, Skill, SplatKind, TICK_DURATION};
 use crate::ui::in_game_view;
 use crate::world::ObjectKind;
 use macroquad::prelude::*;
@@ -285,7 +284,9 @@ pub(crate) fn draw_hitsplats_and_name(
     }
     for (i, splat) in hitsplats.iter().enumerate() {
         let hy = sy + 18.0 + i as f32 * 22.0;
-        let col = if splat.damage == 0 {
+        let col = if splat.kind == SplatKind::Poison {
+            Color::from_rgba(40, 140, 40, 255)
+        } else if splat.damage == 0 {
             Color::from_rgba(30, 80, 195, 255)
         } else {
             Color::from_rgba(195, 25, 25, 255)

@@ -2,7 +2,7 @@ use crate::combat::{Npc, NpcKind};
 use crate::legacy::legacy;
 use crate::rng::gen_range;
 use crate::types::Rgb;
-use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, TilePos};
+use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, SplatKind, TilePos};
 use crate::world::{ObjectKind, World};
 use std::collections::VecDeque;
 
@@ -697,7 +697,7 @@ impl SimBot {
                         npc.hitsplats.push(HitSplat {
                             damage: dmg,
                             ticks_remaining: 3,
-                            is_heal: false,
+                            kind: SplatKind::Damage,
                         });
                         npc.target_bot_id = Some(self.id);
                         if dmg > 0 {

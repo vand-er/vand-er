@@ -3,7 +3,7 @@
 use crate::GameState;
 use crate::event::{Event, Sfx};
 use crate::special_combat::SPEC_REGEN_TICKS;
-use crate::types::{HitSplat, Prayer, Skill};
+use crate::types::{HitSplat, Prayer, Skill, SplatKind};
 
 /// Ticks per natural Hitpoint. https://oldschool.runescape.wiki/w/Hitpoints
 pub(crate) const HP_REGEN_TICKS: u8 = 100;
@@ -142,15 +142,19 @@ impl GameState {
         self.hp_bar_ticks > 0 || !self.player_hitsplats.is_empty()
     }
 
+    /// Special attack energy, then poison: a green splat every 30 ticks, and it can kill.
     pub(super) fn tick_player_poison(&mut self) {
         if let Some(poison) = self.spec.tick() {
             if poison > 0 && self.player_hp > 0 && !self.creative {
-                self.player_hp = self.player_hp.saturating_sub(poison).max(1);
+                self.player_hp = self.player_hp.saturating_sub(poison);
                 self.player_hitsplats.push(HitSplat {
                     damage: poison,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Poison,
                 });
+                if self.player_hp == 0 {
+                    self.start_dying();
+                }
             }
         }
     }

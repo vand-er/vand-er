@@ -869,9 +869,7 @@ pub struct Npc {
     pub target_bot_id: Option<usize>,
     pub hitsplats: Vec<HitSplat>,
     pub overhead_text: Option<(String, u8)>,
-    /// Poison damage dealt every 20 ticks, dropping by 1 each time.
-    pub poison: u32,
-    pub poison_timer: u8,
+    pub poison: crate::rules::poison::Poison,
     /// Ticks left frozen in place (Frost Storm); a frozen NPC can't move.
     pub frozen_ticks: u8,
 }
@@ -891,8 +889,7 @@ impl Npc {
             target_bot_id: None,
             hitsplats: Vec::new(),
             overhead_text: None,
-            poison: 0,
-            poison_timer: 0,
+            poison: Default::default(),
             frozen_ticks: 0,
         }
     }
@@ -903,8 +900,7 @@ impl Npc {
         self.respawn_timer = self.kind.stats().respawn_ticks;
         self.target_player = false;
         self.target_bot_id = None;
-        self.poison = 0;
-        self.poison_timer = 0;
+        self.poison.cure();
         self.frozen_ticks = 0;
     }
     pub fn is_alive(&self) -> bool {

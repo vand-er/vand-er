@@ -45,7 +45,7 @@ impl GameState {
             ItemId::Antipoison => {
                 self.inventory.remove_one_at(idx);
                 self.action.play(Act::Drink, None, 3);
-                self.spec.player_poison_dmg = 0;
+                self.spec.poison.cure();
                 self.log_game("You drink the antipoison. The poison is cured.");
             }
             ItemId::ClueScroll => {

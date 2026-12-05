@@ -4,7 +4,7 @@ use crate::combat::{NpcKind, calculate_npc_melee_hit};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rules::hit_delay;
 use crate::sim::hits::{HitTarget, PendingHit};
-use crate::types::{EquipSlot, HitSplat, ItemId, TilePos};
+use crate::types::{EquipSlot, HitSplat, ItemId, SplatKind, TilePos};
 use crate::{GameState, PendingInteraction};
 
 impl GameState {
@@ -39,29 +39,24 @@ impl GameState {
                     npc.current_hp = npc.kind.stats().max_hp;
                     npc.target_bot_id = None;
                     npc.target_player = false;
-                    npc.poison = 0;
-                    npc.poison_timer = 0;
+                    npc.poison.cure();
                     npc.frozen_ticks = 0;
                 }
                 continue;
             }
-            if npc.poison > 0 {
-                npc.poison_timer += 1;
-                if npc.poison_timer >= 20 {
-                    npc.poison_timer = 0;
-                    let dmg = npc.poison.min(npc.current_hp);
-                    npc.current_hp -= dmg;
-                    npc.hitsplats.push(HitSplat {
-                        damage: dmg,
-                        ticks_remaining: 3,
-                        is_heal: false,
-                    });
-                    npc.poison -= 1;
-                    if npc.current_hp == 0 {
-                        npc.die();
-                        poison_deaths.push((npc.kind, npc.pos));
-                        continue;
-                    }
+            // Poison (see `rules::poison`): a green splat every 30 ticks, and it can kill.
+            if let Some(dmg) = npc.poison.tick() {
+                let dmg = dmg.min(npc.current_hp);
+                npc.current_hp -= dmg;
+                npc.hitsplats.push(HitSplat {
+                    damage: dmg,
+                    ticks_remaining: 3,
+                    kind: SplatKind::Poison,
+                });
+                if npc.current_hp == 0 {
+                    npc.die();
+                    poison_deaths.push((npc.kind, npc.pos));
+                    continue;
                 }
             }
             if npc.attack_cooldown > 0 {
@@ -112,10 +107,10 @@ impl GameState {
                         );
                         if dmg > 0
                             && matches!(npc.kind, NpcKind::GiantFrog | NpcKind::NightStalker)
-                            && self.spec.player_poison_dmg == 0
+                            && !self.spec.poison.is_active()
                             && crate::rng::gen_range(0, 6) == 0
                         {
-                            self.spec.player_poison_dmg = 3;
+                            self.spec.poison.inflict(3);
                             poisoned_now = true;
                         }
                         total_dmg_to_player += dmg;
@@ -123,7 +118,7 @@ impl GameState {
                         self.player_hitsplats.push(HitSplat {
                             damage: dmg,
                             ticks_remaining: 3,
-                            is_heal: false,
+                            kind: SplatKind::Damage,
                         });
                     }
                 } else if frozen {
@@ -172,7 +167,7 @@ impl GameState {
                 self.player_hitsplats.push(HitSplat {
                     damage: bot_dmg,
                     ticks_remaining: 3,
-                    is_heal: false,
+                    kind: SplatKind::Damage,
                 });
             }
         }

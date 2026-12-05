@@ -106,7 +106,7 @@ impl GameState {
                     Some(ItemId::VenomfangDagger)
                 )
             {
-                self.npcs[idx].poison = self.npcs[idx].poison.max(6);
+                self.npcs[idx].poison.inflict(6);
             }
             spec_dmg
         } else {

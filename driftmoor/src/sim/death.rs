@@ -99,8 +99,7 @@ impl GameState {
         self.spec.spec_energy = 100;
         self.run_energy = 100.0;
         self.active_prayers.clear();
-        self.spec.player_poison_dmg = 0;
-        self.spec.poison_tick_counter = 0;
+        self.spec.poison.cure();
         self.log_game("You wake in Millbrook Castle.");
     }
 

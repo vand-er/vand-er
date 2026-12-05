@@ -4,3 +4,4 @@ pub mod accuracy;
 pub mod death;
 pub mod gather_chance;
 pub mod hit_delay;
+pub mod poison;
