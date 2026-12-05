@@ -9,7 +9,7 @@
 //!
 //! `World::collision` keeps 16 bits per tile, after RuneLite's `CollisionDataFlag`: the
 //! low four are walls on its north, east, south and west edges, the next four closed doors
-//! on those edges, bits 8-9 what its walls are made of (`Material`, for drawing), bit 10
+//! on those edges, bits 8-9 what its walls are made of (`Material`), bit 10
 //! (`OBJECT`) an object that blocks movement on the tile and bit 11 (`OBJECT_SIGHT`) one
 //! that blocks line of sight. Both tiles beside an edge carry an edge's bit, so either
 //! side can be asked. Terrain is not in the grid: it is one lookup already.
@@ -112,7 +112,7 @@ pub const OBJECT: u16 = 1 << 10;
 /// An object on the tile blocks line of sight.
 pub const OBJECT_SIGHT: u16 = 1 << 11;
 
-/// What a wall is built of: decides only how it is drawn.
+/// What a wall is built of: how it is drawn, and whether it stops sight (a fence doesn't).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Material {
     Stone = 0,
@@ -233,16 +233,28 @@ impl World {
     }
 
     /// Does a line of sight from `a` pass to the neighbouring `b`? Walls and closed doors
-    /// stop it; a diagonal gets through when either way around the corner is open.
+    /// stop it, fences don't (you see and shoot over them, as over a fence tile before);
+    /// a diagonal gets through when either way around the corner is open.
     /// https://oldschool.runescape.wiki/w/Line_of_sight
     pub fn sight_crosses(&self, a: TilePos, b: TilePos) -> bool {
         let (dx, dy) = (b.x - a.x, b.y - a.y);
         if dx == 0 || dy == 0 {
-            return !self.wall_between(a, b);
+            return !self.sight_shut(a, b);
         }
         let (via_x, via_y) = (TilePos::new(a.x + dx, a.y), TilePos::new(a.x, a.y + dy));
-        (!self.wall_between(a, via_x) && !self.wall_between(via_x, b))
-            || (!self.wall_between(a, via_y) && !self.wall_between(via_y, b))
+        (!self.sight_shut(a, via_x) && !self.sight_shut(via_x, b))
+            || (!self.sight_shut(a, via_y) && !self.sight_shut(via_y, b))
+    }
+
+    /// Is the edge between cardinal neighbours `a` and `b` closed to sight: a closed door,
+    /// or a wall that isn't a fence?
+    fn sight_shut(&self, a: TilePos, b: TilePos) -> bool {
+        let Some(side) = Side::between(a, b) else {
+            return false;
+        };
+        let (ea, eb) = (self.edges_at(a), self.edges_at(b));
+        let fence = Material::of(ea) == Material::Fence && Material::of(eb) == Material::Fence;
+        ea & side.door_bit() != 0 || (ea & side.bit() != 0 && !fence)
     }
 
     /// Melee and talking reach: directly beside, with no wall or closed door between.

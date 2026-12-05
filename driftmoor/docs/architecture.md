@@ -260,26 +260,44 @@ names follow `ground_of`. To add a floor: a `FLOORS` row in a free band strip an
 
 `driftmoor_core::walls` keeps 16 bits per tile in `World::collision`, after RuneLite's
 `CollisionDataFlag`: walls on its N/E/S/W edges, closed doors on those edges, the walls'
-`Material` (stone, timber, fence; drawing only), `OBJECT` (an object on the tile blocks
-movement) and `OBJECT_SIGHT` (one blocks line of sight). `is_tile_walkable` and
-`blocks_sight` read the object bits; terrain stays in `World::tiles` (already one lookup).
+`Material` (stone, timber, fence: how they are drawn, and fences don't block sight),
+`OBJECT` (an object on the tile blocks movement) and `OBJECT_SIGHT` (one blocks line of
+sight). Both tiles beside an edge carry an edge's bit. `is_tile_walkable` and `blocks_sight`
+read the object bits; terrain stays in `World::tiles` (already one lookup).
+
 The grid is built once with the world (`rebuild_collision`) and then kept up as objects
 change, never rebuilt per tick: `refresh_tile(p)` recomputes one tile's object bits, and
 `place_object`, `remove_object`, `light_fire`, a fire burning out, a fishing spot moving and
 `set_object_kind` (gates, box traps) call it; `toggle_door` and a door swinging shut set
 their door bits. Change an object's kind or position only through these (never
 `object_at_mut(..).kind = ..`). A felled tree or mined rock keeps its kind (a stump still
-blocks), so depletion needs no update. Both tiles beside an edge carry the bit. `World::can_step` checks it (a diagonal
-needs both ways round the corner open, which is how wall corners stop corner cutting), and
-so do the player's BFS, the bots' and NPCs' A*, `npc_step`, `has_line_of_sight`
-(`sight_crosses`), `melee_reach`, `touches` and `can_use_object`. `Builder::building`
-(houses, halls, banks, pens) floors the whole rectangle and puts walls on its outer edges,
-with an `ObjectKind::Door(side, state)` in each doorway: `Closed` for houses, `Fixed` (open
-for good) for stone halls and banks. `World::toggle_door` opens and closes one; an opened door swings shut after
+blocks, as in OSRS), so depletion needs no update. The feature test
+`collision_grid_follows_doors_gates_and_trees` checks the grid against a fresh rebuild.
+
+`World::can_step` checks the edge bits (a diagonal needs both ways round the corner open,
+which is how wall corners stop corner cutting), and so do the player's BFS, the bots' and
+NPCs' A*, `npc_step`, `has_line_of_sight` (`sight_crosses`), `melee_reach`, `touches` and
+`can_use_object`. `Builder::building` (houses, halls, banks, pens) floors the whole
+rectangle and puts walls on its outer edges, with an `ObjectKind::Door(side, state)` in
+each doorway: `Closed` for houses, `Fixed` (open for good) for stone halls and banks.
+`World::toggle_door` opens and closes one; an opened door swings shut after
 `DOOR_RESET_TICKS`. The route guide (`long_route`) and the reachability test pass closed
-doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`,
-`HouseWall`, `Fence`) remain for town walls, towers, legacy towns and inner walls.
-`render::walls` draws edge walls as thin slabs and hangs the doors.
+doors (they can be opened); nothing else does. `render::walls` draws edge walls as thin
+slabs and hangs the doors.
+
+Older builders still lay whole-tile walls (`Terrain::CastleWall`, `HouseWall`, `Fence`:
+`ring`, `town_wall`, `tower`, `wall_h`/`wall_v`, the legacy towns, arenas). At the end of
+generation `worldgen::edge_walls::convert` moves them onto edges: each thin wall tile takes
+the ground of the side it joins and a wall goes on its edge toward the other side, so
+buildings get their border tiles back. The side it joins: the inside of the roof over it,
+else the smaller of the areas beside it (doorways, short gaps in a straight run, count as
+closed while measuring), else, for a free-standing wall, the side toward the middle of its
+run. Moved tiles with different sides get a wall between them. A bank counter that ran up
+to a wall tile runs on over the freed tile (with a banker behind), so the staff side stays
+shut. Left as tiles: thick masonry (any wall tile in a 2x2 block of wall, rock or cave
+wall: tower corners, the rooms of upper floors) and a keep's rim (`render::keeps`). The
+test `moving_walls_onto_edges_opens_no_new_way_through` checks that no two areas holding
+anything are joined by the move.
 
 ### Roofs and the camera cutaway
 
@@ -288,7 +306,7 @@ Keep) per building, in `World::roofs` (an `Arc`, never saved). `Builder::buildin
 one for every house, hall and bank (pens get none; a room inside a roofed hall shares its
 roof, `roofs::add`), `Builder::tower` caps rings of radius 3 or less with a spire, and
 `Builder::finish` finds the older tile-walled houses with `roofs::tile_houses` (a floor
-room ringed by `HouseWall`, stopping at doorways). `Roof::shown(player, hide_all)` is the
+room ringed by `HouseWall`, stopping at doorways) before their walls move onto edges. `Roof::shown(player, hide_all)` is the
 rule: hidden while the player stands under it, or always with Settings > Display > Hide
 roofs (`Display::hide_roofs`), as OSRS's selective/always option. `render::roofs` draws
 them as `palette::roof_look` says: a house's gable takes its region's `RoofKind` and colours

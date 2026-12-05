@@ -109,7 +109,8 @@ impl Sim {
                 .npcs
                 .iter()
                 .any(|n| n.is_alive() && n.pos == p && n.footprint().contains(t));
-            if self.g.world.is_tile_walkable(t) && !under {
+            // And on the same side of any wall.
+            if self.g.world.is_tile_walkable(t) && !under && self.g.world.edges_open(t, p) {
                 self.tp(t);
                 return Ok(());
             }
@@ -5262,9 +5263,18 @@ fn toll_gate_charges_ten_coins() -> Outcome {
             "a toll gate tile can be walked through"
         );
     }
+    // The border fence (on the tile edges) runs right up to the gate.
     for y in [gates[0].1.y - 1, gates[2].1.y + 1] {
-        let t = s.g.world.get_terrain(TilePos::new(gate.x, y));
-        check!(t == crate::world::Terrain::Fence, "the fence doesn't meet the gate: {t:?} at y {y}");
+        let (w, at, e) = (
+            TilePos::new(gate.x - 1, y),
+            TilePos::new(gate.x, y),
+            TilePos::new(gate.x + 1, y),
+        );
+        let world = &s.g.world;
+        check!(
+            world.wall_between(w, at) || world.wall_between(at, e),
+            "the fence doesn't meet the gate at y {y}"
+        );
     }
     let west = TilePos::new(gate.x - 1, gate.y);
     s.tp(west);
@@ -5851,6 +5861,8 @@ fn boss_arenas_are_enclosed() -> Outcome {
     let mut s = Sim::new();
     let world = s.g.world.clone();
     let open = |p: TilePos| world.is_tile_walkable(p);
+    // A step across a tile edge with no wall on it (the Crypts' walls stand on edges).
+    let step = |p: TilePos, n: TilePos| open(n) && !world.wall_between(p, n);
     for a in ARENAS {
         let tiles: Vec<TilePos> = (a.min.y..=a.max.y)
             .flat_map(|y| (a.min.x..=a.max.x).map(move |x| TilePos::new(x, y)))
@@ -5860,9 +5872,11 @@ fn boss_arenas_are_enclosed() -> Outcome {
         for &p in tiles.iter().filter(|&&p| open(p)) {
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let n = TilePos::new(p.x + dx, p.y + dy);
-                check!(a.contains(n) || !open(n) || a.in_gate(p), "{}: a way out at {p:?} -> {n:?}", a.name);
+                check!(a.contains(n) || !step(p, n) || a.in_gate(p), "{}: a way out at {p:?} -> {n:?}", a.name);
             }
-            check!(a.in_floor(p) || a.in_gate(p), "{}: open wall tile {p:?}", a.name);
+            // Stone walls stand on the edges, so their tiles are floor; rock stays rock.
+            let on_edges = a.wall == crate::world::Terrain::CastleWall;
+            check!(a.in_floor(p) || a.in_gate(p) || on_edges, "{}: open wall tile {p:?}", a.name);
         }
         // From the first kept spot, the whole floor and every gate can be reached.
         let start = a.keep_clear[0];
@@ -5873,7 +5887,7 @@ fn boss_arenas_are_enclosed() -> Outcome {
             i += 1;
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let n = TilePos::new(p.x + dx, p.y + dy);
-                if a.contains(n) && open(n) && !seen.contains(&n) {
+                if a.contains(n) && step(p, n) && !seen.contains(&n) {
                     seen.push(n);
                 }
             }

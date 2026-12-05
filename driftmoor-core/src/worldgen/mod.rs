@@ -15,6 +15,7 @@
 //! kingdom has its own rectangle there ([`dungeon_area`]).
 
 pub mod base;
+mod edge_walls;
 pub mod floors;
 pub mod heights;
 pub mod legacy_stamp;
@@ -1207,6 +1208,30 @@ impl Builder {
 
     /// Turn everything into the parts a `World` needs.
     pub fn finish(mut self) -> Built {
+        self.settle();
+        edge_walls::convert(&mut self);
+        Built {
+            heights: heights::build(&self.tiles, &self.peaks),
+            tiles: self.tiles,
+            objects: self.objects,
+            next_obj: self.next_obj,
+            spawns: self.spawns,
+            shops: self.shops,
+            stations: self.stations,
+            climbs: self.climbs,
+            item_spawns: self.item_spawns,
+            regions: self.regions,
+            labels: self.labels,
+            signposts: self.signposts,
+            walls: self.walls,
+            shortcuts: self.shortcuts,
+            roofs: self.roofs,
+        }
+    }
+
+    /// Tidying before the walls move onto edges: fishing spots onto water, creatures off
+    /// walls, and roofs for the tile-walled houses.
+    fn settle(&mut self) {
         // A later pass may have flooded the shore under a fishing spot; drop any
         // spot that no longer has dry land beside it.
         let tiles = &self.tiles;
@@ -1239,23 +1264,6 @@ impl Builder {
         let old_houses = crate::roofs::tile_houses(&self.tiles, MAP_WIDTH, MAP_HEIGHT, &self.roofs);
         for roof in old_houses {
             self.roof(roof);
-        }
-        Built {
-            heights: heights::build(&self.tiles, &self.peaks),
-            tiles: self.tiles,
-            objects: self.objects,
-            next_obj: self.next_obj,
-            spawns: self.spawns,
-            shops: self.shops,
-            stations: self.stations,
-            climbs: self.climbs,
-            item_spawns: self.item_spawns,
-            regions: self.regions,
-            labels: self.labels,
-            signposts: self.signposts,
-            walls: self.walls,
-            shortcuts: self.shortcuts,
-            roofs: self.roofs,
         }
     }
 }
@@ -1355,6 +1363,11 @@ fn place_shortcuts(b: &mut Builder) {
 }
 
 pub fn generate() -> Built {
+    built_up().finish()
+}
+
+/// Every kingdom built, before `Builder::finish`.
+fn built_up() -> Builder {
     let mut b = Builder::new();
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
@@ -1368,5 +1381,5 @@ pub fn generate() -> Built {
     place_shortcuts(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);
     let _ = SURFACE_H;
-    b.finish()
+    b
 }
