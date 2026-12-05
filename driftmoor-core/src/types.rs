@@ -520,6 +520,21 @@ impl SkillSet {
     pub fn total_level(&self) -> u32 {
         Skill::ALL.iter().map(|&s| self.get_level(s)).sum()
     }
+
+    /// Experience across every skill.
+    pub fn total_xp(&self) -> u64 {
+        Skill::ALL.iter().map(|&s| self.get_xp(s) as u64).sum()
+    }
+
+    /// How far through its current level a skill is, 0..1; 1 at level 99.
+    pub fn level_progress(&self, skill: Skill) -> f32 {
+        let lvl = self.get_level(skill);
+        if lvl >= 99 {
+            return 1.0;
+        }
+        let (from, to) = (Self::xp_for_level(lvl), Self::xp_for_level(lvl + 1));
+        (self.get_xp(skill) - from) as f32 / (to - from) as f32
+    }
 }
 
 #[cfg(test)]
@@ -538,5 +553,21 @@ mod prayer_tests {
         );
         on.insert(Prayer::WardMissiles);
         assert_eq!(Prayer::overhead(&on), Some(Prayer::WardMissiles));
+    }
+
+    #[test]
+    fn level_progress_and_total_xp() {
+        let mut s = SkillSet::default();
+        let base = s.total_xp();
+        let lvl = s.get_level(Skill::Mining);
+        let (from, to) = (SkillSet::xp_for_level(lvl), SkillSet::xp_for_level(lvl + 1));
+        s.add_xp(
+            Skill::Mining,
+            from + (to - from) / 2 - s.get_xp(Skill::Mining),
+        );
+        assert!((s.level_progress(Skill::Mining) - 0.5).abs() < 0.01);
+        assert!(s.total_xp() > base);
+        s.add_xp(Skill::Mining, 14_000_000);
+        assert_eq!(s.level_progress(Skill::Mining), 1.0);
     }
 }

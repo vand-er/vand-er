@@ -1,8 +1,10 @@
-//! The skills tab: every level, and the XP to the next one on hover.
+//! The skills tab: every level with a progress bar, the total level in the last cell,
+//! and the XP to the next level in a tooltip.
 
 use super::*;
 
 /// The skills tab: every level, and the XP to the next one on hover.
+/// https://oldschool.runescape.wiki/w/Skills_tab
 pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
     let HudView {
         skills,
@@ -60,26 +62,63 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         text(&cur_text, x + 4.0, y + 32.0, 17.0, cur_color);
         let w = measure_text(&cur_text, None, 17, 1.0).width;
         text(&format!("/{lvl}"), x + 4.0 + w, y + 32.0, 17.0, INK);
+        // Progress to the next level along the bottom edge; full and gold at 99.
+        let p = skills.level_progress(skill);
+        let bar = if lvl >= 99 {
+            Color::new(1.0, 0.8, 0.25, 1.0)
+        } else {
+            Color::new(0.35, 0.75, 0.35, 1.0)
+        };
+        draw_rectangle(
+            r.x + 2.0,
+            r.y + r.h - 4.0,
+            r.w - 4.0,
+            3.0,
+            Color::new(0.0, 0.0, 0.0, 0.5),
+        );
+        draw_rectangle(r.x + 2.0, r.y + r.h - 4.0, (r.w - 4.0) * p, 3.0, bar);
         if r.contains(mouse) {
             let xp = skills.get_xp(skill);
-            ui.hover_text = if lvl < 99 {
+            ui.hover_text = skill.name().to_string();
+            ui.hovered_item = Some(if lvl < 99 {
+                let next = SkillSet::xp_for_level(lvl + 1);
                 format!(
-                    "{}: {} XP, {} to level {}",
+                    "{}\nXP: {}\nNext level at: {}\nRemaining XP: {}",
                     skill.name(),
-                    xp,
-                    SkillSet::xp_for_level(lvl + 1) - xp,
-                    lvl + 1
+                    commas(xp as u64),
+                    commas(next as u64),
+                    commas((next - xp) as u64)
                 )
             } else {
-                format!("{}: {} XP (max level)", skill.name(), xp)
-            };
+                format!("{}\nXP: {}", skill.name(), commas(xp as u64))
+            });
         }
     }
-    text(
-        &format!("Total level: {}", skills.total_level()),
-        px,
-        PANEL_Y + PANEL_H - 10.0,
-        18.0,
-        HIGHLIGHT,
+    // Total level fills the last cell; hovering it shows the total XP.
+    let i = Skill::ALL.len();
+    let (x, y) = (px + (i % 3) as f32 * cw, py + (i / 3) as f32 * (ch + 2.0));
+    let r = Rect::new(x, y, cw - 2.0, ch);
+    draw_rectangle(
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        if r.contains(mouse) {
+            SLATE_LIGHT
+        } else {
+            SLATE_DARK
+        },
     );
+    text("Total level:", x + 4.0, y + 14.0, 13.0, HIGHLIGHT);
+    text(
+        &skills.total_level().to_string(),
+        x + 4.0,
+        y + 32.0,
+        17.0,
+        INK,
+    );
+    if r.contains(mouse) {
+        ui.hover_text = "Total level".to_string();
+        ui.hovered_item = Some(format!("Total XP: {}", commas(skills.total_xp())));
+    }
 }

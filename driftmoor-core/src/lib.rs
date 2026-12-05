@@ -24,6 +24,7 @@ pub mod settings;
 pub mod skilling_expanded;
 pub mod special_combat;
 pub mod spells;
+pub mod text;
 pub mod trade;
 pub mod types;
 pub mod world;

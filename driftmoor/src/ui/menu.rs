@@ -2,15 +2,25 @@
 
 use super::*;
 
-/// The name of the item under the mouse, in a small box beside it.
+/// The tooltip under the mouse (an item name, or a few lines split on newlines), in a
+/// small box beside it.
 pub(super) fn draw_tooltip(ui: &mut UiState, input: &Input) {
     let Input { mx, my, .. } = *input;
-    if let Some(name) = &ui.hovered_item {
-        let w = measure_text(name, None, 15, 1.0).width + 12.0;
-        let (x, y) = ((mx + 14.0).min(FRAME_W - w - 2.0), my - 26.0);
-        draw_rectangle(x, y, w, 20.0, Color::new(0.08, 0.07, 0.05, 0.92));
-        draw_rectangle_lines(x, y, w, 20.0, 1.0, BRASS);
-        draw_text(name, x + 6.0, y + 15.0, 15.0, HIGHLIGHT);
+    if let Some(tip) = &ui.hovered_item {
+        let lines: Vec<&str> = tip.lines().collect();
+        let w = lines
+            .iter()
+            .map(|l| measure_text(l, None, 15, 1.0).width)
+            .fold(0.0, f32::max)
+            + 12.0;
+        let h = 4.0 + 16.0 * lines.len() as f32;
+        let x = (mx + 14.0).min(FRAME_W - w - 2.0);
+        let y = (my - 6.0 - h).max(2.0);
+        draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.05, 0.92));
+        draw_rectangle_lines(x, y, w, h, 1.0, BRASS);
+        for (i, l) in lines.iter().enumerate() {
+            draw_text(l, x + 6.0, y + 15.0 + 16.0 * i as f32, 15.0, HIGHLIGHT);
+        }
     }
 }
 
