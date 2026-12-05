@@ -494,9 +494,15 @@ pub(crate) fn draw_bots(
 pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Scene) {
     let (dt, player_world, player_act, showing_death) =
         (s.dt, s.player_world, s.player_act, s.showing_death);
-    let look = assets::appearance::look_for(
+    let mut look = assets::appearance::look_for(
         &state.appearance,
         state.equipment.worn.iter().map(|(slot, w)| (*slot, w.id)),
+    );
+    // The head shows the axe or pickaxe actually in use, worn or carried.
+    look.tools = assets::anim::ToolHeads::of(
+        [Skill::Woodcutting, Skill::Mining]
+            .into_iter()
+            .filter_map(|skill| state.tool_in_use(skill)),
     );
     let pose_act = if player_act == Act::Death && !showing_death {
         Act::None

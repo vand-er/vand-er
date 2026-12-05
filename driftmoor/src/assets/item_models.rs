@@ -270,21 +270,61 @@ fn rune(symbol: Color) -> Vec<Part> {
 }
 
 fn coins() -> Vec<Part> {
-    let mut v = Vec::new();
-    for (i, (x, z)) in [
+    coin_pile(crate::assets::icons::COIN_TIERS.len() - 1)
+}
+
+/// The ground model for a coin stack, growing with the same tiers as the icon
+/// (`icons::COIN_TIERS`): loose coins for one to five, then more and taller stacks.
+/// https://oldschool.runescape.wiki/w/Coins
+fn coin_pile(tier: usize) -> Vec<Part> {
+    // (x, z, height in coins) for each column.
+    const LOOSE: [(f32, f32); 5] = [
         (0.0, 0.0),
-        (0.09, 0.05),
-        (-0.07, 0.07),
-        (0.04, -0.09),
-        (-0.1, -0.05),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let stack = [4, 2, 3, 1, 2][i];
+        (0.08, 0.05),
+        (-0.07, 0.06),
+        (0.05, -0.08),
+        (-0.08, -0.05),
+    ];
+    let columns: Vec<(f32, f32, usize)> = match tier {
+        0..=4 => LOOSE[..=tier].iter().map(|&(x, z)| (x, z, 1)).collect(),
+        5 => vec![(0.0, 0.0, 3), (0.09, 0.05, 2), (-0.07, 0.06, 1)],
+        6 => vec![
+            (0.0, 0.0, 3),
+            (0.09, 0.05, 2),
+            (-0.07, 0.07, 2),
+            (0.04, -0.09, 1),
+        ],
+        7 => vec![
+            (0.0, 0.0, 4),
+            (0.09, 0.05, 2),
+            (-0.07, 0.07, 3),
+            (0.04, -0.09, 1),
+            (-0.1, -0.05, 2),
+        ],
+        8 => vec![
+            (0.0, 0.0, 5),
+            (0.1, 0.04, 4),
+            (-0.08, 0.07, 3),
+            (0.04, -0.1, 3),
+            (-0.1, -0.06, 2),
+            (0.09, -0.08, 2),
+        ],
+        _ => vec![
+            (0.0, 0.0, 7),
+            (0.1, 0.04, 5),
+            (-0.08, 0.08, 5),
+            (0.04, -0.1, 4),
+            (-0.11, -0.06, 4),
+            (0.1, -0.09, 3),
+            (0.02, 0.12, 3),
+            (-0.13, 0.03, 2),
+        ],
+    };
+    let mut v = Vec::new();
+    for (x, z, stack) in columns {
         for k in 0..stack {
             v.push(cyl(
-                vec3(*x, 0.012 + k as f32 * 0.022, *z),
+                vec3(x, 0.012 + k as f32 * 0.022, z),
                 0.05,
                 0.05,
                 0.02,
@@ -1197,6 +1237,8 @@ fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
 
 pub struct ItemModels {
     meshes: HashMap<ItemId, (Mesh, Vec3, Vec3)>,
+    /// Coin piles by `icons::coin_tier`, baked on first use.
+    coin_meshes: HashMap<usize, (Mesh, Vec3, Vec3)>,
     icons: Option<crate::assets::icons::Icons>,
 }
 
@@ -1204,6 +1246,7 @@ impl ItemModels {
     pub fn new() -> Self {
         Self {
             meshes: HashMap::new(),
+            coin_meshes: HashMap::new(),
             icons: None,
         }
     }
@@ -1214,10 +1257,18 @@ impl ItemModels {
             .or_insert_with(|| bake(&item_model(id)))
     }
 
-    /// Draws an item lying on the ground. `seed` varies the angle so piles look natural.
-    pub fn draw_ground(&mut self, id: ItemId, pos: Vec3, seed: usize) {
+    /// Draws a stack lying on the ground. `seed` varies the angle so piles look natural.
+    /// Coins show a pile sized to the amount, like their icon.
+    pub fn draw_ground(&mut self, stack: crate::types::ItemStack, pos: Vec3, seed: usize) {
         let yaw = (seed.wrapping_mul(2654435761) % 628) as f32 / 100.0;
-        let (mesh, ..) = self.mesh(id);
+        let (mesh, ..) = if stack.id == ItemId::Coins && !stack.noted {
+            let tier = crate::assets::icons::coin_tier(stack.amount);
+            self.coin_meshes
+                .entry(tier)
+                .or_insert_with(|| bake(&coin_pile(tier)))
+        } else {
+            self.mesh(stack.id)
+        };
         let gl = unsafe { get_internal_gl() }.quad_gl;
         gl.push_model_matrix(
             Mat4::from_translation(pos + vec3(0.0, 0.005, 0.0))
@@ -1264,6 +1315,21 @@ pub fn all_items() -> Vec<ItemId> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coin_piles_grow_with_the_stack() {
+        use crate::assets::icons::COIN_TIERS;
+        let sizes: Vec<usize> = (0..COIN_TIERS.len()).map(|t| coin_pile(t).len()).collect();
+        assert!(
+            sizes.windows(2).all(|w| w[0] < w[1]),
+            "each tier adds coins: {sizes:?}"
+        );
+        assert_eq!(sizes[0], 1, "a single coin is one coin");
+        for t in 0..COIN_TIERS.len() {
+            let (_, lo, hi) = bake(&coin_pile(t));
+            assert!(lo.y >= -0.05 && (hi - lo).max_element() < 0.9, "tier {t}");
+        }
+    }
 
     #[test]
     fn every_item_has_a_distinct_model() {

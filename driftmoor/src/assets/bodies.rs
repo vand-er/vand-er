@@ -159,6 +159,7 @@ pub fn npc_look(
         variant,
         gear: super::armour::Gear::NONE,
         style: super::appearance::Style::PLAIN,
+        tools: Default::default(),
     }
 }
 

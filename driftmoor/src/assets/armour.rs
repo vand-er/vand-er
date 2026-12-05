@@ -153,6 +153,7 @@ pub fn worn_look(
         variant: 0,
         gear: gear_of(worn.iter().map(|w| w.1)),
         style: super::appearance::Style::PLAIN,
+        tools: super::anim::ToolHeads::of(in_slot(EquipSlot::Weapon)),
     }
 }
 
@@ -553,6 +554,7 @@ mod tests {
             variant: 0,
             gear: g,
             style: crate::assets::appearance::Style::PLAIN,
+            tools: Default::default(),
         };
         let worn = dress(&bare);
         assert_eq!(worn.hair, None);

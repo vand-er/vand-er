@@ -149,7 +149,7 @@ pub(crate) fn draw_world(
             continue;
         }
         let gp = tile_to_world_vec3(g.pos);
-        models.draw_ground(g.stack.id, gp, g.id);
+        models.draw_ground(g.stack, gp, g.id);
     }
     draw_npcs(state, &mut anims.npcs, s);
     draw_bots(state, &mut anims.bots, s, demo);
