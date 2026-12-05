@@ -1,9 +1,13 @@
 use crate::combat::{Npc, NpcKind};
+use crate::items::EquipmentBonus;
 use crate::legacy::legacy;
 use crate::rng::gen_range;
+use crate::rules::attack_type::MeleeType;
 use crate::rules::depletion;
 use crate::types::Rgb;
-use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, SplatKind, TilePos};
+use crate::types::{
+    ChatMessage, CombatStyle, HitSplat, ItemId, Skill, SkillSet, SplatKind, TilePos,
+};
 use crate::world::{ObjectKind, World};
 use std::collections::VecDeque;
 
@@ -429,9 +433,11 @@ impl SimBot {
         npcs: &mut [Npc],
         player_pos: TilePos,
         chat_log: &mut Vec<ChatMessage>,
-    ) -> u32 {
+    ) -> bool {
         self.prev_pos = self.pos;
-        let mut dmg_dealt_to_player = 0;
+        // True on a tick this bot swings at the player; the sim rolls the hit against the
+        // player's Defence, armour and prayers (`pker_hit`).
+        let mut swung_at_player = false;
         if self.dying_ticks > 0 {
             self.dying_ticks -= 1;
             if self.dying_ticks == 0 {
@@ -439,7 +445,7 @@ impl SimBot {
                 self.pos = self.spawn_pos;
                 self.prev_pos = self.spawn_pos;
             }
-            return 0;
+            return false;
         }
 
         if let Some((_, ticks)) = &mut self.overhead_text {
@@ -534,7 +540,7 @@ impl SimBot {
         if let Some(next_step) = self.path.pop_front() {
             if world.is_tile_walkable(next_step) {
                 self.pos = next_step;
-                return 0;
+                return false;
             } else {
                 self.path.clear();
             }
@@ -554,7 +560,7 @@ impl SimBot {
             } else if self.path.is_empty() {
                 self.path = world.find_path(self.pos, bank_tile, true);
             }
-            return 0;
+            return false;
         }
         match self.role {
             BotRole::FenwickWoodcutter => {
@@ -604,8 +610,7 @@ impl SimBot {
                     if self.pos.chebyshev_distance(player_pos) <= 1 {
                         if self.action_cooldown == 0 {
                             self.action_cooldown = 4;
-                            let max_hit = (self.skills.get_level(Skill::Strength) / 6).max(4);
-                            dmg_dealt_to_player = gen_range(0, max_hit + 1);
+                            swung_at_player = true;
                             if gen_range(0, 4) == 0 {
                                 self.say("taste vengeance!!", chat_log, false);
                             }
@@ -625,7 +630,34 @@ impl SimBot {
                 }
             }
         }
-        dmg_dealt_to_player
+        swung_at_player
+    }
+
+    /// One Blightlands PKer swing at the player: a slash with a mid-tier scimitar's
+    /// bonuses, rolled like any melee hit against the player's Defence (with their stance),
+    /// their slash defence bonus, and Ward against Melee (which cuts the hit by 40%).
+    /// https://oldschool.runescape.wiki/w/Protect_from_Melee
+    pub fn pker_hit(
+        &self,
+        player_def_level: u32,
+        player_def_bonus: i32,
+        player_warded: bool,
+    ) -> u32 {
+        let gear = EquipmentBonus {
+            attack_slash: 45,
+            melee_strength: 44,
+            ..Default::default()
+        };
+        crate::combat::calculate_melee_hit(
+            &self.skills,
+            &gear,
+            CombatStyle::Aggressive,
+            MeleeType::Slash,
+            &Default::default(),
+            player_def_level,
+            player_def_bonus,
+            player_warded,
+        )
     }
     fn behave_skiller(
         &mut self,

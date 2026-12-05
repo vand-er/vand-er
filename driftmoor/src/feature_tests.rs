@@ -4021,6 +4021,31 @@ fn shift_drop_setting() -> Outcome {
     Ok(())
 }
 
+fn pker_hits_respect_defence() -> Outcome {
+    let s = Sim::new();
+    let pker =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
+            .ok_or("no PKer")?;
+    let total = |lvl: u32, bonus: i32, ward: bool| -> u32 {
+        (0..3000).map(|_| pker.pker_hit(lvl, bonus, ward)).sum()
+    };
+    let naked = total(1, 0, false);
+    let armoured = total(99, 250, false);
+    let warded = total(1, 0, true);
+    check!(naked > 0, "PKers never hit");
+    check!(
+        armoured * 2 < naked,
+        "Defence and armour barely help: {armoured} vs {naked}"
+    );
+    check!(
+        warded * 10 < naked * 8,
+        "Ward against Melee doesn't cut PKer hits: {warded} vs {naked}"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6626,6 +6651,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Content", "Messages and hints use original wording", original_wording),
     ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
+    ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),

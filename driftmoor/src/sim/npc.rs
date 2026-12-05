@@ -4,7 +4,7 @@ use crate::combat::{AttackStyle, NPC_DISTANCE_REACH, NpcKind, calculate_npc_hit}
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rules::{aggression, hit_delay, multi};
 use crate::sim::hits::{HitTarget, PendingHit};
-use crate::types::{EquipSlot, HitSplat, ItemId, SplatKind, TilePos};
+use crate::types::{CombatStyle, EquipSlot, HitSplat, ItemId, Prayer, Skill, SplatKind, TilePos};
 use crate::{GameState, PendingInteraction};
 use std::collections::HashMap;
 
@@ -230,18 +230,29 @@ impl GameState {
     pub(super) fn tick_bots(&mut self) -> u32 {
         let mut total_dmg_to_player = 0;
         let trading = self.active_trade.as_ref().map(|t| t.bot_id);
+        // The player's slash defence: boosted Defence, the stance bonus (folded into the
+        // +9 the melee roll adds), the armour's slash bonus, and Ward against Melee.
+        let stance = match self.combat_style {
+            CombatStyle::Defensive => 3,
+            CombatStyle::Controlled => 1,
+            _ => 0,
+        };
+        let def_level = (self.skills.boosted_level(Skill::Defence) + stance).saturating_sub(1);
+        let def_bonus = self.equipment.total_bonuses().defence_slash;
+        let warded = self.active_prayers.contains(&Prayer::WardMelee);
         for bot in &mut self.bots {
             // A bot in a trade window with the player waits for it to finish.
             if trading == Some(bot.id) {
                 continue;
             }
-            let bot_dmg = bot.tick(
+            let swung = bot.tick(
                 &mut self.world,
                 &mut self.npcs,
                 self.player_pos,
                 &mut self.chat_log,
             );
-            if bot_dmg > 0 {
+            if swung {
+                let bot_dmg = bot.pker_hit(def_level, def_bonus, warded);
                 total_dmg_to_player += bot_dmg;
                 self.attacked_by = Some(PendingInteraction::AttackBot(bot.id));
                 self.fighting = Some((PendingInteraction::AttackBot(bot.id), self.tick_count));
