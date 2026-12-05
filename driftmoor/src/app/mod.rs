@@ -102,7 +102,7 @@ impl App {
         }
         let state = &mut self.state;
         if is_quit_requested() {
-            state.apply_command(Command::Logout);
+            state.save_on_quit();
             return Flow::Quit;
         }
         if get_time() >= self.next_autosave {
@@ -260,7 +260,7 @@ impl App {
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };
         if let Some(ui_action) = ui_action {
-            let logout = matches!(ui_action, Command::Logout);
+            let logout = matches!(ui_action, Command::Logout) && !state.logout_blocked();
             state.apply_command(ui_action);
             if logout {
                 self.login = Some(login::LoginScreen::new());

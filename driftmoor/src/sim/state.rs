@@ -97,6 +97,10 @@ pub(crate) struct GameState {
     pub(crate) firemaking: Option<(ItemId, u8)>,
     /// The prayer drain counter (`rules::prayer_drain`).
     pub(crate) prayer_drain: u32,
+    /// The last tick something attacked the player (logging out waits 16 ticks after it).
+    pub(crate) last_attacked: Option<u64>,
+    /// Until this tick, a second Load confirms it.
+    pub(crate) load_confirm_until: u64,
     /// Ticks before Home Teleport can be cast again; saved.
     pub(crate) home_teleport_cooldown: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
@@ -346,6 +350,8 @@ impl GameState {
             path_goal: None,
             firemaking: None,
             prayer_drain: 0,
+            last_attacked: None,
+            load_confirm_until: 0,
             home_teleport_cooldown: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,

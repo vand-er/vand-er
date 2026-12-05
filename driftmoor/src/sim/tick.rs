@@ -38,6 +38,9 @@ impl GameState {
         // together, then Auto Retaliate, then poison.
         let landed = self.land_pending_hits();
         let hit = npc_hits + bot_hits + landed;
+        if hit > 0 || self.attacked_by.is_some() {
+            self.last_attacked = Some(self.tick_count);
+        }
         self.apply_damage_to_player(hit);
         self.auto_retaliate();
         self.tick_teleport(hit > 0);

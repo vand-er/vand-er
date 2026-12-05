@@ -3,6 +3,7 @@
 
 use std::collections::VecDeque;
 
+use crate::assets::anim::Act;
 use crate::types::TilePos;
 use crate::tools::creative;
 use crate::{GameState, PendingInteraction};
@@ -10,6 +11,10 @@ use crate::{GameState, PendingInteraction};
 impl GameState {
     pub(super) fn walk_here(&mut self, tile: TilePos) {
         self.pending_interaction = None;
+        // Walking off ends whatever the player was doing, so they face where they walk.
+        if self.action.act != Act::Death {
+            self.action.play(Act::None, None, 1);
+        }
         self.player_path = if self.creative {
             creative::straight_path(self.player_pos, tile)
         } else {

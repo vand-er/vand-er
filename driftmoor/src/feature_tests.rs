@@ -56,6 +56,12 @@ impl Sim {
         self.g.apply_command(a);
     }
 
+    /// Loads the last save, confirming the load as the game asks.
+    fn load(&mut self) {
+        self.act(Command::LoadGame);
+        self.act(Command::LoadGame);
+    }
+
     /// Casts a combat spell at an NPC now, as a click on it does once in range.
     fn cast(&mut self, spell: CombatSpell, id: usize) {
         self.act(Command::CastOn(spell, id));
@@ -3204,6 +3210,71 @@ fn npcs_wander_and_never_stack() -> Outcome {
     Ok(())
 }
 
+/// Walking away ends the action, so the player faces the way they walk, not the old target.
+fn walking_away_drops_the_target() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.settings.auto_retaliate = false;
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    check!(
+        s.until(5, |g| g.action.target.is_some()),
+        "attacking set no target to face"
+    );
+    let behind = tile_in_line(&s, s.g.player_pos, 3)?;
+    s.act(Command::WalkHere(behind));
+    s.tick(1);
+    check!(
+        s.g.action.target.is_none(),
+        "still facing {:?} while walking away",
+        s.g.action.target
+    );
+    Ok(())
+}
+
+/// Logging out or loading waits 16 ticks after the last attack, a load asks for a second
+/// press, and nothing in flight survives a load (OSRS wiki: Logout button).
+fn no_logout_in_combat() -> Outcome {
+    let mut s = Sim::new();
+    s.act(Command::SaveGame);
+    s.g.last_attacked = Some(s.g.tick_count);
+    let at = s.g.player_pos;
+    s.act(Command::Logout);
+    check!(
+        s.log_has("can't log out until 10 seconds after"),
+        "logged out straight after being attacked"
+    );
+    check!(s.g.logout_blocked(), "the logout lock isn't on");
+    s.tick(16);
+    check!(
+        !s.g.logout_blocked(),
+        "still locked 16 ticks after the attack"
+    );
+    // One press of Load only asks.
+    s.tp(tile_in_line(&s, at, 3)?);
+    let moved = s.g.player_pos;
+    s.act(Command::LoadGame);
+    check!(
+        s.g.player_pos == moved,
+        "a single Load press loaded the save"
+    );
+    check!(s.log_has("Load again to confirm"), "no confirmation asked");
+    s.g.spec.poison.inflict(4);
+    s.g.pending_hits.push(crate::sim::hits::PendingHit {
+        target: crate::sim::hits::HitTarget::Player,
+        damage: 5,
+        land_tick: s.g.tick_count + 2,
+    });
+    s.act(Command::LoadGame);
+    check!(s.g.player_pos == at, "the confirmed load didn't load");
+    check!(
+        !s.g.spec.poison.is_active() && s.g.pending_hits.is_empty(),
+        "poison or a hit in flight survived the load"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -3903,7 +3974,7 @@ fn save_and_load() -> Outcome {
         s.g.chat_log.last().map(|m| m.text.clone())
     );
     let mut t = Sim::new();
-    t.act(Command::LoadGame);
+    t.load();
     check!(
         t.log_has("Game loaded"),
         "load failed: {:?}",
@@ -3972,7 +4043,7 @@ fn profiles_are_separate() -> Outcome {
         names
     );
     // Loading Bob's save doesn't bring Alice's ore along.
-    b.act(Command::LoadGame);
+    b.load();
     check!(
         b.count(ItemId::IronOre) == 0 && b.count(ItemId::Logs) == 2,
         "profiles share data"
@@ -4101,7 +4172,7 @@ fn no_trade_dupe_on_load() -> Outcome {
     s.act(Command::TradeWithBot(s.g.bots[0].id));
     let slot = s.slot(ItemId::Coins)?;
     s.act(Command::TradeOfferInvSlot(slot));
-    s.act(Command::LoadGame);
+    s.load();
     s.act(Command::TradeDecline);
     check!(
         s.count(ItemId::Coins) == 25,
@@ -4526,7 +4597,7 @@ fn ember_pits_survive_save_load() -> Outcome {
     s.tick(1);
     check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
     s.act(Command::SaveGame);
-    s.act(Command::LoadGame);
+    s.load();
     s.tick(1);
     let imps =
         s.g.npcs
@@ -4564,7 +4635,7 @@ fn ember_pits_resume_after_load() -> Outcome {
     let wave1 = s.g.pvm.ember_wave_npcs.clone();
     check!(wave1.len() == 2, "wave 1 should have 2 imps");
     s.act(Command::SaveGame);
-    s.act(Command::LoadGame);
+    s.load();
     s.tick(1);
     let orphans = wave1
         .iter()
@@ -4608,7 +4679,7 @@ fn ember_pits_load_doesnt_skip_or_orphan() -> Outcome {
     s.tick(1);
     let ids = s.g.pvm.ember_wave_npcs.clone();
     check!(!ids.is_empty(), "wave 1 didn't spawn");
-    s.act(Command::LoadGame);
+    s.load();
     s.tick(1);
     let orphans: Vec<usize> =
         s.g.npcs
@@ -4627,7 +4698,7 @@ fn ember_pits_load_doesnt_skip_or_orphan() -> Outcome {
     s.g.pvm.ember_pit_wave = 5;
     s.act(Command::SaveGame);
     let mut t = Sim::new();
-    t.act(Command::LoadGame);
+    t.load();
     t.tick(2);
     std::fs::remove_dir_all(&dir).ok();
     check!(
@@ -4901,7 +4972,7 @@ fn load_does_not_duplicate_dropped_items() -> Outcome {
             .find(|g| g.stack.id == ItemId::Coins && g.pos == s.g.player_pos)
             .map(|g| g.id)
             .ok_or("no ground coins")?;
-    s.act(Command::LoadGame);
+    s.load();
     check!(s.log_has("Game loaded"), "load failed");
     s.act(Command::TakeGroundItem(gid));
     s.tick(2);
@@ -5101,7 +5172,7 @@ fn shop_stock_persists_and_unique() -> Outcome {
     s.act(Command::ShopSellSlot(slot));
     s.act(Command::SaveGame);
     let mut t = Sim::new();
-    t.act(Command::LoadGame);
+    t.load();
     let has =
         t.g.shop
             .stock
@@ -5801,6 +5872,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
+    ("Movement", "Walking away drops the old facing target", walking_away_drops_the_target),
+    ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

@@ -53,6 +53,8 @@ impl Scene {
         let player_face = state
             .action
             .target
+            // A player on the move faces the way they walk.
+            .filter(|_| state.player_path.is_empty())
             .filter(|_| !matches!(player_act, Act::None | Act::Death | Act::Firemake))
             .map(tile_to_world_vec3)
             .or_else(|| demo.and_then(|d| d.player_look(player_world, state.cam_yaw)));

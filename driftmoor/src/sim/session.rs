@@ -128,6 +128,19 @@ impl GameState {
         self.death_storage = data.death_storage;
         self.home_teleport_cooldown = data.home_teleport_cooldown;
         self.teleporting = None;
+        // Nothing from the moment before the load carries over: no hits or spells in flight,
+        // no poison, no half-done action or fight.
+        self.spec.poison.cure();
+        self.projectiles.clear();
+        self.pending_hits.clear();
+        self.player_path.clear();
+        self.player_hitsplats.clear();
+        self.action = Default::default();
+        self.fighting = None;
+        self.attacked_by = None;
+        self.last_attacked = None;
+        self.firemaking = None;
+        self.ui.armed_spell = None;
         self.set_grave(data.grave);
         self.help.guide_page = if data.guide_seen { None } else { Some(0) };
     }
