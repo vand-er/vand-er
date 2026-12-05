@@ -3,6 +3,7 @@
 //! with walls, rocks, fences and wheat raised.
 
 use crate::render::lit::{self, Faces, LitBatch};
+use crate::render::palette as pal;
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
 use macroquad::prelude::*;
@@ -64,6 +65,7 @@ pub(crate) fn fog_amount(dist: f32, view_r: f32) -> f32 {
 const FOG_TILES: f32 = 7.0;
 
 fn mix(a: Color, b: Color, t: f32) -> Color {
+    // palette: computed (a blend of two colours)
     Color::new(
         a.r + (b.r - a.r) * t,
         a.g + (b.g - a.g) * t,
@@ -110,6 +112,7 @@ fn corner_color(world: &World, own: Terrain, base: Color, cx: i32, cy: i32) -> C
     };
     let (x, y) = (cx as f32, cy as f32);
     let wobble = 1.0 + 0.04 * ((x * 0.37 + y * 0.21).sin() * (x * 0.13 - y * 0.29).cos());
+    // palette: computed (the blended corner)
     Color::new(avg.x * wobble, avg.y * wobble, avg.z * wobble, 1.0)
 }
 
@@ -117,9 +120,9 @@ fn corner_color(world: &World, own: Terrain, base: Color, cx: i32, cy: i32) -> C
 fn ground_color(terrain: Terrain) -> Option<Color> {
     match terrain {
         Terrain::CaveWall | Terrain::CastleWall | Terrain::HouseWall => None,
-        Terrain::Rock => Some(Color::new(0.33, 0.31, 0.28, 1.0)),
+        Terrain::Rock => Some(pal::ROCK_GROUND),
         Terrain::Fence => Some(terrain_color(Terrain::Grass, 0.0)),
-        Terrain::Wheat => Some(Color::new(0.5, 0.42, 0.22, 1.0)),
+        Terrain::Wheat => Some(pal::WHEAT_GROUND),
         t => Some(terrain_color(t, 0.0)),
     }
 }
@@ -171,6 +174,7 @@ impl GroundMesh {
             let k = slope_light(p[tri[0]], p[tri[1]], p[tri[2]]);
             for corner in tri {
                 let col = c[corner];
+                // palette: computed (the corner colour lit by the slope)
                 let lit = Color::new(col.r * k, col.g * k, col.b * k, 1.0);
                 let col = mix(lit, fog, fades[corner]);
                 let q = p[corner];
@@ -194,27 +198,39 @@ impl GroundMesh {
 
 /// A tile's colour; `checker` lightens it a little.
 pub(crate) fn terrain_color(terrain: Terrain, checker: f32) -> Color {
+    // The checker lightens the red and green channels.
+    let rg = |c: Color| Color {
+        r: c.r + checker,
+        g: c.g + checker,
+        ..c
+    };
     match terrain {
-        Terrain::Grass => Color::new(0.24 + checker, 0.44 + checker, 0.17, 1.0),
-        Terrain::DirtPath => Color::new(0.48 + checker, 0.39 + checker, 0.27, 1.0),
-        Terrain::StoneFloor => Color::new(0.45 + checker, 0.45 + checker, 0.47, 1.0),
-        Terrain::Water => Color::new(0.14, 0.34 + checker, 0.62, 1.0),
-        Terrain::Sand => Color::new(0.76, 0.70, 0.46, 1.0),
-        Terrain::Bridge => Color::new(0.42, 0.27, 0.15, 1.0),
-        Terrain::CastleWall => Color::new(0.36, 0.35, 0.34, 1.0),
-        Terrain::BlightAsh => Color::new(0.22 + checker, 0.20 + checker, 0.19, 1.0),
-        Terrain::BlightDitch => Color::new(0.68, 0.24, 0.10, 1.0),
-        Terrain::DarkGrass => Color::new(0.16 + checker, 0.33 + checker, 0.13, 1.0),
-        Terrain::Swamp => Color::new(0.26 + checker, 0.31 + checker, 0.19, 1.0),
-        Terrain::Wheat => Color::new(0.78 + checker, 0.66 + checker, 0.30, 1.0),
-        Terrain::WoodFloor => Color::new(0.46 + checker, 0.31 + checker, 0.18, 1.0),
-        Terrain::Rock => Color::new(0.42, 0.39, 0.35, 1.0),
-        Terrain::HouseWall => Color::new(0.86, 0.80, 0.66, 1.0),
-        Terrain::Fence => Color::new(0.45, 0.30, 0.16, 1.0),
-        Terrain::Snow => Color::new(0.88 + checker, 0.90 + checker, 0.93, 1.0),
-        Terrain::Lava => Color::new(0.95, 0.38 + checker * 3.0, 0.08, 1.0),
-        Terrain::CaveFloor => Color::new(0.27 + checker, 0.24 + checker, 0.21, 1.0),
-        Terrain::CaveWall => Color::new(0.20, 0.18, 0.17, 1.0),
+        Terrain::Grass => rg(pal::GRASS),
+        Terrain::DirtPath => rg(pal::DIRT_PATH),
+        Terrain::StoneFloor => rg(pal::STONE_FLOOR),
+        Terrain::Water => Color {
+            g: pal::WATER.g + checker,
+            ..pal::WATER
+        },
+        Terrain::Sand => pal::SAND,
+        Terrain::Bridge => pal::BRIDGE,
+        Terrain::CastleWall => pal::CASTLE_WALL,
+        Terrain::BlightAsh => rg(pal::BLIGHT_ASH),
+        Terrain::BlightDitch => pal::BLIGHT_DITCH,
+        Terrain::DarkGrass => rg(pal::DARK_GRASS),
+        Terrain::Swamp => rg(pal::SWAMP),
+        Terrain::Wheat => rg(pal::WHEAT),
+        Terrain::WoodFloor => rg(pal::WOOD_FLOOR),
+        Terrain::Rock => pal::ROCK,
+        Terrain::HouseWall => pal::HOUSE_WALL,
+        Terrain::Fence => pal::FENCE,
+        Terrain::Snow => rg(pal::SNOW),
+        Terrain::Lava => Color {
+            g: pal::LAVA.g + checker * 3.0,
+            ..pal::LAVA
+        },
+        Terrain::CaveFloor => rg(pal::CAVE_FLOOR),
+        Terrain::CaveWall => pal::CAVE_WALL,
     }
 }
 
@@ -289,7 +305,7 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
         Terrain::HouseWall => {
             // A plaster wall under a red tiled eave.
             solid(lit, world, pos, 1.0, col);
-            let eave = Color::new(0.5, 0.18, 0.12, 1.0);
+            let eave = pal::HOUSE_EAVE;
             let mut faces = Faces::ALL;
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 if world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::HouseWall {

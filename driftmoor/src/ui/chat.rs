@@ -260,6 +260,11 @@ fn wrap_message(msg: &ChatMessage, width: f32, stamp: bool) -> Vec<ChatLine> {
     out
 }
 
+/// The level-up dialog's headline, in Driftmoor's own words.
+fn level_up_headline(skill: Skill) -> String {
+    format!("Well earned! Your {} skill has grown.", skill.name())
+}
+
 /// The level-up message over the chat box, until the next click.
 /// https://oldschool.runescape.wiki/w/Level_up
 pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
@@ -271,20 +276,7 @@ pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
     let line = |t: &str, ty: f32, size: f32, c: Color| {
         crate::render::text::centred(t, x + w / 2.0, y + ty, size, c);
     };
-    let article = if skill.name().starts_with(['A', 'E', 'I', 'O', 'U']) {
-        "an"
-    } else {
-        "a"
-    };
-    line(
-        &format!(
-            "Congratulations, you just advanced {article} {} level.",
-            skill.name()
-        ),
-        h * 0.34,
-        20.0,
-        blue,
-    );
+    line(&level_up_headline(skill), h * 0.34, 20.0, blue);
     line(
         &format!("Your {} level is now {lvl}.", skill.name()),
         h * 0.56,
@@ -296,7 +288,14 @@ pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::chat_prompt;
+    use super::{Skill, chat_prompt, level_up_headline};
+
+    #[test]
+    fn the_level_up_headline_is_our_own() {
+        let h = level_up_headline(Skill::Attack);
+        assert_eq!(h, "Well earned! Your Attack skill has grown.");
+        assert!(!h.contains("Congratulations") && !h.contains("advanced"));
+    }
 
     #[test]
     fn the_prompt_names_the_player() {

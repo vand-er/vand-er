@@ -344,6 +344,7 @@ impl GameState {
                 self.ui.market_open = true;
                 self.window_anchor = Some(self.player_pos);
             }
+            NpcKind::Tailor => self.open_makeover(),
             _ => {
                 self.log_game(format!("{}: Good day, adventurer!", npc.kind.stats().name));
             }

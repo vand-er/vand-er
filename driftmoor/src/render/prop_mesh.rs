@@ -4,10 +4,6 @@
 use macroquad::prelude::*;
 use std::f32::consts::TAU;
 
-pub(crate) const fn rgb(r: u8, g: u8, b: u8) -> Color {
-    Color::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
-}
-
 /// A small hash of a place, for picking its look.
 pub(crate) fn seed(p: Vec3) -> u32 {
     let (x, z) = (p.x.floor() as i32 as u32, p.z.floor() as i32 as u32);

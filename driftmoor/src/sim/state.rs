@@ -138,6 +138,8 @@ pub(crate) struct GameState {
     pub(crate) bank_tabs: driftmoor_core::bank_tabs::BankTabs,
     /// Fairy rings visited, by name (the dial window's travel log).
     pub(crate) fairy_log: Vec<String>,
+    /// The character's look under their armour (saved).
+    pub(crate) appearance: driftmoor_core::appearance::Appearance,
     /// Herb patches with something growing (saved).
     pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
     /// Quest points as of the last tick, to notice a quest being completed.
@@ -274,6 +276,7 @@ impl GameState {
             (NpcKind::Guildmaster, legacy(33, 104)),
             (NpcKind::Pell, legacy(31, 105)),
             (NpcKind::Shopkeeper, legacy(36, 104)),
+            (NpcKind::Tailor, legacy(31, 109)),
             (NpcKind::Banker, legacy(12, 122)),
             (NpcKind::Banker, legacy(16, 122)),
             (NpcKind::Man, legacy(34, 105)),
@@ -421,6 +424,7 @@ impl GameState {
             minigame_teleport_cooldown: 0,
             bank_tabs: Default::default(),
             fairy_log: Vec::new(),
+            appearance: Default::default(),
             herb_patches: Vec::new(),
             quest_points_seen: 0,
             quest_status_seen: Default::default(),
@@ -597,6 +601,7 @@ impl GameState {
         self.ui.skill_guide = None;
         self.ui.lamp_open = false;
         self.ui.fairy_dial = None;
+        self.ui.makeover = None;
         self.window_anchor = None;
     }
 

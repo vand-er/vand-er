@@ -68,48 +68,37 @@ pub fn draw_projectile(world: &World, p: &Projectile) {
     match p.kind {
         ProjectileKind::FrostStorm => {
             // Ice shards turning about the bolt's path.
-            draw_sphere(pos, 0.16, None, Color::from_rgba(220, 245, 255, 230));
+            draw_sphere(pos, 0.16, None, pal::FX_FROST_CORE);
             let spin = t * 9.0;
             for k in 0..5 {
                 let ang = spin + k as f32 * 1.2566;
                 let off = vec3(ang.cos() * 0.26, ang.sin() * 0.26, 0.0);
                 let off = vec3(off.x * dir.z, off.y, -off.x * dir.x);
-                shaft(
-                    pos + off - dir * 0.12,
-                    dir,
-                    0.28,
-                    0.07,
-                    Color::from_rgba(120, 220, 255, 230),
-                );
+                shaft(pos + off - dir * 0.12, dir, 0.28, 0.07, pal::FX_FROST_SHARD);
             }
         }
         ProjectileKind::CrimsonDrain => {
-            draw_sphere(pos, 0.24, None, Color::from_rgba(190, 15, 30, 235));
-            draw_sphere(pos, 0.34, None, Color::from_rgba(255, 40, 60, 110));
+            draw_sphere(pos, 0.24, None, pal::FX_CRIMSON_CORE);
+            draw_sphere(pos, 0.34, None, pal::FX_CRIMSON_HALO);
         }
         ProjectileKind::Arrow => {
             // The shaft points the way the arrow flies: head in front, fletching behind.
             let tail = pos - dir * 0.28;
-            shaft(tail, dir, 0.52, 0.05, Color::from_rgba(165, 115, 60, 255));
+            shaft(tail, dir, 0.52, 0.05, pal::FX_ARROW_SHAFT);
             draw_cube(pos + dir * 0.27, Vec3::splat(0.08), None, pal::FX_ARROWHEAD);
-            draw_cube(
-                tail,
-                vec3(0.1, 0.1, 0.1),
-                None,
-                Color::from_rgba(235, 235, 225, 255),
-            );
+            draw_cube(tail, vec3(0.1, 0.1, 0.1), None, pal::FX_FLETCHING);
         }
         ProjectileKind::GustBolt => {
-            draw_sphere(pos, 0.18, None, Color::from_rgba(225, 240, 255, 235));
-            draw_sphere(pos, 0.26, None, Color::from_rgba(160, 210, 255, 110));
+            draw_sphere(pos, 0.18, None, pal::FX_GUST_CORE);
+            draw_sphere(pos, 0.26, None, pal::FX_GUST_HALO);
         }
         ProjectileKind::FlameBolt => {
             draw_sphere(pos, 0.20, None, pal::FX_FLAME_BOLT);
-            draw_sphere(pos, 0.28, None, Color::from_rgba(255, 65, 20, 130));
+            draw_sphere(pos, 0.28, None, pal::FX_FLAME_HALO);
         }
         ProjectileKind::Dragonfire => {
             draw_sphere(pos, 0.28, None, pal::FX_DRAGONFIRE);
-            draw_sphere(pos, 0.38, None, Color::from_rgba(255, 140, 0, 150));
+            draw_sphere(pos, 0.38, None, pal::FX_DRAGONFIRE_HALO);
         }
         ProjectileKind::Splash => {
             // A blue-grey puff that swells and fades on the target.
@@ -119,13 +108,19 @@ pub fn draw_projectile(world: &World, p: &Projectile) {
                 at,
                 0.2 + t * 0.35,
                 None,
-                Color::from_rgba(150, 175, 230, fade),
+                Color {
+                    a: fade as f32 / 255.0,
+                    ..pal::FX_SPLASH_OUTER
+                },
             );
             draw_sphere(
                 at,
                 0.12 + t * 0.2,
                 None,
-                Color::from_rgba(220, 230, 255, fade),
+                Color {
+                    a: fade as f32 / 255.0,
+                    ..pal::FX_SPLASH_INNER
+                },
             );
         }
     }
@@ -137,7 +132,10 @@ pub fn draw_projectile(world: &World, p: &Projectile) {
             b,
             0.15 + k * 0.35,
             None,
-            Color::from_rgba(255, 245, 220, ((1.0 - k) * 140.0) as u8),
+            Color {
+                a: ((1.0 - k) * 140.0) as u8 as f32 / 255.0,
+                ..pal::FX_SPELL_BURST
+            },
         );
     }
 }
@@ -173,7 +171,7 @@ pub(crate) fn draw_path_marker(world: &World, path: &VecDeque<TilePos>) {
         // The ground is straight along each side of a tile, so the corners are enough.
         let lift = |x: f32, z: f32| vec3(x, world.height_at(x, z) + 0.02, z);
         for (h, col) in [
-            (0.48, Color::new(0.0, 0.0, 0.0, 0.6)),
+            (0.48, pal::FX_PATH_MARKER_EDGE),
             (0.45, pal::FX_PATH_MARKER),
         ] {
             let corners = [

@@ -1488,6 +1488,48 @@ fn worn_gear_shows() -> Outcome {
     Ok(())
 }
 
+/// A new look is taken at the tailor, free, and kept with the save
+/// (https://oldschool.runescape.wiki/w/Makeover).
+fn tailor_makeover_is_saved() -> Outcome {
+    use driftmoor_core::appearance::{Appearance, Build};
+    let mut s = Sim::new();
+    s.g.start_session("Dressed".to_string(), None);
+    let old = s.g.appearance;
+    let new = Appearance { build: Build::Slight, hair_style: 4, beard: 2, top: 3, ..old };
+    // Only the open makeover window can change the look.
+    s.act(Command::SetAppearance(new));
+    check!(s.g.appearance == old, "the look changed without visiting the tailor");
+    let (id, pos) = s.npc(NpcKind::Tailor)?;
+    check!(
+        pos.chebyshev_distance(crate::legacy::legacy(34, 107)) <= 8,
+        "the tailor isn't near Millbrook's start: {pos:?}"
+    );
+    s.tp_next_to(pos)?;
+    let coins = s.count(ItemId::Coins);
+    s.act(Command::TalkNpc(id));
+    check!(s.until(10, |g| g.ui.makeover.is_some()), "talking to the tailor didn't open the makeover");
+    check!(
+        s.g.ui.makeover.as_ref().is_some_and(|c| c.look == old),
+        "the makeover doesn't start from the current look"
+    );
+    s.act(Command::SetAppearance(new));
+    check!(s.g.appearance == new, "the new look wasn't taken");
+    check!(s.g.ui.makeover.is_none(), "the window stayed open after Done");
+    check!(s.count(ItemId::Coins) == coins, "the makeover cost coins");
+    // Closing without Done keeps the look.
+    s.act(Command::TalkNpc(id));
+    check!(s.until(10, |g| g.ui.makeover.is_some()), "the makeover didn't reopen");
+    s.act(Command::CloseMakeover);
+    check!(s.g.appearance == new && s.g.ui.makeover.is_none(), "closing changed the look");
+    // Kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(s.g.appearance == Appearance::default(), "a new character took the old look");
+    s.g.start_session("Dressed".to_string(), Some(data));
+    check!(s.g.appearance == new, "the look wasn't restored on login");
+    Ok(())
+}
+
 fn equipment_and_requirements() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::IronScimitar, 1);
@@ -3602,6 +3644,10 @@ fn npcs_wander_and_never_stack() -> Outcome {
         .take(3)
         .collect();
     check!(starts.len() == 3, "no room for three goblins");
+    // Nobody fights them (no bots, no auto-retaliate), so all three are still standing at
+    // the end: a bot hunting goblins used to finish one off, depending on the rolls.
+    s.g.settings.auto_retaliate = false;
+    s.g.bots.clear();
     s.tp(player_at);
     for (&id, &at) in ids.iter().zip(&starts) {
         let n =
@@ -5481,6 +5527,72 @@ fn market_stalls_are_mixed_and_face_the_square() -> Outcome {
     Ok(())
 }
 
+/// Signposts stand beside road junctions, one arm per road that reaches a named place;
+/// Read lists them north first and changes nothing (#226).
+/// https://oldschool.runescape.wiki/w/Signpost
+fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
+    use driftmoor_core::signposts::is_road;
+    let mut s = Sim::new();
+    let world = &s.g.world;
+    let signs = &world.signposts;
+    check!(signs.len() >= 40, "only {} signposts", signs.len());
+    for (i, sign) in signs.iter().enumerate() {
+        let obj = world.object_at(sign.pos);
+        check!(
+            obj.map(|o| o.kind) == Some(ObjectKind::Signpost(i as u16)),
+            "signpost {i} isn't on its tile {:?}",
+            sign.pos
+        );
+        // On the verge, touching the road, close to the junction.
+        let t = world.get_terrain(sign.pos);
+        check!(t.is_walkable() && !is_road(t), "signpost on {t:?} at {:?}", sign.pos);
+        let by_road = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+            .iter()
+            .any(|&(dx, dy)| is_road(world.get_terrain(TilePos::new(sign.pos.x + dx, sign.pos.y + dy))));
+        check!(by_road, "signpost at {:?} isn't beside a road", sign.pos);
+        check!(sign.pos.chebyshev_distance(sign.junction) <= 5, "signpost far from its junction");
+        // Two or more arms, each to a different place that isn't where the post stands.
+        let names: Vec<&str> = sign.named_arms().map(|(_, a)| a.to).collect();
+        check!(names.len() >= 2, "signpost at {:?} has {} arms", sign.pos, names.len());
+        let distinct: std::collections::HashSet<_> = names.iter().collect();
+        check!(distinct.len() == names.len(), "repeated arms {names:?}");
+        check!(
+            !names.contains(&world.current_region(sign.junction)),
+            "signpost at {:?} points to where it stands",
+            sign.pos
+        );
+        for other in &signs[i + 1..] {
+            check!(
+                other.junction.chebyshev_distance(sign.junction) >= 24,
+                "signposts at {:?} and {:?} crowd each other",
+                sign.pos,
+                other.pos
+            );
+        }
+    }
+    for town in ["Ardenmoor", "Seer's Rest", "Fenwick", "Sandport"] {
+        check!(
+            signs.iter().any(|g| g.named_arms().any(|(_, a)| a.to == town)),
+            "no signpost points to {town}"
+        );
+    }
+
+    // Reading one: its arms in the chat, nothing else changes.
+    let sign = signs.iter().find(|g| g.named_arms().count() >= 3).cloned();
+    let sign = sign.ok_or("no three-armed signpost")?;
+    let id = (s.g.world.object_at(sign.pos)).map(|o| o.id).ok_or("no post")?;
+    s.tp_next_to(sign.pos)?;
+    let before = format!("{:?}", s.g.inventory);
+    s.act(Command::InteractObject(id));
+    s.tick(3);
+    check!(s.log_has(&sign.reading()), "reading the signpost said nothing");
+    let first = sign.named_arms().next().map(|(_, a)| a.to).unwrap_or("");
+    check!(sign.reading().contains(&format!(": {first}.")), "{}", sign.reading());
+    check!(format!("{:?}", s.g.inventory) == before, "reading changed the inventory");
+    check!(s.g.pending_interaction.is_none(), "reading kept going");
+    Ok(())
+}
+
 /// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
 /// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
 fn wells_and_fountains_fill_containers() -> Outcome {
@@ -6855,6 +6967,44 @@ fn trading_post_modify_offer() -> Outcome {
         s.count(bones) == 3 && s.g.market.offers[0].quantity_total == 1,
         "modifying the sell offer returned {} bones",
         s.count(bones)
+    );
+    Ok(())
+}
+
+/// The axe and pickaxe drawn in the hands are the ones the chop and mine rules use: the
+/// best one carried that the player has the level for. https://oldschool.runescape.wiki/w/Axe
+fn held_tool_matches_the_one_used() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting).is_none(),
+        "an axe in use with none carried"
+    );
+    s.give(ItemId::BronzeAxe, 1);
+    s.give(ItemId::StarmetalAxe, 1);
+    s.give(ItemId::StarmetalPickaxe, 1);
+    s.set_level(Skill::Woodcutting, 1);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::BronzeAxe),
+        "a starmetal axe used below its level"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining).is_none(),
+        "a starmetal pickaxe used below its level"
+    );
+    s.set_level(Skill::Woodcutting, 41);
+    s.set_level(Skill::Mining, 41);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::StarmetalAxe),
+        "the better axe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining) == Some(ItemId::StarmetalPickaxe),
+        "the starmetal pickaxe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Fishing).is_none(),
+        "fishing has no axe or pickaxe"
     );
     Ok(())
 }
@@ -9528,6 +9678,7 @@ const SCENARIOS: &[Scenario] = &[
         "Worn helm, gloves, boots and amulet show on the player; bots wear gear too",
         worn_gear_shows,
     ),
+    ("World", "The tailor changes your look for free; it is saved", tailor_makeover_is_saved),
     ("Combat", "Eating heals", eating_heals),
     ("Combat", "Death plays out where you fell", death_plays_in_place),
     ("Combat", "Death keeps the 3 most valuable items", death_keeps_three_most_valuable),
@@ -9567,6 +9718,11 @@ const SCENARIOS: &[Scenario] = &[
     ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
     ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
     ("Content", "Messages and hints use original wording", original_wording),
+    (
+        "Skilling",
+        "The axe and pickaxe in hand are the ones in use",
+        held_tool_matches_the_one_used,
+    ),
     ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
     ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
@@ -9608,6 +9764,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
     ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
     ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
+    ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),

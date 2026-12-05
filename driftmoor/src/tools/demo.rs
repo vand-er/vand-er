@@ -778,7 +778,7 @@ impl Demo {
             }
         }
         g.announce_level_ups();
-        g.chat_log.retain(|m| !m.text.starts_with("Congratulations"));
+        g.chat_log.retain(|m| !m.text.starts_with("Level up!"));
         g.player_firework_ticks = 0;
         g.player_hp = g.skills.get_level(Skill::Hitpoints);
         g.prayer_points = g.skills.get_level(Skill::Prayer) as f32;
