@@ -7,6 +7,27 @@ fn tile_px(v: &HudView) -> f32 {
     v.settings.minimap_zoom as f32 / 10.0
 }
 
+/// The minimap turns with the camera, so its top is the way the camera faces: where world
+/// east and world north point on it (unit vectors, y down) at this camera yaw.
+/// https://oldschool.runescape.wiki/w/Minimap
+pub(crate) fn map_axes(yaw: f32) -> (Vec2, Vec2) {
+    let north = crate::render::camera::north_on_screen(yaw);
+    (vec2(-north.y, north.x), north)
+}
+
+/// Pixels from the minimap's centre for a tile offset (dx east, dy south).
+pub(crate) fn to_map(dx: f32, dy: f32, yaw: f32, px: f32) -> Vec2 {
+    let (east, north) = map_axes(yaw);
+    (east * dx - north * dy) * px
+}
+
+/// The tile offset (dx east, dy south) under a point `d` pixels from the minimap's centre.
+pub(crate) fn from_map(d: Vec2, yaw: f32, px: f32) -> (i32, i32) {
+    let (east, north) = map_axes(yaw);
+    let d = d / px;
+    (d.dot(east).round() as i32, (-d.dot(north)).round() as i32)
+}
+
 /// The minimap with its dots, the compass and the world map orb; clicking it walks there.
 pub(super) fn draw_minimap(
     ui: &mut UiState,
@@ -29,21 +50,23 @@ pub(super) fn draw_minimap(
     let (map_r, map_cx, map_cy) = (MAP_R, MAP_CX, MAP_CY);
     draw_disc(v);
     draw_rectangle(map_cx - 2.0, map_cy - 2.0, 4.0, 4.0, WHITE);
+    let at = |p: TilePos| {
+        to_map(
+            (p.x - player_pos.x) as f32,
+            (p.y - player_pos.y) as f32,
+            cam_yaw,
+            tile_px(v),
+        )
+    };
     if let Some(dest) = v.destination {
-        let d = vec2(
-            (dest.x - player_pos.x) as f32,
-            (dest.y - player_pos.y) as f32,
-        ) * tile_px(v);
+        let d = at(dest);
         if d.length() < map_r - 4.0 {
             draw_flag(map_cx + d.x, map_cy + d.y);
         }
     }
     // The clue's dig spot: a spade on the map, or an arrow on the rim pointing to it.
     if let Some(clue) = v.clue_target {
-        let d = vec2(
-            (clue.x - player_pos.x) as f32,
-            (clue.y - player_pos.y) as f32,
-        ) * tile_px(v);
+        let d = at(clue);
         if d.length() < map_r - 6.0 {
             frame::spade(map_cx + d.x, map_cy + d.y, 1.0);
         } else if d.length() > 0.0 {
@@ -78,61 +101,142 @@ pub(super) fn draw_minimap(
         *action = Some(Command::ZoomMinimap(wheel.signum() as i8));
     }
     if left_clicked && on_map {
-        let tx = player_pos.x + ((mx - map_cx) / tile_px(v)).round() as i32;
-        let ty = player_pos.y + ((my - map_cy) / tile_px(v)).round() as i32;
-        let walk = Command::WalkHere(TilePos::new(tx, ty));
+        let (dx, dy) = from_map(vec2(mx - map_cx, my - map_cy), cam_yaw, tile_px(v));
+        let walk = Command::WalkHere(TilePos::new(player_pos.x + dx, player_pos.y + dy));
         mark_click(ui, mouse, &walk);
         *action = Some(walk);
     }
 }
 
-/// The brass ring, the ground around the player one square per tile, and dots for ground
-/// items (red), NPCs (yellow) and bots (white).
+/// The brass ring, the ground around the player one square per tile (turned with the
+/// camera), walls and fences as white lines, gates and doors as red ones, and dots for
+/// ground items (red), NPCs (yellow) and bots (white).
 fn draw_disc(v: &HudView) {
     let HudView {
         world,
         player_pos,
         npcs,
         bots,
+        cam_yaw,
         ..
     } = *v;
-    let (map_r, map_cx, map_cy) = (MAP_R, MAP_CX, MAP_CY);
-    draw_circle(map_cx, map_cy, map_r + 6.0, BRASS_DARK);
-    draw_circle(map_cx, map_cy, map_r + 3.0, BRASS);
-    draw_circle(map_cx, map_cy, map_r, SLATE_DARK);
-    let tile_px = tile_px(v);
-    let scan = (map_r / tile_px) as i32;
+    let (map_r, c) = (MAP_R, vec2(MAP_CX, MAP_CY));
+    draw_circle(c.x, c.y, map_r + 6.0, BRASS_DARK);
+    draw_circle(c.x, c.y, map_r + 3.0, BRASS);
+    draw_circle(c.x, c.y, map_r, SLATE_DARK);
+    let px = tile_px(v);
+    let at = |dx: f32, dy: f32| c + to_map(dx, dy, cam_yaw, px);
+    let inside = |dx: f32, dy: f32, margin: f32| {
+        (dx * dx + dy * dy) * px * px <= (map_r - margin) * (map_r - margin)
+    };
+    let scan = (map_r / px) as i32 + 1;
+    let tile = |dx: i32, dy: i32| TilePos::new(player_pos.x + dx, player_pos.y + dy);
+    let shown = |p: TilePos| crate::worldgen::same_area(p, player_pos);
+    let terrain = |p: TilePos| world.get_terrain(p);
+    // Ground: each tile a square turned with the camera (a touch oversized so no seams
+    // show). A wall or fence takes the colour of the ground beside it; its line comes after.
     for dy in -scan..=scan {
         for dx in -scan..=scan {
-            let (px, py) = (dx as f32 * tile_px, dy as f32 * tile_px);
-            if px * px + py * py > (map_r - 2.0) * (map_r - 2.0) {
+            let (fx, fy) = (dx as f32, dy as f32);
+            if !inside(fx, fy, -3.0) {
                 continue;
             }
-            let at = TilePos::new(player_pos.x + dx, player_pos.y + dy);
-            // Underground, only the dungeon itself shows; the rest is black.
-            let col = if crate::worldgen::same_area(at, player_pos) {
-                let (r, g, b) = world.get_terrain(at).map_rgb();
-                Color::from_rgba(r, g, b, 255)
-            } else {
+            let p = tile(dx, dy);
+            let col = if !shown(p) {
                 BLACK
+            } else {
+                let mut t = terrain(p);
+                if t.is_barrier() {
+                    let beside = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                        .map(|(x, y)| terrain(TilePos::new(p.x + x, p.y + y)));
+                    if let Some(&floor) = beside.iter().find(|t| t.is_walkable()) {
+                        t = floor;
+                    }
+                }
+                let (r, g, b) = t.map_rgb();
+                Color::from_rgba(r, g, b, 255)
             };
-            draw_rectangle(
-                map_cx + px - tile_px / 2.0,
-                map_cy + py - tile_px / 2.0,
-                tile_px,
-                tile_px,
-                col,
+            let h = 0.53;
+            let (a, b, cc, d) = (
+                at(fx - h, fy - h),
+                at(fx + h, fy - h),
+                at(fx + h, fy + h),
+                at(fx - h, fy + h),
             );
+            draw_triangle(a, b, cc, col);
+            draw_triangle(a, cc, d, col);
         }
     }
-    let dot = |x: i32, y: i32, r: f32, c: Color| {
-        let (dx, dy) = (
-            (x - player_pos.x) as f32 * tile_px,
-            (y - player_pos.y) as f32 * tile_px,
+    // The brass rim goes over the ground so the turned squares' corners stay inside.
+    draw_arc(c.x, c.y, 96, map_r - 1.0, 0.0, 4.0, 360.0, BRASS);
+    draw_arc(c.x, c.y, 96, map_r + 3.0, 0.0, 4.0, 360.0, BRASS_DARK);
+    // Walls and fences: a white line from each to the next along its run.
+    let wall_white = Color::new(0.95, 0.95, 0.92, 1.0);
+    let barrier = |p: TilePos| shown(p) && terrain(p).is_barrier();
+    for dy in -scan..=scan {
+        for dx in -scan..=scan {
+            let (fx, fy) = (dx as f32, dy as f32);
+            let p = tile(dx, dy);
+            if !inside(fx, fy, 4.0) || !barrier(p) {
+                continue;
+            }
+            let mut joined = false;
+            for (ox, oy) in [(1, 0), (0, 1), (1, 1), (1, -1)] {
+                let q = TilePos::new(p.x + ox, p.y + oy);
+                // A diagonal only links two wall tiles that share no straight neighbour.
+                let diagonal_gap = ox != 0
+                    && oy != 0
+                    && (barrier(TilePos::new(p.x + ox, p.y))
+                        || barrier(TilePos::new(p.x, p.y + oy)));
+                if barrier(q) && !diagonal_gap && inside(fx + ox as f32, fy + oy as f32, 4.0) {
+                    let (a, b) = (at(fx, fy), at(fx + ox as f32, fy + oy as f32));
+                    draw_line(a.x, a.y, b.x, b.y, 1.5, wall_white);
+                    joined = true;
+                }
+            }
+            let left = barrier(TilePos::new(p.x - 1, p.y)) || barrier(TilePos::new(p.x, p.y - 1));
+            if !joined && !left {
+                let a = at(fx, fy);
+                draw_circle(a.x, a.y, 1.0, wall_white);
+            }
+        }
+    }
+    // Gates and doors: a red line across the tile, along the wall they sit in.
+    for o in &world.objects {
+        use driftmoor_core::world::ObjectKind;
+        if !matches!(
+            o.kind,
+            ObjectKind::GateClosed
+                | ObjectKind::GateOpen
+                | ObjectKind::KeepDoor
+                | ObjectKind::TollGate
+        ) || !shown(o.pos)
+        {
+            continue;
+        }
+        let (fx, fy) = (
+            (o.pos.x - player_pos.x) as f32,
+            (o.pos.y - player_pos.y) as f32,
         );
-        let same = crate::worldgen::same_area(TilePos::new(x, y), player_pos);
-        if same && dx * dx + dy * dy <= (map_r - 4.0).powi(2) {
-            draw_circle(map_cx + dx, map_cy + dy, r, c);
+        if !inside(fx, fy, 4.0) {
+            continue;
+        }
+        let along_x = barrier(TilePos::new(o.pos.x - 1, o.pos.y))
+            || barrier(TilePos::new(o.pos.x + 1, o.pos.y))
+            || !(barrier(TilePos::new(o.pos.x, o.pos.y - 1))
+                || barrier(TilePos::new(o.pos.x, o.pos.y + 1)));
+        let (a, b) = if along_x {
+            (at(fx - 0.5, fy), at(fx + 0.5, fy))
+        } else {
+            (at(fx, fy - 0.5), at(fx, fy + 0.5))
+        };
+        draw_line(a.x, a.y, b.x, b.y, 2.0, Color::new(0.9, 0.15, 0.1, 1.0));
+    }
+    let dot = |x: i32, y: i32, r: f32, col: Color| {
+        let (dx, dy) = ((x - player_pos.x) as f32, (y - player_pos.y) as f32);
+        if shown(TilePos::new(x, y)) && inside(dx, dy, 4.0) {
+            let p = at(dx, dy);
+            draw_circle(p.x, p.y, r, col);
         }
     };
     for g in &world.ground_items {
@@ -206,4 +310,39 @@ fn draw_flag(x: f32, y: f32) {
         1.0,
         BLACK,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render::camera::NORTH_YAW;
+
+    #[test]
+    fn north_up_at_the_north_yaw() {
+        assert!((to_map(0.0, -1.0, NORTH_YAW, 1.0) - vec2(0.0, -1.0)).length() < 1e-5);
+        assert!((to_map(1.0, 0.0, NORTH_YAW, 1.0) - vec2(1.0, 0.0)).length() < 1e-5);
+    }
+
+    #[test]
+    fn a_click_straight_up_walks_the_way_the_camera_faces() {
+        for k in 0..16 {
+            let yaw = k as f32 * 0.4;
+            let (dx, dy) = from_map(vec2(0.0, -50.0), yaw, 5.0);
+            // The camera sits at (cos yaw, sin yaw) from the player and looks the other way.
+            let forward = vec2(-yaw.cos(), -yaw.sin());
+            let got = vec2(dx as f32, dy as f32).normalize();
+            assert!(got.dot(forward) > 0.98, "yaw {yaw}: walked {dx},{dy}");
+        }
+    }
+
+    #[test]
+    fn clicks_land_on_the_tile_drawn_there() {
+        for k in 0..12 {
+            let yaw = 0.3 + k as f32 * 0.5;
+            for (dx, dy) in [(3, -7), (-12, 4), (0, 9), (15, 15)] {
+                let p = to_map(dx as f32, dy as f32, yaw, 4.6);
+                assert_eq!(from_map(p, yaw, 4.6), (dx, dy), "yaw {yaw}");
+            }
+        }
+    }
 }

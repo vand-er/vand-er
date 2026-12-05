@@ -72,6 +72,14 @@ impl Terrain {
                 | Terrain::CaveWall
         )
     }
+    /// Walls and fences: drawn on the minimap as white lines.
+    pub fn is_barrier(self) -> bool {
+        matches!(
+            self,
+            Terrain::CastleWall | Terrain::HouseWall | Terrain::Fence
+        )
+    }
+
     /// Tall terrain that blocks line of sight (fences and water don't).
     pub fn blocks_sight(self) -> bool {
         matches!(

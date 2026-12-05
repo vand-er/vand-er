@@ -527,6 +527,9 @@ pub(crate) fn draw_loot_labels(
     crate::render::actors::layout_overheads(&mut boxes, view.x, view.x + view.w);
     for ((text, color), (x, y, w)) in texts.iter().zip(boxes) {
         let (x, y) = ((x - w / 2.0).round(), y.round());
+        if y < view.y + 14.0 || y > view.y + view.h {
+            continue;
+        }
         draw_text(text, x + 1.0, y + 1.0, 14.0, BLACK);
         draw_text(text, x, y, 14.0, *color);
     }

@@ -151,6 +151,8 @@ switch and Music and Effects volume bars (0-10, saved per character).
   higher your Woodcutting, the more stops it goes. City teleport spells (law runes) are in
   the spellbook and land a moment after the cast. Home Teleport is free but
   takes about 15 seconds, breaks if you're hit or move, and then needs 30 minutes to recharge.
+- **Minimap**: turns with the camera (the compass shows north), with walls and fences as white
+  lines, gates and doors as red ones, and a red flag where you are walking.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
 - **Economy**: bank (scroll with the wheel; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
