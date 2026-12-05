@@ -5,6 +5,7 @@ use crate::ui::frame;
 use crate::sim::command::Command;
 use crate::sim::state::GameState;
 use crate::types::{ItemId, Skill, TilePos};
+use driftmoor_core::rules::fairy_rings;
 use driftmoor_core::rules::transport::{self, Fare};
 use crate::ui::{MenuOption, RightClickMenu};
 use crate::world::{ObjectKind, TransportKind};
@@ -27,6 +28,17 @@ impl GameState {
             .filter(|&i| i != si && self.world.stations[i].network == network)
             .collect();
         self.travel_from = Some(si);
+        let travel_last = self.travel_last;
+        if network == "Fairy rings" && !travel_last {
+            // A ring is dialled, not picked from a list: open the dials at the last code.
+            let code = (self.last_trip.get(network))
+                .and_then(|&d| fairy_rings::code_of(self.world.stations[d].name))
+                .unwrap_or([0, 0, 0]);
+            self.note_fairy_ring(self.world.stations[si].name);
+            self.ui.fairy_dial = Some((si, code));
+            self.window_anchor = Some(self.player_pos);
+            return;
+        }
         let last = std::mem::take(&mut self.travel_last)
             .then(|| self.last_trip.get(network).copied())
             .flatten()
@@ -154,6 +166,16 @@ impl GameState {
             self.log_game("You need to be at the departure point to travel.");
             return;
         }
+        if src.network == "Fairy rings" {
+            let wielded = (self.equipment.worn.get(&crate::types::EquipSlot::Weapon))
+                .is_some_and(|w| w.id == fairy_rings::STAFF);
+            if !wielded {
+                self.log_game("The ring won't stir without a glimmer staff in your hand.");
+                return;
+            }
+            self.note_fairy_ring(src.name);
+            self.note_fairy_ring(dst.name);
+        }
         if !self.pay_fare(from, dest) {
             return;
         }
@@ -186,6 +208,35 @@ impl GameState {
         };
         self.action.play(act, None, 3);
         self.log_game(format!("You arrive at {}.", dst.name));
+    }
+
+    /// Adds a ring to the travel log.
+    fn note_fairy_ring(&mut self, name: &str) {
+        if !self.fairy_log.iter().any(|n| n == name) {
+            self.fairy_log.push(name.to_string());
+        }
+    }
+
+    /// Travels from the ring the dial window was opened at to the ring with `code`.
+    pub(crate) fn dial_fairy_ring(&mut self, code: fairy_rings::Code) {
+        let Some((from, _)) = self.ui.fairy_dial.take() else {
+            return;
+        };
+        self.window_anchor = None;
+        let dest = fairy_rings::ring_of(code).and_then(|name| {
+            (self.world.stations.iter()).position(|s| s.network == "Fairy rings" && s.name == name)
+        });
+        match dest {
+            Some(d) if d != from => {
+                self.travel_from = Some(from);
+                self.travel(d);
+            }
+            Some(_) => self.log_game("That is the ring you are standing in."),
+            None => self.log_game(format!(
+                "You turn the dials to {}, but nothing answers.",
+                fairy_rings::code_name(code)
+            )),
+        }
     }
 
     pub(crate) fn teleport_player(&mut self, pos: TilePos) {

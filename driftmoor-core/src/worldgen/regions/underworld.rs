@@ -611,6 +611,7 @@ fn glade(b: &mut Builder) {
             (ItemId::Egg, 10),
             (ItemId::BucketOfMilk, 5),
             (ItemId::Baguette, 10),
+            (ItemId::GlimmerStaff, 3),
         ],
     );
     b.shop(

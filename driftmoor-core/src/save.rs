@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 8;
+pub const SAVE_VERSION: u32 = 9;
 
 fn default_true() -> bool {
     true
@@ -71,6 +71,9 @@ pub struct SaveData {
     /// Added in version 8: which bank tab each item is sorted into.
     #[serde(default)]
     pub bank_tabs: crate::bank_tabs::BankTabs,
+    /// Added in version 9: the fairy rings visited, for the travel log.
+    #[serde(default)]
+    pub fairy_log: Vec<String>,
 }
 
 /// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
@@ -115,6 +118,11 @@ const STEPS: &[Step] = &[
     // Version 8 added `bank_tabs`.
     Step {
         to: 8,
+        apply: |_| {},
+    },
+    // Version 9 added `fairy_log`.
+    Step {
+        to: 9,
         apply: |_| {},
     },
 ];

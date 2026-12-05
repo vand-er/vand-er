@@ -165,6 +165,8 @@ pub enum Command {
     Travel(usize),
     /// Walk to a station and go straight to the last stop taken on its network.
     TravelLast(usize),
+    /// Dial a fairy ring code at the ring the dial window was opened from.
+    DialFairyRing([u8; 3]),
     /// Cast a city teleport (index into `spells::TELEPORTS`).
     CastTeleport(usize),
     /// Print an examine text in the chat.

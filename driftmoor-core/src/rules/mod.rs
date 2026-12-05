@@ -7,6 +7,7 @@ pub mod construction;
 pub mod death;
 pub mod depletion;
 pub mod energy;
+pub mod fairy_rings;
 pub mod farming;
 pub mod firemaking;
 pub mod fletching;

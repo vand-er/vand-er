@@ -336,6 +336,7 @@ pub enum ItemId {
     Hammer,
     Plank,
     Nails,
+    GlimmerStaff,
     SagewortSeed,
     ClashTicket,
     DecorativePlatebody,

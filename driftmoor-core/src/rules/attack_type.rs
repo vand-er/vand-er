@@ -52,7 +52,7 @@ fn category(weapon: Option<ItemId>) -> Category {
         Some(I::VoidlashWhip) => Category::Whip,
         Some(I::WarlordGreatsword) => Category::TwoHandedSword,
         Some(I::MorvanesGreataxe | I::BronzeAxe | I::StarmetalAxe) => Category::Axe,
-        Some(I::UlrichsFlail | I::Baguette) => Category::Blunt,
+        Some(I::UlrichsFlail | I::Baguette | I::GlimmerStaff) => Category::Blunt,
         Some(I::KessasWarspear) => Category::Spear,
         Some(I::BronzePickaxe | I::StarmetalPickaxe) => Category::Pickaxe,
         Some(_) => Category::Unarmed,

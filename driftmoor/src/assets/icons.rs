@@ -744,6 +744,11 @@ fn paint(k: &mut Canvas, id: ItemId) {
                 k.line(x - 1.5, y, x + 1.5, y - 0.5, 0.9, c(185, 185, 195));
             }
         }
+        I::GlimmerStaff => {
+            k.line(5.0, 20.0, 17.0, 6.0, 1.4, c(120, 92, 60));
+            k.disc(18.0, 5.0, 3.0, c(130, 220, 230));
+            k.disc(17.3, 4.3, 1.0, c(230, 255, 255));
+        }
         I::CopperOre => ore(k, c(215, 115, 55)),
         I::TinOre => ore(k, c(210, 215, 220)),
         I::IronOre => ore(k, c(140, 70, 50)),

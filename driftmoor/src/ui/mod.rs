@@ -5,6 +5,7 @@
 mod bank;
 mod chat;
 pub mod clash_hud;
+pub mod fairy_ring;
 pub mod frame;
 pub mod help;
 mod journal;
@@ -168,6 +169,8 @@ pub struct UiState {
     pub lamp_open: bool,
     /// A chest's loot, shown until closed.
     pub reward: Option<reward::Reward>,
+    /// The fairy ring dial window: the station it was opened at and the dials' setting.
+    pub fairy_dial: Option<(usize, [u8; 3])>,
     /// The skill whose guide (what each level unlocks) is open.
     pub skill_guide: Option<Skill>,
     /// The inventory slot (and its item) picked with "Use", waiting for a target.
@@ -227,6 +230,7 @@ impl UiState {
             || self.market_open
             || self.lamp_open
             || self.reward.is_some()
+            || self.fairy_dial.is_some()
             || self.context_menu.is_some()
             || self.world_map.is_some()
             || self.quest_journal.is_some()
@@ -269,6 +273,7 @@ impl Default for UiState {
             quick_prayer_setup: false,
             lamp_open: false,
             reward: None,
+            fairy_dial: None,
             skill_guide: None,
             selected_use: None,
             make_menu: None,
@@ -409,6 +414,8 @@ pub struct HudView<'a> {
     pub equipment: &'a Equipment,
     pub bank: &'a [ItemStack],
     pub bank_tabs: &'a driftmoor_core::bank_tabs::BankTabs,
+    /// Fairy rings visited, for the dial window's travel log.
+    pub fairy_log: &'a [String],
     pub shop: &'a GeneralStore,
     pub market: &'a TradingPost,
     pub active_trade: Option<&'a crate::trade::TradeSession>,
@@ -559,6 +566,9 @@ pub fn draw_hud_and_handle_ui(
     }
     if ui.lamp_open {
         lamp::draw_lamp(&input, &mut action);
+    }
+    if ui.fairy_dial.is_some() {
+        fairy_ring::draw(ui, v.fairy_log, &input, &mut action);
     }
     if let Some(r) = ui.reward.as_mut()
         && reward::draw(r, v.models, &input)

@@ -361,6 +361,23 @@ impl ItemId {
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::GlimmerStaff => ItemDef {
+                name: "Glimmer staff",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Weapon),
+                req_skill: None,
+                attack_speed_ticks: 5,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 1500,
+                bonus: EquipmentBonus {
+                    attack_crush: 6,
+                    attack_magic: 6,
+                    melee_strength: 4,
+                    defence_magic: 4,
+                    ..Default::default()
+                },
+            },
             ItemId::SagewortSeed => ItemDef {
                 name: "Sagewort seed",
                 stackable: true,

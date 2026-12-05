@@ -123,6 +123,7 @@ impl GameState {
             Command::CastOn(spell, npc_id) => self.cast_on(spell, npc_id),
             // Session, travel and the rest.
             Command::Travel(dest) => self.travel(dest),
+            Command::DialFairyRing(code) => self.dial_fairy_ring(code),
             Command::TravelLast(obj) => {
                 self.queue_object(obj);
                 self.travel_last = true;

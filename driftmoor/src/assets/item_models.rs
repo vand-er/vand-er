@@ -650,6 +650,10 @@ fn item_model(id: ItemId) -> Vec<Part> {
                 )
             })
             .collect(),
+        I::GlimmerStaff => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.025, 0.025, 0.62, rgb(120, 92, 60)),
+            ball(vec3(0.0, 0.66, 0.0), 0.06, rgb(130, 220, 230)),
+        ],
         I::CopperOre => ore(rgb(210, 110, 50)),
         I::TinOre => ore(rgb(200, 205, 210)),
         I::IronOre => ore(rgb(140, 70, 50)),
@@ -1224,6 +1228,7 @@ pub fn all_items() -> Vec<ItemId> {
         I::Hammer,
         I::Plank,
         I::Nails,
+        I::GlimmerStaff,
         I::SagewortSeed,
         I::ClashTicket,
         I::DecorativePlatebody,

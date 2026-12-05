@@ -5915,6 +5915,52 @@ fn chat_effect_prefixes() -> Outcome {
     Ok(())
 }
 
+fn fairy_rings_are_dialled() -> Outcome {
+    use driftmoor_core::rules::fairy_rings::code_of;
+    let mut s = Sim::new();
+    let ring = |s: &Sim, name: &str| {
+        (s.g.world.stations.iter())
+            .find(|st| st.name == name)
+            .map(|st| (st.object_id, st.pos, st.arrive))
+            .ok_or(format!("no {name}"))
+    };
+    let (obj, pos, _) = ring(&s, "Ring of the castle swamp")?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(obj));
+    check!(s.until(5, |g| g.ui.fairy_dial.is_some()), "the dial window didn't open");
+    let jungle = code_of("Ring of the jungle").ok_or("no jungle code")?;
+    let here = s.g.player_pos;
+    // No staff in hand: the ring doesn't stir.
+    s.act(Command::DialFairyRing(jungle));
+    check!(
+        s.g.player_pos == here && s.log_has("glimmer staff"),
+        "travelled without a glimmer staff"
+    );
+    s.give(ItemId::GlimmerStaff, 1);
+    let slot = s.slot(ItemId::GlimmerStaff)?;
+    s.act(Command::UseInventorySlot(slot));
+    // A code that matches no ring does nothing.
+    s.act(Command::InteractObject(obj));
+    s.tick(2);
+    s.act(Command::DialFairyRing([3, 3, 3]));
+    check!(s.g.player_pos == here && s.log_has("nothing answers"), "a dead code went somewhere");
+    s.act(Command::InteractObject(obj));
+    s.tick(2);
+    s.act(Command::DialFairyRing(jungle));
+    let (_, _, arrive) = ring(&s, "Ring of the jungle")?;
+    check!(s.g.player_pos == arrive, "the jungle code didn't lead to the jungle ring");
+    // Both rings are in the travel log, which is saved.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.fairy_log.iter().any(|n| n == "Ring of the castle swamp")
+            && s.g.fairy_log.iter().any(|n| n == "Ring of the jungle"),
+        "the travel log has {:?}",
+        s.g.fairy_log
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8443,6 +8489,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Chat effect prefixes colour and move overhead text",
         chat_effect_prefixes,
+    ),
+    (
+        "Core",
+        "Fairy rings take a dialled code and a wielded glimmer staff",
+        fairy_rings_are_dialled,
     ),
     (
         "Core",

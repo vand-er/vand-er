@@ -44,6 +44,7 @@ impl GameState {
             home_teleport_cooldown: self.home_teleport_cooldown,
             minigame_teleport_cooldown: self.minigame_teleport_cooldown,
             bank_tabs: self.bank_tabs.clone(),
+            fairy_log: self.fairy_log.clone(),
             herb_patches: self.herb_patches.clone(),
         }
     }
@@ -143,6 +144,7 @@ impl GameState {
         self.home_teleport_cooldown = data.home_teleport_cooldown;
         self.minigame_teleport_cooldown = data.minigame_teleport_cooldown;
         self.bank_tabs = data.bank_tabs;
+        self.fairy_log = data.fairy_log;
         self.herb_patches = data.herb_patches;
         self.teleporting = None;
         // Nothing from the moment before the load carries over: no hits or spells in flight,

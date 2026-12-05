@@ -36,6 +36,7 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::Hammer => (135, 135, 140, 255),
         ItemId::Plank => (185, 140, 85, 255),
         ItemId::Nails => (150, 150, 158, 255),
+        ItemId::GlimmerStaff => (120, 200, 210, 255),
         ItemId::SagewortSeed => (95, 135, 65, 255),
         ItemId::ClashTicket => (220, 175, 45, 255),
         ItemId::DecorativePlatebody => (185, 35, 35, 255),

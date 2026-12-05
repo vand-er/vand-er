@@ -134,6 +134,8 @@ pub(crate) struct GameState {
     /// Ticks before Minigame Teleport can be cast again; saved.
     pub(crate) minigame_teleport_cooldown: u32,
     pub(crate) bank_tabs: driftmoor_core::bank_tabs::BankTabs,
+    /// Fairy rings visited, by name (the dial window's travel log).
+    pub(crate) fairy_log: Vec<String>,
     /// Herb patches with something growing (saved).
     pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
     /// Quest points as of the last tick, to notice a quest being completed.
@@ -415,6 +417,7 @@ impl GameState {
             home_teleport_cooldown: 0,
             minigame_teleport_cooldown: 0,
             bank_tabs: Default::default(),
+            fairy_log: Vec::new(),
             herb_patches: Vec::new(),
             quest_points_seen: 0,
             quest_status_seen: Default::default(),
@@ -589,6 +592,7 @@ impl GameState {
         self.ui.quest_journal = None;
         self.ui.skill_guide = None;
         self.ui.lamp_open = false;
+        self.ui.fairy_dial = None;
         self.window_anchor = None;
     }
 
