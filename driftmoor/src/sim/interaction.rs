@@ -89,14 +89,16 @@ impl GameState {
         self.attack_cooldown = self.equipment.attack_speed();
         self.play_attack(false, npc_pos);
         let bonus = self.equipment.total_bonuses();
-        let dmg = if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
+        // A special can hit more than once; each hit lands with its own hitsplat.
+        let mut spec_hits = Vec::new();
+        let hits: Vec<u32> = if let Some((spec_dmg, spec_msg)) = self.spec.try_fire_melee_spec(
             &self.skills,
             &self.equipment,
             self.combat_style,
             &self.active_prayers,
             stats.defence,
             stats.defence_bonus,
-            &mut Vec::new(),
+            &mut spec_hits,
         ) {
             self.log_game(spec_msg);
             // Venomfang only poisons when the special actually lands.
@@ -108,9 +110,9 @@ impl GameState {
             {
                 self.npcs[idx].poison.inflict(6);
             }
-            spec_dmg
+            spec_hits.iter().map(|h| h.damage).collect()
         } else {
-            calculate_melee_hit(
+            vec![calculate_melee_hit(
                 &self.skills,
                 &bonus,
                 self.combat_style,
@@ -118,10 +120,12 @@ impl GameState {
                 stats.defence,
                 stats.defence_bonus,
                 false,
-            )
+            )]
         };
-        self.grant_combat_xp(dmg, false);
-        self.land_hit_on_npc(npc_id, dmg);
+        self.grant_combat_xp(hits.iter().sum(), false);
+        for dmg in hits {
+            self.land_hit_on_npc(npc_id, dmg);
+        }
     }
 
     /// Player-vs-bot combat, only in the Blightlands or a Banner Clash arena.

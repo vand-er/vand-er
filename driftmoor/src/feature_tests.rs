@@ -2108,6 +2108,37 @@ fn frost_storm_freeze() -> Outcome {
     Ok(())
 }
 
+/// A two-hit special shows two hitsplats, one per hit (OSRS wiki: Hitsplat).
+fn spec_hits_splat_separately() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.equip(EquipSlot::Weapon, ItemId::VenomfangDagger, 1);
+    let (id, pos) = s.npc(NpcKind::Guard)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::ToggleSpecialAttack);
+    check!(s.g.spec.spec_armed, "the special didn't arm");
+    for _ in 0..20 {
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+            n.current_hp = 1000;
+            n.hitsplats.clear();
+        }
+        if s.g.pending_interaction.is_none() {
+            s.act(Command::AttackNpc(id));
+        }
+        s.tick(1);
+        if !s.g.spec.spec_armed {
+            let n = s.g.npcs.iter().find(|n| n.id == id).ok_or("guard gone")?;
+            check!(
+                n.hitsplats.len() == 2,
+                "the double hit showed {} hitsplat(s)",
+                n.hitsplats.len()
+            );
+            return Ok(());
+        }
+    }
+    Err("the special never fired".into())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -4571,6 +4602,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Ward against Missiles blocks archers", ward_against_missiles_blocks_archers),
     ("Combat", "Loot drops after the death animation", loot_after_death_animation),
     ("Combat", "Frost Storm freezes for 32 ticks", frost_storm_freeze),
+    ("Combat", "Each special-attack hit has its own hitsplat", spec_hits_splat_separately),
     (
         "Combat",
         "Arrows land after the bow hit delay",
