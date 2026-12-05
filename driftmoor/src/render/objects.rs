@@ -315,6 +315,12 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
                 BROWN,
             );
         }
+        ObjectKind::Waystone(_) => {
+            // A tall grey standing stone with a pale blue rune band.
+            boxy(p, 0.75, vec3(0.42, 1.5, 0.3), rgb(120, 122, 128));
+            boxy(p, 1.55, vec3(0.32, 0.16, 0.24), rgb(105, 107, 112));
+            boxy(p, 1.0, vec3(0.44, 0.1, 0.32), rgb(120, 190, 235));
+        }
         ObjectKind::TollGate => {
             // A barred gate across the north-south fence, with a red-painted top rail.
             boxy(p, 0.6, vec3(0.14, 1.2, 0.96), rgb(150, 112, 70));

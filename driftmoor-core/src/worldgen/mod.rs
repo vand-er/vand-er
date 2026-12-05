@@ -918,6 +918,25 @@ pub struct Built {
 }
 
 /// Build the whole world, once. `World::new` clones the result.
+/// Each town's waystone on the first free tile nearest its anchor.
+fn place_waystones(b: &mut Builder) {
+    for (i, w) in crate::respawn::WAYSTONES.iter().enumerate() {
+        let a = w.anchor;
+        'search: for r in 1..10 {
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    let p = TilePos::new(a.x + dx, a.y + dy);
+                    if (dx.abs() == r || dy.abs() == r)
+                        && b.object(p, ObjectKind::Waystone(i as u8)).is_some()
+                    {
+                        break 'search;
+                    }
+                }
+            }
+        }
+    }
+}
+
 pub fn generate() -> Built {
     let mut b = Builder::new();
     base::paint(&mut b);
@@ -925,6 +944,7 @@ pub fn generate() -> Built {
     regions::build_all(&mut b);
     transport::build(&mut b);
     base::decorate(&mut b);
+    place_waystones(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);
     let _ = SURFACE_H;
     b.finish()

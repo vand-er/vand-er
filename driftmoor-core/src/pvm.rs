@@ -25,6 +25,9 @@ pub struct PvmState {
     /// Every monster's drops, with kill counts (the loot tracker tab).
     #[serde(default)]
     pub loot: crate::trackers::LootLog,
+    /// Where the player wakes after dying, and the waystones they have paid for.
+    #[serde(default)]
+    pub respawn: crate::respawn::RespawnState,
     /// NPC ids of the current wave's monsters.
     #[serde(skip, default)]
     pub ember_wave_npcs: Vec<usize>,
@@ -53,6 +56,7 @@ impl Default for PvmState {
             ember_pit_wave: 0,
             boss_kc: Default::default(),
             loot: Default::default(),
+            respawn: Default::default(),
             ember_wave_npcs: Vec::new(),
         }
     }

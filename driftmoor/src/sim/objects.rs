@@ -109,6 +109,11 @@ impl GameState {
             }
             ObjectKind::GateClosed | ObjectKind::GateOpen => self.swing_gate(obj),
             ObjectKind::TollGate => self.pay_toll(obj.pos),
+            ObjectKind::Waystone(i) => {
+                self.action.play(Act::Talk, Some(obj.pos), 2);
+                let msg = self.pvm.respawn.attune(i, &mut self.inventory);
+                self.log_game(msg);
+            }
             ObjectKind::Furnace | ObjectKind::Anvil => self.start_forging(kind, obj.pos),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
             ObjectKind::SilkStall => self.steal_silk(obj),

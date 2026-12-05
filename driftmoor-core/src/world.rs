@@ -113,6 +113,8 @@ pub enum ObjectKind {
     Grave,
     /// A laid box trap: `Set` waits for prey, `Caught` holds it, `Sprung` let it escape.
     BoxTrap(TrapState),
+    /// A town's respawn stone (an index into `respawn::WAYSTONES`).
+    Waystone(u8),
     /// A ladder, ship, spirit tree... see `World::stations`.
     Transport(TransportKind),
 }
@@ -218,6 +220,7 @@ impl ObjectKind {
             ObjectKind::Grave => "Grave",
             ObjectKind::BoxTrap(TrapState::Caught) => "Shaking box trap",
             ObjectKind::BoxTrap(_) => "Box trap",
+            ObjectKind::Waystone(_) => "Waystone",
             ObjectKind::Transport(t) => t.name(),
         }
     }
@@ -249,6 +252,7 @@ impl ObjectKind {
             ObjectKind::Grave => "Loot",
             ObjectKind::BoxTrap(TrapState::Caught) => "Check",
             ObjectKind::BoxTrap(_) => "Dismantle",
+            ObjectKind::Waystone(_) => "Attune",
             ObjectKind::Transport(t) => t.action(),
         }
     }

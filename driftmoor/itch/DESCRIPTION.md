@@ -69,6 +69,7 @@ in the Blightlands.
   areas, so one monster fights you at a time.
 - **Death the modern way**: keep your 3 most valuable items; the rest wait 15 minutes in a
   grave where you fell, then with the bankers. Die in the Blightlands and it all hits the floor.
+  Pay once at a town's waystone to wake there instead of Millbrook.
 - **Smithing**: smelt bronze, iron and steel bars at a furnace and hammer them into weapons,
   arrowtips and armour at an anvil.
 - **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.

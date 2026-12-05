@@ -16,6 +16,7 @@ pub mod legacy;
 pub mod projectiles;
 pub mod pvm;
 pub mod quests;
+pub mod respawn;
 pub mod random_events;
 pub mod rules;
 pub mod rng;
