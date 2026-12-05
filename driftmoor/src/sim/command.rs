@@ -42,6 +42,10 @@ pub enum Command {
     CastGustBolt,
     ToggleMuteMusic,
     ToggleAutoRetaliate,
+    /// Step the monster Attack option to its next choice.
+    CycleNpcAttackOption,
+    /// Step the player Attack option to its next choice.
+    CyclePlayerAttackOption,
     /// Which messages the chat box shows.
     SetChatFilter(ChatFilter),
     SaveGame,

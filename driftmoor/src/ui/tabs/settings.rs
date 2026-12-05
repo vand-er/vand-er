@@ -2,6 +2,14 @@
 
 use super::*;
 
+/// A 30-pixel-high button with a smaller label; true when it was left-clicked.
+fn text_button_small(label: &str, r: Rect, input: &Input) -> bool {
+    let hover = r.contains(input.mouse);
+    frame::button(r.x, r.y, r.w, r.h, false, hover);
+    centered(label, r.x + r.w / 2.0, r.y + 20.0, 15.0, INK);
+    input.left_clicked && hover
+}
+
 /// The settings tab: save and load buttons, the run and music toggles, and the controls.
 pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, running: &mut bool) {
     let Input {
@@ -42,14 +50,33 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
             }
         }
     }
+    // Where "Attack" goes in the menus; each click steps to the next choice.
+    let attack_rows = [
+        (
+            "Monsters",
+            v.settings.npc_attack,
+            Command::CycleNpcAttackOption,
+        ),
+        (
+            "Players",
+            v.settings.player_attack,
+            Command::CyclePlayerAttackOption,
+        ),
+    ];
+    text("Attack option", px, y + 64.0, 15.0, HIGHLIGHT);
+    for (i, (who, opt, cmd)) in attack_rows.into_iter().enumerate() {
+        let r = Rect::new(px, y + 72.0 + i as f32 * 34.0, pw, 30.0);
+        let label = format!("{}: {}", who, opt.label());
+        if text_button_small(&label, r, input) {
+            *action = Some(cmd);
+        }
+    }
     let help = [
-        "Left click: default action",
-        "Right click: all options",
         "Arrow keys / wheel: camera",
         "Enter: chat   H: leaderboard",
         "M: music   F5/F9: save/load",
     ];
     for (i, l) in help.iter().enumerate() {
-        text(l, px, y + 70.0 + i as f32 * 20.0, 14.0, INK);
+        text(l, px, y + 156.0 + i as f32 * 17.0, 14.0, INK);
     }
 }

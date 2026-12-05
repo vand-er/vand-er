@@ -70,6 +70,12 @@ impl GameState {
                 self.settings.auto_retaliate = !self.settings.auto_retaliate
             }
             Command::SetChatFilter(f) => self.settings.chat_filter = f,
+            Command::CycleNpcAttackOption => {
+                self.settings.npc_attack = self.settings.npc_attack.next()
+            }
+            Command::CyclePlayerAttackOption => {
+                self.settings.player_attack = self.settings.player_attack.next()
+            }
             Command::SaveGame => self.save_game(),
             Command::LoadGame => self.load_game(),
             Command::Logout => self.logout(),

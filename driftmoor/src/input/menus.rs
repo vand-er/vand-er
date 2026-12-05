@@ -8,11 +8,13 @@ use crate::sim::command::Command;
 use crate::types::TilePos;
 use crate::ui::{MenuOption, RightClickMenu, in_game_view};
 use crate::{GameState, ui::frame, ui::help};
+use driftmoor_core::settings::AttackPlacement;
 use macroquad::prelude::*;
 
 /// What the mouse is over in the 3D view.
 struct Hover<'a> {
-    cam: &'a Camera3D,
+    /// None in tests: then only the tile under the mouse counts.
+    cam: Option<&'a Camera3D>,
     tile: TilePos,
     mouse: Vec2,
     tick_alpha: f32,
@@ -22,12 +24,14 @@ impl Hover<'_> {
     /// Is a figure moving from `prev` to `pos` under the mouse?
     fn picks(&self, prev: TilePos, pos: TilePos) -> bool {
         pos == self.tile
-            || screen_pick(
-                self.cam,
-                interp_tile_vec3(prev, pos, self.tick_alpha),
-                1.7,
-                self.mouse,
-            )
+            || self.cam.is_some_and(|cam| {
+                screen_pick(
+                    cam,
+                    interp_tile_vec3(prev, pos, self.tick_alpha),
+                    1.7,
+                    self.mouse,
+                )
+            })
     }
 }
 
@@ -63,7 +67,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         return;
     };
     let hover = Hover {
-        cam,
+        cam: Some(cam),
         tile,
         mouse: vec2(mx, my),
         tick_alpha,
@@ -88,6 +92,8 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
 /// Every option for the hovered spot, the default first; examines go last, after "Walk here".
 fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     let mut options: Vec<MenuOption> = Vec::new();
+    // Attacks moved below "Walk here" by the Attack options setting.
+    let mut right_click: Vec<MenuOption> = Vec::new();
     let mut examines: Vec<MenuOption> = Vec::new();
     for g in state
         .world
@@ -103,20 +109,37 @@ fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
             Command::TakeGroundItem(g.id),
         ));
     }
-    npc_options(state, hover, &mut options, &mut examines);
-    bot_options(state, hover, &mut options);
+    npc_options(state, hover, &mut options, &mut right_click, &mut examines);
+    bot_options(state, hover, &mut options, &mut right_click);
     object_options(state, hover, &mut options, &mut examines);
     options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
+    options.extend(right_click);
     options.extend(examines);
     options
+}
+
+/// Puts an Attack option where the player's Attack options setting says.
+fn place_attack(
+    placement: AttackPlacement,
+    attack: MenuOption,
+    options: &mut Vec<MenuOption>,
+    right_click: &mut Vec<MenuOption>,
+) {
+    match placement {
+        AttackPlacement::LeftClick => options.push(attack),
+        AttackPlacement::RightClick => right_click.push(attack),
+        AttackPlacement::Hidden => {}
+    }
 }
 
 fn npc_options(
     state: &GameState,
     hover: &Hover,
     options: &mut Vec<MenuOption>,
+    right_click: &mut Vec<MenuOption>,
     examines: &mut Vec<MenuOption>,
 ) {
+    let my_level = state.skills.combat_level();
     let hit = |n: &&Npc| n.is_alive() && hover.picks(n.prev_pos, n.pos);
     for npc in state.npcs.iter().filter(hit) {
         let stats = npc.kind.stats();
@@ -126,26 +149,46 @@ fn npc_options(
             YELLOW,
             Command::Examine(help::npc_examine(npc.kind)),
         ));
-        options.push(if stats.attackable {
+        if stats.attackable {
             let name = format!("{} (level-{})", stats.name, stats.combat_level);
-            opt("Attack ", name, YELLOW, Command::AttackNpc(npc.id))
+            place_attack(
+                state
+                    .settings
+                    .npc_attack
+                    .placement(stats.combat_level, my_level),
+                opt("Attack ", name, YELLOW, Command::AttackNpc(npc.id)),
+                options,
+                right_click,
+            );
         } else {
-            opt("Talk-to ", stats.name, YELLOW, Command::TalkNpc(npc.id))
-        });
+            options.push(opt(
+                "Talk-to ",
+                stats.name,
+                YELLOW,
+                Command::TalkNpc(npc.id),
+            ));
+        }
     }
 }
 
-fn bot_options(state: &GameState, hover: &Hover, options: &mut Vec<MenuOption>) {
+fn bot_options(
+    state: &GameState,
+    hover: &Hover,
+    options: &mut Vec<MenuOption>,
+    right_click: &mut Vec<MenuOption>,
+) {
     let can_fight = state.world.is_blightlands(state.player_pos) || state.cw.active;
+    let my_level = state.skills.combat_level();
     for bot in state.bots.iter().filter(|b| hover.picks(b.prev_pos, b.pos)) {
-        let name = format!("{} (level-{})", bot.name, bot.skills.combat_level());
+        let level = bot.skills.combat_level();
+        let name = format!("{} (level-{})", bot.name, level);
         if can_fight {
-            options.push(opt(
-                "Attack ",
-                name.clone(),
-                RED,
-                Command::AttackBot(bot.id),
-            ));
+            place_attack(
+                state.settings.player_attack.placement(level, my_level),
+                opt("Attack ", name.clone(), RED, Command::AttackBot(bot.id)),
+                options,
+                right_click,
+            );
         }
         options.push(opt(
             "Trade with ",
@@ -166,7 +209,9 @@ fn object_options(
         state.world.objects.iter().find(|o| {
             o.pos.chebyshev_distance(hover.tile) <= 3
                 && o.kind.blocks_movement()
-                && screen_pick(hover.cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
+                && hover.cam.is_some_and(|cam| {
+                    screen_pick(cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
+                })
         })
     });
     let Some(obj) = picked else { return };
@@ -195,4 +240,41 @@ fn object_options(
         SKYBLUE,
         Command::Examine(help::object_examine(obj.kind)),
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::combat::NpcKind;
+    use driftmoor_core::settings::AttackOption;
+
+    /// The menu for the tile a monster of `kind` stands on.
+    fn menu_on(state: &GameState, kind: NpcKind) -> Vec<String> {
+        let npc = state.npcs.iter().find(|n| n.kind == kind).expect("npc");
+        let hover = Hover {
+            cam: None,
+            tile: npc.pos,
+            mouse: Vec2::ZERO,
+            tick_alpha: 1.0,
+        };
+        menu_options(state, &hover)
+            .iter()
+            .map(|o| o.label.trim().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn walk_here_comes_first_on_stronger_monsters() {
+        let mut g = GameState::new_headless();
+        // A level-3 player: goblins (level 2) are a left-click, a lesser demon is not.
+        let goblin = menu_on(&g, NpcKind::Goblin);
+        assert_eq!(goblin[0], "Attack", "{goblin:?}");
+        let demon = menu_on(&g, NpcKind::LesserDemon);
+        assert_eq!(demon[0], "Walk here", "{demon:?}");
+        assert!(demon.contains(&"Attack".to_string()));
+        g.settings.npc_attack = AttackOption::LeftClickWhereAvailable;
+        assert_eq!(menu_on(&g, NpcKind::LesserDemon)[0], "Attack");
+        g.settings.npc_attack = AttackOption::Hidden;
+        assert!(!menu_on(&g, NpcKind::Goblin).contains(&"Attack".to_string()));
+    }
 }

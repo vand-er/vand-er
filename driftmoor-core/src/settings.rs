@@ -15,6 +15,62 @@ pub enum ChatFilter {
     Trade,
 }
 
+/// Where "Attack" goes in the menu for a monster or a player.
+/// https://oldschool.runescape.wiki/w/Update:Coal_%26_gem_bags_and_Attack_options
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AttackOption {
+    /// The left-click on anything up to your own combat level; above it, "Walk here" is.
+    #[default]
+    DependsOnLevel,
+    AlwaysRightClick,
+    LeftClickWhereAvailable,
+    Hidden,
+}
+
+/// Where one "Attack" option lands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttackPlacement {
+    /// With the other default options, ahead of "Walk here".
+    LeftClick,
+    /// After "Walk here", so only a right-click reaches it.
+    RightClick,
+    Hidden,
+}
+
+impl AttackOption {
+    pub fn placement(self, target_level: u32, player_level: u32) -> AttackPlacement {
+        match self {
+            AttackOption::DependsOnLevel if target_level > player_level => {
+                AttackPlacement::RightClick
+            }
+            AttackOption::DependsOnLevel | AttackOption::LeftClickWhereAvailable => {
+                AttackPlacement::LeftClick
+            }
+            AttackOption::AlwaysRightClick => AttackPlacement::RightClick,
+            AttackOption::Hidden => AttackPlacement::Hidden,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            AttackOption::DependsOnLevel => "Depends on level",
+            AttackOption::AlwaysRightClick => "Right-click",
+            AttackOption::LeftClickWhereAvailable => "Left-click",
+            AttackOption::Hidden => "Hidden",
+        }
+    }
+
+    /// The next choice, for a button that cycles through them.
+    pub fn next(self) -> Self {
+        match self {
+            AttackOption::DependsOnLevel => AttackOption::AlwaysRightClick,
+            AttackOption::AlwaysRightClick => AttackOption::LeftClickWhereAvailable,
+            AttackOption::LeftClickWhereAvailable => AttackOption::Hidden,
+            AttackOption::Hidden => AttackOption::DependsOnLevel,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -22,6 +78,10 @@ pub struct Settings {
     pub chat_filter: ChatFilter,
     /// Fight back when attacked while idle. On by default, as in OSRS.
     pub auto_retaliate: bool,
+    /// Where "Attack" goes on monsters.
+    pub npc_attack: AttackOption,
+    /// Where "Attack" goes on other players.
+    pub player_attack: AttackOption,
 }
 
 impl Default for Settings {
@@ -30,6 +90,32 @@ impl Default for Settings {
             music_muted: false,
             chat_filter: ChatFilter::default(),
             auto_retaliate: true,
+            npc_attack: AttackOption::default(),
+            player_attack: AttackOption::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attack_is_right_click_only_on_stronger_targets_by_default() {
+        let o = AttackOption::default();
+        assert_eq!(o.placement(20, 20), AttackPlacement::LeftClick);
+        assert_eq!(o.placement(21, 20), AttackPlacement::RightClick);
+        assert_eq!(
+            AttackOption::LeftClickWhereAvailable.placement(200, 3),
+            AttackPlacement::LeftClick
+        );
+        assert_eq!(
+            AttackOption::AlwaysRightClick.placement(1, 99),
+            AttackPlacement::RightClick
+        );
+        assert_eq!(
+            AttackOption::Hidden.placement(1, 99),
+            AttackPlacement::Hidden
+        );
     }
 }
