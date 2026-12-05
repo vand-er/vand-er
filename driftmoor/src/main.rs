@@ -25,6 +25,7 @@ mod items;
 mod keep;
 mod landscape;
 mod projectiles;
+mod palette;
 mod pvm;
 mod quests;
 mod rng;
@@ -2121,8 +2122,8 @@ async fn main() {
             legs: Color::from_rgba(75, 55, 40, 255),
             skin: Color::from_rgba(230, 190, 155, 255),
             hair: Color::from_rgba(95, 62, 32, 255),
-            weapon: weapon_id.map(|id| (anim::weapon_shape(id), id.def().color)),
-            shield: state.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id.def().color),
+            weapon: weapon_id.map(|id| (anim::weapon_shape(id), palette::item_color(id))),
+            shield: state.equipment.worn.get(&EquipSlot::Shield).map(|s| palette::item_color(s.id)),
             scale: 1.0,
         };
         let pose_act = if player_act == Act::Death && !showing_death {

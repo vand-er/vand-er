@@ -1,5 +1,4 @@
 use crate::types::{EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Skill};
-use macroquad::prelude::Color;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -30,7 +29,6 @@ pub struct ItemDef {
     pub prayer_xp: u32,
     pub value: u32,
     pub bonus: EquipmentBonus,
-    pub color: Color,
 }
 
 impl ItemId {
@@ -46,7 +44,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(240, 240, 235, 255),
             },
             ItemId::Stake => ItemDef {
                 name: "Wooden stake",
@@ -58,7 +55,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(150, 105, 60, 255),
             },
             ItemId::LoveLetter => ItemDef {
                 name: "Sealed letter",
@@ -70,7 +66,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(240, 220, 200, 255),
             },
             ItemId::ReplyLetter => ItemDef {
                 name: "Reply letter",
@@ -82,7 +77,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(230, 200, 220, 255),
             },
             ItemId::StrangeTalisman => ItemDef {
                 name: "Strange talisman",
@@ -94,7 +88,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 10,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(180, 190, 200, 255),
             },
             ItemId::ResearchNotes => ItemDef {
                 name: "Research notes",
@@ -106,7 +99,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(220, 210, 170, 255),
             },
             ItemId::Antipoison => ItemDef {
                 name: "Antipoison",
@@ -118,7 +110,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 60,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(170, 220, 120, 255),
             },
             ItemId::GenieLamp => ItemDef {
                 name: "Lamp",
@@ -130,7 +121,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(245, 205, 55, 255),
             },
             ItemId::Baguette => ItemDef {
                 name: "Baguette",
@@ -145,7 +135,6 @@ impl ItemId {
                     attack_crush: 1,
                     ..Default::default()
                 },
-                color: Color::from_rgba(215, 165, 95, 255),
             },
             ItemId::Kebab => ItemDef {
                 name: "Kebab",
@@ -157,7 +146,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(165, 115, 65, 255),
             },
             ItemId::Beer => ItemDef {
                 name: "Beer",
@@ -169,7 +157,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(225, 165, 45, 255),
             },
             ItemId::VenomfangDagger => ItemDef {
                 name: "Venomfang dagger",
@@ -186,7 +173,6 @@ impl ItemId {
                     melee_strength: 40,
                     ..Default::default()
                 },
-                color: Color::from_rgba(175, 35, 35, 255),
             },
             ItemId::VoidlashWhip => ItemDef {
                 name: "Voidlash whip",
@@ -202,7 +188,6 @@ impl ItemId {
                     melee_strength: 82,
                     ..Default::default()
                 },
-                color: Color::from_rgba(115, 28, 38, 255),
             },
             ItemId::DeathRune => ItemDef {
                 name: "Death rune",
@@ -214,7 +199,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 180,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 235, 240, 255),
             },
             ItemId::BloodRune => ItemDef {
                 name: "Blood rune",
@@ -226,7 +210,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 320,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(195, 25, 35, 255),
             },
             ItemId::Knife => ItemDef {
                 name: "Knife",
@@ -238,7 +221,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 6,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(175, 180, 185, 255),
             },
             ItemId::Needle => ItemDef {
                 name: "Needle",
@@ -250,7 +232,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(210, 215, 220, 255),
             },
             ItemId::LeatherBody => ItemDef {
                 name: "Leather body",
@@ -267,7 +248,6 @@ impl ItemId {
                     defence_crush: 4,
                     ..Default::default()
                 },
-                color: Color::from_rgba(125, 82, 48, 255),
             },
             ItemId::GrimySagewort => ItemDef {
                 name: "Grimy sagewort",
@@ -279,7 +259,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 12,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(65, 95, 45, 255),
             },
             ItemId::CleanSagewort => ItemDef {
                 name: "Sagewort",
@@ -291,7 +270,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 20,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(55, 155, 55, 255),
             },
             ItemId::VialOfWater => ItemDef {
                 name: "Vial of water",
@@ -303,7 +281,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(140, 200, 245, 255),
             },
             ItemId::AttackPotion => ItemDef {
                 name: "Attack potion(3)",
@@ -315,7 +292,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 45,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(85, 215, 215, 255),
             },
             ItemId::RawEssence => ItemDef {
                 name: "Raw essence",
@@ -327,7 +303,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 15,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(215, 215, 225, 255),
             },
             ItemId::BoxTrap => ItemDef {
                 name: "Box trap",
@@ -339,7 +314,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 38,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(140, 100, 60, 255),
             },
             ItemId::Sparkhopper => ItemDef {
                 name: "Sparkhopper",
@@ -351,7 +325,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 450,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(165, 145, 130, 255),
             },
             ItemId::Hammer => ItemDef {
                 name: "Hammer",
@@ -363,7 +336,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(135, 135, 140, 255),
             },
             ItemId::Plank => ItemDef {
                 name: "Plank",
@@ -375,7 +347,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 100,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(185, 140, 85, 255),
             },
             ItemId::SagewortSeed => ItemDef {
                 name: "Sagewort seed",
@@ -387,7 +358,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 25,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(95, 135, 65, 255),
             },
             ItemId::ClashTicket => ItemDef {
                 name: "Banner Clash ticket",
@@ -399,7 +369,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(220, 175, 45, 255),
             },
             ItemId::DecorativePlatebody => ItemDef {
                 name: "Decorative platebody",
@@ -416,7 +385,6 @@ impl ItemId {
                     defence_crush: 16,
                     ..Default::default()
                 },
-                color: Color::from_rgba(185, 35, 35, 255),
             },
             ItemId::WarlordChestplate => ItemDef {
                 name: "Warlord chestplate",
@@ -435,7 +403,6 @@ impl ItemId {
                     prayer_bonus: 1,
                     ..Default::default()
                 },
-                color: Color::from_rgba(135, 115, 85, 255),
             },
             ItemId::WarlordTassets => ItemDef {
                 name: "Warlord tassets",
@@ -454,7 +421,6 @@ impl ItemId {
                     prayer_bonus: 1,
                     ..Default::default()
                 },
-                color: Color::from_rgba(135, 115, 85, 255),
             },
             ItemId::WarlordGreatsword => ItemDef {
                 name: "Warlord greatsword",
@@ -472,7 +438,6 @@ impl ItemId {
                     prayer_bonus: 8,
                     ..Default::default()
                 },
-                color: Color::from_rgba(215, 205, 175, 255),
             },
             ItemId::EmberCape => ItemDef {
                 name: "Ember cape",
@@ -494,7 +459,6 @@ impl ItemId {
                     prayer_bonus: 2,
                     ..Default::default()
                 },
-                color: Color::from_rgba(245, 95, 25, 255),
             },
             ItemId::MorvanesGreataxe => ItemDef {
                 name: "Morvane's greataxe",
@@ -511,7 +475,6 @@ impl ItemId {
                     melee_strength: 105,
                     ..Default::default()
                 },
-                color: Color::from_rgba(95, 115, 85, 255),
             },
             ItemId::MorvanesPlatebody => ItemDef {
                 name: "Morvane's platebody",
@@ -528,7 +491,6 @@ impl ItemId {
                     defence_crush: 115,
                     ..Default::default()
                 },
-                color: Color::from_rgba(95, 115, 85, 255),
             },
             ItemId::UlrichsFlail => ItemDef {
                 name: "Ulrich's flail",
@@ -545,7 +507,6 @@ impl ItemId {
                     prayer_bonus: 5,
                     ..Default::default()
                 },
-                color: Color::from_rgba(155, 145, 115, 255),
             },
             ItemId::KessasWarspear => ItemDef {
                 name: "Kessa's warspear",
@@ -562,7 +523,6 @@ impl ItemId {
                     melee_strength: 75,
                     ..Default::default()
                 },
-                color: Color::from_rgba(120, 125, 110, 255),
             },
             ItemId::AntiDragonShield => ItemDef {
                 name: "Anti-dragon shield",
@@ -580,7 +540,6 @@ impl ItemId {
                     defence_magic: 2,
                     ..Default::default()
                 },
-                color: Color::from_rgba(215, 110, 35, 255),
             },
             ItemId::StarmetalPlatebodyG => ItemDef {
                 name: "Starmetal platebody (g)",
@@ -597,7 +556,6 @@ impl ItemId {
                     defence_crush: 72,
                     ..Default::default()
                 },
-                color: Color::from_rgba(235, 195, 55, 255),
             },
             ItemId::StarmetalPlatelegsG => ItemDef {
                 name: "Starmetal platelegs (g)",
@@ -614,7 +572,6 @@ impl ItemId {
                     defence_crush: 47,
                     ..Default::default()
                 },
-                color: Color::from_rgba(235, 195, 55, 255),
             },
             ItemId::StarmetalFullHelmG => ItemDef {
                 name: "Starmetal full helm (g)",
@@ -631,7 +588,6 @@ impl ItemId {
                     defence_crush: 27,
                     ..Default::default()
                 },
-                color: Color::from_rgba(235, 195, 55, 255),
             },
             ItemId::Spade => ItemDef {
                 name: "Spade",
@@ -643,7 +599,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(145, 125, 105, 255),
             },
             ItemId::ClueScroll => ItemDef {
                 name: "Clue scroll",
@@ -655,7 +610,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 215, 165, 255),
             },
             ItemId::RewardCasket => ItemDef {
                 name: "Reward casket",
@@ -667,7 +621,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 500,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(185, 130, 45, 255),
             },
             ItemId::DragonBones => ItemDef {
                 name: "Dragon bones",
@@ -679,7 +632,6 @@ impl ItemId {
                 prayer_xp: 72,
                 value: 2200,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(255, 245, 235, 255),
             },
             ItemId::Coins => ItemDef {
                 name: "Coins",
@@ -691,7 +643,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(245, 200, 30, 255),
             },
             ItemId::BronzeSword => ItemDef {
                 name: "Bronze sword",
@@ -708,7 +659,6 @@ impl ItemId {
                     melee_strength: 5,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::IronScimitar => ItemDef {
                 name: "Iron scimitar",
@@ -725,7 +675,6 @@ impl ItemId {
                     melee_strength: 9,
                     ..Default::default()
                 },
-                color: Color::from_rgba(140, 140, 145, 255),
             },
             ItemId::SteelScimitar => ItemDef {
                 name: "Steel scimitar",
@@ -742,7 +691,6 @@ impl ItemId {
                     melee_strength: 14,
                     ..Default::default()
                 },
-                color: Color::from_rgba(185, 190, 200, 255),
             },
             ItemId::CobaltScimitar => ItemDef {
                 name: "Cobalt scimitar",
@@ -759,7 +707,6 @@ impl ItemId {
                     melee_strength: 20,
                     ..Default::default()
                 },
-                color: Color::from_rgba(85, 105, 175, 255),
             },
             ItemId::OrichalcumScimitar => ItemDef {
                 name: "Orichalcum scimitar",
@@ -776,7 +723,6 @@ impl ItemId {
                     melee_strength: 28,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 130, 85, 255),
             },
             ItemId::StarmetalScimitar => ItemDef {
                 name: "Starmetal scimitar",
@@ -793,7 +739,6 @@ impl ItemId {
                     melee_strength: 44,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::WoodenShield => ItemDef {
                 name: "Wooden shield",
@@ -810,7 +755,6 @@ impl ItemId {
                     defence_crush: 3,
                     ..Default::default()
                 },
-                color: Color::from_rgba(145, 95, 50, 255),
             },
             ItemId::IronKiteshield => ItemDef {
                 name: "Iron kiteshield",
@@ -827,7 +771,6 @@ impl ItemId {
                     defence_crush: 10,
                     ..Default::default()
                 },
-                color: Color::from_rgba(135, 135, 140, 255),
             },
             ItemId::StarmetalKiteshield => ItemDef {
                 name: "Starmetal kiteshield",
@@ -844,7 +787,6 @@ impl ItemId {
                     defence_crush: 46,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::BronzePlatebody => ItemDef {
                 name: "Bronze platebody",
@@ -861,7 +803,6 @@ impl ItemId {
                     defence_crush: 9,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::IronPlatebody => ItemDef {
                 name: "Iron platebody",
@@ -878,7 +819,6 @@ impl ItemId {
                     defence_crush: 14,
                     ..Default::default()
                 },
-                color: Color::from_rgba(135, 135, 140, 255),
             },
             ItemId::StarmetalPlatebody => ItemDef {
                 name: "Starmetal platebody",
@@ -895,7 +835,6 @@ impl ItemId {
                     defence_crush: 72,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::BronzePlatelegs => ItemDef {
                 name: "Bronze platelegs",
@@ -912,7 +851,6 @@ impl ItemId {
                     defence_crush: 6,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::IronPlatelegs => ItemDef {
                 name: "Iron platelegs",
@@ -930,7 +868,6 @@ impl ItemId {
                     defence_crush: 8,
                     ..Default::default()
                 },
-                color: Color::from_rgba(135, 135, 140, 255),
             },
             ItemId::StarmetalPlatelegs => ItemDef {
                 name: "Starmetal platelegs",
@@ -947,7 +884,6 @@ impl ItemId {
                     defence_crush: 47,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::BronzeFullHelm => ItemDef {
                 name: "Bronze full helm",
@@ -964,7 +900,6 @@ impl ItemId {
                     defence_crush: 3,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::IronFullHelm => ItemDef {
                 name: "Iron full helm",
@@ -981,7 +916,6 @@ impl ItemId {
                     defence_crush: 5,
                     ..Default::default()
                 },
-                color: Color::from_rgba(135, 135, 140, 255),
             },
             ItemId::StarmetalFullHelm => ItemDef {
                 name: "Starmetal full helm",
@@ -998,7 +932,6 @@ impl ItemId {
                     defence_crush: 27,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::BronzeAxe => ItemDef {
                 name: "Bronze axe",
@@ -1014,7 +947,6 @@ impl ItemId {
                     melee_strength: 5,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::StarmetalAxe => ItemDef {
                 name: "Starmetal axe",
@@ -1030,7 +962,6 @@ impl ItemId {
                     melee_strength: 42,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::BronzePickaxe => ItemDef {
                 name: "Bronze pickaxe",
@@ -1046,7 +977,6 @@ impl ItemId {
                     melee_strength: 5,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::StarmetalPickaxe => ItemDef {
                 name: "Starmetal pickaxe",
@@ -1062,7 +992,6 @@ impl ItemId {
                     melee_strength: 42,
                     ..Default::default()
                 },
-                color: Color::from_rgba(70, 185, 205, 255),
             },
             ItemId::SmallFishingNet => ItemDef {
                 name: "Small fishing net",
@@ -1074,7 +1003,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(180, 165, 125, 255),
             },
             ItemId::Tinderbox => ItemDef {
                 name: "Tinderbox",
@@ -1086,7 +1014,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(130, 90, 55, 255),
             },
             ItemId::Logs => ItemDef {
                 name: "Logs",
@@ -1098,7 +1025,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(125, 82, 42, 255),
             },
             ItemId::OakLogs => ItemDef {
                 name: "Oak logs",
@@ -1110,7 +1036,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 20,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(148, 102, 54, 255),
             },
             ItemId::WillowLogs => ItemDef {
                 name: "Willow logs",
@@ -1122,7 +1047,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 40,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(105, 92, 55, 255),
             },
             ItemId::CopperOre => ItemDef {
                 name: "Copper ore",
@@ -1134,7 +1058,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(195, 115, 65, 255),
             },
             ItemId::TinOre => ItemDef {
                 name: "Tin ore",
@@ -1146,7 +1069,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(180, 185, 190, 255),
             },
             ItemId::IronOre => ItemDef {
                 name: "Iron ore",
@@ -1158,7 +1080,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 17,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(95, 65, 58, 255),
             },
             ItemId::Coal => ItemDef {
                 name: "Coal",
@@ -1170,7 +1091,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 45,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(45, 45, 50, 255),
             },
             ItemId::RawShrimps => ItemDef {
                 name: "Raw shrimps",
@@ -1182,7 +1102,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(165, 155, 165, 255),
             },
             ItemId::Shrimps => ItemDef {
                 name: "Shrimps",
@@ -1194,7 +1113,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 125, 95, 255),
             },
             ItemId::BurntShrimps => ItemDef {
                 name: "Burnt shrimps",
@@ -1206,7 +1124,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 0,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(35, 35, 35, 255),
             },
             ItemId::RawBeef => ItemDef {
                 name: "Raw beef",
@@ -1218,7 +1135,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(195, 65, 65, 255),
             },
             ItemId::CookedMeat => ItemDef {
                 name: "Cooked meat",
@@ -1230,7 +1146,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(135, 75, 45, 255),
             },
             ItemId::Bones => ItemDef {
                 name: "Bones",
@@ -1242,7 +1157,6 @@ impl ItemId {
                 prayer_xp: 5, // 4.5 rounded in integer XP
                 value: 1,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 230, 215, 255),
             },
             ItemId::BigBones => ItemDef {
                 name: "Big bones",
@@ -1254,7 +1168,6 @@ impl ItemId {
                 prayer_xp: 15,
                 value: 10,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(245, 240, 225, 255),
             },
             ItemId::Cowhide => ItemDef {
                 name: "Cowhide",
@@ -1266,7 +1179,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(155, 125, 95, 255),
             },
             ItemId::Feather => ItemDef {
                 name: "Feather",
@@ -1278,7 +1190,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(245, 245, 250, 255),
             },
             ItemId::GoblinMail => ItemDef {
                 name: "Goblin mail",
@@ -1290,7 +1201,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 25,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(120, 95, 65, 255),
             },
             ItemId::LawRune => ItemDef {
                 name: "Law rune",
@@ -1302,7 +1212,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 180,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(40, 60, 200, 255),
             },
             ItemId::NatureRune => ItemDef {
                 name: "Nature rune",
@@ -1314,7 +1223,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 150,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(50, 140, 50, 255),
             },
             ItemId::ChaosRune => ItemDef {
                 name: "Chaos rune",
@@ -1326,7 +1234,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 135,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 150, 40, 255),
             },
             ItemId::CosmicRune => ItemDef {
                 name: "Cosmic rune",
@@ -1338,7 +1245,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 120,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(215, 215, 70, 255),
             },
             ItemId::BodyRune => ItemDef {
                 name: "Body rune",
@@ -1350,7 +1256,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 90,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(120, 90, 170, 255),
             },
             ItemId::AirRune => ItemDef {
                 name: "Air rune",
@@ -1362,7 +1267,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(220, 230, 240, 255),
             },
             ItemId::MindRune => ItemDef {
                 name: "Mind rune",
@@ -1374,7 +1278,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 165, 55, 255),
             },
             ItemId::WaterRune => ItemDef {
                 name: "Water rune",
@@ -1386,7 +1289,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(65, 130, 235, 255),
             },
             ItemId::EarthRune => ItemDef {
                 name: "Earth rune",
@@ -1398,7 +1300,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(120, 95, 55, 255),
             },
             ItemId::FireRune => ItemDef {
                 name: "Fire rune",
@@ -1410,7 +1311,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(225, 65, 45, 255),
             },
             ItemId::Shortbow => ItemDef {
                 name: "Shortbow",
@@ -1425,7 +1325,6 @@ impl ItemId {
                     attack_ranged: 8,
                     ..Default::default()
                 },
-                color: Color::from_rgba(145, 95, 45, 255),
             },
             ItemId::BronzeArrow => ItemDef {
                 name: "Bronze arrow",
@@ -1440,7 +1339,6 @@ impl ItemId {
                     melee_strength: 7,
                     ..Default::default()
                 },
-                color: Color::from_rgba(165, 110, 65, 255),
             },
             ItemId::PotOfFlour => ItemDef {
                 name: "Pot of flour",
@@ -1452,7 +1350,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 14,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(240, 235, 225, 255),
             },
             ItemId::BucketOfMilk => ItemDef {
                 name: "Bucket of milk",
@@ -1464,7 +1361,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 6,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(245, 248, 255, 255),
             },
             ItemId::Egg => ItemDef {
                 name: "Egg",
@@ -1476,7 +1372,6 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
-                color: Color::from_rgba(235, 215, 195, 255),
             },
         }
     }

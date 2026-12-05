@@ -1058,7 +1058,7 @@ impl ItemModels {
                 y + size * 0.2,
                 size * 0.6,
                 size * 0.6,
-                id.def().color,
+                crate::palette::item_color(id),
             ),
         }
     }
