@@ -5,30 +5,25 @@
 //! count and the odd crate or barrel beside it come from a hash of the place, so a row of
 //! stalls never reads as one model pasted down.
 
-use super::prop_mesh::{rgb, seed, Solid};
+use super::prop_mesh::{Solid, seed};
+use crate::render::palette as pal;
 use crate::world::{ObjectKind, Wares};
 use driftmoor_core::stalls::Side;
 use macroquad::prelude::*;
 use std::f32::consts::{FRAC_PI_2, PI};
 
-const WOOD: Color = rgb(122, 86, 52);
-const WOOD_DARK: Color = rgb(84, 58, 36);
-const BOARD: Color = rgb(164, 124, 80);
-const CREAM: Color = rgb(226, 212, 176);
+const WOOD: Color = pal::STALL_WOOD;
+const WOOD_DARK: Color = pal::STALL_WOOD_DARK;
+const BOARD: Color = pal::STALL_BOARD;
+const CREAM: Color = pal::STALL_CREAM;
 /// Awning stripe colours that go with cream.
-const CLOTHS: [Color; 5] = [
-    rgb(164, 52, 44),
-    rgb(72, 116, 70),
-    rgb(58, 84, 138),
-    rgb(194, 142, 50),
-    rgb(120, 72, 52),
-];
-const SILK_CLOTH: Color = rgb(124, 58, 138);
-const WICKER: Color = rgb(170, 132, 74);
-const STRAW: Color = rgb(200, 182, 118);
-const HESSIAN: Color = rgb(150, 124, 86);
-const CLAY: Color = rgb(176, 96, 58);
-const CLAY_PALE: Color = rgb(206, 170, 120);
+const CLOTHS: [Color; 5] = pal::STALL_CLOTHS;
+const SILK_CLOTH: Color = pal::STALL_SILK_CLOTH;
+const WICKER: Color = pal::STALL_WICKER;
+const STRAW: Color = pal::STALL_STRAW;
+const HESSIAN: Color = pal::STALL_HESSIAN;
+const CLAY: Color = pal::STALL_CLAY;
+const CLAY_PALE: Color = pal::STALL_CLAY_PALE;
 
 /// The wares a stall object shows, if it is a stall.
 pub(crate) fn wares_of(kind: ObjectKind) -> Option<Wares> {
@@ -155,7 +150,7 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
     let j = |k: u32| (((s >> k) & 7) as f32 - 3.5) * 0.012;
     match wares {
         Wares::Silk => {
-            let bolts = [rgb(160, 70, 170), rgb(60, 140, 150), rgb(212, 172, 64)];
+            let bolts = pal::WARES_SILK_BOLTS;
             for (i, col) in bolts.into_iter().enumerate() {
                 let x = -0.3 + i as f32 * 0.3 + j(i as u32 * 3);
                 m.block(
@@ -188,7 +183,7 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
                     0.04,
                     0.07,
                     6,
-                    rgb(196, 140, 66),
+                    pal::WARES_BREAD,
                 );
             }
             for (i, dz) in [0.08, 0.24].into_iter().enumerate() {
@@ -196,12 +191,12 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
                     at(vec3(0.24 + j(i as u32 * 4), y + 0.035, dz)),
                     vec3(0.3, 0.07, 0.08),
                     yaw + 0.15 - i as f32 * 0.3,
-                    rgb(180, 120, 56),
+                    pal::WARES_BREAD_DARK,
                 );
             }
         }
         Wares::Fruit => {
-            let fruit = [rgb(186, 44, 36), rgb(120, 168, 58), rgb(222, 190, 60)];
+            let fruit = pal::WARES_FRUIT;
             for (c, cx) in [-0.24f32, 0.2].into_iter().enumerate() {
                 m.block(
                     at(vec3(cx, y + 0.05, 0.17)),
@@ -251,9 +246,9 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
             for k in 0..5 {
                 let x = -0.3 + k as f32 * 0.15;
                 let col = if k % 2 == 0 {
-                    rgb(150, 164, 176)
+                    pal::WARES_FISH
                 } else {
-                    rgb(120, 132, 120)
+                    pal::WARES_FISH_DARK
                 };
                 m.block(
                     at(vec3(x, y + 0.05, 0.17 + j(k * 3))),
@@ -274,7 +269,7 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
                     at(vec3(x, 0.82, 0.42)),
                     vec3(0.06, 0.2, 0.035),
                     yaw,
-                    rgb(150, 164, 176),
+                    pal::WARES_FISH,
                 );
             }
         }
@@ -291,12 +286,7 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
             m.prism(at(vec3(0.3, 0.22, 0.62)), 0.17, 0.09, 0.08, 8, CLAY);
         }
         Wares::Spice => {
-            let tops = [
-                rgb(196, 64, 30),
-                rgb(222, 170, 40),
-                rgb(170, 96, 36),
-                rgb(110, 120, 50),
-            ];
+            let tops = pal::WARES_SPICES;
             for (i, col) in tops.into_iter().enumerate() {
                 let x = -0.33 + i as f32 * 0.22;
                 let z = 0.12 + (i % 2) as f32 * 0.1;
@@ -305,7 +295,7 @@ fn wares_on_top(m: &mut Solid, wares: Wares, s: u32, y: f32, at: &dyn Fn(Vec3) -
             }
         }
         Wares::Furs => {
-            let pelts = [rgb(120, 84, 54), rgb(150, 146, 136), rgb(206, 196, 170)];
+            let pelts = pal::WARES_PELTS;
             for (i, col) in pelts.into_iter().enumerate() {
                 let x = -0.3 + i as f32 * 0.3 + j(i as u32 * 3);
                 m.block(

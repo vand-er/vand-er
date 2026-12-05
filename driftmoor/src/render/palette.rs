@@ -599,6 +599,51 @@ pub const UI_MARKER_EDGE: Color = Color::new(0.0, 0.0, 0.0, 0.55);
 /// The dark edge round the quest arrow.
 pub const UI_MARKER_ARROW_EDGE: Color = Color::new(0.0, 0.0, 0.0, 0.8);
 
+// Market stalls: counters, awnings and the wares laid on them.
+pub const STALL_WOOD: Color = rgba8(122, 86, 52, 255);
+pub const STALL_WOOD_DARK: Color = rgba8(84, 58, 36, 255);
+pub const STALL_BOARD: Color = rgba8(164, 124, 80, 255);
+pub const STALL_CREAM: Color = rgba8(226, 212, 176, 255);
+/// Awning stripe colours that go with cream.
+pub const STALL_CLOTHS: [Color; 5] = [
+    rgba8(164, 52, 44, 255),
+    rgba8(72, 116, 70, 255),
+    rgba8(58, 84, 138, 255),
+    rgba8(194, 142, 50, 255),
+    rgba8(120, 72, 52, 255),
+];
+pub const STALL_SILK_CLOTH: Color = rgba8(124, 58, 138, 255);
+pub const STALL_WICKER: Color = rgba8(170, 132, 74, 255);
+pub const STALL_STRAW: Color = rgba8(200, 182, 118, 255);
+pub const STALL_HESSIAN: Color = rgba8(150, 124, 86, 255);
+pub const STALL_CLAY: Color = rgba8(176, 96, 58, 255);
+pub const STALL_CLAY_PALE: Color = rgba8(206, 170, 120, 255);
+pub const WARES_SILK_BOLTS: [Color; 3] = [
+    rgba8(160, 70, 170, 255),
+    rgba8(60, 140, 150, 255),
+    rgba8(212, 172, 64, 255),
+];
+pub const WARES_BREAD: Color = rgba8(196, 140, 66, 255);
+pub const WARES_BREAD_DARK: Color = rgba8(180, 120, 56, 255);
+pub const WARES_FRUIT: [Color; 3] = [
+    rgba8(186, 44, 36, 255),
+    rgba8(120, 168, 58, 255),
+    rgba8(222, 190, 60, 255),
+];
+pub const WARES_FISH: Color = rgba8(150, 164, 176, 255);
+pub const WARES_FISH_DARK: Color = rgba8(120, 132, 120, 255);
+pub const WARES_SPICES: [Color; 4] = [
+    rgba8(196, 64, 30, 255),
+    rgba8(222, 170, 40, 255),
+    rgba8(170, 96, 36, 255),
+    rgba8(110, 120, 50, 255),
+];
+pub const WARES_PELTS: [Color; 3] = [
+    rgba8(120, 84, 54, 255),
+    rgba8(150, 146, 136, 255),
+    rgba8(206, 196, 170, 255),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -793,6 +838,8 @@ mod tests {
     /// own test modules are not scanned: see `drawing_code`).
     const WORLD_FILES: &[(&str, &str)] = &[
         ("render/objects.rs", include_str!("objects.rs")),
+        ("render/market_stalls.rs", include_str!("market_stalls.rs")),
+        ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
         ("render/effects.rs", include_str!("effects.rs")),
