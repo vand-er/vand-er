@@ -5,7 +5,8 @@
 //! Each phase lives in its own module; change a phase there, change the order only here.
 //! See https://oldschool.runescape.wiki/w/Game_tick and docs/architecture.md, "The tick, in one place".
 
-use crate::GameState;
+use crate::assets::anim::Act;
+use crate::{GameState, PendingInteraction};
 
 impl GameState {
     pub(crate) fn game_tick(&mut self) {
@@ -57,6 +58,14 @@ impl GameState {
         }
         self.close_windows_when_away();
         self.world.tick();
+        // A fishing spot that moves leaves whoever was fishing it.
+        if let Some(PendingInteraction::Object(id)) = self.pending_interaction
+            && self.world.moved_spots.contains(&id)
+        {
+            self.pending_interaction = None;
+            self.player_path.clear();
+            self.action.play(Act::None, None, 1);
+        }
         self.action.tick();
 
         // Regeneration.

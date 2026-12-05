@@ -309,6 +309,11 @@ pub struct World {
     pub sight_blocked: Vec<bool>,
     /// Remaining burn time of lit fires, by object id.
     pub fire_ttl: std::collections::HashMap<usize, u32>,
+    /// Each fishing spot's (object id, home tile, ticks until it moves), set up on the
+    /// first tick.
+    pub spot_timers: Vec<(usize, TilePos, u32)>,
+    /// Fishing spots that moved this tick (anyone fishing them stops).
+    pub moved_spots: Vec<usize>,
     pub next_fire_id: usize,
     /// Transport stops (ships, ladders, spirit trees...).
     pub stations: Vec<crate::worldgen::Station>,
@@ -334,6 +339,14 @@ pub const LEGACY_H: i32 = 160;
 
 static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
 
+/// How far a fishing spot can wander from where it started, on each axis.
+const SPOT_ROAM: i32 = 4;
+
+/// Ticks until a fishing spot moves.
+fn spot_move_ticks() -> u32 {
+    crate::rng::gen_range(250, 531)
+}
+
 /// How far (on each axis) the player's route search reaches from the player: 128x128.
 const PLAYER_SEARCH: i32 = 64;
 /// How far from an unreachable goal the player may end up instead: a 21x21 square.
@@ -354,6 +367,8 @@ impl World {
                     blocked: Vec::new(),
                     sight_blocked: Vec::new(),
                     fire_ttl: std::collections::HashMap::new(),
+                    spot_timers: Vec::new(),
+                    moved_spots: Vec::new(),
                     next_fire_id: 10_000_000.max(built.next_obj + 1),
                     stations: built.stations,
                     item_spawns: built.item_spawns,
@@ -1030,6 +1045,54 @@ impl World {
             }
         });
         self.tick_item_spawns(false);
+        self.tick_fishing_spots();
+    }
+
+    /// Fishing spots move to another nearby stretch of water every 250 to 530 ticks.
+    /// https://oldschool.runescape.wiki/w/Fishing_spots
+    fn tick_fishing_spots(&mut self) {
+        self.moved_spots.clear();
+        if self.spot_timers.is_empty() {
+            self.spot_timers = self
+                .objects
+                .iter()
+                .filter(|o| o.kind == ObjectKind::FishingSpotNet)
+                .map(|o| (o.id, o.pos, spot_move_ticks()))
+                .collect();
+        }
+        for i in 0..self.spot_timers.len() {
+            let (id, home, left) = self.spot_timers[i];
+            if left > 1 {
+                self.spot_timers[i].2 = left - 1;
+                continue;
+            }
+            self.spot_timers[i].2 = spot_move_ticks();
+            let Some(at) = self.objects.iter().position(|o| o.id == id) else {
+                continue;
+            };
+            let here = self.objects[at].pos;
+            let spots: Vec<TilePos> = (-SPOT_ROAM..=SPOT_ROAM)
+                .flat_map(|dy| (-SPOT_ROAM..=SPOT_ROAM).map(move |dx| (dx, dy)))
+                .map(|(dx, dy)| TilePos::new(home.x + dx, home.y + dy))
+                .filter(|&p| p != here && self.is_fishable(p))
+                .collect();
+            if spots.is_empty() {
+                continue;
+            }
+            let to = spots[crate::rng::gen_range(0, spots.len())];
+            self.objects[at].pos = to;
+            self.moved_spots.push(id);
+        }
+    }
+
+    /// Water with dry land directly beside it and nothing already there: somewhere a
+    /// fishing spot can be fished from the shore.
+    fn is_fishable(&self, p: TilePos) -> bool {
+        self.get_terrain(p) == Terrain::Water
+            && self.object_at(p).is_none()
+            && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|&(dx, dy)| self.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy)))
     }
     pub fn current_region(&self, pos: TilePos) -> &'static str {
         if self.is_blightlands(pos) {

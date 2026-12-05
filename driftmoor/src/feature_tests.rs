@@ -3576,6 +3576,61 @@ fn run_toggle_and_ctrl_click() -> Outcome {
     Ok(())
 }
 
+/// Fishing spots move to nearby water every 250 to 530 ticks, and whoever was fishing one
+/// stops (#186).
+fn fishing_spots_move() -> Outcome {
+    use crate::world::ObjectKind;
+    let mut s = Sim::new();
+    s.tick(1);
+    let timers = s.g.world.spot_timers.clone();
+    check!(!timers.is_empty(), "no fishing spot timers");
+    check!(
+        // Set to 250-530 on the first tick, and one tick has run down since.
+        timers.iter().all(|&(_, _, t)| (249..=529).contains(&t)),
+        "a spot timer is out of the 250-530 range"
+    );
+    // Fish a spot whose timer is about to run out.
+    let spot =
+        s.g.world
+            .objects
+            .iter()
+            .find(|o| o.kind == ObjectKind::FishingSpotNet)
+            .map(|o| (o.id, o.pos))
+            .ok_or("no fishing spot")?;
+    s.give(ItemId::SmallFishingNet, 1);
+    s.tp_next_to(spot.1)?;
+    s.act(Command::InteractObject(spot.0));
+    s.tick(2);
+    check!(
+        s.g.pending_interaction == Some(PendingInteraction::Object(spot.0)),
+        "the player isn't fishing"
+    );
+    for t in &mut s.g.world.spot_timers {
+        if t.0 == spot.0 {
+            t.2 = 1;
+        }
+    }
+    s.tick(1);
+    let now =
+        s.g.world
+            .objects
+            .iter()
+            .find(|o| o.id == spot.0)
+            .ok_or("spot gone")?;
+    check!(now.pos != spot.1, "the spot didn't move");
+    check!(
+        now.pos.chebyshev_distance(spot.1) <= 4,
+        "the spot moved too far ({:?} -> {:?})",
+        spot.1,
+        now.pos
+    );
+    check!(
+        s.g.pending_interaction.is_none(),
+        "the player kept fishing a spot that moved away"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6171,6 +6226,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
     ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
+    ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
