@@ -19,6 +19,7 @@ pub mod multi;
 pub mod poison;
 pub mod potions;
 pub mod prayer_drain;
+pub mod pvp;
 pub mod smithing;
 pub mod teleport;
 pub mod transport;

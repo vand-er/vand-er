@@ -13,16 +13,17 @@ const PER_COLUMN: usize = 16;
 /// Every unlock of `skill` in level order: those the player has reached in dark ink,
 /// the rest in red. Returns true when the close button is clicked.
 pub(super) fn draw(skill: Skill, skills: &SkillSet, mouse: Vec2, clicked: bool) -> bool {
+    let free = crate::ui::frame::layout().free;
     let rows = unlocks(skill);
     let level = skills.get_level(skill);
     let columns = rows.len().div_ceil(PER_COLUMN).max(1);
     let col_w = 300.0;
-    let w = (col_w * columns as f32 + 40.0).min(VIEW_W - 20.0);
+    let w = (col_w * columns as f32 + 40.0).min(free.w - 20.0);
     let col_w = (w - 40.0) / columns as f32;
     let shown = rows.len().min(PER_COLUMN).max(1);
     let h = 76.0 + shown as f32 * ROW_H + 16.0;
-    let x = VIEW_X + (VIEW_W - w) / 2.0;
-    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    let x = free.x + (free.w - w) / 2.0;
+    let y = free.y + (free.h - h) / 2.0;
     wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     draw_rectangle(

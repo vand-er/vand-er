@@ -93,6 +93,7 @@ impl App {
 
     /// Icons on the first frame, the login screen, quitting, autosave and the tools' turn.
     fn before_play(&mut self) -> Flow {
+        self.place_interface();
         if !self.icons_built {
             self.models.build_icons(&item_models::all_items());
             self.icons_built = true;
@@ -126,6 +127,25 @@ impl App {
             }
         }
         Flow::Draw
+    }
+
+    /// Lays out the window for this frame: the login screen is always in the fixed frame
+    /// (settings belong to a character), a bare demo frame has no interface, and play
+    /// follows the character's "Game client layout" setting.
+    fn place_interface(&self) {
+        use crate::ui::layout::{Mode, layout};
+        use driftmoor_core::settings::ClientLayout;
+        let mode = if self.login.is_some() {
+            Mode::Fixed
+        } else if frame::full_view() {
+            Mode::Bare
+        } else {
+            match self.state.settings.display.layout {
+                ClientLayout::Fixed => Mode::Fixed,
+                ClientLayout::Resizable => Mode::Resizable,
+            }
+        };
+        frame::set_layout(layout(mode, screen_width(), screen_height()));
     }
 
     /// The login screen; picking a character starts the session.
@@ -171,6 +191,8 @@ impl App {
     /// One frame of play: run the ticks that are due, take input, draw the world and the
     /// interface, then let the tools and the sound have their turn.
     fn play_frame(&mut self) {
+        // Again, after the tools' turn: a demo may have just asked for a bare frame.
+        self.place_interface();
         let dt = get_frame_time().min(0.1);
         let tick_alpha = self.advance_ticks(dt);
         let state = &mut self.state;

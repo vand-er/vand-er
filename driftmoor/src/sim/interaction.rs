@@ -190,6 +190,17 @@ impl GameState {
         let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) else {
             return;
         };
+        // In the Blightlands the combat-level gap must fit the Blightlands level.
+        // https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+        if !banner_clash::in_arena(self.player_pos)
+            && !self.bots[bidx].can_pk(&self.world, self.player_pos, self.skills.combat_level())
+        {
+            self.log_game(
+                "Your level difference is too great! You need to move deeper into the Blightlands.",
+            );
+            self.pending_interaction = None;
+            return;
+        }
         let bpos = self.bots[bidx].pos;
         if !self.in_attack_reach(bpos) {
             self.chase(bpos, |g| g.path_into_reach(bpos));

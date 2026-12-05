@@ -13,8 +13,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         ..
     } = *v;
     let Input { mouse, .. } = *input;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     let (cw, ch) = (pw / 3.0, 38.0);
     for (i, &skill) in Skill::ALL.iter().enumerate() {

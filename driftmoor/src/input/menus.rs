@@ -113,16 +113,15 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     } else if is_mouse_button_pressed(MouseButton::Right) {
         // A list taller than the view keeps its first options.
         let mut options = options;
-        let fits = ((frame::VIEW_H - 24.0) / 22.0) as usize;
+        let view = frame::view_rect();
+        let fits = ((view.h - 24.0) / 22.0) as usize;
         options.truncate(fits.max(1));
         let menu_h = 24.0 + 22.0 * options.len() as f32;
         let menu_w = crate::ui::menu_width(&options);
         state.ui.world_menu_at = Some(vec2(mx, my));
         state.ui.context_menu = Some(RightClickMenu {
-            x: mx.min(frame::VIEW_X + frame::VIEW_W - menu_w - 2.0),
-            y: my
-                .min(frame::VIEW_Y + frame::VIEW_H - menu_h)
-                .max(frame::VIEW_Y),
+            x: mx.min(view.right() - menu_w - 2.0),
+            y: my.min(view.bottom() - menu_h).max(view.y),
             options,
         });
     }

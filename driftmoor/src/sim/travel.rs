@@ -23,6 +23,9 @@ impl GameState {
         else {
             return;
         };
+        if !self.station_unlocked(si) {
+            return;
+        }
         let network = self.world.stations[si].network;
         let dests: Vec<usize> = (0..self.world.stations.len())
             .filter(|&i| i != si && self.world.stations[i].network == network)
@@ -79,14 +82,32 @@ impl GameState {
                         },
                     );
                 }
+                let free = frame::layout().free;
                 self.ui.context_menu = Some(RightClickMenu {
-                    x: frame::VIEW_X + frame::VIEW_W / 2.0 - 125.0,
-                    y: frame::VIEW_Y + 40.0,
+                    x: free.x + free.w / 2.0 - 125.0,
+                    y: free.y + 40.0,
                     options,
                 });
                 self.log_game(format!("{}: choose a destination.", network));
             }
         }
+    }
+
+    /// Whether the player has unlocked station `si`'s network; says what's missing if not.
+    fn station_unlocked(&mut self, si: usize) -> bool {
+        let Some(quest) = self.world.stations.get(si).and_then(|s| s.requires) else {
+            return true;
+        };
+        if self.quests.status(quest) == crate::quests::QuestStatus::Completed {
+            return true;
+        }
+        let network = self.world.stations[si].network;
+        self.log_game(format!(
+            "You need to complete {} before the {} will take you.",
+            quest.name(),
+            network.to_lowercase()
+        ));
+        false
     }
 
     /// What a trip costs, for the destination menu: " (1,200 gp)", " (1 willow logs)"...
@@ -176,7 +197,7 @@ impl GameState {
             self.note_fairy_ring(src.name);
             self.note_fairy_ring(dst.name);
         }
-        if !self.pay_fare(from, dest) {
+        if !self.station_unlocked(from) || !self.pay_fare(from, dest) {
             return;
         }
         self.last_trip.insert(src.network, dest);
