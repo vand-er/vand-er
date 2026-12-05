@@ -112,6 +112,9 @@ const STEPS: &[&str] = &[
     "shot:412,162,20,0.78,trees-snow",
     "shot:1155,443,20,0.78,trees-haunted",
     "shot:792,619,7,0.78,trees-close",
+    // Rolling hills on open land (terrain height).
+    "shot:700,460,22,0.78,hills",
+    "shot:700,465,7,2.4,hills-close",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",

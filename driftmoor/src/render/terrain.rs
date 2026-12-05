@@ -388,6 +388,28 @@ mod tests {
     }
 
     #[test]
+    fn a_block_on_a_slope_reaches_down_to_its_lowest_corner() {
+        let world = World::new();
+        // A rock outcrop on raised, sloping ground.
+        let pos = (0..MAP_HEIGHT)
+            .step_by(2)
+            .flat_map(|y| (0..MAP_WIDTH).step_by(2).map(move |x| TilePos::new(x, y)))
+            .find(|&p| {
+                let c = world.heights.tile_corners(p.x, p.y);
+                let (lo, hi) = c
+                    .iter()
+                    .fold((f32::MAX, f32::MIN), |(a, b), &h| (a.min(h), b.max(h)));
+                world.get_terrain(p) == Terrain::Rock && lo > 0.1 && hi - lo > 0.05
+            })
+            .expect("a rock on a hillside");
+        let (lo, hi) = block_span(&world, pos).unwrap();
+        let corners = world.heights.tile_corners(pos.x, pos.y);
+        assert!(corners.iter().all(|&c| lo <= c), "no gap under any corner");
+        let ground = world.height_at(pos.x as f32 + 0.5, pos.y as f32 + 0.5);
+        assert!((hi - ground - block_height(&world, pos).unwrap()).abs() < 1e-5);
+    }
+
+    #[test]
     fn slopes_are_shaded_and_flat_ground_is_not() {
         let flat = slope_light(
             vec3(0.0, 0.0, 0.0),

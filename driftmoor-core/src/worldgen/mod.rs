@@ -15,6 +15,7 @@
 //! kingdom has its own rectangle there ([`dungeon_area`]).
 
 pub mod base;
+pub mod heights;
 pub mod legacy_stamp;
 pub mod regions;
 pub mod transport;
@@ -1023,7 +1024,7 @@ impl Builder {
             })
             .collect();
         Built {
-            heights: crate::heightfield::Heightfield::flat(MAP_WIDTH, MAP_HEIGHT),
+            heights: heights::build(&self.tiles),
             tiles: self.tiles,
             objects: self.objects,
             next_obj: self.next_obj,

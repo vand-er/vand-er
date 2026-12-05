@@ -97,6 +97,33 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_a_hillside_picks_the_tile_under_the_mouse() {
+        let world = World::new();
+        // Find a raised tile with a raised tile in front of it.
+        let mut spot = None;
+        'find: for y in (100..900).step_by(3) {
+            for x in (100..1300).step_by(3) {
+                if world.height_at(x as f32 + 0.5, y as f32 + 0.5) > 0.8 {
+                    spot = Some(TilePos::new(x, y));
+                    break 'find;
+                }
+            }
+        }
+        let tile = spot.expect("the world has hills");
+        let ground = tile_ground(&world, tile);
+        assert!(ground.y > 0.8);
+        // A camera looking down at 40 degrees from the south-east, as in play.
+        let eye = ground + vec3(9.0, 11.0, 9.0);
+        let dir = (ground - eye).normalize();
+        assert_eq!(ray_to_tile(&world, eye, dir), Some(tile));
+        // The old pick against height 0 would have landed further along the ray.
+        let t = -eye.y / dir.y;
+        let flat = eye + dir * t;
+        let flat_tile = TilePos::new(flat.x.floor() as i32, flat.z.floor() as i32);
+        assert_ne!(flat_tile, tile);
+    }
+
+    #[test]
     fn zoom_is_clamped() {
         let o = CameraOptions::default();
         assert_eq!(zoom_target(20.0, 100.0, &o), MIN_DIST);
