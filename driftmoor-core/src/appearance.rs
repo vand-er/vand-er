@@ -22,7 +22,7 @@ pub const BOTTOM_COLOURS: u8 = 8;
 pub const SHOE_COLOURS: u8 = 5;
 
 /// The body's build: shoulders and chest, and how the tunic hangs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Build {
     /// Square shoulders and a belted tunic.
     #[default]
@@ -193,7 +193,40 @@ impl Appearance {
         }
         a
     }
+
+    /// A bot's look under its gear, the same every time for the same name. In OSRS
+    /// every player has made their own character, so no two look alike
+    /// (https://oldschool.runescape.wiki/w/Character_creation). Every row is picked from
+    /// the name, then shaded towards a believable crowd: about half the bots shave, and
+    /// grey or white hair is rare (`BOT_HAIR_WEIGHTS`). Bots keep their own clothes
+    /// colours, so `top` and `bottoms` go unused.
+    pub fn for_bot(name: &str) -> Self {
+        // FNV-1a: a fixed hash, so a bot's look doesn't move when the roster is reordered.
+        let h = name.bytes().fold(0xCBF2_9CE4_8422_2325u64, |h, b| {
+            (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01B3)
+        });
+        let mut a = Appearance::from_seed(h);
+        let pick = Appearance::from_seed(h ^ 0x5EED_0F_B075);
+        a.skin = pick.skin;
+        let total: u32 = BOT_HAIR_WEIGHTS.iter().sum();
+        let mut r = ((h >> 24) % total as u64) as u32;
+        for (i, w) in BOT_HAIR_WEIGHTS.iter().enumerate() {
+            if r < *w {
+                a.hair = i as u8;
+                break;
+            }
+            r -= w;
+        }
+        if (h >> 40) % 3 == 0 {
+            a.beard = 0;
+        }
+        a
+    }
 }
+
+/// How often each hair colour turns up among the bots: black and browns the most, then
+/// auburn, ginger and straw, and ash, grey and white the least.
+const BOT_HAIR_WEIGHTS: [u32; HAIR_COLOURS as usize] = [4, 5, 5, 3, 3, 3, 2, 1, 1];
 
 #[cfg(test)]
 mod tests {
@@ -249,5 +282,41 @@ mod tests {
         let a: Appearance = serde_json::from_str(r#"{ "hair_style": 3 }"#).unwrap();
         assert_eq!(a.hair_style, 3);
         assert_eq!(a.top, Appearance::default().top);
+    }
+
+    #[test]
+    fn no_two_bots_share_a_face() {
+        let bots = crate::bots::SimBot::spawn_mmo_population();
+        let faces: std::collections::HashSet<_> = bots
+            .iter()
+            .map(|b| {
+                let a = b.appearance;
+                (a.build, a.skin, a.hair_style, a.hair, a.beard)
+            })
+            .collect();
+        assert_eq!(faces.len(), bots.len());
+        // A spread, not one face recoloured: most skins, styles and colours turn up.
+        let count = |f: fn(&Appearance) -> u8| {
+            bots.iter()
+                .map(|b| f(&b.appearance))
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+        };
+        assert!(count(|a| a.skin) >= 5, "skins");
+        assert!(count(|a| a.hair_style) >= 5, "hair styles");
+        assert!(count(|a| a.hair) >= 6, "hair colours");
+        let grey = bots.iter().filter(|b| b.appearance.hair >= 7).count();
+        assert!(grey <= 6, "{grey} of 24 gone grey");
+        let shaven = bots.iter().filter(|b| b.appearance.beard == 0).count();
+        assert!((6..=18).contains(&shaven), "{shaven} of 24 shave");
+        let slight = bots
+            .iter()
+            .filter(|b| b.appearance.build == Build::Slight)
+            .count();
+        assert!((4..=20).contains(&slight), "{slight} of 24 slight");
+        assert_eq!(
+            Appearance::for_bot("GoblinBane"),
+            Appearance::for_bot("GoblinBane")
+        );
     }
 }

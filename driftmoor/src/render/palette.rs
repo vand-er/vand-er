@@ -541,10 +541,6 @@ pub const ULRICH_FLAIL: Color = rgba8(110, 110, 120, 255);
 pub const SKELETON_SWORD: Color = rgba8(200, 195, 180, 255);
 /// A giant's wooden club.
 pub const GIANT_CLUB: Color = rgba8(110, 80, 50, 255);
-/// A bot's skin.
-pub const BOT_SKIN: Color = rgba8(225, 185, 150, 255);
-/// A bot's hair; the red channel is lightened per bot.
-pub const BOT_HAIR: Color = rgba8(70, 50, 30, 255);
 /// The player's starting look.
 pub const PLAYER_SHIRT: Color = rgba8(45, 95, 50, 255);
 pub const PLAYER_LEGS: Color = rgba8(75, 55, 40, 255);
@@ -826,8 +822,6 @@ mod tests {
         ("ULRICH_FLAIL", ULRICH_FLAIL, 0.65),
         ("SKELETON_SWORD", SKELETON_SWORD, 0.65),
         ("GIANT_CLUB", GIANT_CLUB, 0.65),
-        ("BOT_SKIN", BOT_SKIN, 0.65),
-        ("BOT_HAIR", BOT_HAIR, 0.65),
         ("PLAYER_SHIRT", PLAYER_SHIRT, 0.65),
         ("PLAYER_LEGS", PLAYER_LEGS, 0.65),
         ("PLAYER_SKIN", PLAYER_SKIN, 0.65),

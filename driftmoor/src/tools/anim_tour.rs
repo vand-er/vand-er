@@ -19,7 +19,7 @@ pub const STEPS: &[&str] = &[
     "board@0.45", "thieve@0.45", "farm@1.3", "laytrap@0.5", "dig@0.6", "runebind@0.9", "push@0.45",
     "loot@0.7", "read@0.5", "rub@0.5", "equip@0.45", "death@0.6", "death@1.5", "hurt", "npc-attack",
     "npc-death", "npc-flinch", "creature-attack", "bots", "bodies", "bodies-attack", "bodies-close",
-    "armour", "armour-back", "armour-close",
+    "armour", "armour-back", "armour-close", "crowd", "crowd-close",
 ];
 
 fn parse(step: &str) -> (&str, Option<f32>) {
@@ -225,6 +225,10 @@ pub fn setup(g: &mut GameState, step: &str) {
             line_up_armour(g);
             Act::None
         }
+        "crowd" | "crowd-close" => {
+            line_up_crowd(g);
+            Act::None
+        }
         "bots" => {
             if let Some(b) = g.bots.iter().find(|b| b.target_obj_id.is_some() || b.target_npc_id.is_some()) {
                 let p = TilePos::new(b.pos.x + 2, b.pos.y + 1);
@@ -256,6 +260,13 @@ pub fn setup(g: &mut GameState, step: &str) {
         g.cam_dist = if name == "armour-close" { 4.5 } else { 8.0 };
         g.cam_dist_target = g.cam_dist;
         g.cam_pitch = if name == "armour-close" { 0.3 } else { 0.5 };
+    }
+    if name.starts_with("crowd") {
+        // Square on to the two rows, the player off to one side.
+        g.cam_yaw = 0.35;
+        g.cam_dist = if name == "crowd-close" { 8.0 } else { 14.0 };
+        g.cam_dist_target = g.cam_dist;
+        g.cam_pitch = if name == "crowd-close" { 0.6 } else { 0.45 };
     }
     if name.starts_with("bodies") {
         // Face the row square on, from a little above.
@@ -346,6 +357,7 @@ pub fn every_frame(g: &mut GameState, step: &str, frame: u32) {
             }
         }
         "armour" | "armour-back" | "armour-close" => hold_armour_row(g, frame),
+        "crowd" | "crowd-close" => hold_crowd(g, frame),
         "npc-death" if frame == 14 => {
             if let Some(i) = near(g, NpcKind::Goblin) {
                 g.npcs[i].die();
@@ -393,6 +405,37 @@ fn line_up_armour(g: &mut GameState) {
     let p = g.player_pos;
     g.npcs.retain(|n| n.pos.chebyshev_distance(p) > 10);
     hold_armour_row(g, 0);
+}
+
+/// The "crowd" step: every bot in the world, in three staggered rows of eight in front
+/// of the player, so their faces, hair and builds can be compared side by side.
+fn line_up_crowd(g: &mut GameState) {
+    let open = |g: &GameState, c: TilePos| (-9..=9).all(|dy| (-1..=8).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))));
+    let start = g.player_pos;
+    let spot = (0..30)
+        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))))
+        .find(|c| open(g, *c))
+        .unwrap_or(start);
+    g.teleport_player(spot);
+    g.npcs.retain(|n| n.pos.chebyshev_distance(spot) > 14);
+    hold_crowd(g, 0);
+}
+
+/// Keeps the crowd in its rows, idle. As with the armour row, for the first frames each
+/// bot seems to have just stepped east, so they all turn the same way.
+fn hold_crowd(g: &mut GameState, frame: u32) {
+    let p = g.player_pos;
+    for (i, b) in g.bots.iter_mut().enumerate() {
+        let (row, col) = ((i / 8) as i32, (i % 8) as i32);
+        let at = TilePos::new(p.x + 2 + row * 2, p.y - 8 + col * 2 + row % 2);
+        b.pos = at;
+        b.prev_pos = if frame < 10 { TilePos::new(at.x - 1, at.y) } else { at };
+        b.path.clear();
+        b.target_npc_id = None;
+        b.target_obj_id = None;
+        b.overhead_text = None;
+        b.dying_ticks = 0;
+    }
 }
 
 /// Keeps the "armour" row standing still in its places. For the first frames each bot

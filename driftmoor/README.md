@@ -219,8 +219,12 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   drawn on you and on the bots, so you can tell a bronze-clad beginner from a gilded fighter
   in an Ember cape at a glance. A helm hides your hair. Bots dress for their job and level:
   fighters in the best metal their Defence allows, woodcutters and miners in leather with
-  their axe or pickaxe, traders with an amber amulet. Leather gloves and boots are sold in
-  Ashford and Hrimstead, and amber amulets in Dunerest.
+  their axe or pickaxe, traders with an amber amulet. Pures (Defence 1) skip the metal and
+  the shield, and the raider brawlers fight bare-fisted in gloves. Leather gloves and boots
+  are sold in Ashford and Hrimstead, and amber amulets in Dunerest.
+- **Bots have their own faces**: each bot has its own build, skin, hair style and colour,
+  and beard, from the same choices you get, fixed by its name so it looks the same every
+  time you play. About half are clean-shaven and only a few have gone grey.
 - **Your own look**: two builds, seven skin tones, seven hair styles (from bald to a long
   braid) in nine colours, five beards, and ten tunic, eight trouser and five boot colours.
   Picked when you make a character and kept with the save; the tailor changes it any time.

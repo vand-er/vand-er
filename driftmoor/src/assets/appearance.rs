@@ -36,13 +36,32 @@ impl Style {
 
 /// A human with `app`'s look, wearing and wielding `worn`.
 pub fn look_for(app: &Appearance, worn: impl IntoIterator<Item = (EquipSlot, ItemId)>) -> Look {
+    let clothes = (
+        palette::TOPS[app.normalised().top as usize],
+        palette::BOTTOMS[app.normalised().bottoms as usize],
+    );
+    dressed(app, clothes, worn)
+}
+
+/// A bot: its own build, skin, hair and beard from `app`, in its own `clothes`
+/// colours (tunic, trousers) under whatever it wears.
+pub fn bot_look(
+    app: &Appearance,
+    clothes: (Color, Color),
+    worn: impl IntoIterator<Item = (EquipSlot, ItemId)>,
+) -> Look {
+    dressed(app, clothes, worn)
+}
+
+fn dressed(
+    app: &Appearance,
+    clothes: (Color, Color),
+    worn: impl IntoIterator<Item = (EquipSlot, ItemId)>,
+) -> Look {
     let app = app.normalised();
     let hair = palette::HAIR[app.hair as usize];
     let mut look = super::armour::worn_look(
-        (
-            palette::TOPS[app.top as usize],
-            palette::BOTTOMS[app.bottoms as usize],
-        ),
+        clothes,
         palette::SKIN[app.skin as usize],
         (app.hair_style != 1).then_some(hair),
         worn,
@@ -262,5 +281,26 @@ mod tests {
         let l = look_for(&bald, [(EquipSlot::Head, ItemId::BronzeFullHelm)]);
         assert_eq!(l.hair, None);
         assert_eq!(super::super::armour::dress(&l).style.beard, 3);
+    }
+
+    #[test]
+    fn bots_keep_their_clothes_but_wear_their_own_faces() {
+        let bots = driftmoor_core::bots::SimBot::spawn_mmo_population();
+        let looks: Vec<Look> = bots
+            .iter()
+            .map(|b| {
+                let clothes = (palette::rgb(b.shirt_color), palette::rgb(b.legs_color));
+                bot_look(&b.appearance, clothes, [])
+            })
+            .collect();
+        for (b, l) in bots.iter().zip(&looks) {
+            assert_eq!(l.shirt, palette::rgb(b.shirt_color), "{}", b.name);
+            assert_eq!(l.skin, palette::SKIN[b.appearance.skin as usize]);
+        }
+        let skins: std::collections::HashSet<_> =
+            looks.iter().map(|l| format!("{:?}", l.skin)).collect();
+        assert!(skins.len() >= 5);
+        assert!(looks.iter().any(|l| l.style.beard != 0));
+        assert!(looks.iter().any(|l| l.style.slight));
     }
 }

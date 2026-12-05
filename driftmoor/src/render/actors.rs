@@ -470,16 +470,9 @@ pub(crate) fn draw_bots(
             let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
             (assets::anim::swing_for(weapon), s.min(0.9))
         });
-        let look = assets::armour::worn_look(
-            (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color)),
-            pal::BOT_SKIN,
-            Some(Color {
-                r: (70 + (bot.id % 5) as u8 * 30) as f32 / 255.0,
-                ..pal::BOT_HAIR
-            }),
-            bot.worn.iter().copied(),
-        );
-        let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
+        let clothes = (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color));
+        let look = assets::appearance::bot_look(&bot.appearance, clothes, bot.worn.iter().copied());
+        let pose = assets::anim::npc_pose(ba, act, attack, None, weapon.is_some(), dt);
         let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
         if act != Act::None {
             assets::anim::draw_fx(act, ba.t, &rig, face);
