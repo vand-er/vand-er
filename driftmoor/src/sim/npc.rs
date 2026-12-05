@@ -2,7 +2,7 @@
 
 use crate::combat::{AttackStyle, NPC_DISTANCE_REACH, NpcKind, calculate_npc_hit};
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::rules::hit_delay;
+use crate::rules::{aggression, hit_delay};
 use crate::sim::hits::{HitTarget, PendingHit};
 use crate::types::{EquipSlot, HitSplat, ItemId, SplatKind, TilePos};
 use crate::{GameState, PendingInteraction};
@@ -18,6 +18,9 @@ impl GameState {
         );
         // A dying player draws no new attackers.
         let dying = self.dying_ticks > 0;
+        let player_level = self.skills.combat_level();
+        let tolerant = self.tolerance.tolerant();
+        let in_blightlands = self.world.is_blightlands(player_pos);
         let mut total_dmg_to_player = 0;
         let mut poisoned_now = false;
         let mut poison_deaths: Vec<(NpcKind, TilePos)> = Vec::new();
@@ -65,7 +68,17 @@ impl GameState {
             }
             let frozen = npc.tick_freeze();
             let stats = npc.kind.stats();
-            if stats.aggressive && !dying && npc.pos.chebyshev_distance(player_pos) <= 5 {
+            // Ordinary monsters ignore players over twice their level (not in the
+            // Blightlands) and grow tolerant after 10 minutes (see `rules::aggression`).
+            let picks_fights = npc.kind.always_aggressive()
+                || (!tolerant
+                    && (in_blightlands
+                        || aggression::attacks_level(player_level, stats.combat_level)));
+            if stats.aggressive
+                && picks_fights
+                && !dying
+                && npc.pos.chebyshev_distance(player_pos) <= 5
+            {
                 npc.target_player = true;
             }
             if npc.target_player {

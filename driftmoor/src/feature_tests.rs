@@ -2139,6 +2139,79 @@ fn spec_hits_splat_separately() -> Outcome {
     Err("the special never fired".into())
 }
 
+/// Whether the dark wizard nearest the player picks a fight within `ticks`.
+fn wizard_aggroes(s: &mut Sim, ticks: u32) -> Result<bool, String> {
+    let (id, _) = s.npc(NpcKind::DarkWizard)?;
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.target_player = false;
+    }
+    for _ in 0..ticks {
+        s.g.player_hp = 1000;
+        s.tick(1);
+        if s.g.npcs.iter().any(|n| n.id == id && n.target_player) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn strong_players_are_ignored() -> Outcome {
+    let mut s = Sim::new();
+    s.g.settings.auto_retaliate = false;
+    let (_, pos) = s.npc(NpcKind::DarkWizard)?;
+    s.tp_next_to(pos)?;
+    check!(
+        wizard_aggroes(&mut s, 10)?,
+        "a dark wizard ignored a level-3 player"
+    );
+    let mut s = Sim::new();
+    s.g.settings.auto_retaliate = false;
+    for sk in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+    ] {
+        s.set_level(sk, 99);
+    }
+    let (_, pos) = s.npc(NpcKind::DarkWizard)?;
+    s.tp_next_to(pos)?;
+    check!(
+        !wizard_aggroes(&mut s, 10)?,
+        "a level-7 dark wizard attacked a combat-{} player",
+        s.g.skills.combat_level()
+    );
+    Ok(())
+}
+
+fn monsters_grow_tolerant() -> Outcome {
+    let mut s = Sim::new();
+    s.g.settings.auto_retaliate = false;
+    let (_, pos) = s.npc(NpcKind::DarkWizard)?;
+    s.tp_next_to(pos)?;
+    let here = s.g.player_pos;
+    for _ in 0..driftmoor_core::rules::aggression::TOLERANCE_TICKS {
+        s.g.player_hp = 1000;
+        s.tick(1);
+    }
+    for n in s.g.npcs.iter_mut() {
+        n.target_player = false;
+    }
+    check!(
+        !wizard_aggroes(&mut s, 10)?,
+        "still attacked after 10 minutes in the area"
+    );
+    // Leave and come back: aggressive again.
+    s.tp(TilePos::new(here.x + 40, here.y));
+    s.tick(2);
+    s.tp(here);
+    check!(
+        wizard_aggroes(&mut s, 10)?,
+        "no aggression after leaving and coming back"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -4603,6 +4676,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Loot drops after the death animation", loot_after_death_animation),
     ("Combat", "Frost Storm freezes for 32 ticks", frost_storm_freeze),
     ("Combat", "Each special-attack hit has its own hitsplat", spec_hits_splat_separately),
+    ("Combat", "Weak monsters ignore strong players", strong_players_are_ignored),
+    ("Combat", "Monsters grow tolerant after 10 minutes", monsters_grow_tolerant),
     (
         "Combat",
         "Arrows land after the bow hit delay",

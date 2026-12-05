@@ -90,6 +90,8 @@ pub(crate) struct GameState {
     pub(crate) hp_bar_ticks: u8,
     /// Ticks left of the death playing out on the spot; the player respawns when it ends.
     pub(crate) dying_ticks: u8,
+    /// Time spent in the current area; monsters stop picking fights after 10 minutes.
+    pub(crate) tolerance: driftmoor_core::rules::aggression::Tolerance,
     /// Items lost on the last deaths outside the Blightlands, waiting where the player fell.
     pub(crate) grave: Option<driftmoor_core::rules::death::Grave>,
     /// The world object that shows the grave.
@@ -325,6 +327,7 @@ impl GameState {
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
             dying_ticks: 0,
+            tolerance: Default::default(),
             grave: None,
             grave_obj: None,
             death_storage: Vec::new(),

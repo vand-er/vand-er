@@ -25,6 +25,7 @@ impl GameState {
         self.tick_dying();
         self.tick_player_timers();
         self.move_player();
+        self.tolerance.tick(self.player_pos, self.player_prev_pos);
         self.tick_pending_interaction();
 
         // NPCs, then bots. Both return the damage they dealt to the player this tick.

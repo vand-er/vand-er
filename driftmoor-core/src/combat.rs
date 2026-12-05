@@ -84,6 +84,23 @@ pub struct NpcStats {
 }
 
 impl NpcKind {
+    /// Bosses, minigame waves and random-event monsters fight anyone, whatever their level
+    /// and however long the player has been about (OSRS wiki: Tolerance, exceptions).
+    pub fn always_aggressive(self) -> bool {
+        match self {
+            NpcKind::NightStalker
+            | NpcKind::EmberImp
+            | NpcKind::CinderHound
+            | NpcKind::MagmaGolem
+            | NpcKind::Magmaw
+            | NpcKind::WarlordGrukk
+            | NpcKind::Vyrnax
+            | NpcKind::RabidRooster => true,
+            NpcKind::Creature(cr) => cr.def().boss,
+            _ => false,
+        }
+    }
+
     pub fn attack_style(self) -> AttackStyle {
         use crate::creatures::Cr;
         match self {
