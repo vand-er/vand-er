@@ -495,7 +495,7 @@ fn wellspring(b: &mut Builder) {
     // A bridge carries the main street across the holy river.
     b.street(&[t(986, 876), t(1044, 876)], 3);
     b.plaza(t(988, 869), t(1006, 888));
-    b.fill(t(995, 881), t(998, 883), Terrain::Water); // the fountain
+    b.fountain(t(996, 881), 3, 2);
     b.bank(t(976, 858), t(985, 866));
     b.protect(t(980, 867));
     hut(b, 976, 869, 984, 874, t(984, 872));

@@ -476,6 +476,8 @@ pub fn object_examine(kind: ObjectKind) -> String {
         ObjectKind::MarketBooth => " Buy and sell with other players.",
         ObjectKind::Transport(_) => " Travel to another town for a fee.",
         ObjectKind::BoxTrap(_) => " Your box trap.",
+        ObjectKind::Well => " A long drop to cold water. Fill a bucket here.",
+        ObjectKind::Fountain(_) => " Clear water: fill buckets and vials here.",
         _ => "",
     };
     let req = object_requirement(kind)

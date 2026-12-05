@@ -23,3 +23,4 @@ pub mod smithing;
 pub mod teleport;
 pub mod transport;
 pub mod unlocks;
+pub mod water;

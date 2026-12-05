@@ -94,6 +94,9 @@ pub fn build_world_map(world: &World) -> Texture2D {
             let c = match o.kind {
                 crate::world::ObjectKind::Transport(_) => Color::from_rgba(120, 220, 255, 255),
                 crate::world::ObjectKind::BankBooth => Color::from_rgba(255, 215, 60, 255),
+                crate::world::ObjectKind::Well | crate::world::ObjectKind::Fountain(_) => {
+                    Color::from_rgba(60, 110, 200, 255)
+                }
                 _ => Color::from_rgba(25, 60, 25, 255),
             };
             img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);

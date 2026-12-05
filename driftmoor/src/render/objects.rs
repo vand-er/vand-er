@@ -356,6 +356,8 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
             boxy(p, 1.25, vec3(0.2, 0.12, 1.0), rgb(170, 40, 30));
         }
         ObjectKind::Fire => draw_fire(p),
+        ObjectKind::Well => crate::render::water_features::draw_well(p),
+        ObjectKind::Fountain(b) => crate::render::water_features::draw_fountain(b, p),
         ObjectKind::AirRunebindingAltar => {
             draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, pal::ALTAR_STONE);
             draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, pal::AIR_ORB);

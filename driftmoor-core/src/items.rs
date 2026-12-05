@@ -1628,6 +1628,30 @@ impl ItemId {
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
+            // https://oldschool.runescape.wiki/w/Bucket
+            ItemId::Bucket => ItemDef {
+                name: "Bucket",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 2,
+                bonus: EquipmentBonus::default(),
+            },
+            // https://oldschool.runescape.wiki/w/Bucket_of_water
+            ItemId::BucketOfWater => ItemDef {
+                name: "Bucket of water",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 6,
+                bonus: EquipmentBonus::default(),
+            },
         }
     }
 }

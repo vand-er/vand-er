@@ -10,3 +10,4 @@ pub mod palette;
 pub mod scene;
 pub mod terrain;
 pub mod text;
+pub mod water_features;
