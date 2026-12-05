@@ -216,6 +216,11 @@ across the way the deck runs (`pal::BRIDGE` / `BRIDGE_PLANK`, toned by their pla
 it), a `BRIDGE_BEAM` edge down every side not against more deck, and `BRIDGE_POST` posts
 down to the bed on every other outer corner over water; every other post of a pier stands
 up through the planks as a mooring post. `LitBatch::quad(pts, col)` draws any four-sided face.
+Bridges (not piers) are railed (#196): `terrain::railed(world, x, y, dx, dy)` is true on a
+side whose neighbour is neither deck nor walkable ground, and `draw_rails` runs a top rail at
+`RAIL` (0.6) and a middle rail (`pal::BRIDGE_RAIL`) along it, following the deck up its ramps,
+with a post at each tile corner and a taller, stouter end post where the rail stops at a bank.
+The ends that meet land stay open.
 
 ### Walls and doors on tile edges
 

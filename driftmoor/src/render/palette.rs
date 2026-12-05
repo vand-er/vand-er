@@ -515,6 +515,8 @@ pub const BRIDGE_PLANK: Color = Color::new(0.36, 0.25, 0.16, 1.0);
 pub const BRIDGE_BEAM: Color = Color::new(0.27, 0.17, 0.10, 1.0);
 /// The posts a deck stands on, darkest where the water keeps them.
 pub const BRIDGE_POST: Color = Color::new(0.22, 0.16, 0.11, 1.0);
+/// A bridge's hand rails, worn paler by hands and weather.
+pub const BRIDGE_RAIL: Color = Color::new(0.48, 0.34, 0.21, 1.0);
 pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
 pub const BLIGHT_ASH: Color = Color::new(0.22, 0.20, 0.19, 1.0);
 /// The floor of the Blightlands ditch: dark, damp dug earth.
@@ -949,6 +951,7 @@ mod tests {
         ("BRIDGE_PLANK", BRIDGE_PLANK, 0.65),
         ("BRIDGE_BEAM", BRIDGE_BEAM, 0.65),
         ("BRIDGE_POST", BRIDGE_POST, 0.65),
+        ("BRIDGE_RAIL", BRIDGE_RAIL, 0.65),
         ("WATER_BED", WATER_BED, 0.65),
         ("WATER_SHALLOW", WATER_SHALLOW, 0.65),
         ("CASTLE_WALL", CASTLE_WALL, 0.65),
