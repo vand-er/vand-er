@@ -394,10 +394,6 @@ impl Animator {
     pub fn running(&self) -> bool {
         self.speed > 2.6
     }
-
-    pub fn forward(&self) -> Vec3 {
-        vec3(self.yaw.cos(), 0.0, self.yaw.sin())
-    }
 }
 
 // ---------------------------------------------------------------------------

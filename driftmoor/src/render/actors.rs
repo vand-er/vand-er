@@ -519,12 +519,7 @@ pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Sce
     };
     let pose = assets::anim::pose(pose_act, player_anim.t, player_anim, look.weapon.is_some());
     let pose = player_anim.settle(pose_act, pose, dt);
-    let mut draw_at = player_world;
-    if pose_act == Act::Firemake && state.action.target == Some(state.player_pos) {
-        // Kneel just behind the new fire rather than in it.
-        draw_at -= player_anim.forward() * 0.6;
-    }
-    let rig = assets::anim::draw_humanoid(draw_at, player_anim.yaw, &look, &pose);
+    let rig = assets::anim::draw_humanoid(player_world, player_anim.yaw, &look, &pose);
     assets::anim::draw_fx(
         pose_act,
         player_anim.t,

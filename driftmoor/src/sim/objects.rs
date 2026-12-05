@@ -7,8 +7,8 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
-use crate::rules::depletion;
 use crate::rules::gather_chance::SuccessCurve;
+use crate::rules::{depletion, firemaking};
 use crate::types::{EquipSlot, ItemId, Skill, TilePos};
 use crate::world::{ObjectKind, WorldObject};
 use crate::{GameState, keep, pvm};
@@ -112,6 +112,54 @@ impl GameState {
     fn has_item(&self, id: ItemId) -> bool {
         self.inventory.contains(id)
             || self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(id)
+    }
+
+    /// The firemaking phase: an attempt every few ticks while the player stays put. A lit
+    /// fire takes the logs, and the player steps off it.
+    pub(super) fn tick_firemaking(&mut self) {
+        let Some((logs, left)) = self.firemaking else {
+            return;
+        };
+        if !self.player_path.is_empty() || self.pending_interaction.is_some() {
+            self.firemaking = None;
+            return;
+        }
+        if left > 1 {
+            self.firemaking = Some((logs, left - 1));
+            return;
+        }
+        let here = self.player_pos;
+        let Some(info) = firemaking::logs(logs) else {
+            self.firemaking = None;
+            return;
+        };
+        if !self.inventory.contains(logs) {
+            self.firemaking = None;
+            return;
+        }
+        if !firemaking::LIGHT.roll(self.skills.get_level(Skill::Firemaking)) {
+            self.firemaking = Some((logs, firemaking::ATTEMPT_TICKS));
+            self.action
+                .play(Act::Firemake, Some(here), firemaking::ATTEMPT_TICKS + 1);
+            return;
+        }
+        self.firemaking = None;
+        if !self.world.light_fire(here) {
+            self.log_game("You can't light a fire here.");
+            return;
+        }
+        self.inventory.remove_amount(logs, 1);
+        self.log_game("The fire catches and the logs begin to burn.");
+        self.grant_xp(Skill::Firemaking, info.xp);
+        // Step west, or east, south or north, and turn to the fire.
+        let step = firemaking::STEP_AWAY
+            .iter()
+            .map(|&(dx, dy)| TilePos::new(here.x + dx, here.y + dy))
+            .find(|&t| self.world.is_tile_walkable(t));
+        if let Some(step) = step {
+            self.player_path.push_back(step);
+        }
+        self.action.play(Act::None, Some(here), 1);
     }
 
     /// Counts down the gathering clock; true on the tick a roll is due. The first roll comes

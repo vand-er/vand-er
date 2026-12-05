@@ -28,6 +28,7 @@ impl GameState {
         self.move_player();
         self.tolerance.tick(self.player_pos, self.player_prev_pos);
         self.tick_pending_interaction();
+        self.tick_firemaking();
 
         // NPCs, then bots. Both return the damage they dealt to the player this tick.
         let npc_hits = self.tick_npcs();

@@ -6,6 +6,7 @@ use crate::clues::ClueState;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
 use crate::random_events::RandomEventManager;
+use crate::rules::firemaking;
 use crate::skilling_expanded;
 use crate::types::{EquipSlot, ItemId, ItemStack, Skill};
 
@@ -129,26 +130,37 @@ impl GameState {
         false
     }
 
-    /// Lights logs on the player's tile when they carry a tinderbox.
-    fn burn_logs(&mut self, idx: usize, id: ItemId) -> bool {
-        let xp = match id {
-            ItemId::Logs => 40,
-            ItemId::OakLogs => 60,
-            ItemId::WillowLogs => 90,
-            _ => return false,
+    /// Starts lighting logs on the player's tile when they carry a tinderbox and have the
+    /// level; the attempts roll in `tick_firemaking`.
+    fn burn_logs(&mut self, _idx: usize, id: ItemId) -> bool {
+        let Some(logs) = firemaking::logs(id) else {
+            return false;
         };
+        if self.skills.get_level(Skill::Firemaking) < logs.level {
+            self.log_game(format!(
+                "You need a Firemaking level of {} to burn {}.",
+                logs.level,
+                id.def().name.to_lowercase()
+            ));
+            return true;
+        }
         if !self.inventory.contains(ItemId::Tinderbox) {
             self.log_game("You need a tinderbox to light a fire.");
             return true;
         }
-        if !self.world.light_fire(self.player_pos) {
+        if self.world.objects.iter().any(|o| o.pos == self.player_pos) {
             self.log_game("You can't light a fire here.");
             return true;
         }
-        self.inventory.remove_one_at(idx);
-        self.action.play(Act::Firemake, Some(self.player_pos), 5);
-        self.log_game("The fire catches and the logs begin to burn.");
-        self.grant_xp(Skill::Firemaking, xp);
+        self.player_path.clear();
+        self.pending_interaction = None;
+        self.firemaking = Some((id, firemaking::ATTEMPT_TICKS));
+        self.action.play(
+            Act::Firemake,
+            Some(self.player_pos),
+            firemaking::ATTEMPT_TICKS + 1,
+        );
+        self.log_game("You attempt to light the logs.");
         true
     }
 

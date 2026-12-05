@@ -606,23 +606,54 @@ fn cooking() -> Outcome {
     Ok(())
 }
 
+/// Lighting takes chance rolls every 4 ticks; once lit, the player steps west off the fire,
+/// so logs go down in a line; oaks need level 15 (OSRS wiki: Firemaking).
 fn firemaking() -> Outcome {
     let mut s = Sim::new();
     s.tp(legacy(60, 100));
-    s.give(ItemId::Logs, 1);
+    s.give(ItemId::OakLogs, 1);
+    let slot = s.slot(ItemId::OakLogs)?;
+    s.act(Command::UseInventorySlot(slot));
+    s.tick(10);
+    check!(
+        s.count(ItemId::OakLogs) == 1 && s.log_has("Firemaking level of 15"),
+        "oak logs burnt at Firemaking 1"
+    );
+    s.g.inventory.remove_amount(ItemId::OakLogs, 1);
+    s.give(ItemId::Logs, 3);
     let slot = s.slot(ItemId::Logs)?;
     let before = s.xp(Skill::Firemaking);
-    s.act(Command::UseInventorySlot(slot));
     let here = s.g.player_pos;
-    check!(
-        s.g.world
+    let fire_at = |g: &GameState, p: TilePos| {
+        g.world
             .objects
             .iter()
-            .any(|o| o.kind == ObjectKind::Fire && o.pos == here),
-        "no fire was lit"
+            .any(|o| o.kind == ObjectKind::Fire && o.pos == p)
+    };
+    s.act(Command::UseInventorySlot(slot));
+    s.tick(3);
+    check!(
+        !fire_at(&s.g, here),
+        "the fire caught before the first attempt"
     );
+    check!(s.until(80, |g| fire_at(g, here)), "no fire was lit");
+    let west = TilePos::new(here.x - 1, here.y);
+    if s.g.world.is_tile_walkable(west) {
+        check!(
+            s.until(2, |g| g.player_pos == west),
+            "the player didn't step west off the fire, but to {:?}",
+            s.g.player_pos
+        );
+        // A second log from there goes down beside the first.
+        let slot = s.slot(ItemId::Logs)?;
+        s.act(Command::UseInventorySlot(slot));
+        check!(
+            s.until(80, |g| fire_at(g, west)),
+            "the second fire wasn't lit in line"
+        );
+    }
     check!(s.xp(Skill::Firemaking) > before, "no Firemaking XP");
-    check!(s.count(ItemId::Logs) == 0, "logs not used");
+    check!(s.count(ItemId::Logs) < 3, "logs not used");
     // Cook on the fire, then it burns out.
     s.give(ItemId::RawShrimps, 1);
     let (fire, _) = s.obj(ObjectKind::Fire)?;
