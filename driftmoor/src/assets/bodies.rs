@@ -9,6 +9,7 @@
 use super::anim::{Batch, Look};
 use crate::combat::NpcKind;
 use crate::creatures::Shape;
+use crate::render::palette as pal;
 use macroquad::prelude::*;
 
 /// Which body a character is drawn with.
@@ -113,15 +114,11 @@ pub fn body_for(kind: NpcKind) -> Body {
     }
 }
 
-const RAGS: [Color; 3] = [
-    Color::new(0.43, 0.33, 0.22, 1.0),
-    Color::new(0.37, 0.35, 0.24, 1.0),
-    Color::new(0.47, 0.28, 0.2, 1.0),
-];
-const DARK_CLOTH: Color = Color::new(0.24, 0.2, 0.18, 1.0);
-const SOCKET: Color = Color::new(0.08, 0.06, 0.06, 1.0);
-const GOBLIN_EYE: Color = Color::new(0.95, 0.78, 0.2, 1.0);
-const TOOTH: Color = Color::new(0.92, 0.9, 0.8, 1.0);
+const RAGS: [Color; 3] = pal::GOBLIN_RAGS;
+const DARK_CLOTH: Color = pal::DARK_CLOTH;
+const SOCKET: Color = pal::EYE_SOCKET;
+const GOBLIN_EYE: Color = pal::GOBLIN_EYE;
+const TOOTH: Color = pal::TOOTH;
 
 /// How an NPC drawn on the rig looks. `body` and `head` are its palette colours;
 /// `id` picks small per-NPC differences (rags, ears, a missing rib) so a pack of
@@ -140,7 +137,7 @@ pub fn npc_look(
         Body::Human => (
             body,
             crate::render::palette::TROUSERS,
-            Some(Color::from_rgba(60, 45, 30, 255)),
+            Some(pal::NPC_HAIR),
         ),
         Body::Goblin => (RAGS[variant as usize % RAGS.len()], DARK_CLOTH, None),
         Body::Skeleton => (body, DARK_CLOTH, None),
@@ -161,10 +158,13 @@ pub fn npc_look(
         body: shape,
         variant,
         gear: super::armour::Gear::NONE,
+        style: super::appearance::Style::PLAIN,
+        tools: Default::default(),
     }
 }
 
 fn darker(c: Color, k: f32) -> Color {
+    // palette: computed (a shade of a palette colour)
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
@@ -194,7 +194,7 @@ pub(super) fn leg(b: &mut Batch, hip: &Mat4, knee: &Mat4, look: &Look) {
                 knee,
                 vec3(0.05, sole + 0.03, 0.0),
                 vec3(0.25, 0.08, 0.15),
-                darker(look.legs, 0.55),
+                super::appearance::shoes(look),
             );
         }
         Body::Goblin => {
@@ -284,15 +284,7 @@ pub(super) fn leg(b: &mut Batch, hip: &Mat4, knee: &Mat4, look: &Look) {
 pub(super) fn torso(b: &mut Batch, t: &Mat4, look: &Look) {
     let skin = look.skin;
     match look.body {
-        Body::Human => {
-            b.cube_in(
-                t,
-                vec3(0.0, 0.05, 0.0),
-                vec3(0.25, 0.14, 0.4),
-                darker(look.legs, 0.7),
-            );
-            b.cube_in(t, vec3(0.0, 0.34, 0.0), vec3(0.26, 0.48, 0.44), look.shirt);
-        }
+        Body::Human => super::appearance::torso(b, t, look),
         Body::Goblin => {
             // A loincloth, a bare pot belly and a ragged tunic over the chest.
             b.cube_in(t, vec3(0.0, 0.04, 0.0), vec3(0.24, 0.12, 0.36), look.legs);
@@ -418,10 +410,7 @@ pub(super) fn head(b: &mut Batch, h: &Mat4, look: &Look) {
         Body::Human => {
             b.cube_in(h, vec3(0.0, 0.04, 0.0), vec3(0.12, 0.1, 0.12), skin);
             b.cube_in(h, vec3(0.0, c, 0.0), vec3(0.3, hh, 0.28), skin);
-            if let Some(hair) = look.hair {
-                b.cube_in(h, vec3(-0.02, 0.385, 0.0), vec3(0.33, 0.07, 0.31), hair);
-                b.cube_in(h, vec3(-0.13, 0.27, 0.0), vec3(0.07, 0.22, 0.31), hair);
-            }
+            super::appearance::hair(b, h, look);
             for z in [0.07, -0.07] {
                 b.cube_in(h, vec3(0.15, 0.25, z), vec3(0.02, 0.05, 0.05), SOCKET);
             }
@@ -431,6 +420,7 @@ pub(super) fn head(b: &mut Batch, h: &Mat4, look: &Look) {
                 vec3(0.03, 0.06, 0.05),
                 darker(skin, 0.85),
             );
+            super::appearance::beard(b, h, look);
         }
         Body::Goblin => {
             b.cube_in(h, vec3(0.0, 0.03, 0.0), vec3(0.1, 0.08, 0.1), skin);

@@ -24,17 +24,17 @@ use std::collections::HashMap;
 /// The weapon a humanoid NPC carries (None = fights with its fists).
 pub(crate) fn npc_weapon(kind: NpcKind) -> Option<(assets::anim::WeaponShape, Color)> {
     use assets::anim::WeaponShape as W;
-    let iron = Color::from_rgba(150, 150, 158, 255);
+    let iron = pal::NPC_IRON;
     match kind {
         NpcKind::Guard => Some((W::Sword, iron)),
         NpcKind::Raider => Some((W::Scimitar, iron)),
-        NpcKind::WarlordGrukk => Some((W::Greatsword, Color::from_rgba(120, 30, 30, 255))),
-        NpcKind::Morvane => Some((W::Greataxe, Color::from_rgba(90, 70, 110, 255))),
-        NpcKind::Ulrich => Some((W::Flail, Color::from_rgba(110, 110, 120, 255))),
+        NpcKind::WarlordGrukk => Some((W::Greatsword, pal::GRUKK_BLADE)),
+        NpcKind::Morvane => Some((W::Greataxe, pal::MORVANE_AXE)),
+        NpcKind::Ulrich => Some((W::Flail, pal::ULRICH_FLAIL)),
         NpcKind::Kessa => Some((W::Spear, iron)),
         NpcKind::Creature(cr) => match cr.def().shape {
-            creatures::Shape::Skeleton => Some((W::Sword, Color::from_rgba(200, 195, 180, 255))),
-            creatures::Shape::Giant => Some((W::Club, Color::from_rgba(110, 80, 50, 255))),
+            creatures::Shape::Skeleton => Some((W::Sword, pal::SKELETON_SWORD)),
+            creatures::Shape::Giant => Some((W::Club, pal::GIANT_CLUB)),
             _ => None,
         },
         _ => None,
@@ -60,11 +60,11 @@ pub(crate) fn draw_creature_3d(
 fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, scale: f32) -> bool {
     match kind {
         NpcKind::Cow => {
-            let patch = Color::from_rgba(40, 35, 30, 255);
+            let patch = pal::COW_PATCH;
             b.cube(vec3(0.0, 0.72, 0.0), vec3(1.15, 0.55, 0.6), body);
             b.cube(vec3(0.15, 0.73, 0.0), vec3(0.35, 0.56, 0.61), patch);
             b.cube(vec3(0.72, 0.85, 0.0), vec3(0.36, 0.36, 0.36), body);
-            b.cube(vec3(0.92, 0.78, 0.0), vec3(0.08, 0.18, 0.26), Color::from_rgba(230, 170, 170, 255));
+            b.cube(vec3(0.92, 0.78, 0.0), vec3(0.08, 0.18, 0.26), pal::COW_MUZZLE);
             b.cube(vec3(0.7, 1.08, 0.14), vec3(0.06, 0.12, 0.06), pal::HORN);
             b.cube(vec3(0.7, 1.08, -0.14), vec3(0.06, 0.12, 0.06), pal::HORN);
             for (x, z) in [(0.42, 0.2), (0.42, -0.2), (-0.42, 0.2), (-0.42, -0.2)] {
@@ -95,8 +95,8 @@ fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, sca
             true
         }
         NpcKind::Sheep => {
-            let wool = Color::from_rgba(238, 236, 228, 255);
-            let face = Color::from_rgba(60, 55, 50, 255);
+            let wool = pal::SHEEP_WOOL;
+            let face = pal::SHEEP_FACE;
             b.cube(vec3(0.0, 0.62, 0.0), vec3(0.95, 0.55, 0.62), wool);
             b.cube(vec3(0.0, 0.92, 0.0), vec3(0.8, 0.12, 0.5), wool);
             b.cube(vec3(0.58, 0.82, 0.0), vec3(0.3, 0.3, 0.28), face);
@@ -107,7 +107,7 @@ fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, sca
             true
         }
         NpcKind::CinderHound => {
-            let ember = Color::from_rgba(255, 120, 30, 255);
+            let ember = pal::CINDER_EMBER;
             b.cube(vec3(0.0, 0.6, 0.0), vec3(0.95, 0.38, 0.38), body);
             b.cube(vec3(0.55, 0.78, 0.0), vec3(0.34, 0.3, 0.3), body);
             b.cube(vec3(0.76, 0.72, 0.0), vec3(0.16, 0.14, 0.18), head);
@@ -123,7 +123,7 @@ fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, sca
         }
         NpcKind::MagmaGolem | NpcKind::Magmaw => {
             let s = if kind == NpcKind::Magmaw { 1.6 } else { 1.0 };
-            let lava = Color::from_rgba(255, 130, 30, 255);
+            let lava = pal::MAGMA;
             b.cube(vec3(0.0, 1.1, 0.0) * s, vec3(0.8, 0.9, 1.0) * s, body);
             b.cube(vec3(0.05, 1.2, 0.0) * s, vec3(0.82, 0.12, 0.6) * s, lava);
             b.cube(vec3(0.15, 1.75, 0.0) * s, vec3(0.45, 0.4, 0.45) * s, body);
@@ -235,22 +235,23 @@ pub(crate) fn draw_hitsplats_and_name(
 /// dealt are tinted darker and greyer, so the player's own stand out (OSRS wiki: Hitsplat).
 fn draw_splat(x: f32, y: f32, splat: &HitSplat, trim: bool) {
     let col = match splat.kind {
-        SplatKind::Poison => Color::from_rgba(40, 140, 40, 255),
-        SplatKind::Heal => Color::from_rgba(150, 50, 170, 255),
-        _ if splat.damage == 0 => Color::from_rgba(30, 80, 195, 255),
-        _ => Color::from_rgba(195, 25, 25, 255),
+        SplatKind::Poison => pal::UI_SPLAT_POISON,
+        SplatKind::Heal => pal::UI_SPLAT_HEAL,
+        _ if splat.damage == 0 => pal::UI_SPLAT_ZERO,
+        _ => pal::UI_SPLAT_DAMAGE,
     };
     let (col, ink) = if splat.mine {
         (col, WHITE)
     } else {
         let grey = (col.r + col.g + col.b) / 3.0;
         let tint = |c: f32| (c * 0.55 + grey * 0.45) * 0.62;
-        let ink = Color::from_rgba(200, 196, 188, 255);
+        let ink = pal::UI_SPLAT_OTHERS_INK;
+        // palette: computed (others' hits greyed)
         (Color::new(tint(col.r), tint(col.g), tint(col.b), 1.0), ink)
     };
     // A max hit gets a gold trim: a ring with four points (OSRS wiki: Hitsplat).
     if trim && splat.kind == SplatKind::MaxHit {
-        let gold = Color::from_rgba(235, 190, 60, 255);
+        let gold = pal::UI_SPLAT_MAX_TRIM;
         for k in 0..4 {
             let a = std::f32::consts::FRAC_PI_4 + k as f32 * std::f32::consts::FRAC_PI_2;
             let (dx, dy) = (a.cos(), a.sin());
@@ -271,7 +272,7 @@ fn draw_splat(x: f32, y: f32, splat: &HitSplat, trim: bool) {
             draw_circle(x + a.cos() * r * 0.78, y + a.sin() * r * 0.78, lobe, c);
         }
     };
-    lobes(11.5, 5.0, Color::from_rgba(20, 10, 10, 255));
+    lobes(11.5, 5.0, pal::UI_SPLAT_OUTLINE);
     lobes(10.0, 3.8, col);
     let n = splat.damage.to_string();
     font::centred_hard_shadow(&n, x, y + 5.0, 15.0, ink);
@@ -473,8 +474,11 @@ pub(crate) fn draw_bots(
         });
         let look = assets::armour::worn_look(
             (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color)),
-            Color::from_rgba(225, 185, 150, 255),
-            Some(Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255)),
+            pal::BOT_SKIN,
+            Some(Color {
+                r: (70 + (bot.id % 5) as u8 * 30) as f32 / 255.0,
+                ..pal::BOT_HAIR
+            }),
             bot.worn.iter().copied(),
         );
         let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
@@ -492,11 +496,15 @@ pub(crate) fn draw_bots(
 pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Scene) {
     let (dt, player_world, player_act, showing_death) =
         (s.dt, s.player_world, s.player_act, s.showing_death);
-    let look = assets::armour::worn_look(
-        (Color::from_rgba(45, 95, 50, 255), Color::from_rgba(75, 55, 40, 255)),
-        Color::from_rgba(230, 190, 155, 255),
-        Some(Color::from_rgba(95, 62, 32, 255)),
+    let mut look = assets::appearance::look_for(
+        &state.appearance,
         state.equipment.worn.iter().map(|(slot, w)| (*slot, w.id)),
+    );
+    // The head shows the axe or pickaxe actually in use, worn or carried.
+    look.tools = assets::anim::ToolHeads::of(
+        [Skill::Woodcutting, Skill::Mining]
+            .into_iter()
+            .filter_map(|skill| state.tool_in_use(skill)),
     );
     let pose_act = if player_act == Act::Death && !showing_death {
         Act::None
@@ -579,7 +587,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             cam,
             bp,
             PERSON_HEIGHT,
-            named.then_some((tag.as_str(), Color::from_rgba(235, 235, 235, 220))),
+            named.then_some((tag.as_str(), pal::UI_NAME_TAG)),
             chat,
             &bot.hitsplats,
             hp_r,
@@ -630,6 +638,7 @@ fn draw_effect_text(c: &OverheadChat, x: f32, y: f32, w: f32) {
         get_time() as f32
     };
     let (r, g, b) = colour_at(c.colour, get_time() as f32);
+    // palette: computed (the chat effect's colour from core)
     let col = Color::new(r, g, b, 1.0);
     if c.motion == ChatMotion::None {
         font::hard_shadow_text(&c.text, x, y, 16.0, col);
@@ -807,12 +816,12 @@ fn draw_ward_overhead(cam: &Camera3D, world_pos: Vec3, ward: crate::types::Praye
     if !in_game_view(x, y) {
         return;
     }
-    let rim = Color::from_rgba(40, 30, 20, 230);
+    let rim = pal::UI_WARD_RIM;
     draw_circle(x, y, 11.0, rim);
     match ward {
         Prayer::WardMagic => {
-            let c = Color::from_rgba(110, 170, 255, 255);
-            draw_circle(x, y, 9.0, Color::from_rgba(25, 45, 90, 255));
+            let c = pal::UI_WARD_MAGIC;
+            draw_circle(x, y, 9.0, pal::UI_WARD_MAGIC_BACK);
             for k in 0..4 {
                 let a = k as f32 * std::f32::consts::FRAC_PI_4 * 2.0;
                 let (dx, dy) = (a.cos() * 8.0, a.sin() * 8.0);
@@ -821,14 +830,14 @@ fn draw_ward_overhead(cam: &Camera3D, world_pos: Vec3, ward: crate::types::Praye
             draw_circle(x, y, 3.0, WHITE);
         }
         Prayer::WardMissiles => {
-            draw_circle(x, y, 9.0, Color::from_rgba(25, 70, 30, 255));
-            let c = Color::from_rgba(120, 220, 110, 255);
+            draw_circle(x, y, 9.0, pal::UI_WARD_MISSILES_BACK);
+            let c = pal::UI_WARD_MISSILES;
             draw_triangle(vec2(x, y - 8.0), vec2(x - 6.0, y + 1.0), vec2(x + 6.0, y + 1.0), c);
             draw_line(x, y, x, y + 8.0, 2.5, c);
         }
         _ => {
-            draw_circle(x, y, 9.0, Color::from_rgba(90, 25, 20, 255));
-            let c = Color::from_rgba(240, 120, 100, 255);
+            draw_circle(x, y, 9.0, pal::UI_WARD_MELEE_BACK);
+            let c = pal::UI_WARD_MELEE;
             draw_line(x - 6.0, y - 6.0, x + 6.0, y + 6.0, 2.5, c);
             draw_line(x + 6.0, y - 6.0, x - 6.0, y + 6.0, 2.5, c);
             draw_line(x - 6.0, y + 2.0, x - 2.0, y + 6.0, 2.0, c);

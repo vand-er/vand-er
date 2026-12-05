@@ -134,6 +134,8 @@ pub enum ObjectKind {
     Fountain(Basin),
     /// A trader's stall you can browse (the silk stall is `SilkStall`). See `stalls`.
     MarketStall(Wares),
+    /// A signpost at a road junction (an index into `World::signposts`). See `signposts`.
+    Signpost(u16),
 }
 
 /// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
@@ -254,6 +256,7 @@ impl ObjectKind {
             ObjectKind::Well => "Well",
             ObjectKind::Fountain(_) => "Fountain",
             ObjectKind::MarketStall(w) => w.stall_name(),
+            ObjectKind::Signpost(_) => "Signpost",
         }
     }
 
@@ -289,6 +292,7 @@ impl ObjectKind {
             ObjectKind::Transport(t) => t.action(),
             ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
             ObjectKind::MarketStall(_) => "Browse",
+            ObjectKind::Signpost(_) => "Read",
         }
     }
 
@@ -438,6 +442,8 @@ pub struct World {
     pub npc_spawns: Vec<(crate::combat::NpcKind, TilePos)>,
     /// Shops placed by world generation.
     pub shops: Vec<crate::worldgen::ShopDef>,
+    /// Signposts at road junctions (`ObjectKind::Signpost` indexes this).
+    pub signposts: Vec<crate::signposts::Signpost>,
 }
 
 /// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
@@ -505,6 +511,7 @@ impl World {
                     labels: built.labels,
                     npc_spawns: built.spawns,
                     shops: built.shops,
+                    signposts: built.signposts,
                 };
                 world.rebuild_blocked();
                 world.tick_item_spawns(true);

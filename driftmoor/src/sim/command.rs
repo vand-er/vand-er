@@ -220,6 +220,9 @@ pub enum Command {
     /// Spend a lamp on this skill (the lamp's skill picker).
     RubLamp(Skill),
     CloseLamp,
+    /// Take this look (the tailor's makeover window).
+    SetAppearance(driftmoor_core::appearance::Appearance),
+    CloseMakeover,
     /// Send a random-event visitor away.
     DismissNpc(usize),
 }

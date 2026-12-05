@@ -264,8 +264,7 @@ fn draw_disc(v: &HudView) {
     let dot = |x: i32, y: i32, r: f32, col: Color| {
         let (dx, dy) = ((x - player_pos.x) as f32, (y - player_pos.y) as f32);
         if shown(TilePos::new(x, y)) && inside(dx, dy, 4.0) {
-            let p = at(dx, dy);
-            draw_circle(p.x, p.y, r, col);
+            map_dot(at(dx, dy), r, col);
         }
     };
     // Marked tiles: a small square in their colour.
@@ -281,15 +280,26 @@ fn draw_disc(v: &HudView) {
         }
     }
     for g in &world.ground_items {
-        dot(g.pos.x, g.pos.y, 1.8, RED);
+        dot(g.pos.x, g.pos.y, 1.5, RED);
     }
     for n in npcs.iter().filter(|n| n.is_alive()) {
-        dot(n.pos.x, n.pos.y, 2.0, YELLOW);
+        dot(n.pos.x, n.pos.y, 1.5, YELLOW);
     }
     for b in bots {
-        dot(b.pos.x, b.pos.y, 2.2, WHITE);
+        dot(b.pos.x, b.pos.y, 1.5, WHITE);
     }
 }
+
+/// A minimap dot: a small square (`half` pixels from its centre to each side) with a
+/// one-pixel dark outline, so dots in a crowd stay apart instead of running together.
+fn map_dot(p: Vec2, half: f32, col: Color) {
+    let (x, y) = (p.x.round(), p.y.round());
+    let s = half * 2.0;
+    draw_rectangle(x - half - 1.0, y - half - 1.0, s + 2.0, s + 2.0, MAP_DOT_OUTLINE);
+    draw_rectangle(x - half, y - half, s, s, col);
+}
+
+const MAP_DOT_OUTLINE: Color = Color::new(0.05, 0.04, 0.03, 1.0);
 
 /// The globe at the bottom right of the minimap opens and closes the world map.
 fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {

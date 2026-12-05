@@ -150,6 +150,11 @@ impl GameState {
                 self.action.play(Act::Talk, Some(obj.pos), 2);
                 self.log_game(wares.browse_line());
             }
+            ObjectKind::Signpost(i) => {
+                self.action.play(Act::Talk, Some(obj.pos), 2);
+                let reading = self.world.signposts.get(i as usize).map(|s| s.reading());
+                self.log_game(reading.unwrap_or_else(|| "The arms are blank.".to_string()));
+            }
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
             ObjectKind::Tree
             | ObjectKind::OakTree
@@ -236,6 +241,17 @@ impl GameState {
     fn stop_gathering(&mut self, msg: impl Into<String>) {
         self.log_game(msg);
         self.pending_interaction = None;
+    }
+
+    /// The axe (Woodcutting) or pickaxe (Mining) the player swings: the best one they carry
+    /// and can use, as the chop and mine rules pick it. https://oldschool.runescape.wiki/w/Axe
+    pub(crate) fn tool_in_use(&self, skill: Skill) -> Option<ItemId> {
+        let (bronze, starmetal) = match skill {
+            Skill::Woodcutting => (ItemId::BronzeAxe, ItemId::StarmetalAxe),
+            Skill::Mining => (ItemId::BronzePickaxe, ItemId::StarmetalPickaxe),
+            _ => return None,
+        };
+        self.best_tool(skill, bronze, starmetal).ok()
     }
 
     /// The best tool of a pair the player carries and has the level for. Errs with why none

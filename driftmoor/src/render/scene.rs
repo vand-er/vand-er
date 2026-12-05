@@ -7,6 +7,7 @@ use crate::render::actors::{Animators, draw_bots, draw_npcs, draw_player};
 use crate::render::camera::{interp_run_vec3, tile_to_world_vec3};
 use crate::render::effects::draw_tile_indicators;
 use crate::render::objects::{draw_objects, draw_standards};
+use crate::render::palette as pal;
 use crate::render::terrain::draw_terrain;
 use crate::tools::demo::Demo;
 use crate::types::TilePos;
@@ -130,9 +131,9 @@ pub(crate) fn draw_world(
     let (cam, view_r) = (&s.cam, s.view_r);
     // Daylight sky above ground; darkness in the dungeons. The ground fades into it.
     let fog = if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
-        Color::from_rgba(8, 7, 6, 255)
+        pal::DUNGEON_DARK
     } else {
-        Color::from_rgba(112, 150, 196, 255)
+        pal::SKY
     };
     clear_background(fog);
     set_camera(cam);
@@ -153,7 +154,7 @@ pub(crate) fn draw_world(
             continue;
         }
         let gp = tile_to_world_vec3(g.pos);
-        models.draw_ground(g.stack.id, gp, g.id);
+        models.draw_ground(g.stack, gp, g.id);
     }
     draw_npcs(state, &mut anims.npcs, s);
     draw_bots(state, &mut anims.bots, s, demo);

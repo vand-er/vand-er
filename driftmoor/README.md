@@ -12,7 +12,10 @@ Ready-to-play builds for Windows, Mac and Linux are on the
 Each character is saved as its own profile, `profiles/<name>.json`, in `%APPDATA%\Driftmoor`
 (Windows), `~/Library/Application Support/Driftmoor` (Mac) or `~/.local/share/driftmoor` (Linux);
 `DRIFTMOOR_DATA_DIR` overrides the folder. The login screen lists your characters and creates
-or deletes them. The game autosaves every minute, on logout and when the window is closed.
+or deletes them. After naming a new character you pick how they look: build, skin, hair
+style and colour, beard, and the colours of tunic, trousers and boots, on a figure you can
+turn by dragging. Odile the Tailor in Millbrook's courtyard changes it later, for free.
+The game autosaves every minute, on logout and when the window is closed.
 New characters start from zero: every skill at level 1 (Hitpoints 10), a small starter kit,
 an empty bank and a short getting-started guide in Millbrook. Press F1 at any time for the
 controls and the guide.
@@ -172,8 +175,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
   dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
-  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. See
-  [WORLD.md](WORLD.md) for the gazetteer.
+  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. Where three or
+  more roads meet there's a signpost (nearly 90 of them), with a board for each road; Read
+  it to see where each one goes. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
@@ -220,6 +224,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   fighters in the best metal their Defence allows, woodcutters and miners in leather with
   their axe or pickaxe, traders with an amber amulet. Leather gloves and boots are sold in
   Ashford and Hrimstead, and amber amulets in Dunerest.
+- **Your own look**: two builds, seven skin tones, seven hair styles (from bald to a long
+  braid) in nine colours, five beards, and ten tunic, eight trouser and five boot colours.
+  Picked when you make a character and kept with the save; the tailor changes it any time.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.

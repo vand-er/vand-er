@@ -162,6 +162,7 @@ pub struct Builder {
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
+    pub signposts: Vec<crate::signposts::Signpost>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
 }
@@ -201,6 +202,7 @@ impl Builder {
             item_spawns: Vec::new(),
             regions: Vec::new(),
             labels: Vec::new(),
+            signposts: Vec::new(),
             protected: vec![false; n],
         }
     }
@@ -922,6 +924,75 @@ impl Builder {
         });
     }
 
+    /// Fishing spots are patches of water by a walkable shore, fished from the land
+    /// (https://oldschool.runescape.wiki/w/Fishing_spot). Regions place them on the shore
+    /// tile itself, so move each one onto the nearest free water tile (up to two tiles
+    /// away) that has walkable land beside it, or drop it when there is none.
+    fn spots_onto_water(&mut self) {
+        const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        let mut keep = vec![true; self.objects.len()];
+        for i in 0..self.objects.len() {
+            let o = &self.objects[i];
+            if o.kind != ObjectKind::FishingSpotNet {
+                continue;
+            }
+            let from = o.pos;
+            let fishable = |b: &Self, p: TilePos| {
+                b.get(p) == Some(Terrain::Water)
+                    && (!b.occupied(p) || p == from)
+                    && SIDES
+                        .iter()
+                        .any(|&(dx, dy)| b.open_shore(TilePos::new(p.x + dx, p.y + dy)))
+            };
+            if fishable(self, from) {
+                continue;
+            }
+            // Nearest first: the four sides, then the diagonals, then two tiles out.
+            let mut near: Vec<TilePos> = (-2..=2i32)
+                .flat_map(|dy| (-2..=2i32).map(move |dx| TilePos::new(from.x + dx, from.y + dy)))
+                .filter(|&p| p != from)
+                .collect();
+            near.sort_by_key(|p| {
+                let (dx, dy) = ((p.x - from.x).abs(), (p.y - from.y).abs());
+                (dx.max(dy), dx + dy)
+            });
+            // Moving off the shore frees that tile, so it can be the bank fished from.
+            let id = self.occupant[tile_index(from.x, from.y)];
+            self.occupant[tile_index(from.x, from.y)] = 0;
+            match near.into_iter().find(|&p| fishable(self, p)) {
+                Some(to) => {
+                    self.occupant[tile_index(to.x, to.y)] = id;
+                    self.objects[i].pos = to;
+                }
+                None => keep[i] = false,
+            }
+        }
+        let mut k = keep.into_iter();
+        self.objects.retain(|_| k.next().unwrap_or(true));
+    }
+
+    /// Whether `p` is walkable land that opens onto more than a walled-in pocket, so a
+    /// player can stand there to fish.
+    fn open_shore(&self, p: TilePos) -> bool {
+        const ROOMY: usize = 16;
+        if !self.walkable(p) {
+            return false;
+        }
+        let mut seen = vec![p];
+        let mut next = 0;
+        while next < seen.len() && seen.len() < ROOMY {
+            let at = seen[next];
+            next += 1;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(at.x + dx, at.y + dy);
+                if self.walkable(n) && !seen.contains(&n) {
+                    seen.push(n);
+                }
+            }
+        }
+        seen.len() >= ROOMY
+    }
+
     /// Turn everything into the parts a `World` needs.
     pub fn finish(mut self) -> Built {
         // A later pass may have flooded the shore under a fishing spot; drop any
@@ -935,6 +1006,7 @@ impl Builder {
                     .iter()
                     .any(|(dx, dy)| dry(o.pos.x + dx, o.pos.y + dy))
         });
+        self.spots_onto_water();
         // Walls drawn after a creature was placed can land on top of it: move such
         // spawns to the nearest open tile, or drop them.
         let tiles = &self.tiles;
@@ -962,6 +1034,7 @@ impl Builder {
             item_spawns: self.item_spawns,
             regions: self.regions,
             labels: self.labels,
+            signposts: self.signposts,
         }
     }
 }
@@ -982,6 +1055,7 @@ pub struct Built {
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
+    pub signposts: Vec<crate::signposts::Signpost>,
 }
 
 /// Build the whole world, once. `World::new` clones the result.
@@ -1004,12 +1078,38 @@ fn place_waystones(b: &mut Builder) {
     }
 }
 
+/// A signpost beside every road junction whose roads lead somewhere named (see
+/// `signposts`). Runs after the towns and roads are all down, before the scattered trees.
+fn place_signposts(b: &mut Builder) {
+    let tiles = b.tiles.clone();
+    let terrain = |p: TilePos| in_map(p.x, p.y).then(|| tiles[tile_index(p.x, p.y)]);
+    for c in crate::signposts::junctions(&terrain, MAP_WIDTH) {
+        let Some(arms) = crate::signposts::arms_at(c, &terrain, &b.regions) else {
+            continue;
+        };
+        let free =
+            |p: TilePos| terrain(p).is_some_and(is_soft) && !b.occupied(p) && !b.is_protected(p);
+        let Some(pos) = crate::signposts::post_spot(c, &terrain, free) else {
+            continue;
+        };
+        let index = b.signposts.len() as u16;
+        if b.object(pos, ObjectKind::Signpost(index)).is_some() {
+            b.signposts.push(crate::signposts::Signpost {
+                pos,
+                junction: c,
+                arms,
+            });
+        }
+    }
+}
+
 pub fn generate() -> Built {
     let mut b = Builder::new();
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
     regions::build_all(&mut b);
     transport::build(&mut b);
+    place_signposts(&mut b);
     base::decorate(&mut b);
     place_waystones(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);

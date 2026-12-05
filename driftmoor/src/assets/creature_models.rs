@@ -8,6 +8,7 @@ use crate::render::palette as pal;
 use macroquad::prelude::*;
 
 pub(crate) fn darker(c: Color, k: f32) -> Color {
+    // palette: computed (a shade of a palette colour)
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
@@ -39,12 +40,12 @@ pub fn draw_shape(b: &mut LitBatch, shape: Shape, body: Color, head: Color, s: f
     match shape {
         Shape::Humanoid | Shape::Giant | Shape::Skeleton => false,
         Shape::Ghost => {
-            let mist = Color::new(body.r, body.g, body.b, 0.55);
+            let mist = Color { a: 0.55, ..body };
             b.cube(vec3(0.0, 1.0, 0.0) * s, vec3(0.5, 1.1, 0.6) * s, mist);
-            b.cube(vec3(0.0, 1.75, 0.0) * s, vec3(0.38, 0.38, 0.38) * s, Color::new(head.r, head.g, head.b, 0.7));
+            b.cube(vec3(0.0, 1.75, 0.0) * s, vec3(0.38, 0.38, 0.38) * s, Color { a: 0.7, ..head });
             b.cube(vec3(0.2, 1.8, 0.09) * s, vec3(0.03, 0.06, 0.06) * s, BLACK);
             b.cube(vec3(0.2, 1.8, -0.09) * s, vec3(0.03, 0.06, 0.06) * s, BLACK);
-            b.cube(vec3(0.0, 0.45, 0.0) * s, vec3(0.6, 0.12, 0.7) * s, Color::new(body.r, body.g, body.b, 0.3));
+            b.cube(vec3(0.0, 0.45, 0.0) * s, vec3(0.6, 0.12, 0.7) * s, Color { a: 0.3, ..body });
             true
         }
         Shape::Quadruped | Shape::Bear => {

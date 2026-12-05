@@ -6,6 +6,7 @@
 //! top and two different sides without any outline.
 //! https://oldschool.runescape.wiki/w/Graphics_settings
 
+use crate::render::palette as pal;
 use macroquad::prelude::*;
 
 /// Where the light comes from (towards the light). From above, a little east and north, so
@@ -26,6 +27,7 @@ pub(crate) fn brightness(n: Vec3) -> f32 {
 /// `c` lit as a face with normal `n` (alpha untouched).
 pub(crate) fn shade(c: Color, n: Vec3) -> Color {
     let k = brightness(n);
+    // palette: computed (lighting)
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
@@ -124,10 +126,12 @@ impl LitBatch {
     fn face_color(&self, c: Color, n: Vec3) -> Color {
         let f = self.flash;
         let c = shade(c, n);
+        let flash = pal::FX_HIT_FLASH;
+        // palette: computed (the hit flash blended in)
         let c = Color::new(
-            c.r + (0.95 - c.r) * f,
-            c.g + (0.12 - c.g) * f,
-            c.b + (0.1 - c.b) * f,
+            c.r + (flash.r - c.r) * f,
+            c.g + (flash.g - c.g) * f,
+            c.b + (flash.b - c.b) * f,
             c.a * self.alpha,
         );
         let t = self.fog_amount;
@@ -135,6 +139,7 @@ impl LitBatch {
             return c;
         }
         let g = self.fog;
+        // palette: computed (fog blended in)
         Color::new(
             c.r + (g.r - c.r) * t,
             c.g + (g.g - c.g) * t,
@@ -252,20 +257,33 @@ impl LitBatch {
 
     /// A faceted ball stretched to radii `r` (x, y, z), in the batch's frame.
     pub(crate) fn ellipsoid(&mut self, center: Vec3, r: Vec3, color: Color) {
+        self.ellipsoid_n(center, r, SIDES, RINGS, color);
+    }
+
+    /// A coarser or finer ball: `sides` facets round and `rings` bands from top to
+    /// bottom (at least 3 and 2). Foliage uses 6 x 4 lumps to stay chunky and cheap.
+    pub(crate) fn ellipsoid_n(
+        &mut self,
+        center: Vec3,
+        r: Vec3,
+        sides: usize,
+        rings: usize,
+        color: Color,
+    ) {
         let at = |ring: usize, side: usize| {
-            let lat = std::f32::consts::PI * ring as f32 / RINGS as f32;
+            let lat = std::f32::consts::PI * ring as f32 / rings as f32;
             // Every other ring is turned half a facet, so the ball reads as cut stone.
             let off = if ring % 2 == 1 { 0.5 } else { 0.0 };
-            let lon = std::f32::consts::TAU * (side as f32 + off) / SIDES as f32;
+            let lon = std::f32::consts::TAU * (side as f32 + off) / sides as f32;
             center + vec3(lat.sin() * lon.cos(), lat.cos(), lat.sin() * lon.sin()) * r
         };
-        for ring in 0..RINGS {
-            for side in 0..SIDES {
+        for ring in 0..rings {
+            for side in 0..sides {
                 let (a, b) = (at(ring, side), at(ring, side + 1));
                 let (c, d) = (at(ring + 1, side + 1), at(ring + 1, side));
                 if ring == 0 {
                     self.local_poly(&[a, c, d], color);
-                } else if ring == RINGS - 1 {
+                } else if ring == rings - 1 {
                     self.local_poly(&[a, b, d], color);
                 } else {
                     self.local_poly(&[a, b, c], color);
@@ -345,6 +363,7 @@ impl LitBatch {
             .map(|t| {
                 let p = |k: usize| self.v[t[k] as usize].position;
                 let c = self.v[t[0] as usize].color;
+                // palette: computed (read back from the mesh)
                 ([p(0), p(1), p(2)], Color::from_rgba(c[0], c[1], c[2], c[3]))
             })
             .collect()
