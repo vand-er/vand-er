@@ -820,6 +820,84 @@ fn eating_heals() -> Outcome {
     Ok(())
 }
 
+/// Food has a 3-tick eat delay and pushes the next attack back 3 ticks (OSRS wiki: Food).
+fn eat_delay() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Shrimps, 3);
+    s.g.player_hp = 1;
+    let food = s.count(ItemId::Shrimps);
+    s.g.attack_cooldown = 0;
+    let slot = s.slot(ItemId::Shrimps)?;
+    s.act(Command::UseInventorySlot(slot));
+    let after_one = s.g.player_hp;
+    let slot = s.slot(ItemId::Shrimps)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.g.player_hp == after_one,
+        "two eats in one tick both healed"
+    );
+    check!(
+        s.count(ItemId::Shrimps) == food - 1,
+        "second eat used up food"
+    );
+    // Ready to attack this tick before eating; now it waits 3 more ticks.
+    check!(
+        s.g.attack_cooldown == 4,
+        "attack cooldown after eating is {}, expected 4",
+        s.g.attack_cooldown
+    );
+    s.tick(2);
+    let slot = s.slot(ItemId::Shrimps)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.count(ItemId::Shrimps) == food - 1,
+        "ate again after 2 ticks"
+    );
+    s.tick(1);
+    let slot = s.slot(ItemId::Shrimps)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.count(ItemId::Shrimps) == food - 2,
+        "couldn't eat after 3 ticks"
+    );
+    // Mid-swing, eating adds 3 ticks to what was left.
+    s.tick(3);
+    s.g.attack_cooldown = 2;
+    let slot = s.slot(ItemId::Shrimps)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.g.attack_cooldown == 5,
+        "attack cooldown after eating mid-swing is {}, expected 5",
+        s.g.attack_cooldown
+    );
+    Ok(())
+}
+
+/// Burying takes 2 ticks per bone (OSRS wiki: Game tick/Action lengths).
+fn bury_delay() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Bones, 3);
+    s.g.attack_cooldown = 0;
+    for _ in 0..3 {
+        let slot = s.slot(ItemId::Bones)?;
+        s.act(Command::UseInventorySlot(slot));
+    }
+    check!(
+        s.count(ItemId::Bones) == 2,
+        "buried more than one bone in a tick"
+    );
+    check!(s.g.attack_cooldown == 0, "burying delayed the next attack");
+    s.tick(1);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(s.count(ItemId::Bones) == 2, "buried again after 1 tick");
+    s.tick(1);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(s.count(ItemId::Bones) == 1, "couldn't bury after 2 ticks");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -3267,6 +3345,8 @@ const SCENARIOS: &[Scenario] = &[
         equipment_and_requirements,
     ),
     ("Combat", "Eating heals", eating_heals),
+    ("Combat", "Food has a 3-tick eat delay", eat_delay),
+    ("Combat", "Burying takes 2 ticks per bone", bury_delay),
     ("Combat", "Death and respawn", death_and_respawn),
     (
         "Economy",

@@ -70,6 +70,10 @@ pub(crate) struct GameState {
     pub(crate) combat_style: CombatStyle,
     pub(crate) quests: QuestLog,
     pub(crate) attack_cooldown: u8,
+    /// Ticks until the player can eat again (see `consume`).
+    pub(crate) eat_delay: u8,
+    /// Ticks until the player can bury another bone.
+    pub(crate) bury_delay: u8,
     pub(crate) pending_interaction: Option<PendingInteraction>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
     pub(crate) player_overhead: Option<(String, u8)>,
@@ -290,6 +294,8 @@ impl GameState {
             combat_style: CombatStyle::Aggressive,
             quests: QuestLog::default(),
             attack_cooldown: 0,
+            eat_delay: 0,
+            bury_delay: 0,
             pending_interaction: None,
             player_hitsplats: Vec::new(),
             player_overhead: None,

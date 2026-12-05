@@ -8,7 +8,7 @@ use crate::legacy::legacy;
 use crate::types::{HitSplat, Prayer, Skill};
 
 impl GameState {
-    /// Overhead text, level-up fireworks, hitsplats, attack cooldown and prayer drain.
+    /// Overhead text, level-up fireworks, hitsplats, attack, eat and bury delays, prayer drain.
     pub(super) fn tick_player_timers(&mut self) {
         if let Some((_, t)) = &mut self.player_overhead {
             if *t > 1 {
@@ -28,9 +28,9 @@ impl GameState {
                 false
             }
         });
-        if self.attack_cooldown > 0 {
-            self.attack_cooldown -= 1;
-        }
+        self.attack_cooldown = self.attack_cooldown.saturating_sub(1);
+        self.eat_delay = self.eat_delay.saturating_sub(1);
+        self.bury_delay = self.bury_delay.saturating_sub(1);
         if !self.active_prayers.is_empty() {
             let drain = Prayer::total_drain(&self.active_prayers);
             self.prayer_points = (self.prayer_points - drain).max(0.0);

@@ -9,6 +9,12 @@ use crate::random_events::RandomEventManager;
 use crate::skilling_expanded;
 use crate::types::{EquipSlot, ItemId, ItemStack, Skill};
 
+/// Normal food: ticks before the next eat, also added to the attack delay.
+/// https://oldschool.runescape.wiki/w/Food
+const FOOD_DELAY: u8 = 3;
+/// Ticks per bone buried. https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
+const BURY_DELAY: u8 = 2;
+
 impl GameState {
     /// The "use" option on an inventory item. The first handler that recognises the item
     /// wins; anything left over with an equipment slot is worn.
@@ -89,10 +95,16 @@ impl GameState {
         true
     }
 
-    /// Eating food and burying bones.
+    /// Eating food and burying bones. A click during the eat or bury delay is ignored.
     fn consume(&mut self, idx: usize, id: ItemId) -> bool {
         let def = id.def();
         if def.heal_amount > 0 {
+            if self.eat_delay > 0 {
+                return true;
+            }
+            self.eat_delay = FOOD_DELAY;
+            // A cooldown of 0 or 1 both attack on the next tick, so count from 1.
+            self.attack_cooldown = self.attack_cooldown.max(1) + FOOD_DELAY;
             self.inventory.remove_one_at(idx);
             let act = if id == ItemId::Beer {
                 Act::Drink
@@ -109,6 +121,10 @@ impl GameState {
             return true;
         }
         if def.prayer_xp > 0 {
+            if self.bury_delay > 0 {
+                return true;
+            }
+            self.bury_delay = BURY_DELAY;
             self.inventory.remove_one_at(idx);
             self.action.play(Act::Bury, None, 3);
             self.log_game("You bury the bones.");
