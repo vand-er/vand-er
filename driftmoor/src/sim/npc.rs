@@ -1,0 +1,170 @@
+//! NPC and bot phases of the tick: respawns, poison, aggression, chasing, wandering and attacks.
+
+use crate::GameState;
+use crate::combat::{NpcKind, calculate_npc_melee_hit};
+use crate::projectiles::{Projectile, ProjectileKind};
+use crate::types::{EquipSlot, HitSplat, ItemId, TilePos};
+
+impl GameState {
+    /// Moves and fights every NPC. Returns the damage they dealt to the player this tick.
+    pub(super) fn tick_npcs(&mut self) -> u32 {
+        let player_pos = self.player_pos;
+        let player_bonus = self.equipment.total_bonuses();
+        let has_antidragon = matches!(
+            self.equipment.worn.get(&EquipSlot::Shield).map(|s| s.id),
+            Some(ItemId::AntiDragonShield)
+        );
+        let mut total_dmg_to_player = 0;
+        let mut poisoned_now = false;
+        let mut poison_deaths: Vec<(NpcKind, TilePos)> = Vec::new();
+        for npc in &mut self.npcs {
+            npc.prev_pos = npc.pos;
+            npc.hitsplats.retain_mut(|h| {
+                if h.ticks_remaining > 1 {
+                    h.ticks_remaining -= 1;
+                    true
+                } else {
+                    false
+                }
+            });
+            if npc.respawn_timer > 0 {
+                npc.respawn_timer -= 1;
+                if npc.respawn_timer == 0 {
+                    npc.pos = npc.spawn_pos;
+                    npc.prev_pos = npc.spawn_pos;
+                    npc.current_hp = npc.kind.stats().max_hp;
+                    npc.target_bot_id = None;
+                    npc.target_player = false;
+                    npc.poison = 0;
+                    npc.poison_timer = 0;
+                    npc.frozen_ticks = 0;
+                    npc.path.clear();
+                }
+                continue;
+            }
+            if npc.poison > 0 {
+                npc.poison_timer += 1;
+                if npc.poison_timer >= 20 {
+                    npc.poison_timer = 0;
+                    let dmg = npc.poison.min(npc.current_hp);
+                    npc.current_hp -= dmg;
+                    npc.hitsplats.push(HitSplat {
+                        damage: dmg,
+                        ticks_remaining: 3,
+                        is_heal: false,
+                    });
+                    npc.poison -= 1;
+                    if npc.current_hp == 0 {
+                        npc.die();
+                        poison_deaths.push((npc.kind, npc.pos));
+                        continue;
+                    }
+                }
+            }
+            if npc.attack_cooldown > 0 {
+                npc.attack_cooldown -= 1;
+            }
+            let frozen = npc.frozen_ticks > 0;
+            if frozen {
+                npc.frozen_ticks -= 1;
+            }
+            let stats = npc.kind.stats();
+            if stats.aggressive && npc.pos.chebyshev_distance(player_pos) <= 5 {
+                npc.target_player = true;
+            }
+            if npc.target_player {
+                if npc.pos.chebyshev_distance(player_pos) <= 1 {
+                    if npc.attack_cooldown == 0 {
+                        npc.attack_cooldown = stats.attack_speed;
+                        let dmg = if npc.kind == NpcKind::Vyrnax && crate::rng::gen_range(0, 3) == 0
+                        {
+                            self.projectiles.push(Projectile::new(
+                                ProjectileKind::Dragonfire,
+                                npc.pos,
+                                player_pos,
+                            ));
+                            if has_antidragon {
+                                crate::rng::gen_range(0, 4)
+                            } else {
+                                crate::rng::gen_range(12, 28)
+                            }
+                        } else {
+                            calculate_npc_melee_hit(
+                                stats,
+                                &self.skills,
+                                &player_bonus,
+                                self.combat_style,
+                                &self.active_prayers,
+                            )
+                        };
+                        if dmg > 0
+                            && matches!(npc.kind, NpcKind::GiantFrog | NpcKind::NightStalker)
+                            && self.spec.player_poison_dmg == 0
+                            && crate::rng::gen_range(0, 6) == 0
+                        {
+                            self.spec.player_poison_dmg = 3;
+                            poisoned_now = true;
+                        }
+                        total_dmg_to_player += dmg;
+                        self.player_hitsplats.push(HitSplat {
+                            damage: dmg,
+                            ticks_remaining: 3,
+                            is_heal: false,
+                        });
+                    }
+                } else if frozen {
+                    // Frozen in place: can still fight back, but can't chase.
+                } else if npc.pos.chebyshev_distance(npc.spawn_pos) < 12 {
+                    npc.path = self.world.find_path(npc.pos, player_pos, true);
+                    if let Some(step) = npc.path.pop_front() {
+                        if self.world.is_tile_walkable(step) {
+                            npc.pos = step;
+                        }
+                    } else {
+                        // No route to the player (e.g. across a fence): give up.
+                        npc.target_player = false;
+                    }
+                } else {
+                    npc.target_player = false;
+                }
+            } else if !frozen && crate::rng::gen_range(0, 12) == 0 {
+                let dx = crate::rng::gen_range(-1, 2);
+                let dy = crate::rng::gen_range(-1, 2);
+                let cand = TilePos::new(npc.pos.x + dx, npc.pos.y + dy);
+                if cand.chebyshev_distance(npc.spawn_pos) <= 4 && self.world.is_tile_walkable(cand)
+                {
+                    npc.pos = cand;
+                }
+            }
+        }
+        if poisoned_now {
+            self.log_game("You have been poisoned!");
+        }
+        for (kind, pos) in poison_deaths {
+            self.handle_npc_death(kind, pos);
+        }
+        total_dmg_to_player
+    }
+
+    /// Runs every bot's turn. Returns the damage bots dealt to the player this tick.
+    pub(super) fn tick_bots(&mut self) -> u32 {
+        let mut total_dmg_to_player = 0;
+        for bot in &mut self.bots {
+            let bot_dmg = bot.tick(
+                &mut self.world,
+                &mut self.npcs,
+                self.player_pos,
+                &mut self.chat_log,
+            );
+            if bot_dmg > 0 {
+                total_dmg_to_player += bot_dmg;
+                self.player_hitsplats.push(HitSplat {
+                    damage: bot_dmg,
+                    ticks_remaining: 3,
+                    is_heal: false,
+                });
+            }
+        }
+        total_dmg_to_player
+    }
+}

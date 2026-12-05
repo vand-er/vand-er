@@ -1,0 +1,47 @@
+//! The tick: everything that happens in one 600 ms game tick, in order.
+//!
+//! OSRS's feel comes from a fixed order inside each tick (clicks are processed, then the player's
+//! timers, movement and queued interaction, then NPCs, then hits land). This list is that order.
+//! Each phase lives in its own module; change a phase there, change the order only here.
+//! See https://oldschool.runescape.wiki/w/Game_tick and docs/architecture.md, "The tick, in one place".
+
+use crate::GameState;
+
+impl GameState {
+    pub(crate) fn game_tick(&mut self) {
+        self.tick_count += 1;
+
+        // Settle what the last tick's actions left behind.
+        self.announce_level_ups();
+        self.drop_overflow();
+        self.player_prev_pos = self.player_pos;
+
+        // Background systems that don't depend on where anyone stands this tick.
+        self.market.tick_market();
+        self.tick_banner_clash();
+
+        // The player: timers, then movement (walk 1 tile, run 2), then the queued interaction.
+        self.tick_player_timers();
+        self.move_player();
+        self.tick_pending_interaction();
+
+        // NPCs, then bots. Both return the damage they dealt to the player this tick.
+        let npc_hits = self.tick_npcs();
+        let bot_hits = self.tick_bots();
+
+        // Hits on the player land together, then poison.
+        self.apply_damage_to_player(npc_hits + bot_hits);
+        self.tick_player_poison();
+
+        // World timers and activities.
+        self.tick_random_events();
+        self.tick_ember_pits();
+        self.tick_box_trap();
+        if self.agility_ticks > 0 {
+            self.agility_ticks -= 1;
+        }
+        self.close_windows_when_away();
+        self.world.tick();
+        self.action.tick();
+    }
+}

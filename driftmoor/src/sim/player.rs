@@ -1,0 +1,131 @@
+//! Player phases of the tick: timers, prayer drain, movement and run energy, hits landing, death.
+
+use crate::GameState;
+use crate::anim::Act;
+use crate::banner_clash::BannerClashMatch;
+use crate::event::{Event, Sfx};
+use crate::legacy::legacy;
+use crate::types::{HitSplat, Skill};
+
+impl GameState {
+    /// Overhead text, level-up fireworks, hitsplats, attack cooldown and prayer drain.
+    pub(super) fn tick_player_timers(&mut self) {
+        if let Some((_, t)) = &mut self.player_overhead {
+            if *t > 1 {
+                *t -= 1;
+            } else {
+                self.player_overhead = None;
+            }
+        }
+        if self.player_firework_ticks > 0 {
+            self.player_firework_ticks -= 1;
+        }
+        self.player_hitsplats.retain_mut(|h| {
+            if h.ticks_remaining > 1 {
+                h.ticks_remaining -= 1;
+                true
+            } else {
+                false
+            }
+        });
+        if self.attack_cooldown > 0 {
+            self.attack_cooldown -= 1;
+        }
+        if !self.active_prayers.is_empty() {
+            let drain: f32 = self.active_prayers.iter().map(|p| p.drain_per_tick()).sum();
+            self.prayer_points = (self.prayer_points - drain).max(0.0);
+            if self.prayer_points <= 0.0 {
+                self.active_prayers.clear();
+                self.log_game("You have run out of prayer points, you can recharge at an altar.");
+            }
+        }
+    }
+
+    /// Walks one tile, or runs two while run is on and energy lasts.
+    pub(super) fn move_player(&mut self) {
+        let steps = if self.running && self.run_energy >= 1.0 && !self.player_path.is_empty() {
+            2
+        } else {
+            1
+        };
+        let mut tiles_moved = 0;
+        for _ in 0..steps {
+            if let Some(next_tile) = self.player_path.pop_front() {
+                if self.creative || self.world.is_tile_walkable(next_tile) {
+                    self.player_pos = next_tile;
+                    tiles_moved += 1;
+                } else {
+                    self.player_path.clear();
+                    break;
+                }
+            }
+        }
+        // Only a real 2-tile running step costs energy.
+        if tiles_moved == 2 {
+            self.run_energy = (self.run_energy - 0.65).max(0.0);
+            if self.run_energy <= 0.0 {
+                self.running = false;
+            }
+        } else {
+            self.run_energy = (self.run_energy + 0.35).min(100.0);
+        }
+    }
+
+    /// Applies this tick's damage from NPCs and bots; handles death and respawn.
+    pub(super) fn apply_damage_to_player(&mut self, total_dmg_to_player: u32) {
+        let mut total_dmg_to_player = total_dmg_to_player;
+        if self.creative {
+            total_dmg_to_player = 0;
+            self.player_hp = self.skills.get_level(Skill::Hitpoints);
+        }
+        if total_dmg_to_player > 0 {
+            self.emit(Event::Sound(Sfx::HitDamage));
+            self.player_hp = self.player_hp.saturating_sub(total_dmg_to_player);
+            if self.player_hp == 0 {
+                self.log_game("Oh dear, you are dead! You respawn in Millbrook Castle.");
+                let died_at = self.player_pos;
+                self.action.play(Act::Death, Some(died_at), 6);
+                self.player_pos = legacy(25, 107);
+                self.player_prev_pos = self.player_pos;
+                self.player_path.clear();
+                self.pending_interaction = None;
+                self.player_hp = self.skills.get_level(Skill::Hitpoints);
+                self.active_prayers.clear();
+                self.spec.player_poison_dmg = 0;
+                self.spec.poison_tick_counter = 0;
+                if self.pvm.ember_pit_wave > 0 {
+                    self.end_ember_pits();
+                    self.log_game("You were driven out of the Ember Pits.");
+                }
+                if self.cw.active {
+                    // Dying forfeits the match and drops any carried standard.
+                    self.cw = BannerClashMatch::default();
+                    self.log_game("You were knocked out of the Banner Clash match.");
+                }
+            }
+        }
+    }
+
+    pub(super) fn tick_player_poison(&mut self) {
+        if let Some(poison) = self.spec.tick() {
+            if poison > 0 && self.player_hp > 0 && !self.creative {
+                self.player_hp = self.player_hp.saturating_sub(poison).max(1);
+                self.player_hitsplats.push(HitSplat {
+                    damage: poison,
+                    ticks_remaining: 3,
+                    is_heal: false,
+                });
+            }
+        }
+    }
+
+    /// Bank, shop and Trading Post windows close once the player walks away.
+    pub(super) fn close_windows_when_away(&mut self) {
+        if self
+            .window_anchor
+            .is_some_and(|a| a.chebyshev_distance(self.player_pos) > 2)
+        {
+            self.close_windows();
+        }
+    }
+}

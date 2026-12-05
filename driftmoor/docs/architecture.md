@@ -13,7 +13,7 @@ Today:
 
 | Fact | Where | Why it hurts the 260 changes |
 | --- | --- | --- |
-| `main.rs` is 3,992 lines. `GameState` holds every system, and `game_tick` alone is ~660 lines | `src/main.rs:94-2490` | Tick order, death, regen, eat delay, auto-retaliate and NPC chasing all have to be edited in the same function. Conflicts between parallel agents are guaranteed. |
+| `main.rs` was 3,992 lines (3,337 after step 2). `GameState` holds every system, and `game_tick` alone is ~660 lines | `src/main.rs:94-2490` | Tick order, death, regen, eat delay, auto-retaliate and NPC chasing all have to be edited in the same function. Conflicts between parallel agents are guaranteed. |
 | Clicks are handled in `execute_action` (~600 lines) and `handle_object_interaction` (~320 lines) | `src/main.rs:1547`, `src/main.rs:1867` | Every skilling, bank and menu change touches one giant match. |
 | Rules modules import macroquad for `Color` and its global `rand::gen_range` | `items.rs`, `combat.rs`, `bots.rs`, `economy.rs`, `trade.rs` ... | The simulation can't be built or tested without the graphics crate, and random rolls aren't seeded per game. Tick-exact tests are luck. |
 | Rendering helpers live in `main.rs` next to rules (`draw_creature_3d`, `draw_transport`, `draw_hitsplats_and_name`) | `src/main.rs:2492-2920` | Terrain height and planes change rendering and pathing together. Today they are tangled. |
@@ -148,8 +148,10 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
 1. **Seeded RNG and the Event queue** inside the current crate (#273, done). Every roll goes through
    `src/rng.rs` (seeded, per thread, free functions for now; it moves onto the state in step 4).
    Sounds and music are `Event`s in `src/event.rs`, played by the frame loop. No behaviour change.
-2. **Split `game_tick` into ordered phases** (`sim/tick.rs` calling per-module functions). Pure
-   moves, tests stay green. This unblocks most P1 combat and movement issues.
+2. **Split `game_tick` into ordered phases** (#274, done). `src/sim/tick.rs` is the order; phases
+   live in `sim/player.rs`, `sim/interaction.rs`, `sim/npc.rs` and `sim/minigames.rs`. Verified as a
+   pure move: seeded 2,000-tick snapshots match the old code byte for byte. `talk_npc` and
+   `tick_npcs` are still past 80 lines; step 3 and the combat epic split them.
 3. **Commands:** rename `ContextAction` to `Command`, and break `execute_action` and
    `handle_object_interaction` into per-domain handlers.
 4. **Create `driftmoor-core`** and move the pure modules over (`types`, `world`, `worldgen`,
