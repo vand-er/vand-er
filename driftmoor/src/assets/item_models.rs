@@ -1253,6 +1253,8 @@ pub struct ItemModels {
     /// Coin piles by `icons::coin_tier`, baked on first use.
     coin_meshes: HashMap<usize, (Mesh, Vec3, Vec3)>,
     icons: Option<crate::assets::icons::Icons>,
+    /// Skill, prayer and spell glyphs for the side panel.
+    glyphs: Option<crate::assets::glyphs::Glyphs>,
 }
 
 impl ItemModels {
@@ -1261,6 +1263,7 @@ impl ItemModels {
             meshes: HashMap::new(),
             coin_meshes: HashMap::new(),
             icons: None,
+            glyphs: None,
         }
     }
 
@@ -1295,6 +1298,22 @@ impl ItemModels {
     /// Paints the flat 2D icon for every item. Call once after the window exists.
     pub fn build_icons(&mut self, items: &[ItemId]) {
         self.icons = Some(crate::assets::icons::Icons::build(items));
+        self.glyphs = Some(crate::assets::glyphs::Glyphs::build());
+    }
+
+    /// Draws a side-panel glyph into a `size`-pixel square, tinted. Nothing before
+    /// `build_icons`.
+    pub fn draw_glyph(
+        &self,
+        g: crate::assets::glyphs::Glyph,
+        x: f32,
+        y: f32,
+        size: f32,
+        tint: Color,
+    ) {
+        if let Some(glyphs) = &self.glyphs {
+            glyphs.draw(g, x, y, size, tint);
+        }
     }
 
     /// Draws an item's 2D icon into a `size`-pixel square.

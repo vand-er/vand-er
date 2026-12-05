@@ -495,6 +495,10 @@ pub const GRASS: Color = Color::new(0.24, 0.44, 0.17, 1.0);
 pub const DIRT_PATH: Color = Color::new(0.48, 0.39, 0.27, 1.0);
 pub const STONE_FLOOR: Color = Color::new(0.45, 0.45, 0.47, 1.0);
 pub const WATER: Color = Color::new(0.14, 0.34, 0.62, 1.0);
+/// The bed under open water, seen dimly through it.
+pub const WATER_BED: Color = Color::new(0.17, 0.22, 0.22, 1.0);
+/// Water over the banks where they slope in: a paler band of shallows along every shore.
+pub const WATER_SHALLOW: Color = Color::new(0.30, 0.50, 0.62, 1.0);
 pub const SAND: Color = Color::new(0.76, 0.70, 0.46, 1.0);
 pub const BRIDGE: Color = Color::new(0.42, 0.27, 0.15, 1.0);
 pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
@@ -923,6 +927,8 @@ mod tests {
         ("STONE_FLOOR", STONE_FLOOR, 0.65),
         ("SAND", SAND, 0.65),
         ("BRIDGE", BRIDGE, 0.65),
+        ("WATER_BED", WATER_BED, 0.65),
+        ("WATER_SHALLOW", WATER_SHALLOW, 0.65),
         ("CASTLE_WALL", CASTLE_WALL, 0.65),
         ("BLIGHT_ASH", BLIGHT_ASH, 0.65),
         ("DARK_GRASS", DARK_GRASS, 0.65),
@@ -1112,7 +1118,7 @@ mod tests {
         const MARKER: &str = "// palette: computed";
         const COMPUTED: &[(&str, usize)] = &[
             ("render/objects.rs", 1),
-            ("render/terrain.rs", 3),
+            ("render/terrain.rs", 4),
             ("render/actors.rs", 2),
             ("render/water_features.rs", 1),
             ("render/rocks.rs", 2),

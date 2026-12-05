@@ -97,6 +97,9 @@ pub(super) fn draw_panel(
     if ui.active_tab != SidebarTab::Prayer {
         ui.quick_prayer_setup = false;
     }
+    if ui.active_tab != SidebarTab::Equipment {
+        ui.equipment_stats = false;
+    }
     if ui.active_tab != SidebarTab::Settings || ui.settings_page != 3 {
         ui.rebinding = None;
     }

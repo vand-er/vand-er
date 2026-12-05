@@ -18,6 +18,9 @@ pub struct EquipmentBonus {
     pub prayer_bonus: i32,
     /// Ammunition's ranged strength, for the ranged max hit.
     pub ranged_strength: i32,
+    /// Magic damage, in percent: raises the max hit of combat spells.
+    /// https://oldschool.runescape.wiki/w/Magic_damage
+    pub magic_damage: i32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1933,6 +1936,7 @@ impl Equipment {
             total.melee_strength += b.melee_strength;
             total.prayer_bonus += b.prayer_bonus;
             total.ranged_strength += b.ranged_strength;
+            total.magic_damage += b.magic_damage;
         }
         total
     }

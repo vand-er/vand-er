@@ -217,6 +217,19 @@ pub enum Prayer {
 }
 
 impl Prayer {
+    /// Every prayer, in prayer-book order (by level).
+    pub const ALL: [Prayer; 9] = [
+        Prayer::HardyHide,
+        Prayer::SurgeOfMight,
+        Prayer::KeenMind,
+        Prayer::StoneHide,
+        Prayer::TitansMight,
+        Prayer::QuickenedMind,
+        Prayer::WardMagic,
+        Prayer::WardMissiles,
+        Prayer::WardMelee,
+    ];
+
     /// Prayers in the same group can't be on together: turning one on turns the others off
     /// (Defence, Strength, Attack, and the three Wards).
     /// https://oldschool.runescape.wiki/w/Prayer

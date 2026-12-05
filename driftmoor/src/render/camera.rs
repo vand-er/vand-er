@@ -284,9 +284,10 @@ pub(crate) fn screen_ray_to_ground(
     ray_to_tile(world, origin, dir)
 }
 
-/// `p` raised by the height of the ground under it.
+/// `p` raised by the height of what is under it: the ground, the water or a bridge deck
+/// (`World::surface_at`).
 pub(crate) fn on_ground(world: &World, p: Vec3) -> Vec3 {
-    vec3(p.x, p.y + world.height_at(p.x, p.z), p.z)
+    vec3(p.x, p.y + world.surface_at(p.x, p.z), p.z)
 }
 
 /// The centre of a tile, on the ground.

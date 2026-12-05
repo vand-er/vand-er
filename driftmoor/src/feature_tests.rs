@@ -7342,6 +7342,53 @@ fn xp_keeps_tenths() -> Outcome {
     Ok(())
 }
 
+/// The spellbook darkens spells the player lacks the level or runes for, a cast uses the
+/// runes the book lists, and the filter that hides uncastable spells is kept with the save
+/// (https://oldschool.runescape.wiki/w/Standard_spellbook).
+fn spellbook_shows_what_you_can_cast() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.start_session("Caster".to_string(), None);
+    for id in [ItemId::AirRune, ItemId::MindRune, ItemId::FireRune] {
+        let n = s.count(id);
+        s.g.inventory.remove_amount(id, n);
+    }
+    let can = |s: &Sim, spell: CombatSpell| {
+        spell.castable(s.g.skills.get_level(Skill::Magic), &s.g.inventory)
+    };
+    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable with no runes");
+    s.give(ItemId::AirRune, 1);
+    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable without a Mind rune");
+    s.give(ItemId::MindRune, 1);
+    check!(can(&s, CombatSpell::GustBolt), "Gust Bolt not castable with its runes");
+    for &(id, n) in CombatSpell::FlameBolt.runes() {
+        s.give(id, n);
+    }
+    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt castable below its level");
+    s.set_level(Skill::Magic, CombatSpell::FlameBolt.level());
+    check!(can(&s, CombatSpell::FlameBolt), "Flame Bolt not castable with level and runes");
+    // A cast takes exactly the runes the book shows.
+    s.act(Command::ToggleAutoRetaliate);
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    let before: Vec<u32> = CombatSpell::FlameBolt.runes().iter().map(|&(id, _)| s.count(id)).collect();
+    s.cast(CombatSpell::FlameBolt, cow);
+    for (&(id, n), had) in CombatSpell::FlameBolt.runes().iter().zip(before) {
+        check!(s.count(id) + n == had, "Flame Bolt took {} of {id:?}, not {n}", had - s.count(id));
+    }
+    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt still castable after using its runes");
+    // The filter is a saved setting.
+    check!(!s.g.settings.spell_filter, "the spell filter starts on");
+    s.act(Command::ToggleSpellFilter);
+    check!(s.g.settings.spell_filter, "the filter didn't turn on");
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(!s.g.settings.spell_filter, "a new character has the filter on");
+    s.g.start_session("Caster".to_string(), Some(data));
+    check!(s.g.settings.spell_filter, "the filter wasn't kept with the save");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -9995,6 +10042,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Gust Bolt and Flame Bolt", magic_spells),
     ("Combat", "Frost Storm and Crimson Drain", elder_spells),
+    ("Combat", "The spellbook dims and filters spells you can't cast", spellbook_shows_what_you_can_cast),
     (
         "Combat",
         "Special attack (Venomfang dagger)",

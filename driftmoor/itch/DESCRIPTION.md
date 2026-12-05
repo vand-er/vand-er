@@ -149,7 +149,9 @@ in the Blightlands.
 | Esc | Close menus and windows |
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
-equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
+equipment, prayers and the spellbook, plus a loot tracker and an XP tracker. Skills, prayers and
+spells each have their own little pixel icon; spells you lack the runes or level for go dark, and
+a filter hides them.
 Settings has Display, Media and Keys pages: a Fixed or Resizable game client layout (Resizable
 fills a window of any size, fullscreen included, with the interface in the corners), loot labels
 coloured by value, loot and respawn timers,
