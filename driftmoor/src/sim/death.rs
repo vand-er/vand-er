@@ -76,6 +76,8 @@ impl GameState {
                     | Command::ToggleMaxHitTrim
                     | Command::CyclePlayerAttackOption
                     | Command::SetChatFilter(_)
+                    | Command::CycleGameFilter
+                    | Command::ToggleChatTimestamps
             )
     }
 

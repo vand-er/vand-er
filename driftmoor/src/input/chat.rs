@@ -19,7 +19,12 @@ pub(crate) fn enter_pressed(state: &mut GameState) {
                 is_trade: text.to_lowercase().contains("selling")
                     || text.to_lowercase().contains("buying"),
                 is_game: false,
+                ..Default::default()
             });
+            // A `!` command gets its answer as a game message.
+            if let Some(answer) = state.chat_command(&text) {
+                state.log_game(answer);
+            }
             let lower = text.to_lowercase();
             if lower.contains("wc lvl")
                 || lower.contains("fish lvl")

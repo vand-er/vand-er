@@ -93,7 +93,7 @@ impl GameState {
             fletching::Made::Made { n, xp_tenths } => {
                 let (id, _) = r.makes;
                 self.action.play(Act::Fletch, None, 3);
-                self.log_game(format!("You make {} {}.", n, id.def().name));
+                self.log_spam(format!("You make {} {}.", n, id.def().name));
                 self.grant_xp(Skill::Fletching, (xp_tenths + 5) / 10);
             }
             fletching::Made::TooLow => self.log_game(format!(
@@ -182,7 +182,7 @@ impl GameState {
                     amount: 1,
                 });
                 self.action.play(Act::Herblore, None, 2);
-                self.log_game("You clean the dirt from the sagewort.");
+                self.log_spam("You clean the dirt from the sagewort.");
                 self.grant_xp_tenths(Skill::Herblore, potions::CLEAN_XP_TENTHS);
             }
             ItemId::CleanSagewort | ItemId::VialOfWater => {
@@ -289,7 +289,7 @@ impl GameState {
             self.bury_delay = BURY_DELAY;
             self.inventory.remove_one_at(idx);
             self.action.play(Act::Bury, None, 3);
-            self.log_game("You bury the bones.");
+            self.log_spam("You bury the bones.");
             self.grant_xp(Skill::Prayer, def.prayer_xp);
             return true;
         }

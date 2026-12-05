@@ -597,7 +597,7 @@ impl Demo {
             let (_, text) = self.says.remove(i);
             let ticks = (8 + text.len() / 6).min(14) as u8;
             g.player_overhead = Some((text.clone(), ticks));
-            g.chat_log.push(crate::types::ChatMessage { sender: Some(g.profile.clone()), text, is_trade: false, is_game: false });
+            g.chat_log.push(crate::types::ChatMessage { sender: Some(g.profile.clone()), text, is_trade: false, is_game: false, ..Default::default() });
         }
         while let Some(i) = self.later.iter().position(|l| l.0 <= t) {
             let (_, f) = self.later.remove(i);
@@ -786,7 +786,7 @@ impl Demo {
         let names: Vec<&'static str> = g.bots.iter().map(|b| b.name).collect();
         for &(i, text) in lines {
             if let Some(name) = names.get(i) {
-                g.chat_log.push(crate::types::ChatMessage { sender: Some(name.to_string()), text: text.to_string(), is_trade: false, is_game: false });
+                g.chat_log.push(crate::types::ChatMessage { sender: Some(name.to_string()), text: text.to_string(), is_trade: false, is_game: false, ..Default::default() });
             }
         }
     }

@@ -323,6 +323,7 @@ impl GameState {
                 text: "Welcome to Driftmoor.".to_string(),
                 is_trade: false,
                 is_game: true,
+                ..Default::default()
             },
             ChatMessage {
                 sender: None,
@@ -330,6 +331,7 @@ impl GameState {
                     .to_string(),
                 is_trade: false,
                 is_game: true,
+                ..Default::default()
             },
         ];
 
@@ -455,6 +457,23 @@ impl GameState {
     pub(crate) fn trim_chat_log(&mut self) {
         let over = self.chat_log.len().saturating_sub(CHAT_LOG_MAX);
         self.chat_log.drain(..over);
+        // Lines said this tick get its timestamp (bots and the player add them unstamped).
+        for m in self.chat_log.iter_mut().rev() {
+            if m.tick.is_some() {
+                break;
+            }
+            m.tick = Some(self.tick_count);
+        }
+    }
+
+    /// A repetitive skilling line ("You get some logs."): the Filtered game mode hides it.
+    pub(crate) fn log_spam(&mut self, msg: impl Into<String>) {
+        self.chat_log.push(ChatMessage {
+            text: msg.into(),
+            is_game: true,
+            spam: true,
+            ..Default::default()
+        });
     }
 
     pub(crate) fn log_game(&mut self, msg: impl Into<String>) {
@@ -463,6 +482,7 @@ impl GameState {
             text: msg.into(),
             is_trade: false,
             is_game: true,
+            ..Default::default()
         });
     }
 

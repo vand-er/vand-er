@@ -86,6 +86,13 @@ impl GameState {
                 self.settings.auto_retaliate = !self.settings.auto_retaliate
             }
             Command::SetChatFilter(f) => self.settings.chat_filter = f,
+            Command::CycleGameFilter => {
+                self.settings.game_filter = self.settings.game_filter.next();
+                self.settings.chat_filter = driftmoor_core::settings::ChatFilter::Game;
+            }
+            Command::ToggleChatTimestamps => {
+                self.settings.chat_timestamps = !self.settings.chat_timestamps
+            }
             Command::CycleNpcAttackOption => {
                 self.settings.npc_attack = self.settings.npc_attack.next()
             }

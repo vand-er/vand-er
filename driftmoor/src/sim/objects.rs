@@ -250,7 +250,7 @@ impl GameState {
         let level = self.skills.get_level(Skill::Woodcutting);
         if self.gather_roll_due(CHOP_INTERVAL) && SuccessCurve::new(low, high).roll(level) {
             self.inventory.add_or_overflow(log_item, 1);
-            self.log_game(format!(
+            self.log_spam(format!(
                 "You get some {}.",
                 log_item.def().name.to_lowercase()
             ));
@@ -300,7 +300,7 @@ impl GameState {
         let level = self.skills.get_level(Skill::Mining);
         if self.gather_roll_due(interval) && chance.roll(level) {
             self.inventory.add_or_overflow(ore_item, 1);
-            self.log_game(format!(
+            self.log_spam(format!(
                 "You manage to mine some {}.",
                 ore_item.def().name.to_lowercase()
             ));
@@ -326,11 +326,11 @@ impl GameState {
         }
         if level >= ANCHOVY_LEVEL && ANCHOVY_CATCH.roll(level) {
             self.inventory.add_or_overflow(ItemId::RawAnchovies, 1);
-            self.log_game("You catch some anchovies.");
+            self.log_spam("You catch some anchovies.");
             self.grant_xp(Skill::Fishing, 40);
         } else if SHRIMP_CATCH.roll(level) {
             self.inventory.add_or_overflow(ItemId::RawShrimps, 1);
-            self.log_game("You catch some raw shrimps.");
+            self.log_spam("You catch some raw shrimps.");
             self.grant_xp(Skill::Fishing, 10);
         }
     }
@@ -346,32 +346,32 @@ impl GameState {
         if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
             if COOK_SHRIMPS.roll(level) {
                 self.inventory.add_or_overflow(ItemId::Shrimps, 1);
-                self.log_game("You successfully cook some shrimps.");
+                self.log_spam("You successfully cook some shrimps.");
                 self.grant_xp(Skill::Cooking, 30);
             } else {
                 self.inventory.add_or_overflow(ItemId::BurntShrimps, 1);
-                self.log_game("You accidentally burn the shrimps.");
+                self.log_spam("You accidentally burn the shrimps.");
             }
         } else if self.inventory.remove_amount(ItemId::RawAnchovies, 1) {
             // Anchovies burn like shrimps, certain from level 34.
             // https://oldschool.runescape.wiki/w/Anchovies
             if COOK_SHRIMPS.roll(level) {
                 self.inventory.add_or_overflow(ItemId::Anchovies, 1);
-                self.log_game("You successfully cook some anchovies.");
+                self.log_spam("You successfully cook some anchovies.");
                 self.grant_xp(Skill::Cooking, 30);
             } else {
                 self.inventory.add_or_overflow(ItemId::BurntAnchovies, 1);
-                self.log_game("You accidentally burn the anchovies.");
+                self.log_spam("You accidentally burn the anchovies.");
             }
         } else if self.inventory.remove_amount(ItemId::RawBeef, 1) {
             // Meat burns on the same curve as shrimps (OSRS wiki: Cooked meat).
             if COOK_MEAT.roll(level) {
                 self.inventory.add_or_overflow(ItemId::CookedMeat, 1);
-                self.log_game("You successfully cook the meat.");
+                self.log_spam("You successfully cook the meat.");
                 self.grant_xp(Skill::Cooking, 30);
             } else {
                 self.inventory.add_or_overflow(ItemId::BurntMeat, 1);
-                self.log_game("You accidentally burn the meat.");
+                self.log_spam("You accidentally burn the meat.");
             }
         } else {
             self.log_game("You don't have any raw food to cook.");
@@ -444,7 +444,7 @@ impl GameState {
             smithing::Step::Made { item, n, xp_tenths } => {
                 self.action.play(act, Some(at), job.ticks() + 1);
                 let name = item.def().name;
-                self.log_game(if n > 1 {
+                self.log_spam(if n > 1 {
                     format!("You make {n} {name}.")
                 } else if matches!(job, Job::Smelt(_)) {
                     format!("You retrieve a {}.", name.to_lowercase())
@@ -524,7 +524,7 @@ impl GameState {
             return;
         }
         self.inventory.add_or_overflow(ItemId::GrimySagewort, 1);
-        self.log_game("You pick a grimy sagewort leaf.");
+        self.log_spam("You pick a grimy sagewort leaf.");
         self.grant_xp_tenths(Skill::Farming, farming::HARVEST_XP_TENTHS);
         if !farming::keeps_life(level) {
             self.herb_patches[i].lives -= 1;

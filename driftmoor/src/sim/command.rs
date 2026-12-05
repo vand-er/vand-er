@@ -67,6 +67,9 @@ pub enum Command {
     CyclePlayerAttackOption,
     /// Which messages the chat box shows.
     SetChatFilter(ChatFilter),
+    /// Step the game-message filter: on, filtered, off.
+    CycleGameFilter,
+    ToggleChatTimestamps,
     SaveGame,
     LoadGame,
     /// Save and close the game.

@@ -36,17 +36,54 @@ pub(super) fn draw_chat(
             continue;
         };
         frame::button(r.x, r.y, r.w, r.h, shown == *f, r.contains(mouse));
-        centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if *f == ChatFilter::Game {
+            // The game filter's mode sits under the name: green on, yellow filtered, red off.
+            let mode = settings.game_filter;
+            let col = match mode {
+                GameFilter::On => Color::new(0.35, 0.95, 0.35, 1.0),
+                GameFilter::Filtered => Color::new(1.0, 0.9, 0.3, 1.0),
+                GameFilter::Off => Color::new(1.0, 0.35, 0.3, 1.0),
+            };
+            centered(name, r.x + r.w / 2.0, r.y + 13.0, 14.0, INK);
+            centered(mode.label(), r.x + r.w / 2.0, r.y + 25.0, 12.0, col);
+            if r.contains(mouse) {
+                ui.hover_text = "Game: click again to cycle on / filtered / off".to_string();
+            }
+        } else {
+            centered(name, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        }
         if left_clicked && r.contains(mouse) {
-            *action = Some(Command::SetChatFilter(*f));
+            // Clicking the shown Game tab again steps its filter.
+            *action = Some(if *f == ChatFilter::Game && shown == ChatFilter::Game {
+                Command::CycleGameFilter
+            } else {
+                Command::SetChatFilter(*f)
+            });
+        }
+    }
+    // A clock button turns chat timestamps on and off.
+    let r = Rect::new(2.0 + 5.0 * slot_w, FILTER_Y, slot_w - 4.0, FILTER_H);
+    frame::button(
+        r.x,
+        r.y,
+        r.w,
+        r.h,
+        settings.chat_timestamps,
+        r.contains(mouse),
+    );
+    centered("Times", r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+    if r.contains(mouse) {
+        ui.hover_text = "Toggle chat timestamps".to_string();
+        if left_clicked {
+            *action = Some(Command::ToggleChatTimestamps);
         }
     }
     let fy = CHAT_Y + CHAT_H - 22.0;
     let visible: Vec<&ChatMessage> = chat_log
         .iter()
         .filter(|m| match shown {
-            ChatFilter::All => true,
-            ChatFilter::Game => m.sender.is_none(),
+            ChatFilter::All => m.sender.is_some() || settings.game_filter.shows(m.spam),
+            ChatFilter::Game => m.sender.is_none() && settings.game_filter.shows(m.spam),
             ChatFilter::Public => m.sender.is_some() && !m.is_trade,
             ChatFilter::Trade => m.is_trade,
         })
@@ -70,7 +107,7 @@ pub(super) fn draw_chat(
             all_wrapped = false;
             break;
         }
-        let mut msg_lines = wrap_message(msg, width);
+        let mut msg_lines = wrap_message(msg, width, settings.chat_timestamps);
         msg_lines.reverse();
         wrapped.extend(msg_lines);
     }
@@ -135,8 +172,20 @@ struct ChatLine {
 
 /// Splits a message into lines that fit `width`, breaking between words (a word too long
 /// for a line is broken where it must be).
-fn wrap_message(msg: &ChatMessage, width: f32) -> Vec<ChatLine> {
-    let head = msg.sender.as_ref().map(|s| format!("{s}: "));
+fn wrap_message(msg: &ChatMessage, width: f32, stamp: bool) -> Vec<ChatLine> {
+    // With timestamps on, the play time it was said at leads the line: [h:mm].
+    let time = match msg.tick.filter(|_| stamp) {
+        Some(t) => {
+            let mins = t * 600 / 60_000;
+            format!("[{}:{:02}] ", mins / 60, mins % 60)
+        }
+        None => String::new(),
+    };
+    let head = match &msg.sender {
+        Some(s) => Some(format!("{time}{s}: ")),
+        None if !time.is_empty() => Some(time),
+        None => None,
+    };
     let col = match (&msg.sender, msg.is_trade) {
         (Some(_), true) => Color::new(0.95, 0.55, 0.95, 1.0),
         (Some(_), false) => Color::new(0.55, 0.8, 1.0, 1.0),

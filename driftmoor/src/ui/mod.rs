@@ -35,7 +35,7 @@ use crate::types::{
     SidebarTab, Skill, SkillSet, TilePos,
 };
 use crate::world::World;
-use driftmoor_core::settings::Settings;
+use driftmoor_core::settings::{GameFilter, Settings};
 use driftmoor_core::text::commas;
 use frame::{TabIcon, *};
 use macroquad::prelude::*;

@@ -398,13 +398,17 @@ pub enum SidebarTab {
     Logout,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ChatMessage {
     pub sender: Option<String>,
     pub text: String,
     pub is_trade: bool,
     #[allow(dead_code)]
     pub is_game: bool,
+    /// A repetitive skilling line ("You get some logs."), hidden by the Filtered game mode.
+    pub spam: bool,
+    /// The tick it was said on (stamped at the end of that tick), for chat timestamps.
+    pub tick: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -110,7 +110,7 @@ in the Blightlands.
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | W / globe by the minimap | World map |
-| Enter | Public chat (the bots answer some questions) |
+| Enter | Public chat (the bots answer some questions; `!lvl`, `!kc`, `!price` and friends answer too) |
 | H | Leaderboard |
 | M | Music on/off |
 | F5 / F9 | Save / load this character |

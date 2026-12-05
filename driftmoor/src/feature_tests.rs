@@ -4522,6 +4522,75 @@ fn boss_kill_counts_and_valuable_drops() -> Outcome {
     Ok(())
 }
 
+fn chat_filter_timestamps_and_commands() -> Outcome {
+    let mut s = Sim::new();
+    s.g.log_spam("You catch some shrimps.");
+    s.g.log_game("Welcome to Driftmoor.");
+    s.tick(1);
+    let spam =
+        s.g.chat_log
+            .iter()
+            .rev()
+            .find(|m| m.text.contains("shrimps"));
+    check!(
+        spam.is_some_and(|m| m.spam),
+        "a catch line is not marked as spam"
+    );
+    check!(
+        s.g.chat_log.iter().all(|m| m.tick.is_some()),
+        "chat lines have no timestamp after a tick"
+    );
+    let filter = s.g.settings.game_filter;
+    check!(
+        !filter.shows(true) && filter.shows(false),
+        "the default Game filter does not hide only spam"
+    );
+    s.act(Command::CycleGameFilter);
+    check!(
+        s.g.settings.game_filter != filter,
+        "cycling the Game filter did nothing"
+    );
+    s.act(Command::ToggleChatTimestamps);
+    check!(s.g.settings.chat_timestamps, "timestamps did not turn on");
+
+    let lvl = s.g.chat_command("!lvl wc");
+    check!(
+        lvl.as_deref()
+            .is_some_and(|a| a.starts_with("Level Woodcutting: 1")),
+        "!lvl wc gave {lvl:?}"
+    );
+    let total = s.g.chat_command("!total");
+    check!(
+        total
+            .as_deref()
+            .is_some_and(|a| a.starts_with("Total level:")),
+        "!total gave {total:?}"
+    );
+    check!(
+        s.g.chat_command("!qp")
+            .is_some_and(|a| a.starts_with("Quest points:")),
+        "!qp gave no answer"
+    );
+    s.g.handle_npc_death(NpcKind::Vyrnax, s.g.player_pos);
+    let kc = s.g.chat_command("!kc vyr");
+    check!(
+        kc.as_deref() == Some("Vyrnax kill count: 1"),
+        "!kc gave {kc:?}"
+    );
+    let price = s.g.chat_command("!price logs");
+    check!(
+        price
+            .as_deref()
+            .is_some_and(|a| a.starts_with("Logs:") && a.contains("gp")),
+        "!price logs gave {price:?}"
+    );
+    check!(
+        s.g.chat_command("hello").is_none(),
+        "a normal line got an answer"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7139,6 +7208,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Charters charge by distance, gliders are free, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
+    ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

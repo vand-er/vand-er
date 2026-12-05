@@ -3,6 +3,43 @@
 
 use serde::{Deserialize, Serialize};
 
+/// How many game messages the chat shows: all of them, all but the repetitive skilling
+/// lines, or none. https://oldschool.runescape.wiki/w/Update:The_Game_Filter_is_Here!
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum GameFilter {
+    On,
+    #[default]
+    Filtered,
+    Off,
+}
+
+impl GameFilter {
+    pub fn next(self) -> Self {
+        match self {
+            GameFilter::On => GameFilter::Filtered,
+            GameFilter::Filtered => GameFilter::Off,
+            GameFilter::Off => GameFilter::On,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            GameFilter::On => "on",
+            GameFilter::Filtered => "filtered",
+            GameFilter::Off => "off",
+        }
+    }
+
+    /// Whether a game message shows: `spam` marks a repetitive skilling line.
+    pub fn shows(self, spam: bool) -> bool {
+        match self {
+            GameFilter::On => true,
+            GameFilter::Filtered => !spam,
+            GameFilter::Off => false,
+        }
+    }
+}
+
 /// Which messages the chat box shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ChatFilter {
@@ -86,6 +123,10 @@ pub struct Settings {
     pub shift_drop: bool,
     /// Max hits get a gold-trimmed hitsplat.
     pub max_hit_trim: bool,
+    /// Game messages: on, filtered (no repetitive skilling lines) or off.
+    pub game_filter: GameFilter,
+    /// Chat lines start with the play time they were said at.
+    pub chat_timestamps: bool,
 }
 
 impl Default for Settings {
@@ -98,6 +139,8 @@ impl Default for Settings {
             player_attack: AttackOption::default(),
             shift_drop: true,
             max_hit_trim: true,
+            game_filter: GameFilter::default(),
+            chat_timestamps: false,
         }
     }
 }

@@ -424,6 +424,7 @@ impl SimBot {
             text: msg.to_string(),
             is_trade,
             is_game: false,
+            ..Default::default()
         });
     }
 
