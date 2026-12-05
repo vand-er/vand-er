@@ -667,6 +667,7 @@ fn ashford(b: &mut Builder) {
         (867, 426),
         &[
             (I::VialOfWater, 20),
+            (I::MarshBeetle, 20),
             (I::Antipoison, 5),
             (I::AttackPotion, 5),
         ],

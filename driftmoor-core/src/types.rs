@@ -322,6 +322,11 @@ pub enum ItemId {
     BronzeBar,
     IronBar,
     SteelBar,
+    AttackPotion2,
+    AttackPotion1,
+    Vial,
+    SagewortPotionUnf,
+    MarshBeetle,
     PotOfFlour,
     BucketOfMilk,
     Egg,
@@ -383,6 +388,10 @@ pub struct ChatMessage {
 pub struct SkillSet {
     /// Ordered, so a save always lists the skills the same way.
     pub xp: BTreeMap<Skill, u32>,
+    /// Temporary boosts (or drains) over the base level, from potions; they wear off one
+    /// level a minute (`rules::potions`).
+    #[serde(default)]
+    pub boosts: BTreeMap<Skill, i32>,
 }
 
 impl Default for SkillSet {
@@ -391,7 +400,10 @@ impl Default for SkillSet {
         for skill in Skill::ALL {
             xp.insert(skill, if skill == Skill::Hitpoints { 1154 } else { 0 });
         }
-        Self { xp }
+        Self {
+            xp,
+            boosts: BTreeMap::new(),
+        }
     }
 }
 
@@ -427,6 +439,27 @@ impl SkillSet {
     pub fn get_level(&self, skill: Skill) -> u32 {
         let xp = *self.xp.get(&skill).unwrap_or(&0);
         Self::level_for_xp(xp)
+    }
+
+    /// The level with any boost: what combat rolls use. Requirements, combat level and
+    /// total level use the base `get_level`.
+    pub fn boosted_level(&self, skill: Skill) -> u32 {
+        let boost = self.boosts.get(&skill).copied().unwrap_or(0);
+        (self.get_level(skill) as i32 + boost).max(0) as u32
+    }
+
+    /// Raises the skill to `amount` over its base level, unless it is boosted higher already.
+    pub fn boost(&mut self, skill: Skill, amount: u32) {
+        let b = self.boosts.entry(skill).or_insert(0);
+        *b = (*b).max(amount as i32);
+    }
+
+    /// Moves every boost one level back toward the base level.
+    pub fn restore_one(&mut self) {
+        for b in self.boosts.values_mut() {
+            *b -= b.signum();
+        }
+        self.boosts.retain(|_, b| *b != 0);
     }
 
     pub fn get_xp(&self, skill: Skill) -> u32 {

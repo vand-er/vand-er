@@ -2,10 +2,11 @@ use crate::items::Inventory;
 use crate::rng::gen_range;
 use crate::types::{ItemId, Skill, SkillSet};
 
-/// Handles Crafting (Needle + Cowhide), and Herblore (sagewort + Vial of Water -> Attack Potion)
+/// Handles Crafting (Needle + Cowhide) and Construction practice (Hammer + Plank). Herblore
+/// is in `rules::potions` and the sim.
 pub fn try_inventory_skill_use(
     item: ItemId,
-    slot_idx: usize,
+    _slot_idx: usize,
     inv: &mut Inventory,
     skills: &mut SkillSet,
 ) -> Option<(Skill, u32, String)> {
@@ -24,42 +25,6 @@ pub fn try_inventory_skill_use(
                 Skill::Crafting,
                 0,
                 "You need Cowhide in your inventory to craft leather armour.".to_string(),
-            ))
-        }
-
-        // 3. HERBLORE: Click Grimy sagewort to clean it -> Clean sagewort; click Clean sagewort with Vial of Water -> Attack Potion
-        ItemId::GrimySagewort => {
-            inv.remove_one_at(slot_idx);
-            inv.add_or_overflow(ItemId::CleanSagewort, 1);
-            Some((
-                Skill::Herblore,
-                15,
-                "You clean the dirt from the grimy sagewort leaf.".to_string(),
-            ))
-        }
-        ItemId::CleanSagewort => {
-            if inv.remove_amount(ItemId::VialOfWater, 1) {
-                inv.remove_one_at(slot_idx);
-                inv.add_or_overflow(ItemId::AttackPotion, 1);
-                Some((
-                    Skill::Herblore,
-                    45,
-                    "You mix the clean sagewort into a 3-dose Attack potion!".to_string(),
-                ))
-            } else {
-                Some((
-                    Skill::Herblore,
-                    0,
-                    "You need a Vial of water to brew an Attack potion.".to_string(),
-                ))
-            }
-        }
-        ItemId::AttackPotion => {
-            inv.remove_one_at(slot_idx);
-            Some((
-                Skill::Attack,
-                65,
-                "You drink a dose of Attack potion. Your Attack power surges!".to_string(),
             ))
         }
 

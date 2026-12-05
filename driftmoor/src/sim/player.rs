@@ -2,7 +2,7 @@
 
 use crate::GameState;
 use crate::event::{Event, Sfx};
-use crate::rules::{energy, prayer_drain};
+use crate::rules::{energy, potions, prayer_drain};
 use crate::special_combat::SPEC_REGEN_TICKS;
 use crate::types::{HitSplat, Prayer, Skill, SplatKind};
 
@@ -40,6 +40,17 @@ impl GameState {
         self.attack_cooldown = self.attack_cooldown.saturating_sub(1);
         self.eat_delay = self.eat_delay.saturating_sub(1);
         self.bury_delay = self.bury_delay.saturating_sub(1);
+        self.drink_delay = self.drink_delay.saturating_sub(1);
+        // Boosts wear off one level a minute.
+        if self.skills.boosts.is_empty() {
+            self.restore_ticks = 0;
+        } else {
+            self.restore_ticks += 1;
+            if self.restore_ticks >= potions::RESTORE_TICKS {
+                self.restore_ticks = 0;
+                self.skills.restore_one();
+            }
+        }
         if !self.active_prayers.is_empty() {
             let resistance = prayer_drain::resistance(self.equipment.total_bonuses().prayer_bonus);
             let effect = Prayer::total_drain(&self.active_prayers);

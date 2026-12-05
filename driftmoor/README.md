@@ -88,6 +88,9 @@ changes where Attack goes, for monsters and for players.
 - **Smithing**: smelt bronze, iron (half the ore is too impure) and steel (2 coal) bars at a
   furnace, then hammer them into axes, swords, arrowtips, helms, shields, platelegs and
   platebodies at an anvil. Left-click makes the best thing you can; right-click picks one.
+- **Herblore**: clean sagewort, mix it into a vial of water and finish it with a marsh beetle
+  for a 3-dose Attack potion. Each dose boosts Attack by 3 + 10% (green in the Skills tab),
+  wearing off a level a minute.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
   the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain: pick one in the spellbook, then click a target; each needs its Magic level and a miss splashes), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword. Some

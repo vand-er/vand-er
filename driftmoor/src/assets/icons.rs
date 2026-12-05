@@ -824,6 +824,26 @@ fn paint(k: &mut Canvas, id: ItemId) {
         I::Egg => k.ellipse(12.0, 13.0, 5.5, 7.0, c(246, 238, 220)),
         I::VialOfWater => vial(k, c(90, 150, 232)),
         I::AttackPotion => vial(k, c(70, 172, 232)),
+        I::AttackPotion2 | I::AttackPotion1 => {
+            vial(k, c(200, 225, 230));
+            let h = if id == I::AttackPotion2 { 3.0 } else { 1.8 };
+            k.ellipse(11.5, 20.0 - h, 5.0, h, c(70, 172, 232));
+        }
+        I::Vial => {
+            k.rect(10, 3, 13, 8, c(200, 225, 230));
+            k.disc(11.5, 15.0, 6.0, c(200, 225, 230));
+            k.rect(8, 11, 8, 13, c(250, 255, 255));
+        }
+        I::SagewortPotionUnf => vial(k, c(110, 160, 90)),
+        I::MarshBeetle => {
+            k.ellipse(12.0, 13.0, 5.0, 6.5, c(40, 70, 45));
+            k.line(12.0, 7.0, 12.0, 19.0, 0.3, c(20, 35, 25));
+            k.disc(12.0, 5.5, 2.2, c(30, 45, 30));
+            for (y, d) in [(10.0, 1.0), (13.0, 1.0), (16.0, 1.0)] {
+                k.line(7.0, y, 4.0, y + d, 0.3, c(30, 40, 30));
+                k.line(17.0, y, 20.0, y + d, 0.3, c(30, 40, 30));
+            }
+        }
         I::Antipoison => vial(k, c(160, 222, 92)),
         I::ClueScroll => {
             k.poly(

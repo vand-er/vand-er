@@ -105,8 +105,12 @@ pub(crate) struct GameState {
     pub(crate) forging: Option<(crate::rules::smithing::Job, TilePos, u8)>,
     /// The furnace or anvil option picked from the right-click menu, used on arrival.
     pub(crate) forge_choice: Option<crate::rules::smithing::Job>,
-    /// Smithing XP in tenths not yet granted (a bronze bar is 6.2).
-    pub(crate) smith_xp_tenths: u32,
+    /// XP in tenths not yet granted, per skill (a bronze bar is 6.2, a herb 12.5).
+    pub(crate) xp_tenths: std::collections::BTreeMap<Skill, u32>,
+    /// Ticks before another potion can be drunk.
+    pub(crate) drink_delay: u8,
+    /// Ticks toward the next level of boosts wearing off.
+    pub(crate) restore_ticks: u32,
     /// The prayer drain counter (`rules::prayer_drain`).
     pub(crate) prayer_drain: u32,
     /// The last tick something attacked the player (logging out waits 16 ticks after it).
@@ -117,8 +121,6 @@ pub(crate) struct GameState {
     pub(crate) home_teleport_cooldown: u32,
     /// Herb patches with something growing (saved).
     pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
-    /// Farming XP in tenths not yet granted (each herb is 12.5).
-    pub(crate) herb_xp_tenths: u32,
     /// Quest points as of the last tick, to notice a quest being completed.
     pub(crate) quest_points_seen: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
@@ -370,13 +372,14 @@ impl GameState {
             firemaking: None,
             forging: None,
             forge_choice: None,
-            smith_xp_tenths: 0,
+            xp_tenths: Default::default(),
+            drink_delay: 0,
+            restore_ticks: 0,
             prayer_drain: 0,
             last_attacked: None,
             load_confirm_until: 0,
             home_teleport_cooldown: 0,
             herb_patches: Vec::new(),
-            herb_xp_tenths: 0,
             quest_points_seen: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
@@ -454,6 +457,15 @@ impl GameState {
     pub(crate) fn grant_xp(&mut self, skill: Skill, xp: u32) {
         self.skills.add_xp(skill, xp);
         self.announce_level_ups();
+    }
+
+    /// Grants XP given in tenths, carrying the fraction to the next grant.
+    pub(crate) fn grant_xp_tenths(&mut self, skill: Skill, tenths: u32) {
+        let acc = self.xp_tenths.entry(skill).or_insert(0);
+        *acc += tenths;
+        let whole = *acc / 10;
+        *acc %= 10;
+        self.grant_xp(skill, whole);
     }
 
     /// Announces any level gained since the last check, whatever granted the XP

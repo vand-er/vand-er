@@ -662,6 +662,7 @@ fn druidmere(b: &mut Builder) {
         t(600, 427),
         &[
             (I::VialOfWater, 20),
+            (I::MarshBeetle, 15),
             (I::SagewortSeed, 10),
             (I::CleanSagewort, 5),
             (I::AttackPotion, 3),

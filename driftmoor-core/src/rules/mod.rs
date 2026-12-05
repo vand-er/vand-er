@@ -13,6 +13,7 @@ pub mod gather_chance;
 pub mod hit_delay;
 pub mod multi;
 pub mod poison;
+pub mod potions;
 pub mod prayer_drain;
 pub mod smithing;
 pub mod teleport;

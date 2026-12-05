@@ -36,7 +36,18 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         } else if skill == Skill::Prayer {
             prayer_points.ceil() as u32
         } else {
-            lvl
+            skills.boosted_level(skill)
+        };
+        // A boosted level is green, a drained one red.
+        let pools = matches!(skill, Skill::Hitpoints | Skill::Prayer);
+        let cur_color = if pools {
+            INK
+        } else if cur > lvl {
+            Color::new(0.35, 0.9, 0.35, 1.0)
+        } else if cur < lvl {
+            Color::new(1.0, 0.4, 0.3, 1.0)
+        } else {
+            INK
         };
         // The whole name, in a smaller size when it would not fit.
         let name = skill.name();
@@ -45,7 +56,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
             size -= 1;
         }
         text(name, x + 4.0, y + 14.0, size as f32, HIGHLIGHT);
-        text(&format!("{}/{}", cur, lvl), x + 4.0, y + 32.0, 17.0, INK);
+        let cur_text = format!("{cur}");
+        text(&cur_text, x + 4.0, y + 32.0, 17.0, cur_color);
+        let w = measure_text(&cur_text, None, 17, 1.0).width;
+        text(&format!("/{lvl}"), x + 4.0 + w, y + 32.0, 17.0, INK);
         if r.contains(mouse) {
             let xp = skills.get_xp(skill);
             ui.hover_text = if lvl < 99 {

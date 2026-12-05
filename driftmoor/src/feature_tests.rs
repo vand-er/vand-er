@@ -883,16 +883,66 @@ fn herblore_and_potions() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::GrimySagewort, 1);
     s.give(ItemId::VialOfWater, 1);
+    s.give(ItemId::MarshBeetle, 1);
     let slot = s.slot(ItemId::GrimySagewort)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(s.log_has("Herblore level of 3"), "cleaned below Herblore 3");
+    check!(s.count(ItemId::GrimySagewort) == 1, "herb cleaned anyway");
+    s.set_level(Skill::Herblore, 3);
+    let xp = s.xp(Skill::Herblore);
     s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::CleanSagewort) == 1, "herb not cleaned");
     let slot = s.slot(ItemId::CleanSagewort)?;
     s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.count(ItemId::SagewortPotionUnf) == 1 && s.count(ItemId::VialOfWater) == 0,
+        "no unfinished potion"
+    );
+    let slot = s.slot(ItemId::MarshBeetle)?;
+    s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::AttackPotion) == 1, "no attack potion");
-    check!(s.xp(Skill::Herblore) > 0, "no Herblore XP");
+    // 2.5 + 25 XP.
+    check!(
+        s.xp(Skill::Herblore) == xp + 27,
+        "herblore XP {}",
+        s.xp(Skill::Herblore) - xp
+    );
+
+    // A dose boosts Attack by 3 + 10% without any XP, and wears off a level a minute.
+    s.set_level(Skill::Attack, 60);
+    let att_xp = s.xp(Skill::Attack);
     let slot = s.slot(ItemId::AttackPotion)?;
     s.act(Command::UseInventorySlot(slot));
-    check!(s.count(ItemId::AttackPotion) == 0, "potion not drunk");
+    check!(s.count(ItemId::AttackPotion2) == 1, "dose not used");
+    check!(s.xp(Skill::Attack) == att_xp, "the potion gave XP");
+    check!(
+        s.g.skills.boosted_level(Skill::Attack) == 69,
+        "boosted to {}",
+        s.g.skills.boosted_level(Skill::Attack)
+    );
+    check!(
+        s.g.skills.get_level(Skill::Attack) == 60,
+        "base level changed"
+    );
+    s.tick(101);
+    check!(
+        s.g.skills.boosted_level(Skill::Attack) == 68,
+        "boost didn't wear off"
+    );
+    // A second dose tops the boost back up but doesn't stack.
+    let slot = s.slot(ItemId::AttackPotion2)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.g.skills.boosted_level(Skill::Attack) == 69,
+        "dose stacked"
+    );
+    s.tick(3);
+    let slot = s.slot(ItemId::AttackPotion1)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.count(ItemId::Vial) == 1 && s.log_has("finished your potion"),
+        "last dose didn't leave a vial"
+    );
     Ok(())
 }
 

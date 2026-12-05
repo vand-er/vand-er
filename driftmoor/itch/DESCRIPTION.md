@@ -71,6 +71,7 @@ in the Blightlands.
   grave where you fell, then with the bankers. Die in the Blightlands and it all hits the floor.
 - **Smithing**: smelt bronze, iron and steel bars at a furnace and hammer them into weapons,
   arrowtips and armour at an anvil.
+- **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps, plus
   Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:

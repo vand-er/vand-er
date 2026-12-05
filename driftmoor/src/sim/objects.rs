@@ -425,10 +425,7 @@ impl GameState {
                 } else {
                     format!("You hammer the metal into a {}.", name.to_lowercase())
                 });
-                self.smith_xp_tenths += xp_tenths;
-                let whole = self.smith_xp_tenths / 10;
-                self.smith_xp_tenths %= 10;
-                self.grant_xp(Skill::Smithing, whole);
+                self.grant_xp_tenths(Skill::Smithing, xp_tenths);
             }
             smithing::Step::Impure => {
                 self.action.play(act, Some(at), job.ticks() + 1);
@@ -502,10 +499,7 @@ impl GameState {
         }
         self.inventory.add_or_overflow(ItemId::GrimySagewort, 1);
         self.log_game("You pick a grimy sagewort leaf.");
-        self.herb_xp_tenths += farming::HARVEST_XP_TENTHS;
-        let whole = self.herb_xp_tenths / 10;
-        self.herb_xp_tenths %= 10;
-        self.grant_xp(Skill::Farming, whole);
+        self.grant_xp_tenths(Skill::Farming, farming::HARVEST_XP_TENTHS);
         if !farming::keeps_life(level) {
             self.herb_patches[i].lives -= 1;
             if self.herb_patches[i].lives == 0 {

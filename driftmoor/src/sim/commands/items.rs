@@ -6,7 +6,7 @@ use crate::clues::ClueState;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
 use crate::random_events::RandomEventManager;
-use crate::rules::{firemaking, fletching};
+use crate::rules::{firemaking, fletching, potions};
 use crate::skilling_expanded;
 use crate::types::{EquipSlot, ItemId, ItemStack, Skill};
 
@@ -121,7 +121,7 @@ impl GameState {
 
     /// Tool-on-material skilling (fletching, crafting, herblore, construction).
     fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
-        if self.use_for_fletching(id) {
+        if self.use_for_fletching(id) || self.use_for_herblore(idx, id) {
             return true;
         }
         let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(
@@ -143,6 +143,76 @@ impl GameState {
             };
             self.action.play(act, None, 4);
             self.grant_xp(skill, xp);
+        }
+        true
+    }
+
+    /// Cleaning a grimy herb, mixing a clean one into a vial of water, and finishing the
+    /// unfinished potion with a marsh beetle (`rules::potions`).
+    fn use_for_herblore(&mut self, idx: usize, id: ItemId) -> bool {
+        let level = self.skills.get_level(Skill::Herblore);
+        match id {
+            ItemId::GrimySagewort => {
+                if level < potions::CLEAN_LEVEL {
+                    self.log_game(format!(
+                        "You need a Herblore level of {} to clean this herb.",
+                        potions::CLEAN_LEVEL
+                    ));
+                    return true;
+                }
+                self.inventory.slots[idx] = Some(ItemStack {
+                    id: ItemId::CleanSagewort,
+                    amount: 1,
+                });
+                self.action.play(Act::Herblore, None, 2);
+                self.log_game("You clean the dirt from the sagewort.");
+                self.grant_xp_tenths(Skill::Herblore, potions::CLEAN_XP_TENTHS);
+            }
+            ItemId::CleanSagewort | ItemId::VialOfWater => {
+                if id == ItemId::VialOfWater && !self.inventory.contains(ItemId::CleanSagewort) {
+                    return false;
+                }
+                if level < potions::ATTACK_POTION_LEVEL {
+                    self.log_game(format!(
+                        "You need a Herblore level of {} to make this potion.",
+                        potions::ATTACK_POTION_LEVEL
+                    ));
+                    return true;
+                }
+                if !self.inventory.contains(ItemId::VialOfWater) {
+                    self.log_game("You need a vial of water to mix the sagewort into.");
+                    return true;
+                }
+                self.inventory.remove_amount(ItemId::CleanSagewort, 1);
+                self.inventory.remove_amount(ItemId::VialOfWater, 1);
+                self.inventory.add_or_overflow(ItemId::SagewortPotionUnf, 1);
+                self.action.play(Act::Herblore, None, 2);
+                self.log_game("You put the sagewort into the vial of water.");
+            }
+            ItemId::SagewortPotionUnf | ItemId::MarshBeetle => {
+                if id == ItemId::MarshBeetle && !self.inventory.contains(ItemId::SagewortPotionUnf)
+                {
+                    return false;
+                }
+                if level < potions::ATTACK_POTION_LEVEL {
+                    self.log_game(format!(
+                        "You need a Herblore level of {} to make this potion.",
+                        potions::ATTACK_POTION_LEVEL
+                    ));
+                    return true;
+                }
+                if !self.inventory.contains(ItemId::MarshBeetle) {
+                    self.log_game("You need a marsh beetle to finish this potion.");
+                    return true;
+                }
+                self.inventory.remove_amount(ItemId::SagewortPotionUnf, 1);
+                self.inventory.remove_amount(ItemId::MarshBeetle, 1);
+                self.inventory.add_or_overflow(ItemId::AttackPotion, 1);
+                self.action.play(Act::Herblore, None, 2);
+                self.log_game("You crush the beetle into the mixture and make an Attack potion.");
+                self.grant_xp_tenths(Skill::Herblore, potions::ATTACK_POTION_XP_TENTHS);
+            }
+            _ => return false,
         }
         true
     }
@@ -169,6 +239,29 @@ impl GameState {
             self.log_game(format!(
                 "You eat the {}. It heals some health.",
                 def.name.to_lowercase()
+            ));
+            return true;
+        }
+        if let Some(dose) = potions::dose(id) {
+            if self.drink_delay > 0 {
+                return true;
+            }
+            self.drink_delay = potions::DRINK_DELAY;
+            self.inventory.slots[idx] = Some(ItemStack {
+                id: dose.next,
+                amount: 1,
+            });
+            self.action.play(Act::Drink, None, 3);
+            let base = self.skills.get_level(dose.skill);
+            self.skills.boost(dose.skill, (dose.boost)(base));
+            let left = match dose.next {
+                ItemId::AttackPotion2 => "You have 2 doses of potion left.",
+                ItemId::AttackPotion1 => "You have 1 dose of potion left.",
+                _ => "You have finished your potion.",
+            };
+            self.log_game(format!(
+                "You drink some of your {} potion. {left}",
+                dose.skill.name().to_lowercase()
             ));
             return true;
         }

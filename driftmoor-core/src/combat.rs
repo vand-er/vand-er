@@ -1077,7 +1077,7 @@ pub fn calculate_melee_hit(
     target_def_bonus: i32,
     target_protect_melee: bool,
 ) -> u32 {
-    let mut str_lvl = skills.get_level(Skill::Strength) as f32;
+    let mut str_lvl = skills.boosted_level(Skill::Strength) as f32;
     if prayers.contains(&Prayer::TitansMight) {
         str_lvl = (str_lvl * 1.10).floor();
     } else if prayers.contains(&Prayer::SurgeOfMight) {
@@ -1091,7 +1091,7 @@ pub fn calculate_melee_hit(
     let effective_str = str_lvl + style_str + 8.0;
     let max_hit =
         (0.5 + effective_str * ((bonus.melee_strength as f32) + 64.0) / 640.0).floor() as u32;
-    let mut att_lvl = skills.get_level(Skill::Attack) as f32;
+    let mut att_lvl = skills.boosted_level(Skill::Attack) as f32;
     if prayers.contains(&Prayer::QuickenedMind) {
         att_lvl = (att_lvl * 1.10).floor();
     } else if prayers.contains(&Prayer::KeenMind) {
@@ -1138,7 +1138,7 @@ pub fn calculate_npc_hit(
     let max_hit = (0.5 + effective_str * ((npc.strength_bonus + 64) as f32) / 640.0).floor() as u32;
     let effective_att = (npc.attack + 9) as f32;
     let attack_roll = (effective_att * ((npc.attack_bonus + 64) as f32)) as i32;
-    let mut def_lvl = player_skills.get_level(Skill::Defence) as f32;
+    let mut def_lvl = player_skills.boosted_level(Skill::Defence) as f32;
     if player_prayers.contains(&Prayer::StoneHide) {
         def_lvl = (def_lvl * 1.10).floor();
     } else if player_prayers.contains(&Prayer::HardyHide) {
@@ -1158,7 +1158,7 @@ pub fn calculate_npc_hit(
         // Magic defence is 70% Magic level and 30% Defence.
         // https://oldschool.runescape.wiki/w/Defence
         AttackStyle::Magic => (
-            (player_skills.get_level(Skill::Magic) as f32 * 0.7 + (def_lvl + style_def) * 0.3)
+            (player_skills.boosted_level(Skill::Magic) as f32 * 0.7 + (def_lvl + style_def) * 0.3)
                 .floor()
                 + 8.0,
             player_bonus.defence_magic,

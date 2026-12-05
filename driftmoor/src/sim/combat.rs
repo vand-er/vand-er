@@ -141,7 +141,7 @@ impl GameState {
             target,
             ticks,
         ));
-        let rng_lvl = self.skills.get_level(Skill::Ranged);
+        let rng_lvl = self.skills.boosted_level(Skill::Ranged);
         let effective =
             accuracy::effective_ranged_attack(rng_lvl, self.combat_style == CombatStyle::Accurate);
         let attack = accuracy::max_roll(effective, self.equipment.total_bonuses().attack_ranged);

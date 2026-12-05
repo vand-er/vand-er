@@ -122,6 +122,7 @@ fn crystalspire(b: &mut Builder) {
             (ItemId::CleanSagewort, 10),
             (ItemId::SagewortSeed, 30),
             (ItemId::VialOfWater, 50),
+            (ItemId::MarshBeetle, 30),
             (ItemId::AttackPotion, 5),
             (ItemId::Antipoison, 10),
         ],

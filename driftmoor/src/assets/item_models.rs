@@ -290,6 +290,23 @@ fn vial(liquid: Color) -> Vec<Part> {
     ]
 }
 
+/// A potion with fewer doses left shows less liquid.
+fn dosed_vial(liquid: Color, doses: f32) -> Vec<Part> {
+    vec![
+        cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
+        // (The model check compares footprints, so the radius shrinks a touch too.)
+        cyl(
+            vec3(0.0, 0.0, 0.0),
+            0.052 + 0.002 * doses,
+            0.052 + 0.002 * doses,
+            0.04 * doses + 0.01,
+            liquid,
+        ),
+        cyl(vec3(0.0, 0.2, 0.0), 0.03, 0.03, 0.05, GLASS),
+        cyl(vec3(0.0, 0.245, 0.0), 0.032, 0.032, 0.03, DARK_WOOD),
+    ]
+}
+
 fn letter(seal: Color) -> Vec<Part> {
     vec![
         bx(vec3(0.0, 0.006, 0.0), vec3(0.26, 0.012, 0.18), PAPER),
@@ -830,6 +847,18 @@ fn item_model(id: ItemId) -> Vec<Part> {
         // --- potions
         I::VialOfWater => vial(rgb(90, 150, 230)),
         I::AttackPotion => vial(rgb(70, 170, 230)),
+        I::AttackPotion2 => dosed_vial(rgb(70, 170, 230), 2.0),
+        I::AttackPotion1 => dosed_vial(rgb(70, 170, 230), 1.0),
+        I::Vial => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
+            cyl(vec3(0.0, 0.2, 0.0), 0.03, 0.03, 0.05, GLASS),
+        ],
+        I::SagewortPotionUnf => vial(rgb(110, 160, 90)),
+        I::MarshBeetle => vec![bx(
+            vec3(0.0, 0.03, 0.0),
+            vec3(0.08, 0.05, 0.12),
+            rgb(40, 70, 45),
+        )],
         I::Antipoison => vial(rgb(160, 220, 90)),
         // --- quest and treasure items
         I::ClueScroll => vec![
@@ -1242,6 +1271,11 @@ pub fn all_items() -> Vec<ItemId> {
         I::BronzeBar,
         I::IronBar,
         I::SteelBar,
+        I::AttackPotion2,
+        I::AttackPotion1,
+        I::Vial,
+        I::SagewortPotionUnf,
+        I::MarshBeetle,
         I::PotOfFlour,
         I::BucketOfMilk,
         I::Egg,
