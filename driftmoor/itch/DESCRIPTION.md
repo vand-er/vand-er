@@ -64,7 +64,7 @@ in the Blightlands.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on the weapon,
   bows and arrows, 4 aimed combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
   life-stealing Crimson Drain), 9 prayers, poison, and special attacks for the Venomfang
-  dagger, Voidlash whip and Warlord greatsword. Wizards cast at you from range, and the
+  dagger, Voidlash whip, Warlord greatsword and Starmetal scimitar. Wizards cast at you from range, and the
   three Ward prayers each block one style. Combat is single-way outside a few multicombat
   areas, so one monster fights you at a time.
 - **Death the modern way**: keep your 3 most valuable items; the rest wait 15 minutes in a
@@ -106,6 +106,7 @@ in the Blightlands.
 | Mouse wheel | Smooth zoom |
 | Arrow keys | Turn and tilt the camera |
 | R / run orb | Toggle running (needs 1% energy) |
+| Hitpoints orb | Drink an antipoison while poisoned (the orb turns green) |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | W / globe by the minimap | World map |
@@ -171,7 +172,7 @@ and hear is generated in code.*
 - 12 transport networks: ships, charter ships, spirit trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, obelisks, levers and a wizards' portal.
 - 12 spells: Home Teleport, 4 combat spells and 7 city teleports.
 - 9 prayers, from Hardy Hide to the three protective Wards.
-- Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip) and Earthsplitter (Warlord greatsword).
+- Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip), Earthsplitter (Warlord greatsword) and Rend (Starmetal scimitar).
 - Ember Pits: 5 waves of fire monsters that end with Magmaw.
 - The Crypts: six brothers to defeat, then a chest to loot.
 - Warlord's Keep: earn 10 killcount to face Warlord Grukk.
@@ -242,7 +243,7 @@ and hear is generated in code.*
 | 4 melee styles | `src/types.rs` `enum CombatStyle` |
 | 12 spells (Home + 4 combat + 7 teleports) | `src/ui/tabs/magic.rs` spellbook; `driftmoor-core/src/spells.rs` `TELEPORTS` (7) |
 | Frost Storm freezes, Crimson Drain heals | `src/special_combat.rs`; `src/combat.rs` |
-| 3 special attacks and their names | `src/special_combat.rs` |
+| 4 special attacks and their names | `src/special_combat.rs` |
 | 103 item types | `src/types.rs` `enum ItemId`; `src/item_models.rs` `all_items()` |
 | 92 creature kinds | `src/creatures.rs` `creatures!` table (92 entries) |
 | 25+ bosses | `src/creatures.rs` (18 `boss(...)` entries) + Vyrnax, Magmaw, Warlord Grukk and 6 Crypt Lords in `src/combat.rs` / `src/pvm.rs` |

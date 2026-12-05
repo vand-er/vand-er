@@ -117,6 +117,12 @@ impl GameState {
             &mut spec_hits,
         ) {
             self.log_game(spec_msg);
+            let weapon = self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
+            if let Some(spec) = crate::assets::anim::spec_for(weapon) {
+                let ticks = self.attack_cooldown.max(2);
+                self.action
+                    .play(crate::assets::anim::Act::Special(spec), Some(npc_pos), ticks);
+            }
             // Venomfang only poisons when the special actually lands.
             if spec_dmg > 0
                 && matches!(

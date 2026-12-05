@@ -66,6 +66,7 @@ impl GameState {
             Command::TogglePrayer(p) => self.toggle_prayer(p),
             Command::SetCombatStyle(style) => self.combat_style = style,
             Command::ToggleSpecialAttack => self.toggle_special_attack(),
+            Command::CurePoison => self.cure_from_orb(),
             Command::ToggleRun => self.toggle_run(),
             // Magic.
             Command::CastTeleport(i) => self.cast_teleport(i),

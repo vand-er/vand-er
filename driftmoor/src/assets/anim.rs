@@ -24,6 +24,30 @@ pub enum Swing {
     Punch,
 }
 
+/// A weapon's special attack, each with its own move and burst on the target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spec {
+    /// Venomfang dagger: two quick stabs from a crouch, green venom on the target.
+    TwinFang,
+    /// Voidlash whip: a full spin before the crack, a violet ring.
+    Lash,
+    /// Warlord greatsword: a leap and a two-handed slam, the ground cracks.
+    Earthsplitter,
+    /// Starmetal scimitar: a lunging cut, red sparks.
+    Rend,
+}
+
+/// The special a weapon carries, if any.
+pub fn spec_for(weapon: Option<ItemId>) -> Option<Spec> {
+    match weapon? {
+        ItemId::VenomfangDagger => Some(Spec::TwinFang),
+        ItemId::VoidlashWhip => Some(Spec::Lash),
+        ItemId::WarlordGreatsword => Some(Spec::Earthsplitter),
+        ItemId::StarmetalScimitar => Some(Spec::Rend),
+        _ => None,
+    }
+}
+
 /// The colour of a combat spell's glow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Element {
@@ -50,6 +74,8 @@ pub enum Act {
     Herblore,
     Construct,
     Melee(Swing),
+    /// A weapon special attack.
+    Special(Spec),
     Ranged,
     Cast(Element),
     Teleport,
@@ -91,6 +117,7 @@ impl Act {
             Act::Teleport => 1.8,
             Act::Death => 3.0,
             Act::Melee(_) | Act::Ranged | Act::Cast(_) => 0.9,
+            Act::Special(_) => 1.2,
             Act::Push | Act::Equip => 0.9,
             _ => 1.2,
         }
@@ -760,6 +787,7 @@ pub fn pose(act: Act, t: f32, anim: &Animator, armed: bool) -> Pose {
             p.shield = false;
         }
         Act::Melee(swing) => melee_pose(&mut p, swing, t, armed),
+        Act::Special(spec) => special_pose(&mut p, spec, t, armed),
         Act::Ranged => {
             // Side-on stance, bow arm out, draw to the cheek, loose.
             p.twist = 0.55;
@@ -1036,6 +1064,53 @@ pub fn pose(act: Act, t: f32, anim: &Animator, armed: bool) -> Pose {
         p.flash = 0.6 * k;
     }
     p
+}
+
+/// A special attack: the weapon's own swing, wrapped in a bigger body move.
+fn special_pose(p: &mut Pose, spec: Spec, t: f32, armed: bool) {
+    match spec {
+        Spec::TwinFang => {
+            // Two stabs in the time of one, from a low crouch.
+            melee_pose(p, Swing::Stab, (t * 2.0) % 0.6, armed);
+            p.y -= 0.12 * bump(t, 1.2);
+            p.lean += 0.25 * bump(t, 1.2);
+            p.l = Arm { pitch: 1.2, roll: -0.2, elbow: 0.6 };
+        }
+        Spec::Lash => {
+            // A full turn on the spot, then the crack.
+            melee_pose(p, Swing::Lash, (t - 0.35).max(0.0), armed);
+            p.twist += TAU * smooth(t / 0.45);
+        }
+        Spec::Earthsplitter => {
+            // Up into the air with the blade overhead, down into a slam.
+            let air = bump(t, 0.55);
+            p.y += 0.35 * air;
+            p.rl.hip = -0.5 * air;
+            p.ll.hip = -0.5 * air;
+            p.rl.knee = 1.0 * air;
+            p.ll.knee = 1.0 * air;
+            let pitch = if t < 0.3 {
+                lerp(0.2, 3.0, smooth(t / 0.3))
+            } else {
+                lerp(3.0, 0.9, smooth((t - 0.35) / 0.2))
+            };
+            p.r = Arm { pitch, roll: 0.0, elbow: 0.1 };
+            p.l = Arm { pitch, roll: 0.25, elbow: 0.3 };
+            p.r_grip = 1.4;
+            p.lean = 0.35 * smooth((t - 0.4) / 0.2) * (1.0 - smooth((t - 0.8) / 0.3));
+            p.shield = false;
+        }
+        Spec::Rend => {
+            // A long lunge into a wide cut.
+            melee_pose(p, Swing::Slash, t, armed);
+            let lunge = bump(t, 0.8);
+            p.x += 0.3 * lunge;
+            p.lean += 0.3 * lunge;
+            p.rl.hip = -0.6 * lunge;
+            p.rl.knee = 0.7 * lunge;
+            p.ll.hip = 0.4 * lunge;
+        }
+    }
 }
 
 fn melee_pose(p: &mut Pose, swing: Swing, t: f32, armed: bool) {
@@ -1631,6 +1706,37 @@ pub fn draw_fx(act: Act, t: f32, rig: &Rig, target: Option<Vec3>) {
             let col = if swing == Swing::Crush { Color::new(1.0, 0.9, 0.6, 1.0) } else { Color::new(1.0, 1.0, 1.0, 0.9) };
             burst(at, t - hit, 0.25, 6, 1.6, 0.8, 0.035, col, 3);
         }
+        Act::Special(spec) => {
+            let at = toward(0.8, 0.1);
+            match spec {
+                Spec::TwinFang => {
+                    let green = Color::new(0.35, 0.9, 0.25, 1.0);
+                    burst(at, t - 0.2, 0.4, 8, 1.2, 1.0, 0.04, green, 11);
+                    burst(at, t - 0.5, 0.4, 8, 1.2, 1.0, 0.04, green, 12);
+                }
+                Spec::Lash => {
+                    let k = smooth((t - 0.4) / 0.5);
+                    if (0.4..0.9).contains(&t) {
+                        let ground = vec3(at.x, 0.05, at.z);
+                        let r = 0.2 + 0.6 * k;
+                        draw_cylinder_wires(ground, r, r, 0.03, None, Color::new(0.65, 0.3, 0.95, 1.0 - k));
+                    }
+                    burst(at, t - 0.4, 0.45, 10, 1.4, 0.6, 0.035, Color::new(0.75, 0.45, 1.0, 1.0), 13);
+                }
+                Spec::Earthsplitter => {
+                    let ground = vec3(at.x, 0.02, at.z);
+                    burst(ground, t - 0.55, 0.6, 14, 1.6, 2.2, 0.07, Color::new(0.55, 0.42, 0.28, 1.0), 14);
+                    if (0.55..1.15).contains(&t) {
+                        let k = (t - 0.55) / 0.6;
+                        let r = 0.3 + 0.9 * k;
+                        draw_cylinder_wires(ground, r, r, 0.02, None, Color::new(1.0, 0.8, 0.4, 1.0 - k));
+                    }
+                }
+                Spec::Rend => {
+                    burst(at, t - 0.33, 0.4, 12, 2.0, 0.7, 0.03, Color::new(1.0, 0.25, 0.15, 1.0), 15);
+                }
+            }
+        }
         Act::Cast(e) => {
             let col = element_color(e);
             let k = if t < 0.5 { smooth(t / 0.35) } else { 1.0 - smooth((t - 0.5) / 0.25) };
@@ -1827,7 +1933,8 @@ mod tests {
             Act::None, Act::Chop, Act::Mine, Act::Fish, Act::Cook, Act::Firemake, Act::Smelt, Act::Smith,
             Act::Fletch, Act::Craft, Act::Herblore, Act::Construct, Act::Melee(Swing::Stab),
             Act::Melee(Swing::Slash), Act::Melee(Swing::Crush), Act::Melee(Swing::Lash), Act::Melee(Swing::Punch),
-            Act::Ranged, Act::Cast(Element::Fire), Act::Teleport, Act::Eat, Act::Drink, Act::Bury, Act::Pray,
+            Act::Special(Spec::TwinFang), Act::Special(Spec::Lash), Act::Special(Spec::Earthsplitter),
+            Act::Special(Spec::Rend), Act::Ranged, Act::Cast(Element::Fire), Act::Teleport, Act::Eat, Act::Drink, Act::Bury, Act::Pray,
             Act::PrayAltar, Act::Pickup, Act::Drop, Act::Talk, Act::Bank, Act::Agility, Act::Climb, Act::Board,
             Act::Thieve, Act::Farm, Act::LayTrap, Act::Dig, Act::Runebind, Act::Push, Act::Loot, Act::Read,
             Act::Rub, Act::Equip, Act::Death,

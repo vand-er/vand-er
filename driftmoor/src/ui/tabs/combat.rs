@@ -10,6 +10,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         combat_style,
         spec_energy,
         spec_armed,
+        special,
         settings,
         ..
     } = *v;
@@ -95,7 +96,9 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         r.y + 2.0,
         (r.w - 4.0) * spec_energy as f32 / 100.0,
         r.h - 4.0,
-        if spec_armed {
+        if special.is_none() {
+            Color::new(0.32, 0.34, 0.33, 1.0)
+        } else if spec_armed {
             HIGHLIGHT
         } else {
             Color::new(0.2, 0.6, 0.5, 1.0)
@@ -109,16 +112,23 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         2.0,
         if spec_armed { HIGHLIGHT } else { BRASS_DARK },
     );
+    let label = match special {
+        Some(_) => format!("Special attack: {}%", spec_energy),
+        None => "No special attack".to_string(),
+    };
     centered(
-        &format!("Special attack: {}%", spec_energy),
+        &label,
         r.x + r.w / 2.0,
         r.y + 20.0,
         16.0,
         if spec_armed { BLACK } else { INK },
     );
     if r.contains(mouse) {
-        ui.hover_text = "Use special attack".to_string();
-        if left_clicked {
+        ui.hover_text = match special {
+            Some(spec) => format!("Use special attack: {spec}"),
+            None => "This weapon has no special attack".to_string(),
+        };
+        if left_clicked && special.is_some() {
             *action = Some(Command::ToggleSpecialAttack);
         }
     }

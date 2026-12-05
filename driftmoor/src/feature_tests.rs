@@ -4272,6 +4272,51 @@ fn aggression_from_spawn_and_walk_home() -> Outcome {
     Ok(())
 }
 
+fn hp_orb_cures_poison() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Antipoison, 1);
+    // Not poisoned: the click does nothing and the potion stays.
+    s.act(Command::CurePoison);
+    check!(
+        s.count(ItemId::Antipoison) == 1,
+        "orb click drank a cure while healthy"
+    );
+    s.g.spec.poison.inflict(3);
+    s.act(Command::CurePoison);
+    check!(
+        !s.g.spec.poison.is_active(),
+        "orb click didn't cure the poison"
+    );
+    check!(s.count(ItemId::Antipoison) == 0, "the cure wasn't used up");
+    s.g.spec.poison.inflict(3);
+    s.act(Command::CurePoison);
+    check!(s.g.spec.poison.is_active(), "cured with nothing to drink");
+    check!(s.log_has("nothing to cure"), "no message without a cure");
+    Ok(())
+}
+
+fn special_attack_has_its_own_move() -> Outcome {
+    use crate::assets::anim::{Act, Spec};
+    let mut s = Sim::new();
+    s.tank();
+    s.equip(EquipSlot::Weapon, ItemId::VoidlashWhip, 1);
+    s.act(Command::ToggleSpecialAttack);
+    let (id, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    let fired = s.until(4, |g| g.action.act == Act::Special(Spec::Lash));
+    check!(fired, "the whip special didn't play its own move");
+    // A plain weapon has no special: arming it does nothing.
+    s.tick(10);
+    s.equip(EquipSlot::Weapon, ItemId::BronzeSword, 1);
+    s.act(Command::ToggleSpecialAttack);
+    check!(
+        !s.g.spec.spec_armed,
+        "armed a special on a weapon without one"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6883,6 +6928,8 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
     ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
     ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
+    ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
+    ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

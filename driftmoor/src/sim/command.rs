@@ -49,6 +49,8 @@ pub enum Command {
     SetCombatStyle(CombatStyle),
     CastHomeTeleport,
     ToggleSpecialAttack,
+    /// Click on the Hitpoints orb: drink a carried antipoison if poisoned.
+    CurePoison,
     /// Run on or off (it won't go on with under 1% energy).
     ToggleRun,
     /// Pick a combat spell to cast at the next thing clicked (None puts it away).

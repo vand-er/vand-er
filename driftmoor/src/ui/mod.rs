@@ -228,6 +228,10 @@ pub struct HudView<'a> {
     pub settings: &'a Settings,
     pub spec_energy: u8,
     pub spec_armed: bool,
+    /// The worn weapon's special attack name, or None to grey out the bar and orb.
+    pub special: Option<&'static str>,
+    /// Poisoned: the Hitpoints orb turns green and a click drinks a cure.
+    pub poisoned: bool,
     /// Progress toward the next natural Hitpoint, 0..1, or None at full health.
     pub hp_regen: Option<f32>,
     /// Progress toward the next special attack restore, 0..1, or None when full.

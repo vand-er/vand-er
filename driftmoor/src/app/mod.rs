@@ -254,6 +254,15 @@ impl App {
                 settings: &state.settings,
                 spec_energy: state.spec.spec_energy,
                 spec_armed: state.spec.spec_armed,
+                special: driftmoor_core::special_combat::SpecialState::weapon_spec_cost(
+                    state
+                        .equipment
+                        .worn
+                        .get(&crate::types::EquipSlot::Weapon)
+                        .map(|w| w.id),
+                )
+                .map(|(_, name)| name),
+                poisoned: state.spec.poison.is_active(),
                 hp_regen: state.hp_regen_progress(),
                 spec_regen: state.spec_regen_progress(),
                 cam_yaw: state.cam_yaw,

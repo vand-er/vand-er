@@ -32,6 +32,23 @@ impl GameState {
         }
     }
 
+    /// The Hitpoints orb's click: drinks a carried antipoison while poisoned.
+    /// https://oldschool.runescape.wiki/w/Minimap
+    pub(super) fn cure_from_orb(&mut self) {
+        if !self.spec.poison.is_active() {
+            return;
+        }
+        let slot = self
+            .inventory
+            .slots
+            .iter()
+            .position(|s| s.is_some_and(|s| s.id == ItemId::Antipoison));
+        match slot {
+            Some(idx) => self.use_inventory_slot(idx),
+            None => self.log_game("You have nothing to cure the poison."),
+        }
+    }
+
     /// Items with their own one-off behaviour (lamps, traps, clue gear, antipoison).
     fn use_special_item(&mut self, idx: usize, id: ItemId) -> bool {
         match id {

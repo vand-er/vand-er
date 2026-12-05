@@ -20,6 +20,8 @@ pub(super) fn draw_orbs(
         spec_armed,
         hp_regen,
         spec_regen,
+        special,
+        poisoned,
         ..
     } = *v;
     let Input {
@@ -38,7 +40,11 @@ pub(super) fn draw_orbs(
         (
             vec2(744.0, 78.0),
             current_hp as f32 / max_hp as f32,
-            Color::new(0.75, 0.12, 0.12, 1.0),
+            if poisoned {
+                Color::new(0.2, 0.65, 0.15, 1.0)
+            } else {
+                Color::new(0.75, 0.12, 0.12, 1.0)
+            },
             OrbGlyph::Heart,
             current_hp,
             false,
@@ -65,7 +71,11 @@ pub(super) fn draw_orbs(
         (
             vec2(784.0, 200.0),
             spec_energy as f32 / 100.0,
-            Color::new(0.2, 0.65, 0.55, 1.0),
+            if special.is_some() {
+                Color::new(0.2, 0.65, 0.55, 1.0)
+            } else {
+                Color::new(0.32, 0.34, 0.33, 1.0)
+            },
             OrbGlyph::Blade,
             spec_energy as u32,
             spec_armed,
@@ -80,10 +90,17 @@ pub(super) fn draw_orbs(
             draw_arc(c.x, c.y, 48, 17.0, -90.0, 2.0, 360.0 * p, col);
         }
         if (mouse - c).length() < 18.0 {
-            ui.hover_text = name.to_string();
-            if left_clicked && i == 2 {
+            ui.hover_text = match (i, special) {
+                (0, _) if poisoned => "Cure poison".to_string(),
+                (3, Some(spec)) => format!("Use special attack: {spec}"),
+                (3, None) => "No special attack".to_string(),
+                _ => name.to_string(),
+            };
+            if left_clicked && i == 0 && poisoned {
+                *action = Some(Command::CurePoison);
+            } else if left_clicked && i == 2 {
                 *action = Some(Command::ToggleRun);
-            } else if left_clicked && i == 3 {
+            } else if left_clicked && i == 3 && special.is_some() {
                 *action = Some(Command::ToggleSpecialAttack);
             }
         }

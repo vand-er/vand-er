@@ -65,6 +65,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Middle mouse drag | Rotate (drag sideways) / tilt (drag up and down) the camera |
 | Mouse wheel / + - / PgUp PgDn | Smooth zoom, from close-up to a whole town (the wheel only zooms over the 3D view) |
 | Run orb / R | Toggle running (needs 1% energy) |
+| Hitpoints orb | Drink an antipoison while poisoned (the orb turns green) |
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | W / globe by the minimap | World map |
@@ -94,7 +95,8 @@ changes where Attack goes, for monsters and for players.
   wearing off a level a minute.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
   the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain: pick one in the spellbook, then click a target; each needs its Magic level and a miss splashes), prayers, poison, and
-  special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword. Some
+  special attacks for the Venomfang dagger, Voidlash whip, Warlord greatsword and Starmetal
+  scimitar, each with its own move. Some
   monsters shoot or cast from range; the three Ward prayers each block one style. Only one
   monster fights you at a time, except in the multicombat Ember Pits and Warlord's throne room.
 - **Death**: you keep your 3 most valuable items. The rest wait in a grave where you fell for
