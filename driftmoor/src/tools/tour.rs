@@ -31,7 +31,7 @@ const ANIM_SETTLE_FRAMES: u32 = 24;
 
 /// Poses captured by the animation part of the tour: `action@seconds`
 /// (see anim_tour.rs).
-const ANIM_STEPS: &[&str] = crate::anim_tour::STEPS;
+const ANIM_STEPS: &[&str] = crate::tools::anim_tour::STEPS;
 
 const STEPS: &[&str] = &[
     "login",
@@ -222,7 +222,7 @@ impl Tour {
     pub fn before_frame(&mut self, g: &mut GameState) {
         if self.frame != 0 {
             if let Some(anim_step) = self.current().strip_prefix("anim:") {
-                crate::anim_tour::every_frame(g, anim_step, self.frame);
+                crate::tools::anim_tour::every_frame(g, anim_step, self.frame);
             }
             return;
         }
@@ -243,7 +243,7 @@ impl Tour {
         crate::anim::freeze_time(None);
         let step = self.current().to_string();
         if let Some(anim_step) = step.strip_prefix("anim:") {
-            crate::anim_tour::setup(g, anim_step);
+            crate::tools::anim_tour::setup(g, anim_step);
             return;
         }
         match step.as_str() {

@@ -106,7 +106,7 @@ DISPLAY=:97 DRIFTMOOR_DEMO=combat DRIFTMOOR_DEMO_SECS=7 DRIFTMOOR_DEMO_SHOTS=2,4
 
 * Logs in a throwaway character (saved under `DRIFTMOOR_DEMO_OUT/demo-data`), stages
   the scene, then plays it in real time with a timeline driving the player and camera
-  (`src/demo.rs`). Scenes: `town`, `explore`, `chop`, `fish`, `mine`, `combat`,
+  (`src/tools/demo.rs`). Scenes: `town`, `explore`, `chop`, `fish`, `mine`, `combat`,
   `quest`, `boss`, `map` (opens the world map and shows all of it), and endgame scenes
   with a maxed character: `pits` (Ember Pits waves then Magmaw), `crypts` (last brother
   and the chest), `keep` (10 kc then Warlord Grukk), `blight` (PK bots by an obelisk),

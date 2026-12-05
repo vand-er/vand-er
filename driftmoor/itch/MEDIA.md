@@ -5,7 +5,7 @@ under Xvfb. There is no paint-over: every word on the screenshots, covers, banne
 the trailer is drawn by the game itself (overhead text, chat lines, the area banner) or,
 for the trailer's end card only, set in the game's own font (ProggyClean, the macroquad
 default) in the chat-box colours. Scenes are staged with the scripted demo mode
-(`DRIFTMOOR_DEMO`, see `CREATIVE.md` section 4 and `src/demo.rs`); after staging, the game
+(`DRIFTMOOR_DEMO`, see `CREATIVE.md` section 4 and `src/tools/demo.rs`); after staging, the game
 runs normally in real time, so bots, combat rolls, drops and XP are the game's own.
 
 Upscaling is always nearest-neighbour at a whole factor (2x), so pixels stay square.
@@ -40,7 +40,7 @@ Upscaling is always nearest-neighbour at a whole factor (2x), so pixels stay squ
 
 All are the full game frame at 2x, no mouse cursor. 01-04 are unchanged from the first
 round; 05-09 are new. The character in 05-09 is a maxed demo account (`maxed()` in
-`src/demo.rs`: 99s in most skills, total 2231, Voidlash whip, Starmetal (g) helm,
+`src/tools/demo.rs`: 99s in most skills, total 2231, Voidlash whip, Starmetal (g) helm,
 Warlord chest and tassets, Ember cape).
 
 ### 01-town.png

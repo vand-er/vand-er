@@ -245,7 +245,7 @@ and hear is generated in code.*
 | Treasure trails | `src/clues.rs` |
 | Trading Post offers fill over time; bot trade haggling | `src/economy.rs` `tick_market`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
-| 43 towns/cities, 30+ dungeons, 100+ shops (109), 130 bank booths | Headless inspector over the generated world (`src/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 130 Bank booth objects |
+| 43 towns/cities, 30+ dungeons, 100+ shops (109), 130 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 130 Bank booth objects |
 | 38 animated actions | `src/anim.rs` `enum Act` (39 variants including `None`) |
 | Autosave every 60 s | `src/main.rs` `AUTOSAVE_SECS = 60.0`; `README.md` |
 | Profile folders | `README.md`; `src/save.rs` |

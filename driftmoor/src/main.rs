@@ -6,12 +6,10 @@ use driftmoor_core::{
 };
 
 mod anim;
-mod anim_tour;
+mod tools;
 mod audio;
 mod camera;
 mod clash_hud;
-mod creative;
-mod demo;
 mod creature_models;
 #[cfg(test)]
 mod feature_tests;
@@ -26,9 +24,6 @@ mod help;
 mod login;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod inspect;
-mod tour;
 mod xp_drops;
 mod ui;
 #[cfg(test)]
@@ -1345,10 +1340,10 @@ async fn main() {
     let mut state = GameState::new().await;
     let mut models = item_models::ItemModels::new();
     let mut icons_built = false;
-    state.creative = creative::enabled_by_env();
+    state.creative = tools::creative::enabled_by_env();
     state.creative_labels = state.creative;
-    let mut tour = tour::Tour::from_env();
-    let mut demo = demo::Demo::from_env();
+    let mut tour = tools::tour::Tour::from_env();
+    let mut demo = tools::demo::Demo::from_env();
     let mut tick_accumulator = 0.0f32;
     // Closing the window saves first.
     prevent_quit();
@@ -1405,13 +1400,13 @@ async fn main() {
         if let Some(t) = &mut tour {
             t.before_frame(&mut state);
             if t.showing_gallery() {
-                tour::Tour::draw_gallery(&models);
+                tools::tour::Tour::draw_gallery(&models);
                 t.after_frame();
                 next_frame().await;
                 continue;
             }
             if t.showing_world_map() {
-                tour::Tour::draw_world_map(&state.world);
+                tools::tour::Tour::draw_world_map(&state.world);
                 t.after_frame();
                 next_frame().await;
                 continue;
@@ -1474,7 +1469,7 @@ async fn main() {
         if is_key_pressed(KeyCode::Enter) {
             if state.ui.typing_chat {
                 let text = state.ui.chat_input.trim().to_string();
-                if state.creative && creative::chat_command(&mut state, &text) {
+                if state.creative && tools::creative::chat_command(&mut state, &text) {
                     // A creative-mode command, not chat.
                 } else if !text.is_empty() {
                     state.player_overhead = Some((text.clone(), 7));
@@ -1619,7 +1614,7 @@ async fn main() {
             ..Default::default()
         };
         if state.creative {
-            creative::handle_keys(&mut state, &cam);
+            tools::creative::handle_keys(&mut state, &cam);
         }
         // Daylight sky above ground; darkness in the dungeons.
         if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
@@ -2325,7 +2320,7 @@ async fn main() {
             player_hp_bar,
         );
         if state.creative {
-            creative::draw_overlay(&state, &cam);
+            tools::creative::draw_overlay(&state, &cam);
         }
         let region = state.world.current_region(state.player_pos);
         // A bare demo frame (banner art) draws the world only, no interface.

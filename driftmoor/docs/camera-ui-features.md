@@ -9,7 +9,7 @@ Commits that touched gameplay code (the other recent commits are itch/media only
 | Commit    | What                                                                  |
 |-----------|-----------------------------------------------------------------------|
 | `a353908` | Quest journal steps, middle-drag camera, smooth zoom, F1/README/tour   |
-| `1d26d0f` | XP drops (`src/xp_drops.rs`), scripted demo mode (`src/demo.rs`)       |
+| `1d26d0f` | XP drops (`src/xp_drops.rs`), scripted demo mode (`src/tools/demo.rs`)       |
 | `b1275e2` | World map area + whole-map mode, Banner Clash HUD + standards, Ember Pits floor, demo rework |
 | `5af2c05` | Middle-drag inverted, stuck-drag fixes (Rust + `web/index.html`)       |
 | `1e0c656` | Web (wasm) build, covered in its own doc                               |
@@ -119,7 +119,7 @@ Wool for the Weaver (1), Star-Crossed Letters (5), The Sealed Letter (1), Goblin
    `current_step_stays_in_bounds` and `steps_follow_the_quest`.
 5. The interaction handlers (`interact_*`) and the NPC wiring live elsewhere and are not covered here.
 
-Tour shot: `quest-journal` (`src/tour.rs` ~262) opens Harvest Feast at step 2 of 3.
+Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at step 2 of 3.
 
 ## XP drops (`src/xp_drops.rs`)
 - Text like "+25 Woodcutting XP" floats up the right edge of the game view and fades. It fires for
@@ -146,7 +146,7 @@ Tour shot: `quest-journal` (`src/tour.rs` ~262) opens Harvest Feast at step 2 of
   Boss >= 2.2), and cities get smaller below zoom 0.6. A "whole map (F)" / "zoom back (F)" button
   sits next to the x close button. The texture comes from `build_world_map` (`ui.rs:1710`), built
   lazily into `ui.world_map_tex`.
-- Creative-mode click on the map uses `WorldMapView::area().center()` (`src/creative.rs`).
+- Creative-mode click on the map uses `WorldMapView::area().center()` (`src/tools/creative.rs`).
 - F1 help gained the row `("F (on the map)", "Whole map at once / zoom back")`.
 
 ## Other gameplay changes
@@ -159,7 +159,7 @@ Tour shot: `quest-journal` (`src/tour.rs` ~262) opens Harvest Feast at step 2 of
 - **Ember Pits arena floor**: `src/world.rs` ~696. An ellipse centred at (108,144) with radii 7 x 3.6
   becomes `Terrain::CaveFloor`. Nine fixed edge tiles become `Terrain::Lava`. Objects inside are
   removed except `EmberPitEntrance`.
-- **Demo mode** (`src/demo.rs`, `DRIFTMOOR_DEMO=<scene>`): scripted scenes for recording media.
+- **Demo mode** (`src/tools/demo.rs`, `DRIFTMOOR_DEMO=<scene>`): scripted scenes for recording media.
   Inert unless the env var is set. It can put the view in full-frame mode (`frame::set_full_view`).
   When `bare` is set, overlays are hidden. See `CREATIVE.md`.
 - `help::HelpState::announce(text)` shows any text in the area banner (used by the demo).
@@ -170,12 +170,12 @@ Tour shot: `quest-journal` (`src/tour.rs` ~262) opens Harvest Feast at step 2 of
 - Screenshots need a display. Run `Xvfb :97 -screen 0 1280x1024x24 &` once, then prefix
   `DISPLAY=:97`. ALSA errors are harmless.
 - Full UI tour: `DISPLAY=:97 DRIFTMOOR_TOUR=/tmp/shots cargo run -p driftmoor` saves one PNG per
-  screen in `src/tour.rs` (including `quest-tracker`, `quest-journal`, `controls`). To add a shot,
+  screen in `src/tools/tour.rs` (including `quest-tracker`, `quest-journal`, `controls`). To add a shot,
   add its name to the list (~:36) and a match arm that stages state (~:255).
   `DRIFTMOOR_TOUR_ONLY=anim:` captures only the animation poses.
 - Shots at given tiles: `DRIFTMOOR_SHOTS="x,y,name[,cam_dist[,yaw]];..."` with `DRIFTMOOR_TOUR`.
   Adding `DRIFTMOOR_CREATIVE=1` turns on the coordinate overlay. See `CREATIVE.md` §2.
-  `src/tour.rs:387` clamps `cam_dist` to 6..50 and sets the target to the same value, so a shot
+  `src/tools/tour.rs:387` clamps `cam_dist` to 6..50 and sets the target to the same value, so a shot
   can go past the in-game limit of 40. `CREATIVE.md`'s "default ~22" is stale: the game starts at 20.
 - Interactive: `DRIFTMOOR_CREATIVE=1 target/debug/driftmoor` gives no-clip and no damage
   (`CREATIVE.md`).

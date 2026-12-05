@@ -92,7 +92,7 @@ Numbers of record, from `DESCRIPTION.md` "Fact sources" (each row names the code
 | --- | --- | --- |
 | Skills | 23, to 99 | `Skill::ALL: [Skill; 23]` in `src/types.rs` |
 | Bots | 24 (9 roles) | `spawn_mmo_population` / `enum BotRole` in `src/bots.rs` |
-| Towns/cities | 43 (35 Town + 8 City labels) | headless inspector over whole map (`src/inspect.rs`, `cargo test inspect_rect -- --ignored`) |
+| Towns/cities | 43 (35 Town + 8 City labels) | headless inspector over whole map (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored`) |
 | Dungeons | 30+ (30 Dungeon labels) | same inspector run |
 | Shops / bank booths | 100+ (109) / 130 | same inspector run |
 | Bosses | 25+ | 18 `boss(...)` in `src/creatures.rs` + Vyrnax, Magmaw, Grukk, 6 Crypt Lords |

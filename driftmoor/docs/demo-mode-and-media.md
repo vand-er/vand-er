@@ -1,6 +1,6 @@
 # Demo mode and marketing media
 
-How the scripted demo/capture mode (`src/demo.rs`) works and how the itch.io media in
+How the scripted demo/capture mode (`src/tools/demo.rs`) works and how the itch.io media in
 `itch/media/` were made and can be remade. Per-file captions, the trailer shot list and
 the upload settings are in `itch/MEDIA.md`. Read that before changing any media. The
 short how-to is `CREATIVE.md` section 4.

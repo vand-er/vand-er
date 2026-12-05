@@ -4,7 +4,8 @@
 use std::collections::VecDeque;
 
 use crate::types::TilePos;
-use crate::{GameState, PendingInteraction, creative};
+use crate::tools::creative;
+use crate::{GameState, PendingInteraction};
 
 impl GameState {
     pub(super) fn walk_here(&mut self, tile: TilePos) {
