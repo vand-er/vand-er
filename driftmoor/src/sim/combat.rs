@@ -96,6 +96,30 @@ impl GameState {
         !self.player_path.is_empty()
     }
 
+    /// Whether the current weapon reaches a monster's footprint: never from under it.
+    pub(crate) fn in_footprint_reach(&self, fp: crate::types::Footprint) -> bool {
+        if fp.size <= 1 {
+            return self.in_attack_reach(fp.sw);
+        }
+        !fp.contains(self.player_pos) && self.in_attack_reach(fp.nearest(self.player_pos))
+    }
+
+    /// A route to where the current weapon can reach a monster's footprint.
+    pub(crate) fn path_into_footprint_reach(
+        &self,
+        fp: crate::types::Footprint,
+    ) -> std::collections::VecDeque<TilePos> {
+        if fp.size <= 1 {
+            return self.path_into_reach(fp.sw);
+        }
+        if self.is_using_ranged() && !fp.contains(self.player_pos) {
+            self.world
+                .find_path(self.player_pos, fp.nearest(self.player_pos), true)
+        } else {
+            self.world.find_path_to_footprint(self.player_pos, fp)
+        }
+    }
+
     /// A route to where the current weapon can reach `target`.
     pub(crate) fn path_into_reach(&self, target: TilePos) -> std::collections::VecDeque<TilePos> {
         if self.is_using_ranged() {

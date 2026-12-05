@@ -1013,7 +1013,28 @@ pub struct Npc {
     /// Where an idle NPC is wandering to, a step a tick.
     pub wander_to: Option<TilePos>,
 }
+impl NpcKind {
+    /// Tiles along each edge of the monster's footprint: the biggest bosses stand on 3x3,
+    /// demons, the warlord and large creatures on 2x2 (OSRS wiki: Game square).
+    pub fn size(self) -> i32 {
+        match self {
+            NpcKind::Magmaw | NpcKind::Vyrnax => 3,
+            NpcKind::WarlordGrukk | NpcKind::LesserDemon => 2,
+            NpcKind::Creature(cr) if cr.def().scale >= 1.5 => 2,
+            _ => 1,
+        }
+    }
+}
+
 impl Npc {
+    /// The tiles the monster stands on.
+    pub fn footprint(&self) -> crate::types::Footprint {
+        crate::types::Footprint {
+            sw: self.pos,
+            size: self.kind.size(),
+        }
+    }
+
     pub fn new(id: usize, kind: NpcKind, spawn_pos: TilePos) -> Self {
         let stats = kind.stats();
         Self {

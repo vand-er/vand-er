@@ -143,10 +143,18 @@ impl GameState {
             self.pending_interaction = None;
             return;
         };
-        let target = self.npcs[idx].pos;
+        let fp = self.npcs[idx].footprint();
+        let target = fp.nearest(self.player_pos);
         let dist = self.player_pos.chebyshev_distance(target);
+        if fp.contains(self.player_pos) {
+            // Under a big monster: step out before casting.
+            if !self.chase(fp.sw, |g| g.world.find_path_to_footprint(g.player_pos, fp)) {
+                self.pending_interaction = None;
+            }
+            return;
+        }
         if dist > SPELL_RANGE || !self.world.has_line_of_sight(self.player_pos, target) {
-            if !self.chase(target, |g| g.world.find_path(g.player_pos, target, true)) {
+            if !self.chase(fp.sw, |g| g.world.find_path(g.player_pos, target, true)) {
                 self.pending_interaction = None;
             }
             return;

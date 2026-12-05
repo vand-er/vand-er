@@ -97,7 +97,7 @@ impl GameState {
             if stats.aggressive
                 && picks_fights
                 && !dying
-                && npc.pos.chebyshev_distance(player_pos) <= 5
+                && npc.footprint().distance(player_pos) <= 5
                 && aggression::in_aggression_range(npc.spawn_pos, player_pos, reach)
             {
                 npc.target_player = true;
@@ -105,13 +105,16 @@ impl GameState {
             if npc.target_player {
                 // Melee reaches only the four tiles beside the NPC (OSRS wiki: Attack range);
                 // ranged and magic reach a few tiles in line of sight.
+                // A big monster reaches from the edge of its footprint nearest the player.
                 let style = npc.kind.attack_style();
+                let fp = npc.footprint();
+                let near = fp.nearest(player_pos);
                 let in_reach = match style {
-                    AttackStyle::Melee => npc.pos.is_cardinal_to(player_pos),
+                    AttackStyle::Melee => fp.in_melee_reach(player_pos),
                     AttackStyle::Ranged | AttackStyle::Magic => {
-                        let d = npc.pos.chebyshev_distance(player_pos) as u32;
+                        let d = near.chebyshev_distance(player_pos) as u32;
                         (1..=NPC_DISTANCE_REACH).contains(&d)
-                            && self.world.has_line_of_sight(npc.pos, player_pos)
+                            && self.world.has_line_of_sight(near, player_pos)
                     }
                 };
                 // Outside multicombat areas a monster waits its turn while the player is
@@ -194,7 +197,12 @@ impl GameState {
                     // A straight step at the player, never a detour: an NPC stuck behind an
                     // obstacle stays stuck (a safespot) until the leash pulls it home.
                     let occupied = |t: TilePos| taken.get(&t).is_some_and(|&c| c > 0);
-                    if let Some(step) = self.world.npc_step(npc.pos, player_pos, occupied) {
+                    // A big monster never steps on top of the player.
+                    let size = npc.kind.size();
+                    if let Some(step) = self.world.npc_step(npc.pos, player_pos, occupied)
+                        && (size <= 1
+                            || !crate::types::Footprint { sw: step, size }.contains(player_pos))
+                    {
                         move_npc(&mut taken, npc, step);
                     }
                 } else {

@@ -65,9 +65,11 @@ impl GameState {
             self.pending_interaction = None;
             return;
         };
-        let npc_pos = self.npcs[idx].pos;
-        if !self.in_attack_reach(npc_pos) {
-            self.chase(npc_pos, |g| g.path_into_reach(npc_pos));
+        // A big monster is reached at the footprint tile nearest the player.
+        let fp = self.npcs[idx].footprint();
+        let npc_pos = fp.nearest(self.player_pos);
+        if !self.in_footprint_reach(fp) {
+            self.chase(fp.sw, |g| g.path_into_footprint_reach(fp));
             return;
         }
         self.player_path.clear();

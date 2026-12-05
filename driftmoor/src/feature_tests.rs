@@ -97,7 +97,13 @@ impl Sim {
             (-1, -1),
         ] {
             let t = TilePos::new(p.x + dx, p.y + dy);
-            if self.g.world.is_tile_walkable(t) {
+            // Never under a big monster standing at `p`.
+            let under = self
+                .g
+                .npcs
+                .iter()
+                .any(|n| n.is_alive() && n.pos == p && n.footprint().contains(t));
+            if self.g.world.is_tile_walkable(t) && !under {
                 self.tp(t);
                 return Ok(());
             }
@@ -5390,6 +5396,43 @@ fn make_x_cooks_a_batch() -> Outcome {
     Ok(())
 }
 
+fn big_monsters_fill_several_tiles() -> Outcome {
+    let mut s = Sim::new();
+    let (id, _) = s.npc(NpcKind::Vyrnax)?;
+    let fp = |g: &GameState| g.npcs.iter().find(|n| n.id == id).map(|n| n.footprint());
+    let f = fp(&s.g).ok_or("no dragon")?;
+    check!(f.size == 3, "Vyrnax should stand on 3x3 tiles, got {}", f.size);
+    // Start under the dragon: attacking steps out first, then melee lands from an edge.
+    s.tp(TilePos::new(f.sw.x + 1, f.sw.y - 1));
+    s.set_level(Skill::Attack, 99);
+    s.set_level(Skill::Strength, 99);
+    s.set_level(Skill::Hitpoints, 99);
+    s.g.player_hp = 99;
+    let hp0 = s.g.npcs.iter().find(|n| n.id == id).map(|n| n.current_hp).unwrap();
+    s.act(Command::AttackNpc(id));
+    let mut hit_from_edge = false;
+    for _ in 0..40 {
+        s.tick(1);
+        let Some(f) = fp(&s.g) else { break };
+        let me = s.g.player_pos;
+        let hp = s.g.npcs.iter().find(|n| n.id == id).map(|n| n.current_hp).unwrap_or(0);
+        if hp < hp0 {
+            check!(f.in_melee_reach(me), "hit landed from {:?}, not beside {:?}", me, f);
+            hit_from_edge = true;
+            break;
+        }
+        if s.g.player_path.is_empty() {
+            check!(!f.contains(me), "player stood still under the dragon at {:?}", me);
+        }
+    }
+    check!(hit_from_edge, "no melee hit landed on the dragon");
+    // A ranged hit lands from a distance on the nearest edge, and a click on any of its
+    // tiles is the dragon.
+    check!(f.contains(TilePos::new(f.sw.x + 2, f.sw.y - 2)), "far corner not in footprint");
+    check!(!f.contains(TilePos::new(f.sw.x + 3, f.sw.y)), "tile east of it in footprint");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8030,6 +8073,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
+    ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

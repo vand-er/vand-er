@@ -23,6 +23,20 @@ struct Hover<'a> {
 
 impl Hover<'_> {
     /// Is a figure moving from `prev` to `pos` under the mouse?
+    /// A monster is picked on any tile of its footprint, or by its drawn body.
+    fn picks_npc(&self, n: &crate::combat::Npc) -> bool {
+        n.footprint().contains(self.tile)
+            || self.cam.is_some_and(|cam| {
+                let size = n.kind.size() as f32;
+                screen_pick(
+                    cam,
+                    crate::render::actors::npc_world(n, self.tick_alpha),
+                    1.7 * size.max(1.0),
+                    self.mouse,
+                )
+            })
+    }
+
     fn picks(&self, prev: TilePos, pos: TilePos) -> bool {
         pos == self.tile
             || self.cam.is_some_and(|cam| {
@@ -244,7 +258,7 @@ fn npc_options(
     examines: &mut Vec<MenuOption>,
 ) {
     let my_level = state.skills.combat_level();
-    let hit = |n: &&Npc| n.is_alive() && hover.picks(n.prev_pos, n.pos);
+    let hit = |n: &&Npc| n.is_alive() && hover.picks_npc(n);
     for npc in state.npcs.iter().filter(hit) {
         let stats = npc.kind.stats();
         examines.push(opt(

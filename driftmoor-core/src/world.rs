@@ -1277,6 +1277,16 @@ impl World {
         )
     }
 
+    /// A route out of and around a big monster's footprint to a tile beside one of its
+    /// edges, where melee reaches it (also how a player under it steps out).
+    pub fn find_path_to_footprint(
+        &self,
+        start: TilePos,
+        fp: crate::types::Footprint,
+    ) -> VecDeque<TilePos> {
+        self.find_path_until(start, fp.sw, |p| fp.in_melee_reach(p), None)
+    }
+
     /// A route to a tile directly beside `target` (not diagonal), where melee can reach it.
     /// https://oldschool.runescape.wiki/w/Attack_range
     pub fn find_path_to_melee(&self, start: TilePos, target: TilePos) -> VecDeque<TilePos> {

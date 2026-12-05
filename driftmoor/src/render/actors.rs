@@ -358,6 +358,12 @@ impl Animators {
     }
 }
 
+/// Where an NPC is drawn: the centre of its footprint, between ticks.
+pub(crate) fn npc_world(npc: &crate::combat::Npc, tick_alpha: f32) -> Vec3 {
+    let (dx, dz) = crate::types::Footprint::centre_offset(npc.kind.size());
+    interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha) + vec3(dx, 0.0, dz)
+}
+
 /// How much bigger than a person an NPC is drawn.
 fn npc_scale(kind: NpcKind) -> f32 {
     match kind {
@@ -409,7 +415,7 @@ pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animat
             continue;
         }
         let stats = npc.kind.stats();
-        let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+        let np = npc_world(npc, tick_alpha);
         let talking_to =
             matches!(player_act, Act::Talk | Act::Bank) && state.action.target == Some(npc.pos);
         let face = (alive && (npc.target_player || talking_to)).then_some(player_world);
@@ -590,7 +596,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             continue;
         }
         let stats = npc.kind.stats();
-        let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+        let np = npc_world(npc, tick_alpha);
         let hp_r = if dying || npc.current_hp < stats.max_hp || npc.target_player {
             Some(npc.current_hp as f32 / stats.max_hp as f32)
         } else {

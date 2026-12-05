@@ -49,6 +49,46 @@ impl TilePos {
     }
 }
 
+/// The square of tiles a monster stands on: `size` tiles along each edge, east and north
+/// of its south-west tile `sw`, which is its position (OSRS wiki: Game square).
+/// North is toward smaller y.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Footprint {
+    pub sw: TilePos,
+    pub size: i32,
+}
+
+impl Footprint {
+    pub fn contains(self, p: TilePos) -> bool {
+        (self.sw.x..self.sw.x + self.size).contains(&p.x)
+            && (self.sw.y - self.size + 1..=self.sw.y).contains(&p.y)
+    }
+
+    /// The footprint tile closest to `p` (`p` itself when inside).
+    pub fn nearest(self, p: TilePos) -> TilePos {
+        TilePos::new(
+            p.x.clamp(self.sw.x, self.sw.x + self.size - 1),
+            p.y.clamp(self.sw.y - self.size + 1, self.sw.y),
+        )
+    }
+
+    /// Melee reaches a big monster from a tile straight beside one of its edges.
+    pub fn in_melee_reach(self, p: TilePos) -> bool {
+        !self.contains(p) && self.nearest(p).is_cardinal_to(p)
+    }
+
+    /// Tiles from `p` to the footprint's nearest tile.
+    pub fn distance(self, p: TilePos) -> i32 {
+        self.nearest(p).chebyshev_distance(p)
+    }
+
+    /// World offset from the south-west tile's centre to the footprint's centre (x, z).
+    pub fn centre_offset(size: i32) -> (f32, f32) {
+        let h = (size - 1) as f32 / 2.0;
+        (h, -h)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Skill {
     Attack,
