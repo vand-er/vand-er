@@ -2,3 +2,7 @@
 *.dat
 .claude/worktrees/
 dist/
+
+# output of the ignored inspect_rect tool test
+driftmoor/inspect.png
+driftmoor/inspect.txt
