@@ -12,6 +12,17 @@ pub const TOLERANCE_TICKS: u32 = 1000;
 /// A tolerance region reaches this far each way from its centre (21x21 tiles).
 pub const REGION_RADIUS: i32 = 10;
 
+/// A monster's max range: how far from its spawn point it may stand and fight.
+/// https://oldschool.runescape.wiki/w/Retreat
+pub const MAX_RANGE: i32 = 7;
+
+/// The aggression range: a monster only picks a fight with a player standing within its max
+/// range plus its attack reach of its spawn point (not of wherever it has wandered).
+/// https://oldschool.runescape.wiki/w/Aggressiveness#Aggression_range
+pub fn in_aggression_range(spawn: TilePos, player: TilePos, attack_reach: i32) -> bool {
+    spawn.chebyshev_distance(player) <= MAX_RANGE + attack_reach
+}
+
 /// Whether a level-gated monster of `npc_level` attacks a player of `player_level`.
 pub fn attacks_level(player_level: u32, npc_level: u32) -> bool {
     player_level <= npc_level * 2
@@ -48,6 +59,14 @@ impl Tolerance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aggression_range_is_from_the_spawn() {
+        let spawn = TilePos::new(100, 100);
+        assert!(in_aggression_range(spawn, TilePos::new(108, 100), 1));
+        assert!(!in_aggression_range(spawn, TilePos::new(109, 100), 1));
+        assert!(in_aggression_range(spawn, TilePos::new(114, 100), 7));
+    }
 
     #[test]
     fn the_level_gate_is_twice_the_monster_level() {

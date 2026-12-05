@@ -4219,6 +4219,59 @@ fn net_fishing_anchovies() -> Outcome {
     Ok(())
 }
 
+fn aggression_from_spawn_and_walk_home() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::LesserDemon)?;
+    // The demon has wandered 6 tiles from home; a player beside it but 9 tiles from home is
+    // outside its aggression range and is left alone.
+    let _ = pos;
+    let spawn =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| n.spawn_pos)
+            .unwrap();
+    let walk = |t: TilePos| s.g.world.is_tile_walkable(t);
+    let (dx, dy) = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .into_iter()
+        .find(|&(dx, dy)| (0..=14).all(|d| walk(TilePos::new(spawn.x + dx * d, spawn.y + dy * d))))
+        .ok_or("no open ground around the demon's spawn")?;
+    let line = |d: i32| TilePos::new(spawn.x + dx * d, spawn.y + dy * d);
+    // Just this demon: the rest of its pack would get in the way.
+    s.g.npcs
+        .retain(|n| n.id == id || n.pos.chebyshev_distance(spawn) > 30);
+    stage_npc(&mut s, id, line(6), line(9));
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.spawn_pos = spawn;
+    }
+    s.tick(5);
+    let demon = s.g.npcs.iter().find(|n| n.id == id).unwrap();
+    check!(
+        !demon.target_player,
+        "attacked from outside its aggression range"
+    );
+    // Chased out past the leash, it gives up and walks home.
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.pos = line(12);
+        n.prev_pos = line(12);
+        n.target_player = true;
+    }
+    s.tp(line(14));
+    s.tick(1);
+    let demon = s.g.npcs.iter().find(|n| n.id == id).unwrap();
+    check!(!demon.target_player, "kept chasing past the leash");
+    check!(
+        s.until(30, |g| g
+            .npcs
+            .iter()
+            .find(|n| n.id == id)
+            .is_some_and(|n| n.pos.chebyshev_distance(spawn) <= 2)),
+        "didn't walk back home"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6829,6 +6882,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Follow a bot until another click", follow_a_bot),
     ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
     ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
+    ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

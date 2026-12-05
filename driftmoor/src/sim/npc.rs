@@ -88,10 +88,17 @@ impl GameState {
                 || (!tolerant
                     && (in_blightlands
                         || aggression::attacks_level(player_level, stats.combat_level)));
+            // It hunts 5 tiles around itself, but only for a player within its aggression
+            // range of its spawn, so a chase never starts again out past its leash.
+            let reach = match npc.kind.attack_style() {
+                AttackStyle::Melee => 1,
+                _ => NPC_DISTANCE_REACH as i32,
+            };
             if stats.aggressive
                 && picks_fights
                 && !dying
                 && npc.pos.chebyshev_distance(player_pos) <= 5
+                && aggression::in_aggression_range(npc.spawn_pos, player_pos, reach)
             {
                 npc.target_player = true;
             }
@@ -191,7 +198,9 @@ impl GameState {
                         move_npc(&mut taken, npc, step);
                     }
                 } else {
+                    // Pulled too far from home: give up and walk back.
                     npc.target_player = false;
+                    npc.wander_to = Some(npc.spawn_pos);
                 }
             } else if !frozen {
                 // Idle: now and then pick a spot within the wander range and walk there.
@@ -209,6 +218,13 @@ impl GameState {
                     let occupied = |t: TilePos| taken.get(&t).is_some_and(|&c| c > 0);
                     match self.world.npc_walk_step(npc.pos, dest, occupied) {
                         Some(step) => move_npc(&mut taken, npc, step),
+                        // A monster heading home steps around whatever blocks the way.
+                        None if dest == npc.spawn_pos => {
+                            let detour = self.world.find_path(npc.pos, dest, true).front().copied();
+                            if let Some(step) = detour.filter(|&t| !occupied(t)) {
+                                move_npc(&mut taken, npc, step);
+                            }
+                        }
                         None => npc.wander_to = None,
                     }
                     if npc.pos == dest {
