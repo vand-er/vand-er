@@ -146,6 +146,10 @@ impl GameState {
             ObjectKind::BuildingPlot => self.build_on_plot(obj.id),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
             ObjectKind::SilkStall => self.steal_silk(obj),
+            ObjectKind::MarketStall(wares) => {
+                self.action.play(Act::Talk, Some(obj.pos), 2);
+                self.log_game(wares.browse_line());
+            }
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
             ObjectKind::Tree
             | ObjectKind::OakTree

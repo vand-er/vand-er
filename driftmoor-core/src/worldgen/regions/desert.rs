@@ -263,6 +263,7 @@ fn sandport(b: &mut Builder) {
         b.object(p, ObjectKind::MarketBooth);
     }
     b.object(t(924, 670), ObjectKind::SilkStall);
+    b.object(t(927, 671), ObjectKind::MarketStall(crate::stalls::Wares::Spice));
     hut(b, 933, 663, 940, 669, t(933, 666));
     b.shop("Sandport Kebabs", t(937, 666), &[(ItemId::Kebab, 30)]);
     b.group(NpcKind::Man, t(924, 667), 3, 4);
@@ -412,6 +413,7 @@ fn dunerest(b: &mut Builder) {
             (ItemId::Knife, 5),
             (ItemId::Tinderbox, 5),
             (ItemId::LeatherBody, 3),
+            (ItemId::AmberAmulet, 2),
         ],
     );
     b.object(t(956, 833), ObjectKind::SilkStall);

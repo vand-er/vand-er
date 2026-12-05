@@ -55,6 +55,9 @@ in the Blightlands.
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
   screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
   on sticks, not a pale man in a shirt.
+- **You can see what people wear.** Helms, platebodies, platelegs, capes, gloves, boots
+  and amulets show on you and on every bot, so a level 3 in bronze and a Blightlands PKer
+  in starmetal look nothing alike.
 - **Fresh starts for everyone.** Each character is its own save profile, so several people
   can share one computer and each start from zero.
 
@@ -77,6 +80,8 @@ in the Blightlands.
   builder's yard.
 - **Herblore**: clean herbs and brew Attack potions whose boost wears off over time. Fill
   your empty vials at a town fountain; the village well only takes a bucket.
+- **Thieving**: lift silk from the market stalls when the guards aren't looking. The
+  squares are a mix of stalls (bread, fruit, fish, pots, spice, furs) you can browse.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
@@ -92,7 +97,7 @@ in the Blightlands.
   to them for a gift or dismiss them.
 - **Economy**: banks (with tabs, placeholders, loadouts, typed X amounts and a Note switch for withdrawing
   as bank notes), general stores and specialist shops whose prices follow their stock, a **Trading Post** where you
-  search for any item and set your own quantity and price, with offers that fill over time, and face-to-face trades with bots.
+  search for any item and set your own quantity and price, with offers that fill over time (and that you can modify or abort), and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels, service and
   quest icons, a Key, a place search and a route guide that dots the way to any spot.
 - **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and
@@ -202,7 +207,7 @@ and hear is generated in code.*
 - Slayer tasks from Master Orrin, with streaks.
 - Treasure trails dug up with a spade and paid out from a reward casket.
 - 3 random events, including a genie with an XP lamp.
-- A Trading Post: search for any item, set the quantity and price, and watch offers fill over time.
+- A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
 - 38 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
 - No asset files: every model, icon, sound and tune is made in code.

@@ -82,6 +82,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
 | Trading Post Buy... | Type part of any item's name (Enter takes the first match), then set the quantity (+1/+10/+100/+1k/All, or click the number to type one, `25k` works) and the price each (Guide, -5%, +5%, or type one) and Confirm. The whole cost is set aside; offers above the guide price fill faster and give back the difference, a little under it fill slowly, further under never |
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
+| Trading Post offer (right-click) | Collect, Modify offer (change the quantity still wanted and the price; the offer keeps what has already gone through) or Abort offer. Repeat last places your last buy offer again |
 | Bank X amount | Right-click an item > Withdraw-X or Deposit-X and type an amount (`25k` and `2m` work), then Enter; the amount becomes your last X, offered on every item after. The X quantity button makes left-clicks move it (right-click it to set a new one) |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
@@ -168,7 +169,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
-  dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
+  dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
+  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. See
+  [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
@@ -209,6 +212,12 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   giants have their own bodies on the same rig: goblins are short and hunched with big heads
   and long ears, skeletons are bare bones you can see the spine through, and giants are broad
   with small heads and hide loincloths. No two goblins in a pack wear quite the same rags.
+- **Worn gear shows**: helms, platebodies, platelegs, capes, gloves, boots and amulets are
+  drawn on you and on the bots, so you can tell a bronze-clad beginner from a gilded fighter
+  in an Ember cape at a glance. A helm hides your hair. Bots dress for their job and level:
+  fighters in the best metal their Defence allows, woodcutters and miners in leather with
+  their axe or pickaxe, traders with an amber amulet. Leather gloves and boots are sold in
+  Ashford and Hrimstead, and amber amulets in Dunerest.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.

@@ -4,6 +4,7 @@
 //! varied per place from a hash of its position (stone, roof, which way it faces), so two
 //! wells never look like copies, and nothing changes from frame to frame but the water.
 
+use super::prop_mesh::{Solid, seed};
 use crate::render::palette as pal;
 use crate::world::Basin;
 use macroquad::prelude::*;
@@ -19,133 +20,6 @@ const IRON: Color = pal::WELL_IRON;
 const WATER: Color = pal::WELL_WATER;
 const WATER_DEEP: Color = pal::WELL_WATER_DEEP;
 const SPRAY: Color = pal::FOUNTAIN_SPRAY;
-
-/// A small hash of a place, for picking its look.
-fn seed(p: Vec3) -> u32 {
-    let (x, z) = (p.x.floor() as i32 as u32, p.z.floor() as i32 as u32);
-    let mut h = x.wrapping_mul(0x9E37_79B1) ^ z.wrapping_mul(0x85EB_CA77);
-    h ^= h >> 15;
-    h = h.wrapping_mul(0x2C1B_3C6D);
-    h ^ (h >> 12)
-}
-
-/// A flat-shaded mesh in the making.
-struct Solid {
-    v: Vec<Vertex>,
-    i: Vec<u16>,
-}
-
-impl Solid {
-    fn new() -> Self {
-        Solid {
-            v: Vec::new(),
-            i: Vec::new(),
-        }
-    }
-
-    fn quad(&mut self, q: [Vec3; 4], col: Color) {
-        let n = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or_zero();
-        // The world's one light, so the props sit with everything else.
-        let b = crate::render::lit::brightness(n);
-        let rgba = [
-            (col.r * b * 255.0) as u8,
-            (col.g * b * 255.0) as u8,
-            (col.b * b * 255.0) as u8,
-            (col.a * 255.0) as u8,
-        ];
-        let start = self.v.len() as u16;
-        for p in q {
-            self.v.push(Vertex {
-                position: p,
-                uv: Vec2::ZERO,
-                color: rgba,
-                normal: n.extend(0.0),
-            });
-        }
-        self.i
-            .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
-    }
-
-    /// A box centred on `c`, turned `yaw` about the vertical.
-    fn block(&mut self, c: Vec3, size: Vec3, yaw: f32, col: Color) {
-        self.block_rot(c, size, Quat::from_rotation_y(yaw), col);
-    }
-
-    /// A box centred on `c`, turned by `r`. No bottom face: nothing is seen from below.
-    fn block_rot(&mut self, c: Vec3, size: Vec3, r: Quat, col: Color) {
-        let h = size * 0.5;
-        let k = |x: f32, y: f32, z: f32| c + r * vec3(x * h.x, y * h.y, z * h.z);
-        let faces = [
-            [
-                k(-1., 1., -1.),
-                k(-1., 1., 1.),
-                k(1., 1., 1.),
-                k(1., 1., -1.),
-            ],
-            [
-                k(1., -1., -1.),
-                k(1., 1., -1.),
-                k(1., 1., 1.),
-                k(1., -1., 1.),
-            ],
-            [
-                k(-1., -1., -1.),
-                k(-1., -1., 1.),
-                k(-1., 1., 1.),
-                k(-1., 1., -1.),
-            ],
-            [
-                k(-1., -1., 1.),
-                k(1., -1., 1.),
-                k(1., 1., 1.),
-                k(-1., 1., 1.),
-            ],
-            [
-                k(-1., -1., -1.),
-                k(-1., 1., -1.),
-                k(1., 1., -1.),
-                k(1., -1., -1.),
-            ],
-        ];
-        for f in faces {
-            self.quad(f, col);
-        }
-    }
-
-    /// An n-sided prism (or frustum) standing on `base`, with a flat top.
-    fn prism(&mut self, base: Vec3, r_bot: f32, r_top: f32, h: f32, sides: usize, col: Color) {
-        let at = |r: f32, y: f32, k: usize| {
-            let a = (k as f32 + 0.5) / sides as f32 * TAU;
-            base + vec3(a.cos() * r, y, a.sin() * r)
-        };
-        for k in 0..sides {
-            self.quad(
-                [
-                    at(r_bot, 0.0, k),
-                    at(r_top, h, k),
-                    at(r_top, h, k + 1),
-                    at(r_bot, 0.0, k + 1),
-                ],
-                col,
-            );
-        }
-        let top = base + vec3(0.0, h, 0.0);
-        for k in 0..sides {
-            let (a, b) = (at(r_top, h, k), at(r_top, h, k + 1));
-            self.quad([top, b, a, a], col);
-        }
-    }
-
-    fn draw(self) {
-        if !self.i.is_empty() {
-            draw_mesh(&Mesh {
-                vertices: self.v,
-                indices: self.i,
-                texture: None,
-            });
-        }
-    }
-}
 
 /// A well: a ring of fitted stones with coping on top, dark water far down, and a little
 /// pitched roof on two posts with a winch, a rope and a bucket.
