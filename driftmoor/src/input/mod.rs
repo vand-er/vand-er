@@ -11,7 +11,20 @@ use macroquad::prelude::*;
 /// All keyboard and mouse handling for one frame, before the world is drawn.
 pub(crate) fn handle(state: &mut GameState, dt: f32) {
     keys::hotkeys(state);
-    if is_key_pressed(KeyCode::Enter) {
+    if !state.ui.bank_open {
+        state.ui.bank_search = None;
+    }
+    if let Some(query) = &mut state.ui.bank_search {
+        // Typing in the bank search box; Enter does not open the chat.
+        while let Some(c) = get_char_pressed() {
+            if !c.is_control() && query.len() < 30 {
+                query.push(c);
+            }
+        }
+        if is_key_pressed(KeyCode::Backspace) {
+            query.pop();
+        }
+    } else if is_key_pressed(KeyCode::Enter) {
         chat::enter_pressed(state);
     } else if state.ui.typing_chat {
         chat::type_chars(state);

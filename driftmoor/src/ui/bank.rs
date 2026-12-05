@@ -29,8 +29,13 @@ pub(super) fn draw_bank(
     }
     let cell = 54.0;
     let cols = 9;
+    // While searching, only matching lines show (keeping their bank index).
+    let shown: Vec<usize> = match &ui.bank_search {
+        Some(q) => search(bank, q),
+        None => (0..bank.len()).collect(),
+    };
     let visible_rows = ((bh - 28.0 - 50.0) / cell).floor() as usize;
-    let total_rows = bank.len().div_ceil(cols);
+    let total_rows = shown.len().div_ceil(cols);
     let max_scroll = total_rows.saturating_sub(visible_rows);
     if Rect::new(bx, by, bw, bh).contains(mouse) {
         let wheel = mouse_wheel().1;
@@ -42,14 +47,15 @@ pub(super) fn draw_bank(
     }
     ui.bank_scroll = ui.bank_scroll.min(max_scroll);
     let first = ui.bank_scroll * cols;
-    for (i, stack) in bank
+    for (slot, &i) in shown
         .iter()
         .enumerate()
         .skip(first)
         .take(visible_rows * cols)
     {
-        let x = bx + 8.0 + ((i - first) % cols) as f32 * cell;
-        let y = by + 6.0 + ((i - first) / cols) as f32 * cell;
+        let stack = &bank[i];
+        let x = bx + 8.0 + ((slot - first) % cols) as f32 * cell;
+        let y = by + 6.0 + ((slot - first) / cols) as f32 * cell;
         let r = Rect::new(x, y, cell - 2.0, cell - 2.0);
         if r.contains(mouse) {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
@@ -71,10 +77,10 @@ pub(super) fn draw_bank(
     let dep = frame::button(
         bx + 8.0,
         by + bh - 28.0 - 40.0,
-        180.0,
+        156.0,
         32.0,
         false,
-        Rect::new(bx + 8.0, by + bh - 68.0, 180.0, 32.0).contains(mouse),
+        Rect::new(bx + 8.0, by + bh - 68.0, 156.0, 32.0).contains(mouse),
     );
     centered(
         "Deposit inventory",
@@ -87,12 +93,44 @@ pub(super) fn draw_bank(
         *action = Some(Command::DepositAll);
     }
     quantity::row(
-        bx + 200.0,
+        bx + 170.0,
         by + bh - 68.0 + 3.0,
         &quantity::BANK,
         &mut ui.bank_quantity,
         input,
     );
+    // Search: click to start typing a name, click again (or Esc) to clear it.
+    let sr = Rect::new(bx + bw - 80.0, by + bh - 68.0, 72.0, 32.0);
+    frame::button(
+        sr.x,
+        sr.y,
+        sr.w,
+        sr.h,
+        ui.bank_search.is_some(),
+        sr.contains(mouse),
+    );
+    centered("Search", sr.x + sr.w / 2.0, sr.y + 21.0, 16.0, INK);
+    if left_clicked && sr.contains(mouse) {
+        ui.bank_search = match ui.bank_search {
+            Some(_) => None,
+            None => Some(String::new()),
+        };
+        ui.bank_scroll = 0;
+    }
+    if let Some(q) = &ui.bank_search {
+        let caret = if (get_time() * 2.0) as i64 % 2 == 0 {
+            "_"
+        } else {
+            " "
+        };
+        text(
+            &format!("Search: {q}{caret}  ({} found)", shown.len()),
+            bx + 8.0,
+            by + bh - 78.0,
+            15.0,
+            HIGHLIGHT,
+        );
+    }
     if max_scroll > 0 {
         text(
             &format!(
@@ -105,5 +143,32 @@ pub(super) fn draw_bank(
             15.0,
             HIGHLIGHT,
         );
+    }
+}
+
+/// Bank lines whose item name holds `query`, ignoring case, by bank index.
+pub(super) fn search(bank: &[ItemStack], query: &str) -> Vec<usize> {
+    let q = query.trim().to_lowercase();
+    (bank.iter().enumerate())
+        .filter(|(_, s)| s.id.def().name.to_lowercase().contains(&q))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_keeps_bank_indices() {
+        let line = |id| ItemStack { id, amount: 1 };
+        let bank = [
+            line(ItemId::Logs),
+            line(ItemId::Coins),
+            line(ItemId::OakLogs),
+        ];
+        assert_eq!(search(&bank, "LOGS"), vec![0, 2]);
+        assert_eq!(search(&bank, ""), vec![0, 1, 2]);
+        assert!(search(&bank, "dragon").is_empty());
     }
 }

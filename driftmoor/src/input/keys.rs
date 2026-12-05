@@ -19,6 +19,7 @@ pub(crate) fn hotkeys(state: &mut GameState) {
     if is_key_pressed(KeyCode::Escape) {
         // Close the topmost thing: a menu, a help window, the map, then other windows.
         let closed = state.ui.context_menu.take().is_some()
+            || state.ui.bank_search.take().is_some()
             || state.help.close_top()
             || state.ui.world_map.take().is_some();
         if closed {
@@ -30,13 +31,13 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             state.close_windows();
         }
     }
-    if !state.ui.typing_chat && is_key_pressed(KeyCode::R) {
+    if !state.ui.typing() && is_key_pressed(KeyCode::R) {
         state.apply_command(Command::ToggleRun);
     }
-    if !state.ui.typing_chat && is_key_pressed(KeyCode::W) {
+    if !state.ui.typing() && is_key_pressed(KeyCode::W) {
         ui::WorldMapView::toggle(&mut state.ui.world_map, state.player_pos);
     }
-    if !state.ui.typing_chat && is_key_pressed(KeyCode::F) {
+    if !state.ui.typing() && is_key_pressed(KeyCode::F) {
         // On the world map: the whole continent at once, and back.
         let home = vec2(
             state.player_pos.x as f32,
@@ -46,10 +47,10 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             map.toggle_whole(home);
         }
     }
-    if !state.ui.typing_chat && is_key_pressed(KeyCode::M) {
+    if !state.ui.typing() && is_key_pressed(KeyCode::M) {
         state.apply_command(Command::ToggleMuteMusic);
     }
-    if !state.ui.typing_chat && is_key_pressed(KeyCode::H) {
+    if !state.ui.typing() && is_key_pressed(KeyCode::H) {
         state.apply_command(Command::ToggleLeaderboard);
     }
 }

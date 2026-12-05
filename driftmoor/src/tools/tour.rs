@@ -59,6 +59,7 @@ const STEPS: &[&str] = &[
     "xp-tracker",
     "chat-trade-filter",
     "bank",
+    "bank-search",
     "shop",
     "trading-post",
     "trade-window",
@@ -334,6 +335,13 @@ impl Tour {
             }
             "chat-trade-filter" => g.settings.chat_filter = ChatFilter::Trade,
             "bank" => g.ui.bank_open = true,
+            "bank-search" => {
+                g.ui.bank_open = true;
+                for id in [ItemId::Logs, ItemId::Coins, ItemId::OakLogs, ItemId::Shrimps] {
+                    g.bank.push(ItemStack { id, amount: 20 });
+                }
+                g.ui.bank_search = Some("log".to_string());
+            }
             "shop" => g.ui.shop_open = true,
             "trading-post" => {
                 g.inventory.add_or_overflow(ItemId::Coins, 100_000);

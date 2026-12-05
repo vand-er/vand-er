@@ -52,7 +52,10 @@ impl GameState {
             Command::DepositInventorySlot(idx, n) => self.deposit_slot(idx, n),
             Command::WithdrawBankIndex(idx, n) => self.withdraw(idx, n),
             Command::DepositAll => self.deposit_all(),
-            Command::CloseBank => self.ui.bank_open = false,
+            Command::CloseBank => {
+                self.ui.bank_open = false;
+                self.ui.bank_search = None;
+            }
             // Shop and Trading Post.
             Command::ShopBuyIndex(idx, n) => self.shop_buy(idx, n),
             Command::ShopSellSlot(idx, n) => self.shop_sell(idx, n),
