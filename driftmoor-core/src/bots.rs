@@ -48,6 +48,8 @@ pub struct SimBot {
     pub overhead_text: Option<(String, u8)>,
     pub level_up_firework_ticks: u8,
     pub hitsplats: Vec<HitSplat>,
+    /// Ticks the health bar stays up after the last hitsplat (see `HitSplat::age`).
+    pub hp_bar_ticks: u8,
     /// Outfit colours, as (r, g, b). The renderer turns them into draw colours.
     pub shirt_color: Rgb,
     pub legs_color: Rgb,
@@ -56,6 +58,12 @@ pub struct SimBot {
 }
 
 impl SimBot {
+    /// Whether the overhead health bar is up: only in combat, while hitsplats show and for
+    /// a few ticks after (OSRS wiki: Hitpoints).
+    pub fn shows_hp_bar(&self) -> bool {
+        self.hp_bar_ticks > 0 || !self.hitsplats.is_empty()
+    }
+
     pub fn spawn_mmo_population() -> Vec<Self> {
         let configs: [(
             &'static str,
@@ -407,6 +415,7 @@ impl SimBot {
                         overhead_text: None,
                         level_up_firework_ticks: 0,
                         hitsplats: Vec::new(),
+                        hp_bar_ticks: 0,
                         shirt_color: shirt,
                         legs_color: legs,
                         weapon_color: weapon,
@@ -461,14 +470,7 @@ impl SimBot {
         if self.level_up_firework_ticks > 0 {
             self.level_up_firework_ticks -= 1;
         }
-        self.hitsplats.retain_mut(|h| {
-            if h.ticks_remaining > 1 {
-                h.ticks_remaining -= 1;
-                true
-            } else {
-                false
-            }
-        });
+        HitSplat::age(&mut self.hitsplats, &mut self.hp_bar_ticks);
         if self.action_cooldown > 0 {
             self.action_cooldown -= 1;
         }
@@ -759,11 +761,7 @@ impl SimBot {
                         let max_hit = (self.skills.get_level(Skill::Strength) / 8 + 2).min(11);
                         let dmg = gen_range(0, max_hit + 1);
                         npc.current_hp = npc.current_hp.saturating_sub(dmg);
-                        npc.hitsplats.push(HitSplat {
-                            damage: dmg,
-                            ticks_remaining: 3,
-                            kind: SplatKind::Damage,
-                        });
+                        npc.hitsplats.push(HitSplat::by_other(dmg, SplatKind::Damage));
                         npc.target_bot_id = Some(self.id);
                         if dmg > 0 {
                             if let Some(new_lvl) = self.skills.add_xp(Skill::Strength, dmg * 4) {

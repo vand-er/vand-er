@@ -1,12 +1,8 @@
 //! A tiny flat-shaded mesh builder for chunky props (wells, fountains, stalls): shaded
-//! blocks and n-sided prisms gathered into one mesh, lit from a fixed direction so the
-//! props sit with the item models.
+//! blocks and n-sided prisms gathered into one mesh, shaded by the world's one light.
 
 use macroquad::prelude::*;
 use std::f32::consts::TAU;
-
-/// Same light as the item models, so the props sit with them.
-const LIGHT: Vec3 = Vec3::new(0.45, 0.85, 0.3);
 
 pub(crate) const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
@@ -37,7 +33,8 @@ impl Solid {
 
     pub(crate) fn quad(&mut self, q: [Vec3; 4], col: Color) {
         let n = (q[1] - q[0]).cross(q[2] - q[0]).normalize_or_zero();
-        let b = 0.55 + 0.45 * n.dot(LIGHT.normalize()).max(0.0);
+        // The world's one light, so the props sit with everything else.
+        let b = crate::render::lit::brightness(n);
         let rgba = [
             (col.r * b * 255.0) as u8,
             (col.g * b * 255.0) as u8,

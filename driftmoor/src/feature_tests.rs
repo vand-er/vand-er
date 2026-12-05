@@ -6662,6 +6662,48 @@ fn bank_x_amounts() -> Outcome {
     Ok(())
 }
 
+/// A monster's health bar shows only in combat, not whenever its HP is below max (#53).
+fn npc_hp_bar_only_in_combat() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    let idx = s.g.npcs.iter().position(|n| n.id == id).ok_or("no goblin")?;
+    s.g.npcs[idx].current_hp = s.g.npcs[idx].kind.stats().max_hp - 1;
+    s.tick(1);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "a hurt goblin out of combat shows its health bar"
+    );
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    let mut seen = false;
+    for _ in 0..20 {
+        s.g.npcs[idx].current_hp = s.g.npcs[idx].current_hp.max(2);
+        s.tick(1);
+        if !s.g.npcs[idx].hitsplats.is_empty() {
+            seen = true;
+            break;
+        }
+    }
+    check!(seen, "the goblin was never hit");
+    check!(
+        s.g.npcs[idx].shows_hp_bar(),
+        "no health bar on a goblin being hit"
+    );
+    // Walk off: the fight ends and the bar fades though its HP is still down.
+    s.act(Command::ToggleAutoRetaliate);
+    s.g.pending_interaction = None;
+    s.g.fighting = None;
+    s.g.npcs[idx].target_player = false;
+    s.g.npcs[idx].current_hp = 1;
+    s.tick(20);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "the goblin's health bar stayed up after the fight"
+    );
+    Ok(())
+}
+
 /// The Display page's "Game client layout": Fixed (the default) or Resizable, saved with
 /// the character. https://oldschool.runescape.wiki/w/Update:Resizable_Mode
 fn client_layout_switches_and_is_saved() -> Outcome {
@@ -9506,6 +9548,11 @@ const SCENARIOS: &[Scenario] = &[
         "Combat",
         "The health bar fades after a fight",
         hp_bar_fades_after_combat,
+    ),
+    (
+        "Combat",
+        "A monster's health bar shows only in combat",
+        npc_hp_bar_only_in_combat,
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),

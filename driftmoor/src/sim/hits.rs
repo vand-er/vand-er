@@ -55,11 +55,7 @@ impl GameState {
                 HitTarget::Bot(id) => self.land_hit_on_bot(id, hit.damage),
                 HitTarget::Player => {
                     on_player += hit.damage;
-                    self.player_hitsplats.push(HitSplat {
-                        damage: hit.damage,
-                        ticks_remaining: 3,
-                        kind: SplatKind::Damage,
-                    });
+                    self.player_hitsplats.push(HitSplat::new(hit.damage, SplatKind::Damage));
                 }
             }
         }
@@ -79,15 +75,12 @@ impl GameState {
         self.emit(Event::Sound(Sfx::hit(dmg)));
         let npc = &mut self.npcs[idx];
         npc.current_hp = npc.current_hp.saturating_sub(dmg);
-        npc.hitsplats.push(HitSplat {
-            damage: dmg,
-            ticks_remaining: 3,
-            kind: if max {
-                SplatKind::MaxHit
-            } else {
-                SplatKind::Damage
-            },
-        });
+        let kind = if max {
+            SplatKind::MaxHit
+        } else {
+            SplatKind::Damage
+        };
+        npc.hitsplats.push(HitSplat::new(dmg, kind));
         npc.target_player = true;
         if npc.current_hp == 0 {
             let (kind, pos) = (npc.kind, npc.pos);
@@ -128,11 +121,7 @@ impl GameState {
         self.emit(Event::Sound(Sfx::hit(dmg)));
         let bot = &mut self.bots[bidx];
         bot.current_hp = bot.current_hp.saturating_sub(dmg);
-        bot.hitsplats.push(HitSplat {
-            damage: dmg,
-            ticks_remaining: 3,
-            kind: SplatKind::Damage,
-        });
+        bot.hitsplats.push(HitSplat::new(dmg, SplatKind::Damage));
         if bot.current_hp == 0 {
             self.defeat_bot(bidx);
             if matches!(self.pending_interaction, Some(PendingInteraction::AttackBot(i)) if i == bot_id)

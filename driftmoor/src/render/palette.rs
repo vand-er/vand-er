@@ -235,8 +235,6 @@ pub const HEARTH_STONE: Color = rgba8(78, 74, 70, 255);
 pub const BRASS: Color = rgba8(192, 156, 74, 255);
 /// Dark iron: cart wheels, lever handles.
 pub const IRON_DARK: Color = rgba8(62, 62, 66, 255);
-/// The dark edge band of a castle wall.
-pub const CASTLE_EDGE: Color = rgba8(72, 70, 66, 255);
 /// Pale worked stone of an altar.
 pub const ALTAR_STONE: Color = rgba8(176, 170, 158, 255);
 /// The orb on top of the air runebinding altar.
@@ -294,7 +292,6 @@ mod tests {
         ("HEARTH_STONE", HEARTH_STONE, 0.65),
         ("BRASS", BRASS, 0.65),
         ("IRON_DARK", IRON_DARK, 0.65),
-        ("CASTLE_EDGE", CASTLE_EDGE, 0.65),
         ("ALTAR_STONE", ALTAR_STONE, 0.65),
         ("AIR_ORB", AIR_ORB, 0.65),
         ("HORN", HORN, 0.65),
