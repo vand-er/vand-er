@@ -19,6 +19,9 @@ pub struct PvmState {
     pub slayer_streak: u32,
     pub crypt_kills: [bool; 6], // Morvane, Ulrich, Kessa, Brannoc, Sylas, Ezrin
     pub ember_pit_wave: u8,     // 0 = outside, 1..=5 = active waves (Wave 5 = Magmaw)
+    /// Kills of each boss, by name.
+    #[serde(default)]
+    pub boss_kc: std::collections::BTreeMap<String, u32>,
     /// NPC ids of the current wave's monsters.
     #[serde(skip, default)]
     pub ember_wave_npcs: Vec<usize>,
@@ -45,6 +48,7 @@ impl Default for PvmState {
             slayer_streak: 0,
             crypt_kills: [false; 6],
             ember_pit_wave: 0,
+            boss_kc: Default::default(),
             ember_wave_npcs: Vec::new(),
         }
     }

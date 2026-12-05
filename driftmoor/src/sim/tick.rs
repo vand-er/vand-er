@@ -79,6 +79,25 @@ impl GameState {
     /// Finishing a quest restores run energy and cures poison.
     /// https://oldschool.runescape.wiki/w/Quests
     fn reward_quest_completion(&mut self) {
+        // A quest that just started gets a chat line, with a warning when the player is
+        // under its recommended combat level.
+        for q in crate::quests::QuestId::ALL {
+            let status = self.quests.status(q);
+            let was = self.quest_status_seen.insert(q, status);
+            if was == Some(crate::quests::QuestStatus::NotStarted)
+                && status != crate::quests::QuestStatus::NotStarted
+            {
+                self.log_game(format!("You've started a new quest: {}.", q.name()));
+                if let Some(lvl) = q
+                    .recommended_combat()
+                    .filter(|&l| self.skills.combat_level() < l)
+                {
+                    self.log_game(format!(
+                        "This quest recommends a combat level of {lvl}. Take care."
+                    ));
+                }
+            }
+        }
         let qp = self.quests.total_qp();
         if qp > self.quest_points_seen {
             self.run_energy = crate::rules::energy::MAX;

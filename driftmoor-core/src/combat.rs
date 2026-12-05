@@ -176,6 +176,15 @@ impl NpcKind {
         }
     }
 
+    /// Bosses: the ones that keep a kill count.
+    pub fn is_boss(self) -> bool {
+        match self {
+            NpcKind::Magmaw | NpcKind::WarlordGrukk | NpcKind::Vyrnax => true,
+            NpcKind::Creature(cr) => cr.def().boss,
+            _ => false,
+        }
+    }
+
     /// Bosses, minigame waves and random-event monsters fight anyone, whatever their level
     /// and however long the player has been about (OSRS wiki: Tolerance, exceptions).
     pub fn always_aggressive(self) -> bool {

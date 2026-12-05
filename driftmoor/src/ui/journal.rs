@@ -21,6 +21,7 @@ pub(super) fn draw_quest_journal(
     q: QuestId,
     quests: &QuestLog,
     inv: &Inventory,
+    combat: u32,
     mouse: Vec2,
     clicked: bool,
 ) -> bool {
@@ -36,8 +37,13 @@ pub(super) fn draw_quest_journal(
     let hint = step_hint(q, quests, inv, status, body_w);
     let steps_h: f32 = wrapped.iter().map(|l| l.len() as f32 * LINE_H + 8.0).sum();
     let hint_h = hint.len() as f32 * 16.0;
+    let recommended = q
+        .recommended_combat()
+        .filter(|_| status != QuestStatus::Completed);
     let footer_h = if status == QuestStatus::Completed {
         46.0
+    } else if recommended.is_some() {
+        34.0
     } else {
         12.0
     };
@@ -67,6 +73,12 @@ pub(super) fn draw_quest_journal(
     centered("x", close.x + close.w / 2.0, close.y + 15.0, 18.0, INK);
 
     let ty = draw_steps(&wrapped, current, &hint, x, y);
+    // The recommended combat level, in red while the player is below it.
+    if let Some(lvl) = recommended {
+        let msg = format!("Recommended combat level: {lvl}");
+        let col = if combat < lvl { RED } else { PARCHMENT_INK };
+        sharp(&msg, x + 32.0, ty + 12.0, 15.0, col);
+    }
     if status == QuestStatus::Completed {
         let msg = "QUEST COMPLETE!";
         let mw = measure_text(msg, None, 22, 1.0).width;

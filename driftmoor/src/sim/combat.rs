@@ -10,7 +10,12 @@ use crate::rules::attack_type::{MeleeType, effective_style, weapon_melee_type};
 use crate::rules::{accuracy, hit_delay};
 use crate::sim::state::GameState;
 use crate::types::{CombatStyle, EquipSlot, ItemId, Skill, TilePos};
+use driftmoor_core::economy::TradingPost;
+use driftmoor_core::text::commas;
 use macroquad::prelude::*;
+
+/// Drops worth this much or more (Trading Post prices) get a "Valuable drop" line.
+const VALUABLE_DROP_GP: u64 = 1_000;
 
 /// Ticks from the killing hit to the loot appearing: the death animation plays first.
 /// https://oldschool.runescape.wiki/w/Hitsplat
@@ -234,6 +239,26 @@ impl GameState {
             }
         }
         let drops = kind.roll_drops();
+        // Drops worth 1,000 gp or more at Trading Post prices get a chat line.
+        for d in &drops {
+            let value = TradingPost::value_of(std::slice::from_ref(d));
+            if d.id != ItemId::Coins && value >= VALUABLE_DROP_GP {
+                let name = d.id.def().name;
+                let what = if d.amount > 1 {
+                    format!("{} x {name}", d.amount)
+                } else {
+                    name.to_string()
+                };
+                self.log_game(format!("Valuable drop: {what} ({} coins)", commas(value)));
+            }
+        }
+        if kind.is_boss() {
+            let name = kind.stats().name;
+            let kc = self.pvm.boss_kc.entry(name.to_string()).or_insert(0);
+            *kc += 1;
+            let kc = *kc;
+            self.log_game(format!("Your {name} kill count is now {kc}."));
+        }
         self.pending_drops
             .push((self.tick_count + DROP_DELAY_TICKS, drop_pos, drops));
         if matches!(kind, NpcKind::Goblin | NpcKind::Raider) {

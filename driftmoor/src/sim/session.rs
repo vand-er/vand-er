@@ -80,6 +80,10 @@ impl GameState {
         self.combat_style = data.combat_style;
         self.quests = data.quests;
         self.quest_points_seen = self.quests.total_qp();
+        self.quest_status_seen = crate::quests::QuestId::ALL
+            .iter()
+            .map(|&q| (q, self.quests.status(q)))
+            .collect();
         self.clues = data.clues;
         // Clear out the current Ember Pits run before taking the saved one;
         // a saved run is resumed by rebuilding its wave.

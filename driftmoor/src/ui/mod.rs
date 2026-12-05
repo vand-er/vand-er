@@ -374,7 +374,14 @@ pub fn draw_hud_and_handle_ui(
         world_map::draw_world_map(ui, v.world, v.player_pos, mouse, left_clicked);
     }
     if let Some(q) = ui.quest_journal
-        && journal::draw_quest_journal(q, v.quests, v.inventory, mouse, left_clicked)
+        && journal::draw_quest_journal(
+            q,
+            v.quests,
+            v.inventory,
+            v.skills.combat_level(),
+            mouse,
+            left_clicked,
+        )
     {
         ui.quest_journal = None;
     }

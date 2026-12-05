@@ -130,6 +130,8 @@ pub(crate) struct GameState {
     pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
     /// Quest points as of the last tick, to notice a quest being completed.
     pub(crate) quest_points_seen: u32,
+    /// Each quest's status at the end of the last tick, to notice a quest starting.
+    pub(crate) quest_status_seen: std::collections::HashMap<crate::quests::QuestId, crate::quests::QuestStatus>,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
@@ -390,6 +392,7 @@ impl GameState {
             home_teleport_cooldown: 0,
             herb_patches: Vec::new(),
             quest_points_seen: 0,
+            quest_status_seen: Default::default(),
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
             dying_ticks: 0,

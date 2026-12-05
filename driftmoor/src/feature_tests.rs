@@ -4470,6 +4470,58 @@ fn transport_fares() -> Outcome {
     Ok(())
 }
 
+fn quest_start_is_announced() -> Outcome {
+    let mut s = Sim::new();
+    s.tick(1);
+    s.g.quests.harvest_feast = QuestStatus::InProgress;
+    s.tick(1);
+    check!(
+        s.log_has("You've started a new quest: The Harvest Feast."),
+        "no chat line naming the started quest"
+    );
+    check!(
+        !s.log_has("recommends a combat level"),
+        "a warning on a quest with no fight"
+    );
+    s.g.quests.wyrmbane = QuestStatus::InProgress;
+    s.tick(1);
+    check!(
+        s.log_has("recommends a combat level of 60"),
+        "no warning for a level-3 player starting Wyrmbane"
+    );
+    Ok(())
+}
+
+fn boss_kill_counts_and_valuable_drops() -> Outcome {
+    let mut s = Sim::new();
+    let at = s.g.player_pos;
+    s.g.handle_npc_death(NpcKind::Vyrnax, at);
+    s.g.handle_npc_death(NpcKind::Vyrnax, at);
+    check!(
+        s.log_has("Your Vyrnax kill count is now 2."),
+        "no boss kill count line"
+    );
+    check!(
+        s.g.pvm.boss_kc.get("Vyrnax") == Some(&2),
+        "kill count not kept: {:?}",
+        s.g.pvm.boss_kc
+    );
+    s.g.handle_npc_death(NpcKind::Cow, at);
+    check!(!s.log_has("Cow kill count"), "a cow counted as a boss");
+    // A boss drop worth 1,000 gp or more is called out.
+    for _ in 0..200 {
+        if s.log_has("Valuable drop:") {
+            break;
+        }
+        s.g.handle_npc_death(NpcKind::Vyrnax, at);
+    }
+    check!(
+        s.log_has("Valuable drop:"),
+        "no valuable-drop line in 200 boss kills"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7085,6 +7137,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
     ("Movement", "Charters charge by distance, gliders are free, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
+    ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
+    ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

@@ -89,6 +89,17 @@ impl QuestId {
         }
     }
 
+    /// The combat level the journal recommends before starting, for quests with a fight.
+    /// https://oldschool.runescape.wiki/w/Quests (the journal shows it since 2022)
+    pub fn recommended_combat(self) -> Option<u32> {
+        match self {
+            QuestId::Wyrmbane => Some(60),
+            QuestId::NightWatch => Some(25),
+            QuestId::GoblinTruce => Some(5),
+            _ => None,
+        }
+    }
+
     /// Who starts the quest and where to find them (shown in the quest tab).
     pub fn start_hint(self) -> &'static str {
         match self {
