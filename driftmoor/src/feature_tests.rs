@@ -4089,12 +4089,14 @@ fn talk_from_beside() -> Outcome {
         s.until(20, |g| g.pending_interaction.is_none()),
         "never reached the NPC"
     );
-    let npos = s.g.npcs.iter().find(|n| n.id == id).map(|n| n.pos).unwrap();
+    // NPCs move after the player in a tick, so the NPC may have stepped on since.
+    let npc = s.g.npcs.iter().find(|n| n.id == id).ok_or("NPC gone")?;
+    let (prev, npos) = (npc.prev_pos, npc.pos);
     check!(
-        s.g.player_pos.is_cardinal_to(npos),
+        s.g.player_pos.is_cardinal_to(prev) || s.g.player_pos.is_cardinal_to(npos),
         "talked from {:?}, not beside {:?}",
         s.g.player_pos,
-        npos
+        prev
     );
     // A banker is talked to across the counter.
     let (banker, bpos) = s.npc(NpcKind::Banker)?;
