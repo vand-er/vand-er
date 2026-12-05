@@ -198,6 +198,12 @@ impl LitBatch {
         self.poly(&w, n, c);
     }
 
+    /// A flat (or nearly flat) four-sided face through `pts` in order, in the batch's
+    /// frame, lit by the normal its points make: a sloped deck, a ramp's side.
+    pub(crate) fn quad(&mut self, pts: [Vec3; 4], color: Color) {
+        self.local_poly(&pts, color);
+    }
+
     /// A box of `size` centred at `center`, in the batch's frame.
     pub(crate) fn cube(&mut self, center: Vec3, size: Vec3, color: Color) {
         let m = self.frame;

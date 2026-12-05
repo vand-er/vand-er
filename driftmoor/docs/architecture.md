@@ -188,8 +188,8 @@ deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the bank
 the waterline is wherever the ground crosses the water's level. On a staircase of water tiles
 that line is one straight diagonal (a test checks every crossing lies on `x + z = c`). Besides
 the corners, `Heightfield` holds two flat surfaces: `water_level(x, y)` over water tiles and
-the tiles beside them, and `deck(x, y)` for bridge tiles beside water, at the level of their
-banks; corners where a bridge meets dry land stay up, so a deck's ends meet the bank flush.
+the tiles beside them, and `deck(x, y)` for bridge tiles over water (below); corners where a
+bridge meets dry land stay up, so a deck's ends meet the bank flush.
 `surface_at(x, z)` (and `World::surface_at`) is the deck, the water or the ground, whichever
 is on top; `on_ground`, `tile_ground`, markers, path outlines and `ray_hit` use it, so fishing
 spots float and a click on water lands on the water. `render::terrain` draws the bed under
@@ -197,8 +197,30 @@ the water's tiles in the bank's colour where it rises out, then one opaque sheet
 the water level (`GroundMesh::water`): its colour comes from the depth at each corner
 (`water_tone`: pale `pal::WATER_SHALLOW` over the sloping banks, `pal::WATER` over the bed)
 and each triangle drifts slowly in brightness (`ripple`). It is opaque on purpose: nothing to
-sort, and the WebGL canvas stays opaque. Bridge decks over water are lit slabs
-(`draw_deck`), with no rails or ramps yet (#75/#196).
+sort, and the WebGL canvas stays opaque.
+
+Bridges and piers (#75) are raised decks, not ground. A bridge tile is over the water when
+water lies beside it, when it sits between two such tiles (the middle of a wide bridge), or
+when its patch of bridge touches no land (the inside of a pier's broad end); those tiles are
+wet, so the bed runs on under them. `heights::bridge_decks` groups them into 4-connected
+stretches: one that meets walkable land in two or more places apart is a bridge, else a
+pier. `Heightfield::deck(x, y) -> Option<heightfield::Deck>` gives each tile's `corners`
+(NW, NE, SE, SW), `along_x` (the way it runs) and `bridge`. A bridge climbs from each bank
+over `BRIDGE_RAMP` (2) tiles to `heights::BRIDGE_RISE` (0.4) above it; a pier rises
+`heights::PIER_RISE` (0.1) within its first tile. Corners touching land stay at the bank, so
+the ends meet the ground flush. `Deck::height_at(tx, tz)` is bilinear and `surface_at` uses
+it, so actors, objects and clicks follow the ramps (feature test
+`walking_over_a_raised_bridge`). Movement is unchanged: the tile grid has no planes, so
+nothing passes under a bridge yet. `render::terrain::draw_deck` draws three planks per tile
+across the way the deck runs (`pal::BRIDGE` / `BRIDGE_PLANK`, toned by their place along
+it), a `BRIDGE_BEAM` edge down every side not against more deck, and `BRIDGE_POST` posts
+down to the bed on every other outer corner over water; every other post of a pier stands
+up through the planks as a mooring post. `LitBatch::quad(pts, col)` draws any four-sided face.
+Bridges (not piers) are railed (#196): `terrain::railed(world, x, y, dx, dy)` is true on a
+side whose neighbour is neither deck nor walkable ground, and `draw_rails` runs a top rail at
+`RAIL` (0.6) and a middle rail (`pal::BRIDGE_RAIL`) along it, following the deck up its ramps,
+with a post at each tile corner and a taller, stouter end post where the rail stops at a bank.
+The ends that meet land stay open.
 
 Regions have their own look (#104). `worldgen::style::style_at(pos)` names a tile's
 `Style` (Heartland, WhiteKingdom, Westland, Fjord, Desert, Haunted, Elven, Jungle, Blight,

@@ -126,6 +126,10 @@ const STEPS: &[&str] = &[
     "shot:630,650,18,0.78,water-diagonal",
     "shot:640,670,16,0.78,water-bridge",
     "shot:630,650,7,2.4,water-close",
+    // A raised bridge over Millbrook's river, and a pier's broad end on posts.
+    "shot:866,581,10,0.78,bridge",
+    "shot:866,581,8,2.4,bridge-low",
+    "shot:503,469,8,2.4,pier",
     // Frostpeak's snowy summit, wide and close.
     "shot:678,404,26,0.78,frostpeak",
     "shot:678,402,11,0.78,frostpeak-close",

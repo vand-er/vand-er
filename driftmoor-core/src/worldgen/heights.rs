@@ -2,8 +2,9 @@
 //! flat around water, buildings, floors and walls, so rivers sit at the lowest level and
 //! towns stand on level ground; and mountains where the rock is, with foothills at their feet
 //! and roads that climb through the passes. Water lies a little below its banks, which
-//! slope down to it, over a bed below that; bridges over it carry flat decks. Pure and deterministic: the same tiles always
-//! give the same heights, so they are rebuilt with the world instead of being saved.
+//! slope down to it, over a bed below that. Bridges over it carry decks that climb from their
+//! banks on short ramps to a raised span; piers lie low on their posts. Pure and deterministic:
+//! the same tiles always give the same heights, so they are rebuilt with the world instead of being saved.
 //!
 //! OSRS mountains are raised height-map ground with steep rock faces, and paths climb their
 //! slopes to the passes and plateaus.
@@ -11,9 +12,13 @@
 //!
 //! OSRS water sits a little below its banks, and its shores run on diagonals (tile
 //! overlays are cut along the diagonal), not in square steps.
+//!
+//! OSRS bridges are raised decks with rails over the water below: the client draws the
+//! walkable bridge as a plane above the tile beneath it (RuneLite `Tile.getBridge`).
+//! https://static.runelite.net/api/runelite-api/net/runelite/api/Tile.html
 
 use super::hash;
-use crate::heightfield::Heightfield;
+use crate::heightfield::{Deck, Heightfield};
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, SURFACE_H};
 use crate::world::Terrain;
 
@@ -46,6 +51,12 @@ const BANK_DROP: [f32; 5] = [0.0, 0.0, 0.35, 0.5, 0.7];
 /// How far the corners of a pool with no wet neighbour on any side (a lone water tile)
 /// drop, so its water still shows.
 const POOL_DROP: f32 = 0.4;
+/// How far a bridge's span stands above its banks.
+pub const BRIDGE_RISE: f32 = 0.4;
+/// Tiles over which a bridge climbs from its bank to its full rise: its end ramps.
+const BRIDGE_RAMP: f32 = 2.0;
+/// How far a pier stands above its shore, on its posts.
+pub const PIER_RISE: f32 = 0.1;
 /// Salt for the height noise, so it does not repeat the decoration noise.
 const SALT: i32 = 0x48_45;
 /// How deep the Blightlands ditch is dug below the ground beside it: its floor wanders
@@ -304,6 +315,152 @@ fn ramp(near: f32, len: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// The decks over the bridge tiles that `over` marks (the bridge tiles over water), given
+/// the walkable `land` their ends may meet and the `bank` level of each tile.
+///
+/// Each 4-connected stretch of deck is a bridge if it meets land in two or more places
+/// apart (its ends), else a pier. A bridge climbs from each end over `BRIDGE_RAMP` tiles to
+/// `BRIDGE_RISE` above its banks and stays there across the span; a pier rises
+/// `PIER_RISE` within its first tile and runs out level. A corner touching land stays at
+/// the bank, so every deck meets the ground flush.
+fn bridge_decks(
+    w: i32,
+    h: i32,
+    over: impl Fn(i32, i32) -> bool,
+    land: impl Fn(i32, i32) -> bool,
+    bank: impl Fn(i32, i32) -> f32,
+) -> std::collections::BTreeMap<(i32, i32), Deck> {
+    const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    let mut out = std::collections::BTreeMap::new();
+    let mut seen = vec![false; (w * h) as usize];
+    let idx = |x: i32, y: i32| (y * w + x) as usize;
+    let inside = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h;
+    for y0 in 0..h {
+        for x0 in 0..w {
+            if seen[idx(x0, y0)] || !over(x0, y0) {
+                continue;
+            }
+            // The stretch of deck.
+            seen[idx(x0, y0)] = true;
+            let mut part = vec![(x0, y0)];
+            let mut k = 0;
+            while k < part.len() {
+                let (x, y) = part[k];
+                k += 1;
+                for (dx, dy) in SIDES {
+                    let (nx, ny) = (x + dx, y + dy);
+                    if inside(nx, ny) && !seen[idx(nx, ny)] && over(nx, ny) {
+                        seen[idx(nx, ny)] = true;
+                        part.push((nx, ny));
+                    }
+                }
+            }
+            // Where it meets land, and how many steps along it each tile lies from land.
+            let contacts: Vec<(i32, i32)> = part
+                .iter()
+                .copied()
+                .filter(|&(x, y)| SIDES.iter().any(|&(dx, dy)| land(x + dx, y + dy)))
+                .collect();
+            let mut step: std::collections::HashMap<(i32, i32), u32> =
+                contacts.iter().map(|&p| (p, 0)).collect();
+            let mut queue: std::collections::VecDeque<(i32, i32)> =
+                contacts.iter().copied().collect();
+            while let Some((x, y)) = queue.pop_front() {
+                let d = step[&(x, y)];
+                for (dx, dy) in SIDES {
+                    let n = (x + dx, y + dy);
+                    if inside(n.0, n.1) && over(n.0, n.1) && !step.contains_key(&n) {
+                        step.insert(n, d + 1);
+                        queue.push_back(n);
+                    }
+                }
+            }
+            // The places it meets land: groups of contacts touching each other.
+            let mut group = vec![usize::MAX; contacts.len()];
+            let mut groups = 0;
+            for start in 0..contacts.len() {
+                if group[start] != usize::MAX {
+                    continue;
+                }
+                group[start] = groups;
+                let mut stack = vec![start];
+                while let Some(a) = stack.pop() {
+                    for b in 0..contacts.len() {
+                        let (p, q) = (contacts[a], contacts[b]);
+                        if group[b] == usize::MAX
+                            && (p.0 - q.0).abs() <= 1
+                            && (p.1 - q.1).abs() <= 1
+                        {
+                            group[b] = groups;
+                            stack.push(b);
+                        }
+                    }
+                }
+                groups += 1;
+            }
+            let bridge = groups >= 2;
+            let extent = |ps: &[(i32, i32)]| {
+                let xs = ps.iter().map(|p| p.0);
+                let ys = ps.iter().map(|p| p.1);
+                (
+                    xs.clone().max().unwrap_or(0) - xs.min().unwrap_or(0),
+                    ys.clone().max().unwrap_or(0) - ys.min().unwrap_or(0),
+                )
+            };
+            let mean = |ps: &[(i32, i32)]| {
+                let n = ps.len().max(1) as f32;
+                let sx: i32 = ps.iter().map(|p| p.0).sum();
+                let sy: i32 = ps.iter().map(|p| p.1).sum();
+                (sx as f32 / n, sy as f32 / n)
+            };
+            // A bridge runs between its ends; a pier runs from its shore out to its tip.
+            let along_x = if bridge {
+                let (ex, ey) = extent(&contacts);
+                ex >= ey
+            } else if contacts.is_empty() {
+                let (ex, ey) = extent(&part);
+                ex >= ey
+            } else {
+                let ((px, py), (cx, cy)) = (mean(&part), mean(&contacts));
+                (px - cx).abs() >= (py - cy).abs()
+            };
+            let (rise, ramp) = if bridge {
+                (BRIDGE_RISE, BRIDGE_RAMP)
+            } else {
+                (PIER_RISE, 1.0)
+            };
+            for &(x, y) in &part {
+                let corners = [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)].map(|(cx, cy)| {
+                    let around = [(cx - 1, cy - 1), (cx, cy - 1), (cx - 1, cy), (cx, cy)];
+                    let deck_tiles = around.iter().filter(|&&(x, y)| inside(x, y) && over(x, y));
+                    let steps = if around.iter().any(|&(x, y)| land(x, y)) {
+                        0.0
+                    } else {
+                        deck_tiles
+                            .clone()
+                            .filter_map(|p| step.get(p))
+                            .min()
+                            .map_or(ramp, |&d| d as f32 + 1.0)
+                    };
+                    let base = deck_tiles
+                        .map(|&(x, y)| bank(x, y))
+                        .fold(f32::MAX, f32::min);
+                    base + rise * (steps / ramp).min(1.0)
+                });
+                out.insert(
+                    (x, y),
+                    Deck {
+                        corners,
+                        along_x,
+                        bridge,
+                    },
+                );
+            }
+        }
+    }
+    out
+}
+
 /// The heights for a finished map of `MAP_WIDTH` x `MAP_HEIGHT` tiles with its lone
 /// `peaks`. The dungeons below the surface stay flat.
 pub fn build(tiles: &[Terrain], peaks: &[Peak]) -> Heightfield {
@@ -427,37 +584,88 @@ pub fn build_shaped(
         .collect();
     chamfer(&mut near_level, &mut plateau, w, h);
 
-    // Water on the surface, and the bridge tiles beside it: both are wet (their corners
-    // drop to the bed), and the bridges carry decks at the level of their banks.
+    // Water on the surface, and the bridge tiles over it: both are wet (their corners drop
+    // to the bed), and the bridges carry decks above their banks. A bridge tile is over the
+    // water if water lies beside it, or if it is the middle of a wide bridge or pier,
+    // between two such tiles.
     let surface_tile = |x: i32, y: i32| x >= 0 && y >= 0 && x < w && y < h.min(surface_h);
     let water_at = |x: i32, y: i32| surface_tile(x, y) && tile(x, y) == Terrain::Water;
     let by_water = |x: i32, y: i32| (-1..=1).any(|dy| (-1..=1).any(|dx| water_at(x + dx, y + dy)));
+    let bridge_at = |x: i32, y: i32| surface_tile(x, y) && tile(x, y) == Terrain::Bridge;
+    let beside = |x: i32, y: i32| bridge_at(x, y) && by_water(x, y);
+    let mut over: Vec<bool> = (0..tiles.len())
+        .map(|i| {
+            let (x, y) = ((i as i32) % w, (i as i32) / w);
+            beside(x, y)
+                || (bridge_at(x, y)
+                    && ((beside(x - 1, y) && beside(x + 1, y))
+                        || (beside(x, y - 1) && beside(x, y + 1))))
+        })
+        .collect();
+    // So is a patch of bridge ringed by deck, not joined to any land (the inside of a
+    // pier's broad end).
+    let mut seen = vec![false; tiles.len()];
+    for start in 0..tiles.len() {
+        let (x, y) = ((start as i32) % w, (start as i32) / w);
+        if seen[start] || over[start] || !bridge_at(x, y) {
+            continue;
+        }
+        seen[start] = true;
+        let (mut patch, mut k, mut ashore) = (vec![start], 0, false);
+        while k < patch.len() {
+            let (x, y) = ((patch[k] as i32) % w, (patch[k] as i32) / w);
+            k += 1;
+            for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+                if !surface_tile(nx, ny) {
+                    continue;
+                }
+                let j = (ny * w + nx) as usize;
+                if bridge_at(nx, ny) {
+                    if !over[j] && !seen[j] {
+                        seen[j] = true;
+                        patch.push(j);
+                    }
+                } else {
+                    ashore |= tiles[j].is_walkable();
+                }
+            }
+        }
+        if !ashore {
+            for i in patch {
+                over[i] = true;
+            }
+        }
+    }
+    let over_at = |x: i32, y: i32| surface_tile(x, y) && over[(y * w + x) as usize];
     let wet: Vec<bool> = (0..tiles.len())
         .map(|i| {
             let (x, y) = ((i as i32) % w, (i as i32) / w);
-            water_at(x, y) || (surface_tile(x, y) && tiles[i] == Terrain::Bridge && by_water(x, y))
+            water_at(x, y) || over[i]
         })
         .collect();
     // The level of the water over each tile at or beside it: its banks' level less the sink.
+    // The middle of a wide bridge takes the water's level from two tiles away.
     let water_level = |x: i32, y: i32| -> Option<f32> {
         if !surface_tile(x, y) {
             return None;
         }
-        let mut level = None::<f32>;
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                if water_at(x + dx, y + dy) {
-                    let l = plateau[((y + dy) * w + x + dx) as usize] - WATER_SINK;
-                    level = Some(level.map_or(l, |m| m.max(l)));
+        let reach = |r: i32| {
+            let mut level = None::<f32>;
+            for dy in -r..=r {
+                for dx in -r..=r {
+                    if water_at(x + dx, y + dy) {
+                        let l = plateau[((y + dy) * w + x + dx) as usize] - WATER_SINK;
+                        level = Some(level.map_or(l, |m| m.max(l)));
+                    }
                 }
             }
-        }
-        level
+            level
+        };
+        reach(1).or_else(|| if over_at(x, y) { reach(2) } else { None })
     };
-    let deck = |x: i32, y: i32| -> Option<f32> {
-        let i = (y * w + x) as usize;
-        (wet[i] && tiles[i] == Terrain::Bridge).then(|| plateau[i])
-    };
+    let land = |x: i32, y: i32| surface_tile(x, y) && !over_at(x, y) && tile(x, y).is_walkable();
+    let decks = bridge_decks(w, h, over_at, land, |x, y| plateau[(y * w + x) as usize]);
+    let deck = |x: i32, y: i32| decks.get(&(x, y)).copied();
     // How many of the (up to 4) tiles at a corner are wet, scaled to 4 at the map's rim.
     let wet_share = |cx: i32, cy: i32| -> usize {
         let (mut n, mut n_wet) = (0, 0);
@@ -806,10 +1014,14 @@ mod tests {
         let (tiles, w, h) = shore_map();
         let f = build_sized(&tiles, w, h, h + 1);
         for x in 20..23 {
-            assert_eq!(f.deck(x, 24), Some(0.0), "deck at {x}");
-            assert_eq!(f.surface_at(x as f32 + 0.5, 24.5), 0.0);
+            let d = f.deck(x, 24).unwrap_or_else(|| panic!("deck at {x}"));
+            assert!(d.bridge && d.along_x, "{d:?}");
         }
         assert_eq!(f.deck(10, 24), None);
+        // Its ends meet the banks flush and its middle climbs above them.
+        assert_eq!(f.surface_at(20.0, 24.5), 0.0);
+        assert_eq!(f.surface_at(23.0, 24.5), 0.0);
+        assert!(f.surface_at(21.5, 24.5) > 0.15);
         // The river under it is below the deck, and its banks meet the deck's ends flush.
         assert_eq!(f.water_level(21, 22), Some(-WATER_SINK));
         assert_eq!(f.surface_at(21.5, 22.5), -WATER_SINK);
@@ -824,6 +1036,89 @@ mod tests {
                 assert!(c.iter().all(|&v| v >= -BANK_DROP[2]), "{x},{y}: {c:?}");
             }
         }
+    }
+
+    /// A 40 x 30 meadow with a river 8 wide on x 10..18, crossed by a bridge 2 wide on rows
+    /// 10 and 11, and a lake south of row 15 east of x 24, with a pier 3 wide on x 30..33
+    /// reaching from its north shore down to row 24.
+    fn bridge_map() -> (Vec<Terrain>, i32, i32) {
+        let (w, h) = (40, 30);
+        let mut t = vec![Terrain::Grass; (w * h) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                if (10..18).contains(&x) || (x >= 24 && y >= 15) {
+                    t[i] = Terrain::Water;
+                }
+                if ((10..18).contains(&x) && (10..12).contains(&y))
+                    || ((30..33).contains(&x) && (15..25).contains(&y))
+                {
+                    t[i] = Terrain::Bridge;
+                }
+            }
+        }
+        (t, w, h)
+    }
+
+    #[test]
+    fn a_bridge_climbs_on_ramps_to_a_raised_span_and_a_pier_lies_low() {
+        let (tiles, w, h) = bridge_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        let water = -WATER_SINK;
+        // The bridge: every tile a deck, spanning east-west.
+        for y in 10..12 {
+            for x in 10..18 {
+                let d = f.deck(x, y).unwrap_or_else(|| panic!("deck at {x},{y}"));
+                assert!(d.bridge && d.along_x, "{x},{y}: {d:?}");
+            }
+        }
+        // Along it: flush with each bank, up a ramp of `BRIDGE_RAMP` tiles, level across the
+        // middle at `BRIDGE_RISE`, and never a step too steep to walk.
+        for z in [10.5, 11.5] {
+            let line: Vec<f32> = (0..=16)
+                .map(|k| f.surface_at(10.0 + k as f32 * 0.5, z))
+                .collect();
+            assert_eq!(line[0], 0.0, "{line:?}");
+            assert_eq!(line[16], 0.0, "{line:?}");
+            assert!(
+                (f.surface_at(14.0, z) - BRIDGE_RISE).abs() < 1e-5,
+                "{line:?}"
+            );
+            assert!(
+                (f.surface_at(12.0, z) - BRIDGE_RISE).abs() < 1e-5,
+                "{line:?}"
+            );
+            for k in 0..8 {
+                assert!(
+                    line[k + 1] >= line[k] && line[16 - k - 1] >= line[16 - k],
+                    "{line:?}"
+                );
+            }
+            assert!(
+                line.windows(2).all(|p| (p[1] - p[0]).abs() <= 0.11),
+                "{line:?}"
+            );
+            // High over the water, which still runs under it.
+            assert!(line[2..15].iter().all(|&v| v > water + 0.3), "{line:?}");
+        }
+        assert_eq!(f.water_level(14, 10), Some(water));
+        // Its ends sit on the banks' ground.
+        assert_eq!(f.corner(10, 10), 0.0);
+        assert_eq!(f.corner(18, 12), 0.0);
+
+        // The pier: low and level on its posts, running north-south from its shore, its
+        // middle column a deck over the water too.
+        for y in 15..25 {
+            for x in 30..33 {
+                let d = f.deck(x, y).unwrap_or_else(|| panic!("pier at {x},{y}"));
+                assert!(!d.bridge && !d.along_x, "{x},{y}: {d:?}");
+            }
+        }
+        assert_eq!(f.surface_at(31.5, 15.0), 0.0);
+        assert!((f.surface_at(31.5, 20.5) - PIER_RISE).abs() < 1e-5);
+        assert!((f.surface_at(31.5, 24.9) - PIER_RISE).abs() < 1e-5);
+        assert_eq!(f.water_level(31, 20), Some(water));
+        assert!(f.corner(31, 20) < water, "the bed lies under the pier");
     }
 
     /// The height of Frostpeak, the one lone peak on the map.
@@ -1032,6 +1327,32 @@ mod tests {
             .filter(|&x| f.height_at(x as f32 + 0.5, dy as f32 + 0.5) < -DITCH_DEPTH.0 + 0.01)
             .count();
         assert!(sunk + crossings + 8 >= xs.count(), "{sunk} sunk tiles");
+        // Bridges stand raised above their rivers on ramps; piers lie low off the shores.
+        let (mut bridges, mut piers) = (0, 0);
+        for y in 0..SURFACE_H {
+            for x in 0..MAP_WIDTH {
+                let Some(d) = f.deck(x, y) else { continue };
+                let rise = if d.bridge { BRIDGE_RISE } else { PIER_RISE };
+                assert!(
+                    d.corners
+                        .iter()
+                        .all(|&c| (-0.01..=rise + 0.01).contains(&c)),
+                    "deck at {x},{y}: {d:?}"
+                );
+                if let Some(level) = f.water_level(x, y) {
+                    assert!(d.center() > level, "deck at {x},{y} under water");
+                }
+                if d.bridge && d.center() > BRIDGE_RISE - 0.01 {
+                    bridges += 1;
+                } else if !d.bridge {
+                    piers += 1;
+                }
+            }
+        }
+        assert!(
+            bridges >= 12 && piers >= 500,
+            "{bridges} raised, {piers} pier"
+        );
         // A tile's centre is what actors and objects stand on.
         let p = (600.5, 620.5);
         assert_eq!(world.height_at(p.0, p.1), f.height_at(p.0, p.1));

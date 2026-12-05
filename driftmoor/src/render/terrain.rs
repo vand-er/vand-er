@@ -11,7 +11,7 @@ use crate::render::palette as pal;
 use crate::render::sight::{STUB, Sight};
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
-use driftmoor_core::heightfield::Heightfield;
+use driftmoor_core::heightfield::{Deck, Heightfield};
 use driftmoor_core::worldgen::heights;
 use macroquad::prelude::*;
 
@@ -726,25 +726,162 @@ fn draw_standing_stone(world: &World, pos: TilePos, lit: &mut LitBatch) {
     );
 }
 
-/// The deck of a bridge over water (`Heightfield::deck`): a plank slab at the level of
-/// its banks, the water below it. Sides against the next deck tile are left out, so a
-/// bridge reads as one span. Bridge tiles away from the water are drawn as ground.
+/// The deck of a bridge or pier over water (`Heightfield::deck`): planks laid across the
+/// way it runs, on a slab that follows the deck's corners, so a bridge climbs its end
+/// ramps to the raised span. A beam closes each edge that is not against more deck, and
+/// posts carry it down to the bed. Bridge tiles away from the water are drawn as ground.
 fn draw_deck(world: &World, pos: TilePos, col: Color, lit: &mut LitBatch) {
-    let Some(top) = world.heights.deck(pos.x, pos.y) else {
+    let Some(deck) = world.heights.deck(pos.x, pos.y) else {
         return;
     };
-    let mut faces = Faces::ALL.without(Faces::BOTTOM);
-    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+    let (x0, z0) = (pos.x as f32, pos.y as f32);
+    let top = |u: f32, v: f32| vec3(x0 + u, deck.height_at(u, v), z0 + v);
+    // Planks across the way the deck runs, some a little older; a plank's tone follows
+    // its place along the deck, so it runs unbroken across a wide bridge.
+    let along = if deck.along_x { pos.x } else { pos.y };
+    let mut seed = crate::render::seed::Seeded::tile(along ^ 0x0b1d, deck.along_x as i32);
+    for k in 0..PLANKS {
+        let (a, b) = (k as f32 / PLANKS as f32, (k + 1) as f32 / PLANKS as f32);
+        let pts = if deck.along_x {
+            [top(a, 0.0), top(a, 1.0), top(b, 1.0), top(b, 0.0)]
+        } else {
+            [top(0.0, a), top(0.0, b), top(1.0, b), top(1.0, a)]
+        };
+        let tone = if seed.int(0, 2) == 0 {
+            pal::BRIDGE_PLANK
+        } else {
+            col
+        };
+        facing(lit, pts, Vec3::Y, tone);
+    }
+    // A beam down each open edge, as deep as the slab.
+    let down = vec3(0.0, -DECK, 0.0);
+    for (dx, dy, a, b) in DECK_EDGES {
         if world.heights.deck(pos.x + dx, pos.y + dy).is_some() {
-            faces = faces.without(Faces::side(dx, dy));
+            continue;
+        }
+        let (p, q) = (top(a.0, a.1), top(b.0, b.1));
+        let out = vec3(dx as f32, 0.0, dy as f32);
+        facing(lit, [p, q, q + down, p + down], out, pal::BRIDGE_BEAM);
+    }
+    for (k, (cx, cy)) in [(0, 0), (1, 0), (1, 1), (0, 1)].into_iter().enumerate() {
+        let (cx, cy) = (pos.x + cx, pos.y + cy);
+        if let Some(height) = deck_post(world, pos, cx, cy) {
+            let underside = deck.corners[k] - DECK;
+            let bed = world.heights.corner(cx, cy);
+            let inset = vec3(
+                if cx == pos.x { 0.1 } else { -0.1 },
+                0.0,
+                if cy == pos.y { 0.1 } else { -0.1 },
+            );
+            let foot = vec3(cx as f32, bed - 0.05, cy as f32) + inset;
+            let size = vec3(POST, underside + height - foot.y, POST);
+            lit.block(foot, size, pal::BRIDGE_POST);
         }
     }
-    let center = vec3(pos.x as f32 + 0.5, top - DECK / 2.0, pos.y as f32 + 0.5);
-    lit.cube_faces_in(&Mat4::IDENTITY, center, vec3(1.0, DECK, 1.0), col, faces);
+    if deck.bridge {
+        draw_rails(world, pos, &deck, lit);
+    }
 }
+
+/// The edges of a deck tile, each as its side (dx, dy) and its two ends as fractions of
+/// the tile, west to east or north to south.
+const DECK_EDGES: [(i32, i32, (f32, f32), (f32, f32)); 4] = [
+    (0, -1, (0.0, 0.0), (1.0, 0.0)),
+    (1, 0, (1.0, 0.0), (1.0, 1.0)),
+    (0, 1, (0.0, 1.0), (1.0, 1.0)),
+    (-1, 0, (0.0, 0.0), (0.0, 1.0)),
+];
+
+/// Whether bridge tile (x, y) carries a rail on its side (dx, dy): a bridge deck whose
+/// neighbour that way is no deck and no ground to step onto (the water, a rock).
+fn railed(world: &World, x: i32, y: i32, dx: i32, dy: i32) -> bool {
+    let next = TilePos::new(x + dx, y + dy);
+    world.heights.deck(x, y).is_some_and(|d| d.bridge)
+        && world.heights.deck(next.x, next.y).is_none()
+        && !world.get_terrain(next).is_walkable()
+}
+
+/// The rails along a bridge's sides over the water: a post at each corner (a taller,
+/// stouter one where the rail ends at a bank) and a top and a middle rail between them
+/// that follow the deck up its ramps. The ends that meet land stay open.
+fn draw_rails(world: &World, pos: TilePos, deck: &Deck, lit: &mut LitBatch) {
+    let (x0, z0) = (pos.x as f32, pos.y as f32);
+    for (dx, dy, a, b) in DECK_EDGES {
+        if !railed(world, pos.x, pos.y, dx, dy) {
+            continue;
+        }
+        // On the deck, just inside its edge.
+        let inset = vec3(dx as f32, 0.0, dy as f32) * -0.07;
+        let at = |(u, v): (f32, f32)| vec3(x0 + u, deck.height_at(u, v), z0 + v) + inset;
+        let (p, q) = (at(a), at(b));
+        for (y, w) in [(RAIL, 0.09), (RAIL * 0.5, 0.07)] {
+            let up = vec3(0.0, y, 0.0);
+            lit.rod_in(&Mat4::IDENTITY, p + up, q + up, w, pal::BRIDGE_RAIL);
+        }
+        // A post at the first end, and at the second where the rail stops; the next tile
+        // along sets its own first post.
+        let (sx, sy) = ((b.0 - a.0) as i32, (b.1 - a.1) as i32);
+        let ends = |ox: i32, oy: i32| !railed(world, pos.x + ox, pos.y + oy, dx, dy);
+        for (end, last, open) in [(p, false, ends(-sx, -sy)), (q, true, ends(sx, sy))] {
+            if last && !open {
+                continue;
+            }
+            let (size, h) = if open {
+                (0.17, RAIL + 0.16)
+            } else {
+                (0.12, RAIL + 0.04)
+            };
+            let base = end - vec3(0.0, 0.05, 0.0);
+            lit.block(base, vec3(size, h + 0.05, size), pal::BRIDGE_BEAM);
+        }
+    }
+}
+
+/// How high a bridge's top rail runs above its deck.
+const RAIL: f32 = 0.6;
 
 /// How thick a bridge deck is.
 const DECK: f32 = 0.22;
+/// Planks across each deck tile.
+const PLANKS: i32 = 3;
+/// How thick the posts under a deck are.
+const POST: f32 = 0.16;
+
+/// Whether deck tile `pos` sets a post at its corner (cx, cy), and how far above the
+/// deck's underside the post reaches: the outer corners of a deck stand on posts every
+/// other tile, over the water only; every other post of a pier stands up through the
+/// planks as a mooring post. Each corner is set by one tile only.
+fn deck_post(world: &World, pos: TilePos, cx: i32, cy: i32) -> Option<f32> {
+    if (cx + cy) % 2 != 0 {
+        return None;
+    }
+    let around = [(cx - 1, cy - 1), (cx, cy - 1), (cx - 1, cy), (cx, cy)];
+    let decks = around.map(|(x, y)| world.heights.deck(x, y));
+    let owner = around.iter().zip(decks).find_map(|(&p, d)| d.map(|_| p))?;
+    if owner != (pos.x, pos.y) || decks.iter().all(Option::is_some) {
+        return None;
+    }
+    let deck = decks.iter().flatten().next()?;
+    let over_water = around.iter().all(|&(x, y)| {
+        let t = world.get_terrain(TilePos::new(x, y));
+        t == Terrain::Water || world.heights.deck(x, y).is_some()
+    });
+    if !over_water {
+        return None;
+    }
+    let mooring = !deck.bridge && (cx + cy) % 4 == 0;
+    Some(if mooring { DECK + 0.28 } else { 0.0 })
+}
+
+/// A quad through `pts`, wound so that its lit side faces `out`.
+fn facing(lit: &mut LitBatch, mut pts: [Vec3; 4], out: Vec3, col: Color) {
+    let n = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
+    if n.dot(out) < 0.0 {
+        pts.reverse();
+    }
+    lit.quad(pts, col);
+}
 
 /// A post on the ground at `center`, with rails to the next fence tile east and south
 /// that follow the slope between the two posts.
@@ -766,9 +903,9 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 #[cfg(test)]
 mod tests {
     use super::{
-        ash_outcrop, biome_corner, block_height, block_span, ditch_trench, draw_standing_stone,
-        draw_tile, fog_amount, ground_color, heights, is_cliff, mountain, open_faces, pal, ripple,
-        slope_light, standing_stone, tile_triangles, water_tone,
+        DECK, ash_outcrop, biome_corner, block_height, block_span, ditch_trench, draw_deck,
+        draw_standing_stone, draw_tile, fog_amount, ground_color, heights, is_cliff, mountain,
+        open_faces, pal, ripple, slope_light, standing_stone, tile_triangles, water_tone,
     };
     use crate::render::lit::{Faces, LitBatch};
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
@@ -782,6 +919,158 @@ mod tests {
         assert_eq!(fog_amount(18.0, 26.0), 0.0);
         assert!((0.2..0.8).contains(&fog_amount(22.5, 26.0)));
         assert_eq!(fog_amount(26.0, 26.0), 1.0);
+    }
+
+    /// A world of flat ground with a river on x 300..306 around row 300, crossed by a
+    /// bridge 4 tiles long on row 300 whose deck ramps up from its banks to 0.4.
+    fn bridge_world() -> World {
+        use driftmoor_core::heightfield::Deck;
+        let mut world = World::new();
+        for y in 297..=303 {
+            for x in 298..=307 {
+                let t = if !(300..306).contains(&x) {
+                    Terrain::Grass
+                } else if y == 300 && (301..305).contains(&x) {
+                    Terrain::Bridge
+                } else if y == 300 {
+                    Terrain::Grass
+                } else {
+                    Terrain::Water
+                };
+                world.tiles[(y * MAP_WIDTH + x) as usize] = t;
+            }
+        }
+        let rise = |cx: i32| [0.0, 0.2, 0.4, 0.2, 0.0][(cx - 301) as usize];
+        world.heights =
+            std::sync::Arc::new(Heightfield::flat(MAP_WIDTH, MAP_HEIGHT).with_surfaces(
+                |_, _| None,
+                |x, y| {
+                    (y == 300 && (301..305).contains(&x)).then(|| Deck {
+                        corners: [rise(x), rise(x + 1), rise(x + 1), rise(x)],
+                        along_x: true,
+                        bridge: true,
+                    })
+                },
+            ));
+        world
+    }
+
+    #[test]
+    fn a_bridge_deck_is_planked_along_its_ramp_with_beams_and_posts() {
+        let world = bridge_world();
+        let mut lit = LitBatch::new();
+        draw_deck(&world, TilePos::new(302, 300), pal::BRIDGE, &mut lit);
+        // Up to the deck's top (the rails above it aside): three planks, a beam down each
+        // side over the water (none against the next deck tile), and one post (every other
+        // corner, each set once) under it, two triangles a face.
+        let low = |b: &LitBatch, top: f32| {
+            let tris = b.triangles();
+            tris.iter()
+                .filter(|(p, _)| p.iter().all(|v| v.y <= top + 1e-4))
+                .count()
+        };
+        assert_eq!(low(&lit, 0.4), 2 * (3 + 2 + 5));
+        let tris = lit.triangles();
+        let up: Vec<f32> = tris
+            .iter()
+            .filter(|(p, _)| (p[1] - p[0]).cross(p[2] - p[0]).normalize().y > 0.9)
+            .filter(|(p, _)| {
+                p.iter()
+                    .all(|v| v.y > 0.4 - DECK + 0.01 && v.y <= 0.4 + 1e-4)
+            })
+            .flat_map(|(p, _)| p.iter().map(|v| v.y))
+            .collect();
+        // The planks (above the post's head) climb from 0.2 on the west edge to the span's 0.4 on the east edge.
+        let (lo, hi) = up
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+        assert!(
+            (lo - 0.2).abs() < 1e-5 && (hi - 0.4).abs() < 1e-5,
+            "{lo} {hi}"
+        );
+        // Every face of the deck is lit from its outer side: none faces down into the water.
+        assert!(
+            tris.iter()
+                .filter(|(p, _)| p.iter().all(|v| v.y <= 0.4 + 1e-4))
+                .all(|(p, _)| (p[1] - p[0]).cross(p[2] - p[0]).normalize().y > -0.1),
+            "a face is wound inwards"
+        );
+        // The post reaches from the ground up to the deck's underside.
+        let post_top = 0.4 - DECK;
+        assert!(
+            tris.iter()
+                .any(|(p, c)| *c != pal::BRIDGE && p.iter().all(|v| (v.y - post_top).abs() < 1e-5)),
+            "no post under the deck"
+        );
+        // The end tile closes its bank side too.
+        let mut end = LitBatch::new();
+        draw_deck(&world, TilePos::new(301, 300), pal::BRIDGE, &mut end);
+        assert_eq!(low(&end, 0.2), 2 * (3 + 3 + 5));
+    }
+
+    #[test]
+    fn a_bridge_is_railed_along_the_water_and_open_at_its_banks() {
+        let mut world = bridge_world();
+        let mut lit = LitBatch::new();
+        for x in 301..305 {
+            draw_deck(&world, TilePos::new(x, 300), pal::BRIDGE, &mut lit);
+        }
+        let tris = lit.triangles();
+        let rails: Vec<_> = tris
+            .iter()
+            .filter(|(p, _)| p.iter().all(|v| v.y > 0.5))
+            .collect();
+        // Rails run the length of both sides, just inside the deck's edges, and follow
+        // the deck up its ramps: higher over the span than at the ends.
+        for (side, near) in [("north", 300.0), ("south", 301.0)] {
+            let along: Vec<_> = rails
+                .iter()
+                .flat_map(|(p, _)| p.iter())
+                .filter(|v| (v.z - near).abs() < 0.2)
+                .collect();
+            let (west, east) = along
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v.x), b.max(v.x)));
+            assert!(west < 301.1 && east > 304.9, "{side} rail {west}..{east}");
+            let top_at = |x: f32| {
+                along
+                    .iter()
+                    .filter(|v| (v.x - x).abs() < 0.1)
+                    .map(|v| v.y)
+                    .fold(f32::MIN, f32::max)
+            };
+            assert!(top_at(303.0) > top_at(301.5) + 0.2, "{side} rail is flat");
+        }
+        // Nothing crosses onto the banks: the ends stay open to walk on to.
+        let all = tris.iter().flat_map(|(p, _)| p.iter());
+        assert!(all.clone().all(|v| (300.9..=305.1).contains(&v.x)));
+        // Stout end posts stand taller where the rails meet the banks.
+        let newel = all
+            .filter(|v| v.x < 301.3)
+            .map(|v| v.y)
+            .fold(f32::MIN, f32::max);
+        assert!(newel > 0.7, "end post {newel}");
+
+        // A pier has no rails, only its mooring posts.
+        let heights = world.heights.clone();
+        world.heights =
+            std::sync::Arc::new(Heightfield::flat(MAP_WIDTH, MAP_HEIGHT).with_surfaces(
+                |_, _| None,
+                |x, y| {
+                    heights
+                        .deck(x, y)
+                        .map(|d| driftmoor_core::heightfield::Deck { bridge: false, ..d })
+                },
+            ));
+        let mut pier = LitBatch::new();
+        for x in 301..305 {
+            draw_deck(&world, TilePos::new(x, 300), pal::BRIDGE, &mut pier);
+        }
+        let high = pier.triangles();
+        assert!(
+            high.iter().all(|(p, _)| p.iter().all(|v| v.y < 0.4 + 0.3)),
+            "a pier is railed"
+        );
     }
 
     #[test]
