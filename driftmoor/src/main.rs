@@ -1,55 +1,38 @@
 // No console window behind the game on Windows release builds.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+use driftmoor_core::{
+    banner_clash, bots, clues, combat, creatures, economy, event, items, keep, legacy, projectiles, pvm, quests, random_events, rng, skilling_expanded, special_combat, spells, trade, types, world, worldgen,
+};
+
 mod anim;
 mod anim_tour;
 mod audio;
-mod banner_clash;
-mod bots;
 mod camera;
 mod clash_hud;
-mod clues;
-mod combat;
 mod creative;
 mod demo;
 mod creature_models;
-mod creatures;
-mod legacy;
-mod economy;
-mod event;
 #[cfg(test)]
 mod feature_tests;
 mod frame;
 mod icons;
 mod item_models;
-mod items;
-mod keep;
-mod landscape;
 mod projectile_render;
-mod projectiles;
 mod palette;
-mod pvm;
-mod quests;
-mod rng;
-mod random_events;
 mod save;
 mod sim;
 mod help;
 mod login;
-mod spells;
-mod skilling_expanded;
-mod special_combat;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod inspect;
 mod tour;
 mod xp_drops;
-mod trade;
-mod types;
 mod ui;
-mod world;
-mod worldgen;
+#[cfg(test)]
+mod worldgen_tests;
 
 use anim::Act;
 use audio::SoundBank;

@@ -1,0 +1,1007 @@
+use crate::types::{ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
+use std::collections::{HashMap, VecDeque};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Terrain {
+    Grass,
+    DirtPath,
+    StoneFloor,
+    Water,
+    #[allow(dead_code)]
+    Sand,
+    Bridge,
+    CastleWall,
+    BlightAsh,
+    BlightDitch,
+    /// Forest floor.
+    DarkGrass,
+    Swamp,
+    Wheat,
+    /// Inside houses.
+    WoodFloor,
+    /// Hills, outcrops and headstones.
+    Rock,
+    /// Timber-framed house walls.
+    HouseWall,
+    /// Wooden fences around farms and camps.
+    Fence,
+    Snow,
+    /// Molten rock: impassable, but you can see over it.
+    Lava,
+    /// Dungeon floor and walls.
+    CaveFloor,
+    CaveWall,
+}
+
+impl Terrain {
+    /// Colour on the minimap and the world map.
+    pub fn map_rgb(self) -> (u8, u8, u8) {
+        match self {
+            Terrain::Grass => (62, 112, 46),
+            Terrain::DirtPath => (128, 105, 72),
+            Terrain::StoneFloor => (125, 125, 130),
+            Terrain::Water => (38, 88, 165),
+            Terrain::Sand => (195, 180, 118),
+            Terrain::Bridge => (110, 72, 38),
+            Terrain::CastleWall => (225, 225, 225),
+            Terrain::BlightAsh => (72, 68, 66),
+            Terrain::BlightDitch => (210, 95, 30),
+            Terrain::DarkGrass => (38, 86, 32),
+            Terrain::Swamp => (66, 80, 48),
+            Terrain::Wheat => (205, 172, 80),
+            Terrain::WoodFloor => (118, 80, 46),
+            Terrain::Rock => (96, 90, 82),
+            Terrain::HouseWall => (235, 228, 210),
+            Terrain::Fence => (120, 80, 42),
+            Terrain::Snow => (232, 236, 242),
+            Terrain::Lava => (235, 95, 20),
+            Terrain::CaveFloor => (82, 72, 62),
+            Terrain::CaveWall => (28, 25, 22),
+        }
+    }
+
+    pub fn is_walkable(self) -> bool {
+        !matches!(
+            self,
+            Terrain::Water
+                | Terrain::CastleWall
+                | Terrain::Rock
+                | Terrain::HouseWall
+                | Terrain::Fence
+                | Terrain::Lava
+                | Terrain::CaveWall
+        )
+    }
+    /// Tall terrain that blocks line of sight (fences and water don't).
+    pub fn blocks_sight(self) -> bool {
+        matches!(
+            self,
+            Terrain::CastleWall | Terrain::Rock | Terrain::HouseWall | Terrain::CaveWall
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObjectKind {
+    EmberPitEntrance,
+    AirRunebindingAltar,
+    SilkStall,
+    AgilityLogBalance,
+    FarmingHerbPatch,
+    CryptChest,
+    KeepDoor,
+    Tree,
+    OakTree,
+    WillowTree,
+    CopperRock,
+    TinRock,
+    IronRock,
+    FishingSpotNet,
+    CookingRange,
+    BankBooth,
+    Altar,
+    GateClosed,
+    GateOpen,
+    Fire,
+    Anvil,
+    Furnace,
+    MarketBooth,
+    CoalRock,
+    /// A ladder, ship, spirit tree... see `World::stations`.
+    Transport(TransportKind),
+}
+
+/// The different kinds of travel objects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransportKind {
+    LadderDown,
+    LadderUp,
+    Trapdoor,
+    StairsDown,
+    StairsUp,
+    CaveEntrance,
+    CaveExit,
+    Gangplank,
+    SpiritTree,
+    FairyRing,
+    Glider,
+    Canoe,
+    Carpet,
+    Minecart,
+    Balloon,
+    Obelisk,
+    Lever,
+    Portal,
+}
+
+impl TransportKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            TransportKind::LadderDown | TransportKind::LadderUp => "Ladder",
+            TransportKind::Trapdoor => "Trapdoor",
+            TransportKind::StairsDown | TransportKind::StairsUp => "Staircase",
+            TransportKind::CaveEntrance => "Cave entrance",
+            TransportKind::CaveExit => "Cave exit",
+            TransportKind::Gangplank => "Gangplank",
+            TransportKind::SpiritTree => "Spirit tree",
+            TransportKind::FairyRing => "Fairy ring",
+            TransportKind::Glider => "Glider",
+            TransportKind::Canoe => "Canoe station",
+            TransportKind::Carpet => "Carpet",
+            TransportKind::Minecart => "Minecart",
+            TransportKind::Balloon => "Balloon",
+            TransportKind::Obelisk => "Obelisk",
+            TransportKind::Lever => "Lever",
+            TransportKind::Portal => "Portal",
+        }
+    }
+    pub fn action(self) -> &'static str {
+        match self {
+            TransportKind::LadderDown | TransportKind::StairsDown | TransportKind::Trapdoor => {
+                "Climb-down"
+            }
+            TransportKind::LadderUp | TransportKind::StairsUp => "Climb-up",
+            TransportKind::CaveEntrance | TransportKind::Portal => "Enter",
+            TransportKind::CaveExit => "Exit",
+            TransportKind::Gangplank
+            | TransportKind::Balloon
+            | TransportKind::Glider
+            | TransportKind::Carpet => "Travel",
+            TransportKind::Minecart | TransportKind::Canoe => "Ride",
+            TransportKind::SpiritTree | TransportKind::FairyRing => "Travel",
+            TransportKind::Obelisk => "Activate",
+            TransportKind::Lever => "Pull",
+        }
+    }
+}
+
+impl ObjectKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            ObjectKind::Tree => "Tree",
+            ObjectKind::OakTree => "Oak",
+            ObjectKind::WillowTree => "Willow",
+            ObjectKind::CopperRock => "Copper rocks",
+            ObjectKind::TinRock => "Tin rocks",
+            ObjectKind::IronRock => "Iron rocks",
+            ObjectKind::FishingSpotNet => "Fishing spot",
+            ObjectKind::CookingRange => "Cooking range",
+            ObjectKind::BankBooth => "Bank booth",
+            ObjectKind::Altar => "Altar",
+            ObjectKind::GateClosed | ObjectKind::GateOpen => "Gate",
+            ObjectKind::Fire => "Fire",
+            ObjectKind::Anvil => "Anvil",
+            ObjectKind::Furnace => "Furnace",
+            ObjectKind::MarketBooth => "Trading Post booth",
+            ObjectKind::CryptChest => "Crypt chest",
+            ObjectKind::KeepDoor => "Keep Door",
+            ObjectKind::EmberPitEntrance => "Ember Pit entrance",
+            ObjectKind::AirRunebindingAltar => "Air altar",
+            ObjectKind::SilkStall => "Silk stall",
+            ObjectKind::AgilityLogBalance => "Log balance",
+            ObjectKind::FarmingHerbPatch => "Herb patch",
+            ObjectKind::CoalRock => "Coal rocks",
+            ObjectKind::Transport(t) => t.name(),
+        }
+    }
+
+    pub fn default_action(self) -> &'static str {
+        match self {
+            ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => "Chop down",
+            ObjectKind::CopperRock
+            | ObjectKind::TinRock
+            | ObjectKind::IronRock
+            | ObjectKind::CoalRock => "Mine",
+            ObjectKind::FishingSpotNet => "Net",
+            ObjectKind::CookingRange | ObjectKind::Fire => "Cook",
+            ObjectKind::BankBooth => "Bank",
+            ObjectKind::Altar => "Pray-at",
+            ObjectKind::GateClosed => "Open",
+            ObjectKind::GateOpen => "Close",
+            ObjectKind::Anvil => "Smith",
+            ObjectKind::Furnace => "Smelt",
+            ObjectKind::MarketBooth => "Exchange",
+            ObjectKind::CryptChest => "Open",
+            ObjectKind::KeepDoor => "Open",
+            ObjectKind::EmberPitEntrance => "Enter",
+            ObjectKind::AirRunebindingAltar => "Craft-rune",
+            ObjectKind::SilkStall => "Steal-from",
+            ObjectKind::AgilityLogBalance => "Walk-across",
+            ObjectKind::FarmingHerbPatch => "Plant",
+            ObjectKind::Transport(t) => t.action(),
+        }
+    }
+
+    pub fn blocks_movement(self) -> bool {
+        !matches!(
+            self,
+            ObjectKind::FishingSpotNet
+                | ObjectKind::GateOpen
+                | ObjectKind::Fire
+                | ObjectKind::AgilityLogBalance
+                | ObjectKind::FarmingHerbPatch
+                | ObjectKind::Transport(
+                    TransportKind::Trapdoor
+                        | TransportKind::FairyRing
+                        | TransportKind::Obelisk
+                        | TransportKind::Portal
+                        | TransportKind::Carpet
+                )
+        )
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct WorldObject {
+    pub id: usize,
+    pub kind: ObjectKind,
+    pub pos: TilePos,
+    pub depleted_ticks: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct GroundItem {
+    pub id: usize,
+    pub stack: ItemStack,
+    pub pos: TilePos,
+    pub despawn_ticks: u32,
+}
+
+#[derive(Clone)]
+pub struct World {
+    pub tiles: Vec<Terrain>,
+    pub objects: Vec<WorldObject>,
+    pub ground_items: Vec<GroundItem>,
+    pub next_ground_id: usize,
+    pub region_names: Vec<(TilePos, &'static str)>,
+    /// Tiles blocked by objects, rebuilt every tick (pathfinding hot path).
+    pub blocked: Vec<bool>,
+    /// Remaining burn time of lit fires, by object id.
+    pub fire_ttl: std::collections::HashMap<usize, u32>,
+    pub next_fire_id: usize,
+    /// Transport stops (ships, ladders, spirit trees...).
+    pub stations: Vec<crate::worldgen::Station>,
+    /// Items that lie in fixed spots and come back after being picked up.
+    pub item_spawns: Vec<crate::worldgen::ItemSpawn>,
+    /// Names on the world map.
+    pub labels: Vec<crate::worldgen::MapLabel>,
+    /// NPCs placed by world generation (on top of the original cast).
+    pub npc_spawns: Vec<(crate::combat::NpcKind, TilePos)>,
+    /// Shops placed by world generation.
+    pub shops: Vec<crate::worldgen::ShopDef>,
+}
+
+/// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
+pub const BLIGHT_DITCH_Y: i32 = crate::worldgen::at(0, 3520).y;
+pub const BLIGHT_NORTH: i32 = crate::worldgen::at(0, 3968).y;
+pub const BLIGHT_WEST: i32 = crate::worldgen::at(2946, 0).x;
+pub const BLIGHT_EAST: i32 = crate::worldgen::at(3392, 0).x;
+
+/// The original 128 x 160 map, before it became part of the continent.
+pub const LEGACY_W: i32 = 128;
+pub const LEGACY_H: i32 = 160;
+
+static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
+
+impl World {
+    /// The world, generated once and cloned for each new game.
+    pub fn new() -> Self {
+        TEMPLATE
+            .get_or_init(|| {
+                let built = crate::worldgen::generate();
+                let mut world = Self {
+                    tiles: built.tiles,
+                    objects: built.objects,
+                    ground_items: Vec::new(),
+                    next_ground_id: 1,
+                    region_names: built.regions,
+                    blocked: Vec::new(),
+                    fire_ttl: std::collections::HashMap::new(),
+                    next_fire_id: 10_000_000.max(built.next_obj + 1),
+                    stations: built.stations,
+                    item_spawns: built.item_spawns,
+                    labels: built.labels,
+                    npc_spawns: built.spawns,
+                    shops: built.shops,
+                };
+                world.rebuild_blocked();
+                world.tick_item_spawns(true);
+                world
+            })
+            .clone()
+    }
+
+    /// The original map: terrain (LEGACY_W x LEGACY_H), objects and region names, in
+    /// original coordinates. World generation moves its towns into place.
+    pub fn legacy_grid() -> (Vec<Terrain>, Vec<WorldObject>, Vec<(TilePos, &'static str)>) {
+        const MAP_WIDTH: i32 = LEGACY_W;
+        const MAP_HEIGHT: i32 = LEGACY_H;
+        let mut tiles = vec![Terrain::Grass; (MAP_WIDTH * MAP_HEIGHT) as usize];
+        let mut objects = Vec::new();
+        let mut next_obj_id = 1;
+
+        let set_tile = |tiles: &mut Vec<Terrain>, x: i32, y: i32, t: Terrain| {
+            if x >= 0 && y >= 0 && x < MAP_WIDTH && y < MAP_HEIGHT {
+                tiles[(y * MAP_WIDTH + x) as usize] = t;
+            }
+        };
+
+        // ============================================================
+        // 1. BLIGHTLANDS (North: y = 0..26, Blightlands Ditch at y = 26)
+        // ============================================================
+        for y in 0..26 {
+            for x in 0..MAP_WIDTH {
+                set_tile(&mut tiles, x, y, Terrain::BlightAsh);
+            }
+        }
+        for x in 0..MAP_WIDTH {
+            set_tile(&mut tiles, x, 26, Terrain::BlightDitch);
+        }
+
+        // ============================================================
+        // 2. RIVER MILL (North-South from y = 27..160 around x = 44..48)
+        // ============================================================
+        for y in 27..MAP_HEIGHT {
+            let meander = ((y as f32 * 0.10).sin() * 2.0) as i32;
+            for dx in 0..4 {
+                set_tile(&mut tiles, 44 + meander + dx, y, Terrain::Water);
+            }
+        }
+
+        // ============================================================
+        // 3. EDGEMERE & RAIDERS' CAMP (West of River Mill: y = 28..72)
+        // ============================================================
+        // Edgemere Bank (x = 30..36, y = 30..35)
+        for y in 30..=35 {
+            for x in 30..=36 {
+                set_tile(&mut tiles, x, y, Terrain::StoneFloor);
+            }
+        }
+        for bx in [31, 33, 35] {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind: ObjectKind::BankBooth,
+                pos: TilePos::new(bx, 31),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        // Raiders' Camp Longhouse (x = 24..34, y = 55..65)
+        for y in 55..=65 {
+            for x in 24..=34 {
+                set_tile(&mut tiles, x, y, Terrain::StoneFloor);
+            }
+        }
+
+        // ============================================================
+        // 4. ASHFORD SQUARE & TRADING POST (East of River Mill: y = 30..75)
+        // ============================================================
+        // Trading Post Plaza (x = 58..76, y = 32..48)
+        for y in 32..=48 {
+            for x in 58..=76 {
+                set_tile(&mut tiles, x, y, Terrain::StoneFloor);
+            }
+        }
+        for gx in [64, 67, 70] {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind: ObjectKind::MarketBooth,
+                pos: TilePos::new(gx, 40),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+
+        // Ashford Central Square & West Bank (x = 76..106, y = 52..76)
+        for y in 52..=76 {
+            for x in 76..=106 {
+                set_tile(&mut tiles, x, y, Terrain::StoneFloor);
+            }
+        }
+        // Ashford West Bank booths
+        for bx in [78, 80, 82] {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind: ObjectKind::BankBooth,
+                pos: TilePos::new(bx, 56),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        // Ashford Anvil & Altar
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::Anvil,
+            pos: TilePos::new(84, 64),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::Altar,
+            pos: TilePos::new(102, 55),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+
+        // ============================================================
+        // 5. MILLBROOK KEEP (South-West: x = 16..32, y = 98..116)
+        // ============================================================
+        for y in 98..=116 {
+            for x in 16..=32 {
+                set_tile(&mut tiles, x, y, Terrain::StoneFloor);
+            }
+        }
+        // Warlord's Keep throne room: walled in, entered only through the Keep Door.
+        for x in 113..=123 {
+            set_tile(&mut tiles, x, 11, Terrain::CastleWall);
+            set_tile(&mut tiles, x, 21, Terrain::CastleWall);
+        }
+        for y in 11..=21 {
+            set_tile(&mut tiles, 113, y, Terrain::CastleWall);
+            set_tile(&mut tiles, 123, y, Terrain::CastleWall);
+        }
+        for x in 16..=32 {
+            set_tile(&mut tiles, x, 98, Terrain::CastleWall);
+            set_tile(&mut tiles, x, 116, Terrain::CastleWall);
+        }
+        for y in 98..=116 {
+            set_tile(&mut tiles, 16, y, Terrain::CastleWall);
+            if !(105..=109).contains(&y) {
+                set_tile(&mut tiles, 32, y, Terrain::CastleWall);
+            }
+        }
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::CookingRange,
+            pos: TilePos::new(20, 113),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::Altar,
+            pos: TilePos::new(20, 101),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+
+        // ============================================================
+        // 6. MAIN ROADS & BRIDGES CONNECTING ALL CITIES
+        // ============================================================
+        // North-South Grand Highway (x = 38..39, y = 26..142)
+        for y in 26..=142 {
+            set_tile(&mut tiles, 38, y, Terrain::DirtPath);
+            set_tile(&mut tiles, 39, y, Terrain::DirtPath);
+        }
+        // Millbrook East-West Road & Bridge (y = 106..107)
+        for x in 32..=96 {
+            set_tile(&mut tiles, x, 106, Terrain::DirtPath);
+            set_tile(&mut tiles, x, 107, Terrain::DirtPath);
+        }
+        for x in 42..=51 {
+            set_tile(&mut tiles, x, 106, Terrain::Bridge);
+            set_tile(&mut tiles, x, 107, Terrain::Bridge);
+        }
+        // Raiders' Camp -> Ashford Bridge & Road (y = 60..61)
+        for x in 34..=92 {
+            set_tile(&mut tiles, x, 60, Terrain::DirtPath);
+            set_tile(&mut tiles, x, 61, Terrain::DirtPath);
+        }
+        for x in 42..=51 {
+            set_tile(&mut tiles, x, 60, Terrain::Bridge);
+            set_tile(&mut tiles, x, 61, Terrain::Bridge);
+        }
+        // Road to Fenwick Village (y = 128..129)
+        for x in 8..=38 {
+            set_tile(&mut tiles, x, 128, Terrain::DirtPath);
+            set_tile(&mut tiles, x, 129, Terrain::DirtPath);
+        }
+
+        // ============================================================
+        // 7. FENWICK VILLAGE BANK & WILLOWS (x = 10..18, y = 122..144)
+        // ============================================================
+        for y in 122..=127 {
+            for x in 10..=18 {
+                set_tile(&mut tiles, x, y, Terrain::StoneFloor);
+            }
+        }
+        for bx in [12, 14, 16] {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind: ObjectKind::BankBooth,
+
+                pos: TilePos::new(bx, 123),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        for y in 134..=144 {
+            for x in 10..=17 {
+                set_tile(&mut tiles, x, y, Terrain::Water);
+            }
+        }
+        for wy in [133, 136, 139, 142] {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind: ObjectKind::WillowTree,
+                pos: TilePos::new(19, wy),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        // ============================================================
+        // 8. MILLBROOK MARSH MINING & FISHING (y = 138..154)
+        // ============================================================
+        for y in 146..=154 {
+            for x in 26..=40 {
+                set_tile(&mut tiles, x, y, Terrain::Water);
+            }
+        }
+        for fx in [28, 32, 36] {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind: ObjectKind::FishingSpotNet,
+                pos: TilePos::new(fx, 146),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        let rocks = [
+            (23, 138, ObjectKind::CopperRock),
+            (24, 140, ObjectKind::CopperRock),
+            (22, 142, ObjectKind::TinRock),
+            (24, 143, ObjectKind::TinRock),
+            (21, 145, ObjectKind::IronRock),
+            (88, 78, ObjectKind::IronRock),
+            (90, 79, ObjectKind::CopperRock),
+            (91, 81, ObjectKind::TinRock),
+        ];
+        for (rx, ry, kind) in rocks {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind,
+                pos: TilePos::new(rx, ry),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        // ============================================================
+        // 9. MILLBROOK COW PASTURE & FURNACE
+        // ============================================================
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::Furnace,
+            pos: TilePos::new(33, 118),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        for x in 56..=78 {
+            set_tile(&mut tiles, x, 80, Terrain::CastleWall);
+            if x != 64 {
+                set_tile(&mut tiles, x, 98, Terrain::CastleWall);
+            }
+        }
+        for y in 80..=98 {
+            set_tile(&mut tiles, 56, y, Terrain::CastleWall);
+            set_tile(&mut tiles, 78, y, Terrain::CastleWall);
+        }
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::GateOpen,
+            pos: TilePos::new(64, 98),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        // Trees across Driftmoor
+        let tree_coords = [
+            (26, 90, ObjectKind::Tree),
+            (30, 87, ObjectKind::OakTree),
+            (34, 92, ObjectKind::Tree),
+            (28, 122, ObjectKind::Tree),
+            (24, 125, ObjectKind::OakTree),
+            (53, 112, ObjectKind::Tree),
+            (58, 116, ObjectKind::OakTree),
+            (63, 111, ObjectKind::Tree),
+            (54, 46, ObjectKind::OakTree),
+            (52, 52, ObjectKind::Tree),
+            (108, 62, ObjectKind::OakTree),
+            (110, 68, ObjectKind::Tree),
+            (24, 42, ObjectKind::Tree),
+        ];
+        for (tx, ty, kind) in tree_coords {
+            objects.push(WorldObject {
+                id: next_obj_id,
+                kind,
+                pos: TilePos::new(tx, ty),
+                depleted_ticks: 0,
+            });
+            next_obj_id += 1;
+        }
+        let region_names = vec![
+            (TilePos::new(64, 12), "Blightlands (PvP Zone!)"),
+            (TilePos::new(34, 33), "Edgemere"),
+            (TilePos::new(29, 60), "Raiders' Camp"),
+            (TilePos::new(67, 40), "Trading Post"),
+            (TilePos::new(90, 64), "Ashford Square"),
+            (TilePos::new(24, 107), "Millbrook Castle"),
+            (TilePos::new(37, 107), "Millbrook Courtyard"),
+            (TilePos::new(14, 126), "Fenwick Village"),
+            (TilePos::new(30, 142), "Millbrook Marsh"),
+            (TilePos::new(66, 89), "Millbrook Cow Field"),
+        ];
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::CryptChest,
+            pos: TilePos::new(108, 120),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::KeepDoor,
+            pos: TilePos::new(112, 16),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        // Air Runebinding Altar (South of Whitecliff/Millbrook path: 34, 112)
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::AirRunebindingAltar,
+            pos: TilePos::new(34, 112),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+
+        // Ashford Square Silk Stall (Thieving: 88, 62)
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::SilkStall,
+            pos: TilePos::new(88, 62),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+
+        // Millbrook Agility Log Balance (36, 102)
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::AgilityLogBalance,
+            pos: TilePos::new(36, 102),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+
+        // Millbrook Farming Herb Patch (31, 112)
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::FarmingHerbPatch,
+            pos: TilePos::new(31, 112),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        objects.push(WorldObject {
+            id: next_obj_id,
+            kind: ObjectKind::EmberPitEntrance,
+            pos: TilePos::new(108, 139),
+            depleted_ticks: 0,
+        });
+        next_obj_id += 1;
+        crate::landscape::paint(&mut tiles, &mut objects, &mut next_obj_id);
+        // The Ember Pits arena (the waves spawn around 108,145): a scorched clearing
+        // with lava seeping in at its edge, and nothing growing on it.
+        let (cx, cy, rx, ry) = (108, 144, 7.0f32, 3.6f32);
+        let in_pit =
+            |x: i32, y: i32| ((x - cx) as f32 / rx).powi(2) + ((y - cy) as f32 / ry).powi(2) <= 1.0;
+        for y in cy - 4..=147 {
+            for x in cx - 7..=cx + 7 {
+                if in_pit(x, y) {
+                    set_tile(&mut tiles, x, y, Terrain::CaveFloor);
+                }
+            }
+        }
+        for (x, y) in [
+            (101, 144),
+            (102, 145),
+            (102, 143),
+            (115, 144),
+            (114, 145),
+            (114, 142),
+            (104, 147),
+            (112, 147),
+            (111, 141),
+        ] {
+            set_tile(&mut tiles, x, y, Terrain::Lava);
+        }
+        objects.retain(|o| !in_pit(o.pos.x, o.pos.y) || o.kind == ObjectKind::EmberPitEntrance);
+        (tiles, objects, region_names)
+    }
+
+    pub fn is_blightlands(&self, pos: TilePos) -> bool {
+        // The Banner Clash arena is fenced off from the Blightlands free-for-all.
+        pos.y < BLIGHT_DITCH_Y
+            && pos.y >= 0
+            && (BLIGHT_WEST..=BLIGHT_EAST).contains(&pos.x)
+            && !crate::banner_clash::in_arena(pos)
+    }
+    /// Blightlands level: 1 just past the ditch, rising to 56 at the far north.
+    pub fn blight_level(&self, pos: TilePos) -> u32 {
+        if !self.is_blightlands(pos) {
+            0
+        } else {
+            (((BLIGHT_DITCH_Y - pos.y) as u32 * 56) / (BLIGHT_DITCH_Y - BLIGHT_NORTH) as u32 + 1)
+                .min(56)
+        }
+    }
+    pub fn get_terrain(&self, pos: TilePos) -> Terrain {
+        if !in_map(pos.x, pos.y) {
+            return Terrain::Water;
+        }
+        self.tiles[tile_index(pos.x, pos.y)]
+    }
+    pub fn is_tile_walkable(&self, pos: TilePos) -> bool {
+        if !self.get_terrain(pos).is_walkable() {
+            return false;
+        }
+        if self.blocked.is_empty() {
+            return !self
+                .objects
+                .iter()
+                .any(|o| o.pos == pos && o.kind.blocks_movement());
+        }
+        !self.blocked[tile_index(pos.x, pos.y)]
+    }
+    pub fn object_at(&self, pos: TilePos) -> Option<&WorldObject> {
+        self.objects.iter().find(|o| o.pos == pos)
+    }
+    pub fn object_at_mut(&mut self, id: usize) -> Option<&mut WorldObject> {
+        self.objects.iter_mut().find(|o| o.id == id)
+    }
+    /// True when nothing that blocks sight (castle walls) lies strictly between `a` and `b`.
+    pub fn has_line_of_sight(&self, a: TilePos, b: TilePos) -> bool {
+        let (dx, dy) = ((b.x - a.x).abs(), -(b.y - a.y).abs());
+        let (sx, sy) = (
+            if a.x < b.x { 1 } else { -1 },
+            if a.y < b.y { 1 } else { -1 },
+        );
+        let (mut x, mut y, mut err) = (a.x, a.y, dx + dy);
+        loop {
+            if (x, y) == (b.x, b.y) {
+                return true;
+            }
+            if (x, y) != (a.x, a.y) && self.get_terrain(TilePos::new(x, y)).blocks_sight() {
+                return false;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+    pub fn spawn_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
+        // Only stackable items share a pile; each non-stackable item lies on its own.
+        if !stack.id.def().stackable {
+            for _ in 0..stack.amount {
+                self.push_ground_item(
+                    ItemStack {
+                        id: stack.id,
+                        amount: 1,
+                    },
+                    pos,
+                );
+            }
+            return;
+        }
+        if let Some(existing) = self
+            .ground_items
+            .iter_mut()
+            .find(|g| g.pos == pos && g.stack.id == stack.id)
+        {
+            existing.stack.amount += stack.amount;
+            existing.despawn_ticks = 200;
+            return;
+        }
+        self.push_ground_item(stack, pos);
+    }
+    fn push_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
+        self.ground_items.push(GroundItem {
+            id: self.next_ground_id,
+            stack,
+            pos,
+            despawn_ticks: 200,
+        });
+        self.next_ground_id += 1;
+    }
+    pub fn rebuild_blocked(&mut self) {
+        let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
+        if self.blocked.len() == n {
+            self.blocked.fill(false);
+        } else {
+            self.blocked = vec![false; n];
+        }
+        for obj in &self.objects {
+            if obj.kind.blocks_movement() && in_map(obj.pos.x, obj.pos.y) {
+                self.blocked[tile_index(obj.pos.x, obj.pos.y)] = true;
+            }
+        }
+    }
+
+    /// Respawn fixed ground items that have been picked up. With `now`, every missing
+    /// item appears immediately (used when the world is created).
+    pub fn tick_item_spawns(&mut self, now: bool) {
+        for i in 0..self.item_spawns.len() {
+            let (pos, stack) = (self.item_spawns[i].pos, self.item_spawns[i].stack);
+            let present = self
+                .ground_items
+                .iter()
+                .any(|g| g.pos == pos && g.stack.id == stack.id);
+            if present {
+                self.item_spawns[i].timer = 0;
+                continue;
+            }
+            self.item_spawns[i].timer += 1;
+            if now || self.item_spawns[i].timer >= self.item_spawns[i].respawn_ticks {
+                self.item_spawns[i].timer = 0;
+                let id = self.next_ground_id;
+                self.next_ground_id += 1;
+                // Fixed spawns never despawn on their own.
+                self.ground_items.push(GroundItem {
+                    id,
+                    stack,
+                    pos,
+                    despawn_ticks: u32::MAX,
+                });
+            }
+        }
+    }
+
+    /// Lights a fire on a tile; it burns for about a minute.
+    pub fn light_fire(&mut self, pos: TilePos) -> bool {
+        if self.objects.iter().any(|o| o.pos == pos) {
+            return false;
+        }
+        let id = self.next_fire_id;
+        self.next_fire_id += 1;
+        self.objects.push(WorldObject {
+            id,
+            kind: ObjectKind::Fire,
+            pos,
+            depleted_ticks: 0,
+        });
+        self.fire_ttl.insert(id, 100);
+        true
+    }
+
+    pub fn tick(&mut self) {
+        let mut burnt_out = Vec::new();
+        for (id, ttl) in self.fire_ttl.iter_mut() {
+            *ttl = ttl.saturating_sub(1);
+            if *ttl == 0 {
+                burnt_out.push(*id);
+            }
+        }
+        for id in burnt_out {
+            self.fire_ttl.remove(&id);
+            self.objects.retain(|o| o.id != id);
+        }
+        self.rebuild_blocked();
+        for obj in &mut self.objects {
+            if obj.depleted_ticks > 0 {
+                obj.depleted_ticks -= 1;
+            }
+        }
+        self.ground_items.retain_mut(|g| {
+            if g.despawn_ticks > 0 {
+                g.despawn_ticks -= 1;
+                g.despawn_ticks > 0
+            } else {
+                false
+            }
+        });
+        self.tick_item_spawns(false);
+    }
+    pub fn current_region(&self, pos: TilePos) -> &'static str {
+        if self.is_blightlands(pos) {
+            return "Blightlands (PvP Danger!)";
+        }
+        self.region_names
+            .iter()
+            .min_by_key(|(rpos, _)| pos.manhattan_distance(*rpos))
+            .map(|(_, name)| *name)
+            .unwrap_or("Driftmoor")
+    }
+    /// A* over 8 directions (no corner cutting). Gives up after exploring 60,000 tiles.
+    pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
+        use std::cmp::Reverse;
+        use std::collections::BinaryHeap;
+        if start == goal || (adjacent_ok && start.is_adjacent(goal)) {
+            return VecDeque::new();
+        }
+        // Octile distance in tenths of a tile.
+        let h = |p: TilePos| {
+            let (dx, dy) = ((p.x - goal.x).abs(), (p.y - goal.y).abs());
+            10 * dx.max(dy) + 4 * dx.min(dy)
+        };
+        let mut open = BinaryHeap::new();
+        let mut came_from: HashMap<TilePos, (TilePos, i32)> = HashMap::new();
+        came_from.insert(start, (start, 0));
+        open.push(Reverse((h(start), 0, start.x, start.y)));
+        const DIRS: [(i32, i32); 8] = [
+            (-1, 0),
+            (1, 0),
+            (0, 1),
+            (0, -1),
+            (-1, 1),
+            (1, 1),
+            (-1, -1),
+            (1, -1),
+        ];
+        let mut found_end = None;
+        let mut visited_count = 0;
+        while let Some(Reverse((_, g, x, y))) = open.pop() {
+            let curr = TilePos::new(x, y);
+            if came_from.get(&curr).is_some_and(|&(_, best)| best < g) {
+                continue;
+            }
+            visited_count += 1;
+            if visited_count > 60_000 {
+                break;
+            }
+            if curr == goal || (adjacent_ok && curr.is_adjacent(goal)) {
+                found_end = Some(curr);
+                break;
+            }
+            for (dx, dy) in DIRS {
+                let next = TilePos::new(curr.x + dx, curr.y + dy);
+                if next != goal && !self.is_tile_walkable(next) {
+                    continue;
+                }
+                if dx != 0 && dy != 0 {
+                    let side_a = TilePos::new(curr.x + dx, curr.y);
+                    let side_b = TilePos::new(curr.x, curr.y + dy);
+                    if !self.is_tile_walkable(side_a) || !self.is_tile_walkable(side_b) {
+                        continue;
+                    }
+                }
+                let ng = g + if dx != 0 && dy != 0 { 14 } else { 10 };
+                if came_from.get(&next).is_none_or(|&(_, best)| ng < best) {
+                    came_from.insert(next, (curr, ng));
+                    open.push(Reverse((ng + h(next), ng, next.x, next.y)));
+                }
+            }
+        }
+        let mut path = VecDeque::new();
+        if let Some(mut curr) = found_end {
+            while curr != start {
+                path.push_front(curr);
+                curr = came_from[&curr].0;
+            }
+        }
+        path
+    }
+}

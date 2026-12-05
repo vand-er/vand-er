@@ -167,7 +167,7 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
     let mut warn = |kind: &'static str, pos: TilePos, msg: String| out.push(Warning { kind, pos, msg });
 
     // ---------------------------------------------------------------- reachability
-    let seen = crate::worldgen::reach::reachable(w, crate::legacy::legacy(34, 107));
+    let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
     let near = |q: TilePos| {
         (-1..=1).any(|dx| (-1..=1).any(|dy| in_map(q.x + dx, q.y + dy) && seen[tile_index(q.x + dx, q.y + dy)]))
     };

@@ -5,7 +5,7 @@ name: Build downloads
 on:
   push:
     branches: [main, claude/awesome-cray-a31gad]
-    paths: ["blockhold/**", "driftmoor/**", "Cargo.toml", "Cargo.lock", ".cargo/**", ".github/workflows/release.yml"]
+    paths: ["blockhold/**", "driftmoor/**", "driftmoor-core/**", "Cargo.toml", "Cargo.lock", ".cargo/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
 permissions:

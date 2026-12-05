@@ -113,8 +113,8 @@ These are the checks for every change, by an agent or a person.
 6. **Test the rule, cite the source.** Every mechanic gets a tick-based test, and its doc comment
    links the OSRS wiki page (use the local copy in `vand-er/osrs-wiki-local`). Names, art and text
    stay original.
-7. **No broken windows.** `cargo test` green, zero warnings, before every commit. `cargo fmt`
-   only on files you touched. Fix a broken window you walk past, or file it.
+7. **No broken windows.** `cargo test -p driftmoor -p driftmoor-core` green, zero warnings,
+   before every commit. `cargo fmt` only on files you touched. Fix a broken window you walk past, or file it.
 8. **Size budgets.** `main.rs` at most 200 lines. A module past ~800 lines is a signal to split
    by responsibility. A function past ~80 lines is a signal to name its steps.
 9. **Settings are one store.** Every option, including each plugin-style feature (ground items,
@@ -161,9 +161,16 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    every object kind: byte-identical before and after. The probe also caught prayer drain summing
    over a `HashSet`, which rounded differently per run; active prayers are now an ordered set.
    `tick_npcs` (a tick phase, not a handler) is still past 80 lines; the combat epic splits it.
-4. **Create `driftmoor-core`** and move the pure modules over (`types`, `world`, `worldgen`,
-   `quests`, `economy`, rules out of `combat`/`items`/`bots`), replacing `Color` with palette keys.
-   Compile errors list exactly what was still coupled.
+4. **Create `driftmoor-core`** (#276, done). The workspace crate `driftmoor-core/` holds 23 modules
+   (`types`, `rng`, `event`, `world`, `worldgen`, `items`, `combat`, `creatures`, `bots`, `quests`,
+   `economy`, `trade`, `pvm`, `keep`, `clues`, `spells`, `special_combat`, `skilling_expanded`,
+   `random_events`, `banner_clash`, `projectiles`, `landscape`, `legacy`) and builds without
+   macroquad. Item and named-NPC colours moved into `driftmoor/src/palette.rs`; creatures and bots
+   keep appearance as plain `Rgb` data that the palette turns into draw colours. Drawing that sat
+   in rules modules moved out (`clash_hud.rs`, `projectile_render.rs`). The binary re-exports the
+   modules at its root, so `crate::types::...` paths still work there. Still in the binary:
+   `GameState` and `sim/` (it holds UI, sound and animation state until step 5), `save.rs` (step 6),
+   and the item and creature tables (moving those into `data/` comes with the content-as-data work).
 5. **Presentation split:** `render/`, `ui/` per window, `tools/` for demo, tour and inspector.
    `main.rs` shrinks to the loop.
 6. **Settings store and versioned saves**, ahead of the plugin and QoL epics.

@@ -1,7 +1,8 @@
 # Agent notes for this repo
 
 Cargo workspace with two Rust + macroquad games: `blockhold/` (voxel sandbox) and `driftmoor/`
-(tick-based single-player MMO simulation with 24 bots). Most recent work is on Driftmoor and
+(tick-based single-player MMO simulation with 24 bots). Driftmoor's rules, content and world
+live in `driftmoor-core/` (no macroquad); `driftmoor/` draws them and takes input. Most recent work is on Driftmoor and
 its itch.io release. Human-facing docs: `README.md`, `driftmoor/README.md`,
 `driftmoor/WORLD.md`, `driftmoor/CREATIVE.md`.
 
@@ -21,7 +22,7 @@ MEDIA.md, media/).
 
 ## Working rules
 
-- Build/test: `cargo run --release -p driftmoor`, `cargo test -p driftmoor`. Linux needs
+- Build/test: `cargo run --release -p driftmoor`, `cargo test -p driftmoor -p driftmoor-core`. Linux needs
   `libx11-dev libxi-dev libgl1-mesa-dev libasound2-dev`.
 - Don't run crate-wide `cargo fmt` (it rewrites huge unrelated files); format only what you edit.
 - Cloud containers have ~4 CPUs: avoid running several release builds at once.

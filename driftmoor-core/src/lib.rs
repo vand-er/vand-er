@@ -1,0 +1,27 @@
+//! Driftmoor's simulation core: the rules, content and world, with no graphics or sound.
+//! The game binary (`driftmoor`) draws it and feeds it input. See docs/adr/0001 and
+//! driftmoor/docs/architecture.md.
+
+pub mod banner_clash;
+pub mod bots;
+pub mod clues;
+pub mod combat;
+pub mod creatures;
+pub mod economy;
+pub mod event;
+pub mod items;
+pub mod keep;
+pub mod landscape;
+pub mod legacy;
+pub mod projectiles;
+pub mod pvm;
+pub mod quests;
+pub mod random_events;
+pub mod rng;
+pub mod skilling_expanded;
+pub mod special_combat;
+pub mod spells;
+pub mod trade;
+pub mod types;
+pub mod world;
+pub mod worldgen;

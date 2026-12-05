@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["blockhold", "driftmoor"]
+members = ["blockhold", "driftmoor", "driftmoor-core"]
 
 [profile.dev]
 opt-level = 2

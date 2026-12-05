@@ -1,0 +1,8 @@
+[package]
+name = "driftmoor-core"
+version = "0.1.0"
+edition = "2024"
+description = "Driftmoor's simulation: rules, content and world. No graphics; see docs/adr/0001."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

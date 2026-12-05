@@ -1,0 +1,736 @@
+use crate::combat::{Npc, NpcKind};
+use crate::legacy::legacy;
+use crate::rng::gen_range;
+use crate::types::Rgb;
+use crate::types::{ChatMessage, HitSplat, ItemId, Skill, SkillSet, TilePos};
+use crate::world::{ObjectKind, World};
+use std::collections::VecDeque;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BotRole {
+    FenwickWoodcutter,
+    MillbrookCowSlayer,
+    GoblinFighter,
+    SwampFisher,
+    SwampMiner,
+    BankStanderMerchant,
+    MarketTrader,
+    RaiderBrawler,
+    BlightPker,
+}
+
+#[derive(Debug, Clone)]
+pub struct SimBot {
+    pub id: usize,
+    pub name: &'static str,
+    pub role: BotRole,
+    pub skills: SkillSet,
+    pub pos: TilePos,
+    pub prev_pos: TilePos,
+    pub spawn_pos: TilePos,
+    pub path: VecDeque<TilePos>,
+    pub current_hp: u32,
+    pub max_hp: u32,
+    /// Counts ticks towards the next point of Hitpoints regeneration.
+    pub hp_regen_ticks: u8,
+    pub inventory_count: u8,
+    pub target_npc_id: Option<usize>,
+    pub target_obj_id: Option<usize>,
+    pub action_cooldown: u8,
+    pub chat_cooldown: u32,
+    pub overhead_text: Option<(String, u8)>,
+    pub level_up_firework_ticks: u8,
+    pub hitsplats: Vec<HitSplat>,
+    /// Outfit colours, as (r, g, b). The renderer turns them into draw colours.
+    pub shirt_color: Rgb,
+    pub legs_color: Rgb,
+    pub weapon_color: Rgb,
+    pub has_shield: bool,
+}
+
+impl SimBot {
+    pub fn spawn_mmo_population() -> Vec<Self> {
+        let configs: [(
+            &'static str,
+            BotRole,
+            TilePos,
+            u32,
+            u32,
+            u32,
+            Rgb,
+            Rgb,
+            Rgb,
+            bool,
+        ); 24] = [
+            // Millbrook & Fenwick Bots
+            (
+                "Moorlord_Aldric",
+                BotRole::MillbrookCowSlayer,
+                legacy(64, 90),
+                60,
+                65,
+                55,
+                (70, 185, 205),
+                (70, 185, 205),
+                (70, 185, 205),
+                true,
+            ),
+            (
+                "aldric_fan99",
+                BotRole::FenwickWoodcutter,
+                legacy(18, 136),
+                15,
+                18,
+                12,
+                (65, 115, 55),
+                (95, 70, 45),
+                (70, 185, 205),
+                false,
+            ),
+            (
+                "xX_SlayerGod_Xx",
+                BotRole::MillbrookCowSlayer,
+                legacy(62, 86),
+                32,
+                35,
+                30,
+                (185, 190, 200),
+                (185, 190, 200),
+                (85, 105, 175),
+                true,
+            ),
+            (
+                "wc_lvl_78_plz",
+                BotRole::FenwickWoodcutter,
+                legacy(18, 139),
+                5,
+                5,
+                5,
+                (145, 95, 50),
+                (65, 85, 130),
+                (70, 185, 205),
+                false,
+            ),
+            (
+                "CowhideKing",
+                BotRole::MillbrookCowSlayer,
+                legacy(69, 92),
+                20,
+                22,
+                20,
+                (85, 105, 175),
+                (85, 105, 175),
+                (85, 105, 175),
+                true,
+            ),
+            (
+                "GoblinBane",
+                BotRole::GoblinFighter,
+                legacy(54, 108),
+                8,
+                9,
+                7,
+                (165, 110, 65),
+                (165, 110, 65),
+                (140, 140, 145),
+                true,
+            ),
+            (
+                "noob_pker_42",
+                BotRole::GoblinFighter,
+                legacy(57, 105),
+                4,
+                6,
+                1,
+                (160, 45, 45),
+                (40, 40, 45),
+                (140, 140, 145),
+                false,
+            ),
+            (
+                "ShrimpCatcher",
+                BotRole::SwampFisher,
+                legacy(28, 145),
+                1,
+                1,
+                1,
+                (210, 180, 95),
+                (85, 95, 125),
+                (165, 110, 65),
+                false,
+            ),
+            (
+                "FishLvl64",
+                BotRole::SwampFisher,
+                legacy(32, 145),
+                10,
+                10,
+                10,
+                (65, 135, 165),
+                (55, 65, 85),
+                (165, 110, 65),
+                false,
+            ),
+            (
+                "OreMinerX",
+                BotRole::SwampMiner,
+                legacy(24, 139),
+                15,
+                15,
+                15,
+                (115, 95, 75),
+                (75, 75, 85),
+                (70, 185, 205),
+                false,
+            ),
+            (
+                "buying_wyrmbones",
+                BotRole::BankStanderMerchant,
+                legacy(35, 107),
+                12,
+                14,
+                10,
+                (140, 140, 145),
+                (140, 140, 145),
+                (185, 190, 200),
+                true,
+            ),
+            (
+                "MillbrookGuide",
+                BotRole::BankStanderMerchant,
+                legacy(31, 107),
+                30,
+                30,
+                30,
+                (185, 145, 55),
+                (95, 65, 40),
+                (185, 190, 200),
+                true,
+            ),
+            // Ashford Square & Trading Post Traders
+            (
+                "Market_Mercher",
+                BotRole::MarketTrader,
+                legacy(66, 42),
+                55,
+                55,
+                55,
+                (215, 175, 45),
+                (45, 45, 55),
+                (70, 185, 205),
+                true,
+            ),
+            (
+                "doubling_money",
+                BotRole::MarketTrader,
+                legacy(69, 43),
+                3,
+                3,
+                3,
+                (130, 50, 155),
+                (65, 45, 95),
+                (185, 190, 200),
+                false,
+            ),
+            (
+                "AshfordKing99",
+                BotRole::MarketTrader,
+                legacy(85, 60),
+                70,
+                72,
+                70,
+                (70, 185, 205),
+                (70, 185, 205),
+                (70, 185, 205),
+                true,
+            ),
+            (
+                "TrimmingStars",
+                BotRole::MarketTrader,
+                legacy(80, 58),
+                40,
+                40,
+                40,
+                (70, 130, 85),
+                (70, 130, 85),
+                (70, 130, 85),
+                true,
+            ),
+            // Raiders' Camp Brawlers
+            (
+                "RaiderSlayer",
+                BotRole::RaiderBrawler,
+                legacy(28, 60),
+                25,
+                28,
+                22,
+                (85, 105, 175),
+                (85, 105, 175),
+                (85, 105, 175),
+                true,
+            ),
+            (
+                "Str_Pure_99",
+                BotRole::RaiderBrawler,
+                legacy(31, 58),
+                20,
+                42,
+                1,
+                (165, 45, 45),
+                (35, 35, 40),
+                (70, 130, 85),
+                false,
+            ),
+            // Blightlands PKer Bots (North of Blightlands Ditch y < 26)
+            (
+                "3x_pure_pk_x3",
+                BotRole::BlightPker,
+                legacy(42, 18),
+                40,
+                58,
+                1,
+                (35, 35, 40),
+                (35, 35, 40),
+                (70, 185, 205),
+                false,
+            ),
+            (
+                "Gravetide",
+                BotRole::BlightPker,
+                legacy(50, 16),
+                50,
+                55,
+                45,
+                (65, 125, 65),
+                (65, 125, 65),
+                (70, 185, 205),
+                true,
+            ),
+            (
+                "L00t_4_Me",
+                BotRole::BlightPker,
+                legacy(58, 20),
+                40,
+                48,
+                40,
+                (70, 185, 205),
+                (70, 185, 205),
+                (70, 185, 205),
+                true,
+            ),
+            (
+                "MarshPker",
+                BotRole::BlightPker,
+                legacy(36, 22),
+                30,
+                45,
+                1,
+                (155, 35, 35),
+                (40, 40, 45),
+                (70, 130, 85),
+                false,
+            ),
+            (
+                "MageBanker",
+                BotRole::BlightPker,
+                legacy(66, 15),
+                45,
+                50,
+                40,
+                (45, 65, 145),
+                (45, 65, 145),
+                (70, 185, 205),
+                true,
+            ),
+            (
+                "StarmetalMiner",
+                BotRole::BlightPker,
+                legacy(74, 19),
+                40,
+                40,
+                40,
+                (70, 185, 205),
+                (70, 185, 205),
+                (70, 185, 205),
+                true,
+            ),
+        ];
+
+        configs
+            .into_iter()
+            .enumerate()
+            .map(
+                |(idx, (name, role, pos, att, str_l, def, shirt, legs, weapon, shield))| {
+                    let mut skills = SkillSet::default();
+                    skills.xp.insert(Skill::Attack, SkillSet::xp_for_level(att));
+                    skills
+                        .xp
+                        .insert(Skill::Strength, SkillSet::xp_for_level(str_l));
+                    skills
+                        .xp
+                        .insert(Skill::Defence, SkillSet::xp_for_level(def));
+                    let hp_lvl = ((att + str_l + def) / 3).max(10);
+                    skills
+                        .xp
+                        .insert(Skill::Hitpoints, SkillSet::xp_for_level(hp_lvl));
+                    skills
+                        .xp
+                        .insert(Skill::Woodcutting, SkillSet::xp_for_level(45));
+                    skills.xp.insert(Skill::Fishing, SkillSet::xp_for_level(35));
+                    skills.xp.insert(Skill::Mining, SkillSet::xp_for_level(30));
+
+                    SimBot {
+                        id: idx + 1,
+                        name,
+                        role,
+                        skills,
+                        pos,
+                        prev_pos: pos,
+                        spawn_pos: pos,
+                        path: VecDeque::new(),
+                        current_hp: hp_lvl,
+                        max_hp: hp_lvl,
+                        hp_regen_ticks: 0,
+                        inventory_count: gen_range(2, 14),
+                        target_npc_id: None,
+                        target_obj_id: None,
+                        action_cooldown: gen_range(1, 5),
+                        chat_cooldown: gen_range(15, 70),
+                        overhead_text: None,
+                        level_up_firework_ticks: 0,
+                        hitsplats: Vec::new(),
+                        shirt_color: shirt,
+                        legs_color: legs,
+                        weapon_color: weapon,
+                        has_shield: shield,
+                    }
+                },
+            )
+            .collect()
+    }
+
+    pub fn say(&mut self, msg: &str, chat_log: &mut Vec<ChatMessage>, is_trade: bool) {
+        self.overhead_text = Some((msg.to_string(), 7));
+        chat_log.push(ChatMessage {
+            sender: Some(self.name.to_string()),
+            text: msg.to_string(),
+            is_trade,
+            is_game: false,
+        });
+    }
+
+    pub fn tick(
+        &mut self,
+        world: &mut World,
+        npcs: &mut [Npc],
+        player_pos: TilePos,
+        chat_log: &mut Vec<ChatMessage>,
+    ) -> u32 {
+        self.prev_pos = self.pos;
+        let mut dmg_dealt_to_player = 0;
+
+        if let Some((_, ticks)) = &mut self.overhead_text {
+            if *ticks > 1 {
+                *ticks -= 1;
+            } else {
+                self.overhead_text = None;
+            }
+        }
+        if self.level_up_firework_ticks > 0 {
+            self.level_up_firework_ticks -= 1;
+        }
+        self.hitsplats.retain_mut(|h| {
+            if h.ticks_remaining > 1 {
+                h.ticks_remaining -= 1;
+                true
+            } else {
+                false
+            }
+        });
+        if self.action_cooldown > 0 {
+            self.action_cooldown -= 1;
+        }
+        // Bots heal 1 HP per minute and their max HP follows their Hitpoints level,
+        // just like the player's.
+        self.max_hp = self.skills.get_level(Skill::Hitpoints);
+        if self.current_hp < self.max_hp {
+            self.hp_regen_ticks += 1;
+            if self.hp_regen_ticks >= 100 {
+                self.hp_regen_ticks = 0;
+                self.current_hp += 1;
+            }
+        } else {
+            self.hp_regen_ticks = 0;
+            self.current_hp = self.max_hp;
+        }
+
+        // Ambient MMO chat when near player
+        if self.chat_cooldown > 0 {
+            self.chat_cooldown -= 1;
+        } else if self.pos.chebyshev_distance(player_pos) <= 18 {
+            self.chat_cooldown = gen_range(40, 120);
+            match self.role {
+                BotRole::FenwickWoodcutter => {
+                    let lines = [
+                        "wc lvls?",
+                        "78",
+                        "nice",
+                        "selling willow logs 35gp ea",
+                        "lag",
+                    ];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, false);
+                }
+                BotRole::MillbrookCowSlayer => {
+                    let lines = [
+                        "selling cowhides 100gp ea!",
+                        "str lvls?",
+                        "bank sale!",
+                        "gl",
+                    ];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, false);
+                }
+                BotRole::GoblinFighter | BotRole::RaiderBrawler => {
+                    let lines = ["att lvls?", "anyone got food?", "almost next lvl!"];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, false);
+                }
+                BotRole::SwampFisher => {
+                    let lines = ["fish lvls?", "64", "anyone got a tinderbox?"];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, false);
+                }
+                BotRole::SwampMiner => {
+                    let lines = ["mining lvls?", "buying starmetal pick 32k", "full inv brb"];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, false);
+                }
+                BotRole::BankStanderMerchant | BotRole::MarketTrader => {
+                    let lines = [
+                        "selling starmetal sabre 25.5k!!",
+                        "buying cowhides 100gp ea - press 123",
+                        "free armour trimming!!",
+                        "buying wyrm bones 10k",
+                        "selling full starmetal 180k!!",
+                    ];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, true);
+                }
+                BotRole::BlightPker => {
+                    let lines = ["safer!!", "gl", "eat up noob", "spec!!", "sit"];
+                    self.say(lines[gen_range(0, lines.len())], chat_log, false);
+                }
+            }
+        }
+        // Move one step along active path
+        if let Some(next_step) = self.path.pop_front() {
+            if world.is_tile_walkable(next_step) {
+                self.pos = next_step;
+                return 0;
+            } else {
+                self.path.clear();
+            }
+        }
+        // Full inventory -> bank at the nearest bank booth (Fenwick's for the original crew).
+        if self.inventory_count >= 28 {
+            let bank_tile = world
+                .objects
+                .iter()
+                .filter(|o| o.kind == ObjectKind::BankBooth)
+                .map(|o| o.pos)
+                .min_by_key(|p| p.chebyshev_distance(self.pos))
+                .unwrap_or(legacy(14, 125));
+            if self.pos.chebyshev_distance(bank_tile) <= 2 {
+                self.inventory_count = 0;
+                self.action_cooldown = 3;
+            } else if self.path.is_empty() {
+                self.path = world.find_path(self.pos, bank_tile, true);
+            }
+            return 0;
+        }
+        match self.role {
+            BotRole::FenwickWoodcutter => {
+                self.behave_skiller(
+                    world,
+                    ObjectKind::WillowTree,
+                    Skill::Woodcutting,
+                    68,
+                    chat_log,
+                );
+            }
+            BotRole::SwampFisher => {
+                self.behave_skiller(
+                    world,
+                    ObjectKind::FishingSpotNet,
+                    Skill::Fishing,
+                    10,
+                    chat_log,
+                );
+            }
+            BotRole::SwampMiner => {
+                self.behave_skiller(world, ObjectKind::CopperRock, Skill::Mining, 18, chat_log);
+            }
+            BotRole::MillbrookCowSlayer => {
+                self.behave_combat(world, npcs, NpcKind::Cow, chat_log);
+            }
+            BotRole::GoblinFighter => {
+                self.behave_combat(world, npcs, NpcKind::Goblin, chat_log);
+            }
+            BotRole::RaiderBrawler => {
+                self.behave_combat(world, npcs, NpcKind::Raider, chat_log);
+            }
+            BotRole::BankStanderMerchant | BotRole::MarketTrader => {
+                if gen_range(0, 22) == 0 && self.path.is_empty() {
+                    let rx = self.spawn_pos.x + gen_range(-3, 4);
+                    let ry = self.spawn_pos.y + gen_range(-3, 4);
+                    let dest = TilePos::new(rx, ry);
+                    if world.is_tile_walkable(dest) {
+                        self.path = world.find_path(self.pos, dest, false);
+                    }
+                }
+            }
+            BotRole::BlightPker => {
+                // Attack player if player crosses the Blightlands Ditch (y < 26)
+                if world.is_blightlands(player_pos) && self.pos.chebyshev_distance(player_pos) <= 10
+                {
+                    if self.pos.chebyshev_distance(player_pos) <= 1 {
+                        if self.action_cooldown == 0 {
+                            self.action_cooldown = 4;
+                            let max_hit = (self.skills.get_level(Skill::Strength) / 6).max(4);
+                            dmg_dealt_to_player = gen_range(0, max_hit + 1);
+                            if gen_range(0, 4) == 0 {
+                                self.say("taste vengeance!!", chat_log, false);
+                            }
+                        }
+                    } else if self.path.is_empty() {
+                        self.path = world.find_path(self.pos, player_pos, true);
+                    }
+                } else if gen_range(0, 12) == 0 && self.path.is_empty() {
+                    // Roam the fields north of the ditch, never crossing back south.
+                    let rx = self.spawn_pos.x + gen_range(-5, 6);
+                    let ry =
+                        (self.spawn_pos.y + gen_range(-4, 5)).min(crate::world::BLIGHT_DITCH_Y - 2);
+                    let dest = TilePos::new(rx, ry);
+                    if world.is_tile_walkable(dest) {
+                        self.path = world.find_path(self.pos, dest, false);
+                    }
+                }
+            }
+        }
+        dmg_dealt_to_player
+    }
+    fn behave_skiller(
+        &mut self,
+        world: &mut World,
+        target_kind: ObjectKind,
+        skill: Skill,
+        xp_gain: u32,
+        chat_log: &mut Vec<ChatMessage>,
+    ) {
+        if let Some(obj_id) = self.target_obj_id {
+            if let Some(obj) = world.objects.iter_mut().find(|o| o.id == obj_id) {
+                if obj.depleted_ticks > 0 {
+                    self.target_obj_id = None;
+                    return;
+                }
+                if self.pos.is_adjacent(obj.pos) {
+                    if self.action_cooldown == 0 {
+                        self.action_cooldown = 4;
+                        if gen_range(0, 100) < 42 {
+                            self.inventory_count += 1;
+                            if let Some(new_lvl) = self.skills.add_xp(skill, xp_gain) {
+                                self.level_up_firework_ticks = 6;
+                                self.say(
+                                    &format!("woot! {} {}!", skill.name(), new_lvl),
+                                    chat_log,
+                                    false,
+                                );
+                            }
+                            if target_kind != ObjectKind::FishingSpotNet && gen_range(0, 100) < 28 {
+                                obj.depleted_ticks = 14;
+                                self.target_obj_id = None;
+                            }
+                        }
+                    }
+                } else if self.path.is_empty() {
+                    let target = obj.pos;
+                    self.path = world.find_path(self.pos, target, true);
+                }
+                return;
+            } else {
+                self.target_obj_id = None;
+            }
+        }
+        if let Some(obj) = world
+            .objects
+            .iter()
+            .filter(|o| o.kind == target_kind && o.depleted_ticks == 0)
+            .min_by_key(|o| self.pos.manhattan_distance(o.pos))
+        {
+            self.target_obj_id = Some(obj.id);
+            self.path = world.find_path(self.pos, obj.pos, true);
+        }
+    }
+    fn behave_combat(
+        &mut self,
+        world: &mut World,
+        npcs: &mut [Npc],
+        target_kind: NpcKind,
+        chat_log: &mut Vec<ChatMessage>,
+    ) {
+        if let Some(npc_id) = self.target_npc_id {
+            if let Some(npc) = npcs.iter_mut().find(|n| n.id == npc_id && n.is_alive()) {
+                // Same tile counts as in reach, like the player's melee check.
+                if self.pos.chebyshev_distance(npc.pos) <= 1 {
+                    if self.action_cooldown == 0 {
+                        self.action_cooldown = 4;
+                        let max_hit = (self.skills.get_level(Skill::Strength) / 8 + 2).min(11);
+                        let dmg = gen_range(0, max_hit + 1);
+                        npc.current_hp = npc.current_hp.saturating_sub(dmg);
+                        npc.hitsplats.push(HitSplat {
+                            damage: dmg,
+                            ticks_remaining: 3,
+                            is_heal: false,
+                        });
+                        npc.target_bot_id = Some(self.id);
+                        if dmg > 0 {
+                            if let Some(new_lvl) = self.skills.add_xp(Skill::Strength, dmg * 4) {
+                                self.level_up_firework_ticks = 6;
+                                self.say(&format!("gz me! {} str!", new_lvl), chat_log, false);
+                            }
+                            self.skills.add_xp(Skill::Hitpoints, dmg + 1);
+                        }
+                        if npc.current_hp == 0 {
+                            npc.die();
+                            let drops = npc.kind.roll_drops();
+                            for d in drops {
+                                if matches!(d.id, ItemId::Cowhide | ItemId::Feather | ItemId::Coins)
+                                {
+                                    self.inventory_count = (self.inventory_count + 1).min(28);
+                                } else {
+                                    world.spawn_ground_item(d, npc.pos);
+                                }
+                            }
+                            self.target_npc_id = None;
+                        }
+                    }
+                } else if self.path.is_empty() {
+                    self.path = world.find_path(self.pos, npc.pos, true);
+                }
+                return;
+            } else {
+                self.target_npc_id = None;
+            }
+        }
+        if let Some(npc) = npcs
+            .iter_mut()
+            .filter(|n| {
+                n.kind == target_kind
+                    && n.is_alive()
+                    && n.target_bot_id.is_none()
+                    && !n.target_player
+            })
+            .min_by_key(|n| self.pos.manhattan_distance(n.pos))
+        {
+            // Claim the NPC right away so other bots don't pile onto it.
+            npc.target_bot_id = Some(self.id);
+            self.target_npc_id = Some(npc.id);
+            self.path = world.find_path(self.pos, npc.pos, true);
+        }
+    }
+}
