@@ -50,6 +50,19 @@ pub enum NpcKind {
     Creature(crate::creatures::Cr),
 }
 
+/// How an NPC attacks. Melee reaches the four tiles beside it; ranged and magic reach
+/// `NPC_DISTANCE_REACH` tiles in line of sight. Each is blocked in full by its ward prayer.
+/// https://oldschool.runescape.wiki/w/Protection_prayers
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttackStyle {
+    Melee,
+    Ranged,
+    Magic,
+}
+
+/// How far an NPC's ranged or magic attack reaches.
+pub const NPC_DISTANCE_REACH: u32 = 7;
+
 #[derive(Debug, Clone, Copy)]
 pub struct NpcStats {
     pub name: &'static str,
@@ -68,6 +81,15 @@ pub struct NpcStats {
 }
 
 impl NpcKind {
+    pub fn attack_style(self) -> AttackStyle {
+        use crate::creatures::Cr;
+        match self {
+            NpcKind::DarkWizard | NpcKind::Creature(Cr::DeepKraken) => AttackStyle::Magic,
+            NpcKind::Creature(Cr::Skywarden) => AttackStyle::Ranged,
+            _ => AttackStyle::Melee,
+        }
+    }
+
     pub fn stats(self) -> NpcStats {
         match self {
             NpcKind::Creature(cr) => cr.stats(),
@@ -958,14 +980,22 @@ pub fn calculate_melee_hit(
     }
     dmg
 }
-pub fn calculate_npc_melee_hit(
+/// One NPC attack on the player in the given style: 0 through the matching ward, else an
+/// accuracy roll against the player's defence for that style, then the damage roll.
+pub fn calculate_npc_hit(
     npc: NpcStats,
+    style: AttackStyle,
     player_skills: &SkillSet,
     player_bonus: &EquipmentBonus,
     player_style: CombatStyle,
     player_prayers: &ActivePrayers,
 ) -> u32 {
-    if player_prayers.contains(&Prayer::WardMelee) {
+    let ward = match style {
+        AttackStyle::Melee => Prayer::WardMelee,
+        AttackStyle::Ranged => Prayer::WardMissiles,
+        AttackStyle::Magic => Prayer::WardMagic,
+    };
+    if player_prayers.contains(&ward) {
         return 0;
     }
     let effective_str = (npc.strength + 9) as f32;
@@ -983,10 +1013,23 @@ pub fn calculate_npc_melee_hit(
         CombatStyle::Controlled => 1.0,
         _ => 0.0,
     };
-    let effective_def = def_lvl + style_def + 8.0;
-    let avg_def_bonus =
-        (player_bonus.defence_stab + player_bonus.defence_slash + player_bonus.defence_crush) / 3;
-    let defence_roll = (effective_def * ((avg_def_bonus + 64) as f32)) as i32;
+    let (effective_def, def_bonus) = match style {
+        AttackStyle::Melee => (
+            def_lvl + style_def + 8.0,
+            (player_bonus.defence_stab + player_bonus.defence_slash + player_bonus.defence_crush)
+                / 3,
+        ),
+        AttackStyle::Ranged => (def_lvl + style_def + 8.0, player_bonus.defence_ranged),
+        // Magic defence is 70% Magic level and 30% Defence.
+        // https://oldschool.runescape.wiki/w/Defence
+        AttackStyle::Magic => (
+            (player_skills.get_level(Skill::Magic) as f32 * 0.7 + (def_lvl + style_def) * 0.3)
+                .floor()
+                + 8.0,
+            player_bonus.defence_magic,
+        ),
+    };
+    let defence_roll = (effective_def * ((def_bonus + 64) as f32)) as i32;
     if !roll_hit(attack_roll.max(0) as u32, defence_roll.max(0) as u32) {
         return 0;
     }

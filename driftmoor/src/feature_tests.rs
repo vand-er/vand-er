@@ -1887,6 +1887,99 @@ fn poison_splats_are_green() -> Outcome {
     Ok(())
 }
 
+/// Stages an aggressive distance attacker 4 tiles from the player, in line of sight.
+fn stage_caster(s: &mut Sim, kind: NpcKind) -> Result<usize, String> {
+    // Stand still: fighting back would walk the player into other monsters.
+    s.g.settings.auto_retaliate = false;
+    let (id, pos) = s.npc(kind)?;
+    let from = tile_in_line(s, pos, 4)?;
+    stage_npc(s, id, pos, from);
+    for n in s.g.npcs.iter_mut() {
+        if n.id == id {
+            n.target_player = true;
+        } else if n.pos.chebyshev_distance(pos) <= 20 {
+            // Clear out the guards around a boss so only the attacker under test hits.
+            n.die();
+            n.respawn_timer = u32::MAX / 2;
+        }
+    }
+    Ok(id)
+}
+
+/// Total damage the player takes over `ticks`, keeping them alive and the attacker put.
+fn damage_taken(s: &mut Sim, id: usize, ticks: u32) -> Result<u32, String> {
+    let at =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| n.pos)
+            .ok_or("no npc")?;
+    let mut taken = 0;
+    for _ in 0..ticks {
+        // Far above any max hit, so nothing here can kill.
+        s.g.player_hp = 1000;
+        s.tick(1);
+        taken += 1000 - s.g.player_hp;
+        s.g.prayer_points = 99.0;
+        check!(s.g.player_path.is_empty(), "the player walked off");
+        let n = s.g.npcs.iter().find(|n| n.id == id).ok_or("npc gone")?;
+        check!(
+            n.pos == at,
+            "{} walked up instead of attacking from range",
+            n.kind.stats().name
+        );
+    }
+    Ok(taken)
+}
+
+fn wizards_cast_from_range() -> Outcome {
+    let mut s = Sim::new();
+    s.set_level(Skill::Hitpoints, 40);
+    let id = stage_caster(&mut s, NpcKind::DarkWizard)?;
+    let taken = damage_taken(&mut s, id, 60)?;
+    check!(
+        taken > 0,
+        "a dark wizard 4 tiles away never hurt the player"
+    );
+    Ok(())
+}
+
+fn ward_against_magic_blocks_wizards() -> Outcome {
+    let mut s = Sim::new();
+    s.set_level(Skill::Hitpoints, 40);
+    s.set_level(Skill::Prayer, 99);
+    s.act(Command::TogglePrayer(Prayer::WardMagic));
+    check!(
+        s.g.active_prayers.contains(&Prayer::WardMagic),
+        "Ward against Magic didn't switch on"
+    );
+    let id = stage_caster(&mut s, NpcKind::DarkWizard)?;
+    let taken = damage_taken(&mut s, id, 60)?;
+    check!(
+        taken == 0,
+        "took {} from a dark wizard through Ward against Magic",
+        taken
+    );
+    Ok(())
+}
+
+fn ward_against_missiles_blocks_archers() -> Outcome {
+    use crate::creatures::Cr;
+    let mut s = Sim::new();
+    s.set_level(Skill::Hitpoints, 99);
+    s.set_level(Skill::Prayer, 99);
+    let archer = NpcKind::Creature(Cr::Skywarden);
+    let id = stage_caster(&mut s, archer)?;
+    let taken = damage_taken(&mut s, id, 30)?;
+    check!(taken > 0, "the Skywarden never shot the player");
+    s.act(Command::TogglePrayer(Prayer::WardMissiles));
+    // Let hits already in flight land first.
+    damage_taken(&mut s, id, 6)?;
+    let taken = damage_taken(&mut s, id, 40)?;
+    check!(taken == 0, "took {} through Ward against Missiles", taken);
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -4357,6 +4450,9 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Poison hits every 30 ticks and fades", poison_hits_every_30_ticks_and_fades),
     ("Combat", "Poison can kill", poison_can_kill),
     ("Combat", "Poison splats are green", poison_splats_are_green),
+    ("Combat", "Wizards cast from range", wizards_cast_from_range),
+    ("Combat", "Ward against Magic blocks wizards", ward_against_magic_blocks_wizards),
+    ("Combat", "Ward against Missiles blocks archers", ward_against_missiles_blocks_archers),
     (
         "Combat",
         "Arrows land after the bow hit delay",

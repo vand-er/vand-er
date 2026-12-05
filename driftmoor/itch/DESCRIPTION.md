@@ -64,7 +64,8 @@ in the Blightlands.
 - **Combat**: accuracy and max-hit rolls from levels and gear, 4 melee styles, bows and
   arrows, 4 combat spells (Gust Bolt, Flame Bolt, the area-freezing Frost Storm and the
   life-stealing Crimson Drain), 9 prayers, poison, and special attacks for the Venomfang
-  dagger, Voidlash whip and Warlord greatsword.
+  dagger, Voidlash whip and Warlord greatsword. Wizards cast at you from range, and the
+  three Ward prayers each block one style.
 - **Death the modern way**: keep your 3 most valuable items; the rest wait 15 minutes in a
   grave where you fell, then with the bankers. Die in the Blightlands and it all hits the floor.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps, plus

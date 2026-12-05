@@ -1,6 +1,6 @@
 //! NPC and bot phases of the tick: respawns, poison, aggression, chasing, wandering and attacks.
 
-use crate::combat::{NpcKind, calculate_npc_melee_hit};
+use crate::combat::{AttackStyle, NPC_DISTANCE_REACH, NpcKind, calculate_npc_hit};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rules::hit_delay;
 use crate::sim::hits::{HitTarget, PendingHit};
@@ -71,8 +71,18 @@ impl GameState {
                 npc.target_player = true;
             }
             if npc.target_player {
-                // Melee reaches only the four tiles beside the NPC (OSRS wiki: Attack range).
-                if npc.pos.is_cardinal_to(player_pos) {
+                // Melee reaches only the four tiles beside the NPC (OSRS wiki: Attack range);
+                // ranged and magic reach a few tiles in line of sight.
+                let style = npc.kind.attack_style();
+                let in_reach = match style {
+                    AttackStyle::Melee => npc.pos.is_cardinal_to(player_pos),
+                    AttackStyle::Ranged | AttackStyle::Magic => {
+                        let d = npc.pos.chebyshev_distance(player_pos) as u32;
+                        (1..=NPC_DISTANCE_REACH).contains(&d)
+                            && self.world.has_line_of_sight(npc.pos, player_pos)
+                    }
+                };
+                if in_reach {
                     if npc.attack_cooldown == 0 {
                         npc.attack_cooldown = stats.attack_speed;
                         if npc.kind == NpcKind::Vyrnax && crate::rng::gen_range(0, 3) == 0 {
@@ -98,13 +108,31 @@ impl GameState {
                             self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
                             continue;
                         }
-                        let dmg = calculate_npc_melee_hit(
+                        let dmg = calculate_npc_hit(
                             stats,
+                            style,
                             &self.skills,
                             &player_bonus,
                             self.combat_style,
                             &self.active_prayers,
                         );
+                        if style != AttackStyle::Melee {
+                            // Arrows and spells land after their hit delay (OSRS wiki: Hit delay).
+                            let d = npc.pos.chebyshev_distance(player_pos) as u32;
+                            let (kind, delay) = match style {
+                                AttackStyle::Ranged => (ProjectileKind::Arrow, hit_delay::bow(d)),
+                                _ => (ProjectileKind::GustBolt, hit_delay::magic(d)),
+                            };
+                            self.projectiles
+                                .push(Projectile::timed(kind, npc.pos, player_pos, delay));
+                            self.pending_hits.push(PendingHit {
+                                target: HitTarget::Player,
+                                damage: dmg,
+                                land_tick: self.tick_count + delay as u64,
+                            });
+                            self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
+                            continue;
+                        }
                         if dmg > 0
                             && matches!(npc.kind, NpcKind::GiantFrog | NpcKind::NightStalker)
                             && !self.spec.poison.is_active()
