@@ -6,7 +6,7 @@ use crate::clues::ClueState;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
 use crate::random_events::RandomEventManager;
-use crate::rules::firemaking;
+use crate::rules::{firemaking, fletching};
 use crate::skilling_expanded;
 use crate::types::{EquipSlot, ItemId, ItemStack, Skill};
 
@@ -66,8 +66,64 @@ impl GameState {
         true
     }
 
+    /// Makes one batch of a fletching recipe.
+    pub(super) fn fletch(&mut self, recipe: usize) {
+        let Some(r) = fletching::RECIPES.get(recipe) else {
+            return;
+        };
+        let level = self.skills.get_level(Skill::Fletching);
+        match fletching::make(recipe, level, &mut self.inventory) {
+            fletching::Made::Made { n, xp_tenths } => {
+                let (id, _) = r.makes;
+                self.action.play(Act::Fletch, None, 3);
+                self.log_game(format!("You make {} {}.", n, id.def().name));
+                self.grant_xp(Skill::Fletching, (xp_tenths + 5) / 10);
+            }
+            fletching::Made::TooLow => self.log_game(format!(
+                "You need a Fletching level of {} to do that.",
+                r.level
+            )),
+            fletching::Made::Missing => {
+                let need: Vec<_> = r.uses.iter().map(|(id, _)| id.def().name).collect();
+                self.log_game(format!("You need {} to do that.", need.join(" and ")));
+            }
+        }
+    }
+
+    /// A fletching tool or material on its own: the one recipe it can make now, or a hint
+    /// to choose from the menu when there are several (or none).
+    fn use_for_fletching(&mut self, id: ItemId) -> bool {
+        let options: Vec<usize> = fletching::RECIPES
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.used_by_clicking(id))
+            .map(|(i, _)| i)
+            .collect();
+        if options.is_empty() {
+            return false;
+        }
+        let level = self.skills.get_level(Skill::Fletching);
+        let ready: Vec<usize> = options
+            .iter()
+            .copied()
+            .filter(|&i| fletching::RECIPES[i].ready(&self.inventory, level))
+            .collect();
+        match ready.as_slice() {
+            [one] => self.fletch(*one),
+            [] => self.log_game(format!(
+                "You have nothing to use the {} with.",
+                id.def().name
+            )),
+            _ => self.log_game("Choose what to make from the menu."),
+        }
+        true
+    }
+
     /// Tool-on-material skilling (fletching, crafting, herblore, construction).
     fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
+        if self.use_for_fletching(id) {
+            return true;
+        }
         let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(
             id,
             idx,

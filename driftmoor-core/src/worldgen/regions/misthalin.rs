@@ -561,7 +561,13 @@ fn ashford(b: &mut Builder) {
         826,
         399,
         (820, 399),
-        &[(I::Shortbow, 10), (I::BronzeArrow, 1000), (I::Feather, 200)],
+        &[
+            (I::Shortbow, 10),
+            (I::BronzeArrow, 1000),
+            (I::Feather, 200),
+            (I::BronzeArrowtips, 300),
+            (I::Bowstring, 20),
+        ],
     );
     shop_house(
         b,

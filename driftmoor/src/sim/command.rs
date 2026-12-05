@@ -11,6 +11,8 @@ pub enum Command {
     /// Offer up to this many of the item in an inventory slot.
     TradeOfferInvSlot(usize, u32),
     TradeAccept,
+    /// Make one batch of a fletching recipe (an index into `rules::fletching::RECIPES`).
+    Fletch(usize),
     TradeDecline,
     ToggleLeaderboard,
     WalkHere(TilePos),

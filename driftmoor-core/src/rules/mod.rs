@@ -7,6 +7,7 @@ pub mod death;
 pub mod depletion;
 pub mod energy;
 pub mod firemaking;
+pub mod fletching;
 pub mod gather_chance;
 pub mod hit_delay;
 pub mod multi;

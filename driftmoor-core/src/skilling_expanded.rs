@@ -2,7 +2,7 @@ use crate::items::Inventory;
 use crate::rng::gen_range;
 use crate::types::{ItemId, Skill, SkillSet};
 
-/// Handles Fletching (Knife + Logs), Crafting (Needle + Cowhide), and Herblore (sagewort + Vial of Water -> Attack Potion)
+/// Handles Crafting (Needle + Cowhide), and Herblore (sagewort + Vial of Water -> Attack Potion)
 pub fn try_inventory_skill_use(
     item: ItemId,
     slot_idx: usize,
@@ -10,37 +10,6 @@ pub fn try_inventory_skill_use(
     skills: &mut SkillSet,
 ) -> Option<(Skill, u32, String)> {
     match item {
-        // 1. FLETCHING: Click Knife to fletch any logs in inventory into Arrow Shafts or Shortbow
-        ItemId::Knife => {
-            if inv.remove_amount(ItemId::WillowLogs, 1) {
-                inv.add_or_overflow(ItemId::BronzeArrow, 30);
-                return Some((
-                    Skill::Fletching,
-                    50,
-                    "You carefully fletch the willow logs into 30 arrows.".to_string(),
-                ));
-            } else if inv.remove_amount(ItemId::OakLogs, 1) {
-                inv.add_or_overflow(ItemId::Shortbow, 1);
-                return Some((
-                    Skill::Fletching,
-                    35,
-                    "You carefully cut the oak logs into a Shortbow.".to_string(),
-                ));
-            } else if inv.remove_amount(ItemId::Logs, 1) {
-                inv.add_or_overflow(ItemId::BronzeArrow, 15);
-                return Some((
-                    Skill::Fletching,
-                    20,
-                    "You fletch the logs into 15 arrow shafts.".to_string(),
-                ));
-            }
-            Some((
-                Skill::Fletching,
-                0,
-                "You need Logs, Oak logs, or Willow logs in your inventory to fletch.".to_string(),
-            ))
-        }
-
         // 2. CRAFTING: Click Needle to craft Cowhide into Leather Body
         ItemId::Needle => {
             if inv.remove_amount(ItemId::Cowhide, 1) {
@@ -94,13 +63,13 @@ pub fn try_inventory_skill_use(
             ))
         }
 
-        // 5. CONSTRUCTION: Click Hammer with Plank -> Build Wooden Chair in POH
+        // CONSTRUCTION: a hammer on a plank is joinery practice (there is nowhere to build yet).
         ItemId::Hammer => {
             if inv.remove_amount(ItemId::Plank, 1) {
                 Some((
                     Skill::Construction,
                     85,
-                    "You hammer the plank into an Oak Larder inside your Player-Owned House!"
+                    "You practise your joinery on the plank, but build nothing that lasts."
                         .to_string(),
                 ))
             } else {

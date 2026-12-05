@@ -526,6 +526,39 @@ fn paint(k: &mut Canvas, id: ItemId) {
             }
             k.line(5.0, 4.0, 19.0, 20.0, 0.2, paper());
         }
+        I::ArrowShaft | I::HeadlessArrow => {
+            for o in [-3.0, 0.0, 3.0] {
+                k.line(5.0 + o, 19.0, 17.0 + o, 7.0, 0.4, wood());
+                if id == I::HeadlessArrow {
+                    k.line(4.0 + o, 18.0, 6.0 + o, 21.0, 0.6, c(240, 240, 240));
+                }
+            }
+        }
+        I::BronzeArrowtips => {
+            for (x, y) in [(7.0, 9.0), (15.0, 8.0), (11.0, 16.0)] {
+                k.poly(
+                    &[(x, y - 3.0), (x + 3.0, y + 2.5), (x - 3.0, y + 2.5)],
+                    BRONZE,
+                );
+            }
+        }
+        I::Bowstring => {
+            k.disc(12.0, 12.0, 7.0, c(225, 215, 185));
+            k.disc(12.0, 12.0, 4.5, c(70, 55, 40));
+            k.line(17.0, 15.0, 21.0, 21.0, 0.3, c(225, 215, 185));
+        }
+        I::UnstrungShortbow => {
+            let mut prev = (5.0, 4.0);
+            for i in 1..=10 {
+                let t = i as f32 / 10.0;
+                let p = (
+                    5.0 + t * 14.0 + (t * std::f32::consts::PI).sin() * 4.0,
+                    4.0 + t * 16.0 - (t * std::f32::consts::PI).sin() * 4.0,
+                );
+                k.line(prev.0, prev.1, p.0, p.1, 0.8, wood());
+                prev = p;
+            }
+        }
         I::BronzeArrow => {
             for o in [-3.0, 0.0, 3.0] {
                 k.line(5.0 + o, 19.0, 17.0 + o, 7.0, 0.4, wood());

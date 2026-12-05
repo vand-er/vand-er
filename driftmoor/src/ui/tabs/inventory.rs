@@ -37,7 +37,11 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         let def = stack.id.def();
         ui.hovered_item = Some(def.name.to_string());
         ui.hover_text = hover_label(ui, trading, stack.id, v.shop);
-        if left_clicked {
+        let fletch = fletch_options(ui, v, trading, stack.id);
+        if left_clicked && fletch.len() > 1 {
+            // More than one thing to make: let the player choose.
+            quantity::open_menu(ui, input, fletch);
+        } else if left_clicked {
             *action = Some(primary(ui, v, trading, idx, stack.id));
         } else if right_clicked && !menu_open {
             open_item_menu(ui, v, trading, idx, stack.id, input);
@@ -154,7 +158,8 @@ fn open_item_menu(
     }
     let first = ui.hover_text.split(" / ").next().unwrap_or_default();
     let verb = first.strip_suffix(name).unwrap_or(first).to_string();
-    let options = vec![
+    let mut options = fletch_options(ui, v, trading, item);
+    options.extend([
         item_option(&verb, name, primary(ui, v, trading, idx, item)),
         item_option("Drop ", name, Command::DropInventorySlot(idx)),
         item_option(
@@ -162,8 +167,24 @@ fn open_item_menu(
             name,
             Command::Examine(crate::ui::help::item_examine(item)),
         ),
-    ];
+    ]);
     quantity::open_menu(ui, input, options);
+}
+
+/// The fletching recipes clicking `item` could make right now (none while a bank, shop,
+/// market or trade window is open).
+fn fletch_options(ui: &UiState, v: &HudView, trading: bool, item: ItemId) -> Vec<MenuOption> {
+    use driftmoor_core::rules::fletching::RECIPES;
+    if trading || ui.shop_open || ui.bank_open || ui.market_open {
+        return Vec::new();
+    }
+    let level = v.skills.get_level(crate::types::Skill::Fletching);
+    RECIPES
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.used_by_clicking(item) && r.ready(v.inventory, level))
+        .map(|(i, r)| item_option(r.label, "", Command::Fletch(i)))
+        .collect()
 }
 
 /// One line of an item's right-click menu.

@@ -29,6 +29,7 @@ impl GameState {
             // Trading with bots.
             Command::TradeWithBot(id) => self.offer_trade(id),
             Command::TradeOfferInvSlot(idx, n) => self.trade_offer_slot(idx, n),
+            Command::Fletch(recipe) => self.fletch(recipe),
             Command::TradeAccept => self.accept_trade(),
             Command::TradeDecline => self.decline_trade(),
             // Inventory and equipment.

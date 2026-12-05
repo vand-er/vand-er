@@ -722,13 +722,69 @@ fn use_item_skill(
     Ok(())
 }
 
+/// Logs -> arrow shafts -> headless arrows -> bronze arrows, and an unstrung bow strung,
+/// each step with its level and XP. The knife asks when there is more than one thing it
+/// could make (#162, #91).
 fn fletching() -> Outcome {
-    use_item_skill(
-        ItemId::Knife,
-        Some((ItemId::Logs, 1)),
-        ItemId::BronzeArrow,
-        Skill::Fletching,
-    )
+    use crate::rules::fletching::RECIPES;
+    let recipe = |label: &str| RECIPES.iter().position(|r| r.label.contains(label));
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Knife, 1);
+    s.give(ItemId::Logs, 2);
+    s.give(ItemId::Feather, 20);
+    s.give(ItemId::BronzeArrowtips, 10);
+    s.give(ItemId::Bowstring, 1);
+    let xp = s.xp(Skill::Fletching);
+    // At level 1 shafts are the only choice, so the knife makes them straight away.
+    let knife = s.slot(ItemId::Knife)?;
+    s.act(Command::UseInventorySlot(knife));
+    check!(
+        s.count(ItemId::ArrowShaft) == 15 && s.count(ItemId::Logs) == 1,
+        "one log should make 15 arrow shafts"
+    );
+    check!(s.xp(Skill::Fletching) == xp + 5, "shafts should give 5 XP");
+    s.give(ItemId::OakLogs, 1);
+    s.act(Command::Fletch(recipe("Oak logs").ok_or("no oak recipe")?));
+    check!(
+        s.log_has("Fletching level of 15") && s.count(ItemId::OakLogs) == 1,
+        "oak shafts should need level 15"
+    );
+    let feather = s.slot(ItemId::Feather)?;
+    s.act(Command::UseInventorySlot(feather));
+    check!(
+        s.count(ItemId::HeadlessArrow) == 15
+            && s.count(ItemId::ArrowShaft) == 0
+            && s.count(ItemId::Feather) == 5,
+        "15 feathers on 15 shafts should make 15 headless arrows"
+    );
+    check!(
+        s.xp(Skill::Fletching) == xp + 20,
+        "headless arrows should give 15 XP"
+    );
+    let tips = s.slot(ItemId::BronzeArrowtips)?;
+    s.act(Command::UseInventorySlot(tips));
+    check!(
+        s.count(ItemId::BronzeArrow) == 10 && s.count(ItemId::HeadlessArrow) == 5,
+        "10 tips should make a short batch of 10 arrows"
+    );
+    s.set_level(Skill::Fletching, 5);
+    let knife = s.slot(ItemId::Knife)?;
+    s.act(Command::UseInventorySlot(knife));
+    check!(
+        s.log_has("Choose what to make") && s.count(ItemId::Logs) == 1,
+        "with two choices the knife should ask, not pick"
+    );
+    s.act(Command::Fletch(
+        recipe("Unstrung shortbow").ok_or("no bow recipe")?,
+    ));
+    let string = s.slot(ItemId::Bowstring)?;
+    s.act(Command::UseInventorySlot(string));
+    check!(
+        s.count(ItemId::Shortbow) == 1 && s.count(ItemId::UnstrungShortbow) == 0,
+        "the bowstring should string the bow"
+    );
+    Ok(())
 }
 fn crafting() -> Outcome {
     use_item_skill(
@@ -767,6 +823,10 @@ fn construction() -> Outcome {
     s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::Plank) == 1, "plank not used");
     check!(s.xp(Skill::Construction) > 0, "no Construction XP");
+    check!(
+        !s.log_has("Player-Owned"),
+        "the message promised furniture that doesn't exist"
+    );
     Ok(())
 }
 
@@ -5862,7 +5922,7 @@ const SCENARIOS: &[Scenario] = &[
         firemaking,
     ),
     ("Skills", "Smithing at the furnace", smithing),
-    ("Skills", "Fletching (knife + logs)", fletching),
+    ("Skills", "Fletching in stages: shafts, headless arrows, arrows, bows", fletching),
     ("Skills", "Crafting (needle + cowhide)", crafting),
     (
         "Skills",

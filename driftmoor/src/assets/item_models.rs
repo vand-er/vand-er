@@ -437,6 +437,42 @@ fn item_model(id: ItemId) -> Vec<Part> {
             v.push(bx(vec3(0.0, 0.02, 0.0), vec3(0.4, 0.006, 0.006), PAPER));
             v
         }
+        I::ArrowShaft | I::HeadlessArrow => {
+            let mut v = Vec::new();
+            for z in [-0.05, 0.0, 0.05] {
+                v.push(bx(vec3(0.0, 0.015, z), vec3(0.36, 0.012, 0.012), WOOD));
+                if id == I::HeadlessArrow {
+                    v.push(bx(vec3(-0.16, 0.02, z), vec3(0.06, 0.02, 0.004), PAPER));
+                }
+            }
+            v
+        }
+        I::BronzeArrowtips => {
+            let mut v = Vec::new();
+            for (x, z) in [(-0.06, -0.04), (0.05, 0.0), (-0.02, 0.06)] {
+                v.push(bx(vec3(x, 0.012, z), vec3(0.05, 0.012, 0.035), BRONZE).rot_y(0.6));
+            }
+            v
+        }
+        I::Bowstring => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.1, 0.1, 0.012, PAPER),
+            cyl(vec3(0.0, 0.0, 0.0), 0.08, 0.08, 0.014, rgb(200, 190, 160)),
+        ],
+        I::UnstrungShortbow => {
+            let mut v = Vec::new();
+            for k in 0..7 {
+                let a = (k as f32 / 6.0 - 0.5) * 2.0;
+                v.push(
+                    bx(
+                        vec3(a * 0.2, 0.025, -0.06 * (1.0 - a * a)),
+                        vec3(0.08, 0.025, 0.03),
+                        WOOD,
+                    )
+                    .rot_y(a * 0.5),
+                );
+            }
+            v
+        }
         I::BronzeArrow => {
             let mut v = Vec::new();
             for z in [-0.05, 0.0, 0.05] {
@@ -1177,6 +1213,11 @@ pub fn all_items() -> Vec<ItemId> {
         I::BodyRune,
         I::Shortbow,
         I::BronzeArrow,
+        I::ArrowShaft,
+        I::HeadlessArrow,
+        I::BronzeArrowtips,
+        I::Bowstring,
+        I::UnstrungShortbow,
         I::PotOfFlour,
         I::BucketOfMilk,
         I::Egg,
