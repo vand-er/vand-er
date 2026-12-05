@@ -202,13 +202,13 @@ impl GameState {
             merge_into(
                 &mut lost,
                 ItemStack {
-                    id: stack.id,
                     amount: stack.amount - keep,
+                    ..*stack
                 },
             );
             let left = (keep > 0).then_some(ItemStack {
-                id: stack.id,
                 amount: keep,
+                ..*stack
             });
             match where_ {
                 Held::Pack(i) => self.inventory.slots[*i] = left,
@@ -300,7 +300,7 @@ impl GameState {
             if self.coins_available() < fee {
                 short_of_coins = true;
                 left.push(s);
-            } else if self.inventory.add(s.id, s.amount) {
+            } else if self.inventory.add_stack(s) {
                 self.pay_coins(fee);
                 taken.push(s);
             } else {

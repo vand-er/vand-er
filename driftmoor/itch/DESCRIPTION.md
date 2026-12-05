@@ -88,7 +88,8 @@ in the Blightlands.
 - **Random events**: every hour or two of play, a visitor turns up beside you: a genie
   whose lamp gives XP in the skill you choose, a travelling baker or a tipsy miner. Talk
   to them for a gift or dismiss them.
-- **Economy**: banks, general stores and specialist shops whose prices follow their stock, a **Trading Post** with buy and
+- **Economy**: banks (with tabs, placeholders, loadouts and a Note switch for withdrawing
+  as bank notes), general stores and specialist shops whose prices follow their stock, a **Trading Post** with buy and
   sell offers that fill over time, and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels.
 - **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and

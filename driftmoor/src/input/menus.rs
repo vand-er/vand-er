@@ -699,6 +699,7 @@ mod tests {
         let bones = crate::types::ItemStack {
             id: crate::types::ItemId::Bones,
             amount: 1,
+            noted: false,
         };
         g.world.spawn_ground_item(bones, tile);
         let hover = Hover {
@@ -728,7 +729,14 @@ mod tests {
         let mut g = GameState::new_headless();
         let tile = g.player_pos;
         for id in [ItemId::Bones, ItemId::DragonBones, ItemId::Bones] {
-            g.world.spawn_ground_item(ItemStack { id, amount: 1 }, tile);
+            g.world.spawn_ground_item(
+                ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                },
+                tile,
+            );
         }
         let hover = Hover {
             cam: None,

@@ -135,8 +135,8 @@ impl GameState {
             MakeJob::Cook(raw, at) => self.cook(at, Some(raw)),
             MakeJob::Fletch(r) => self.fletch(r),
             MakeJob::Use(first) => {
-                if let Some(slot) =
-                    (self.inventory.slots.iter()).position(|s| s.is_some_and(|s| s.id == first))
+                if let Some(slot) = (self.inventory.slots.iter())
+                    .position(|s| s.is_some_and(|s| s.id == first && !s.noted))
                 {
                     self.use_for_skill(slot, first);
                 }

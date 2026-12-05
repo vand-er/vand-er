@@ -817,7 +817,7 @@ impl Demo {
             (EquipSlot::Legs, ItemId::IronPlatelegs),
             (EquipSlot::Shield, ItemId::WoodenShield),
         ] {
-            g.equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+            g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
         }
         for (id, n) in [(ItemId::Shrimps, 4), (ItemId::Coins, 18_450), (ItemId::Egg, 1), (ItemId::BucketOfMilk, 1)] {
             g.inventory.add_or_overflow(id, n);
@@ -860,7 +860,7 @@ impl Demo {
             (EquipSlot::Shield, ItemId::StarmetalKiteshield),
             (EquipSlot::Cape, ItemId::EmberCape),
         ] {
-            g.equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+            g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
         }
         g.inventory = crate::items::Inventory::default();
         for (id, n) in [(ItemId::Coins, 4_812_330), (ItemId::VenomfangDagger, 1), (ItemId::Kebab, 5), (ItemId::FireRune, 2000), (ItemId::AirRune, 1500), (ItemId::MindRune, 800), (ItemId::DeathRune, 400)] {
@@ -1010,9 +1010,9 @@ impl Demo {
                 hand.show_cursor = false;
             }
             "boss" => {
-                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1 });
-                g.equipment.worn.insert(EquipSlot::Body, ItemStack { id: ItemId::StarmetalPlatebodyG, amount: 1 });
-                g.equipment.worn.insert(EquipSlot::Legs, ItemStack { id: ItemId::StarmetalPlatelegsG, amount: 1 });
+                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1, noted: false });
+                g.equipment.worn.insert(EquipSlot::Body, ItemStack { id: ItemId::StarmetalPlatebodyG, amount: 1, noted: false });
+                g.equipment.worn.insert(EquipSlot::Legs, ItemStack { id: ItemId::StarmetalPlatelegsG, amount: 1, noted: false });
                 let want = std::env::var("DRIFTMOOR_DEMO_BOSS").unwrap_or_else(|_| "Vyrnax".into());
                 if let Some(n) = g.npcs.iter().find(|n| n.kind.stats().name.eq_ignore_ascii_case(&want)) {
                     let (id, pos) = (n.id, n.pos);
@@ -1093,7 +1093,7 @@ impl Demo {
                     g.teleport_player(start);
                     Self::face(g, start, door, 0.9);
                 }
-                g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id: ItemId::VenomfangDagger, amount: 1 });
+                g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id: ItemId::VenomfangDagger, amount: 1, noted: false });
                 g.inventory.add_or_overflow(ItemId::VoidlashWhip, 1);
                 g.ui.active_tab = SidebarTab::Inventory;
                 set_dist(g, 12.0);
@@ -1247,7 +1247,7 @@ impl Demo {
                 let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)));
                 g.teleport_player(at);
                 self.target = Some(id);
-                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1 });
+                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1, noted: false });
                 g.cam_yaw = side_on_yaw((at.x - pos.x) as f32, (at.y - pos.y) as f32);
                 g.cam_pitch = 0.5;
                 set_dist(g, 15.0);

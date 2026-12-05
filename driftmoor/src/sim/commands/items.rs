@@ -226,6 +226,7 @@ impl GameState {
                 self.inventory.slots[idx] = Some(ItemStack {
                     id: ItemId::CleanSagewort,
                     amount: 1,
+                    noted: false,
                 });
                 self.action.play(Act::Herblore, None, 2);
                 self.log_spam("You clean the dirt from the sagewort.");
@@ -313,6 +314,7 @@ impl GameState {
             self.inventory.slots[idx] = Some(ItemStack {
                 id: dose.next,
                 amount: 1,
+                noted: false,
             });
             self.action.play(Act::Drink, None, 3);
             let base = self.skills.get_level(dose.skill);
@@ -379,6 +381,9 @@ impl GameState {
     /// Wears the item in `idx`, swapping out whatever was in its slot.
     pub(super) fn equip_from_slot(&mut self, idx: usize, stack: ItemStack) {
         let def = stack.id.def();
+        if stack.noted {
+            return;
+        }
         if matches!(
             stack.id,
             ItemId::StarmetalPlatebody | ItemId::StarmetalPlatebodyG

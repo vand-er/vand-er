@@ -165,6 +165,7 @@ mod tests {
                 t.player_offer = vec![crate::types::ItemStack {
                     id: ItemId::Coins,
                     amount: want - 1,
+                    noted: false,
                 }];
                 t.update_bot_acceptance();
                 assert!(
@@ -177,6 +178,7 @@ mod tests {
             t.player_offer = vec![crate::types::ItemStack {
                 id: ItemId::Coins,
                 amount: want,
+                noted: false,
             }];
             t.update_bot_acceptance();
             assert!(t.bot_accepted);

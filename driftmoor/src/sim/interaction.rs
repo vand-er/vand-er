@@ -400,7 +400,7 @@ impl GameState {
             let beside = !self.world.is_tile_walkable(gpos);
             if gpos == self.player_pos || (beside && self.player_pos.is_adjacent(gpos)) {
                 let item = self.world.ground_items[pos_idx].stack;
-                if self.inventory.add(item.id, item.amount) {
+                if self.inventory.add_stack(item) {
                     self.world.ground_items.remove(pos_idx);
                     self.action.play(Act::Pickup, None, 2);
                 } else {

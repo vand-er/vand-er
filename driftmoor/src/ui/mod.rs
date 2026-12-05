@@ -352,8 +352,16 @@ fn amount_label(n: u32) -> (String, Color) {
 
 /// An item slot: icon plus stack count.
 fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
-    models.draw_stack_icon(stack, x, y, size);
-    if stack.amount > 1 || stack.id.def().stackable {
+    if stack.noted {
+        // A bank note: a paper slip with the item drawn small on it.
+        let (px, py, pw, ph) = (x + size * 0.14, y + size * 0.2, size * 0.72, size * 0.68);
+        draw_rectangle(px, py, pw, ph, Color::new(0.92, 0.88, 0.74, 1.0));
+        draw_rectangle_lines(px, py, pw, ph, 1.5, Color::new(0.48, 0.4, 0.28, 1.0));
+        models.draw_stack_icon(stack, x + size * 0.22, y + size * 0.26, size * 0.56);
+    } else {
+        models.draw_stack_icon(stack, x, y, size);
+    }
+    if stack.amount > 1 || stack.stacks() {
         let (txt, col) = amount_label(stack.amount);
         draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
         draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);

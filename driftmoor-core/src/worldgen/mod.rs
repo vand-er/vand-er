@@ -770,7 +770,11 @@ impl Builder {
         self.protect(p);
         self.item_spawns.push(ItemSpawn {
             pos: p,
-            stack: ItemStack { id: item, amount },
+            stack: ItemStack {
+                id: item,
+                amount,
+                noted: false,
+            },
             respawn_ticks,
             timer: 0,
         });

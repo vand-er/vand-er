@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 9;
+pub const SAVE_VERSION: u32 = 10;
 
 fn default_true() -> bool {
     true
@@ -123,6 +123,11 @@ const STEPS: &[Step] = &[
     // Version 9 added `fairy_log`.
     Step {
         to: 9,
+        apply: |_| {},
+    },
+    // Version 10 added bank notes (`noted` on item stacks; older stacks are items).
+    Step {
+        to: 10,
         apply: |_| {},
     },
 ];

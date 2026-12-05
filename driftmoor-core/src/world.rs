@@ -1025,13 +1025,14 @@ impl World {
         }
     }
     pub fn spawn_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
-        // Only stackable items share a pile; each non-stackable item lies on its own.
-        if !stack.id.def().stackable {
+        // Only stackable items (and notes) share a pile; each other item lies on its own.
+        if !stack.stacks() {
             for _ in 0..stack.amount {
                 self.push_ground_item(
                     ItemStack {
                         id: stack.id,
                         amount: 1,
+                        noted: false,
                     },
                     pos,
                 );
@@ -1041,7 +1042,7 @@ impl World {
         if let Some(existing) = self
             .ground_items
             .iter_mut()
-            .find(|g| g.pos == pos && g.stack.id == stack.id)
+            .find(|g| g.pos == pos && g.stack.id == stack.id && g.stack.noted == stack.noted)
         {
             existing.stack.amount += stack.amount;
             existing.despawn_ticks = GROUND_ITEM_TICKS;
@@ -1172,6 +1173,7 @@ impl World {
                     ItemStack {
                         id: ItemId::WoodAsh,
                         amount: 1,
+                        noted: false,
                     },
                     pos,
                 );

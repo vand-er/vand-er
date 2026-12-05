@@ -49,150 +49,187 @@ impl Default for GeneralStore {
                 ItemStack {
                     id: ItemId::BronzeAxe,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BronzePickaxe,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SmallFishingNet,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Tinderbox,
                     amount: 10,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BronzeSword,
                     amount: 4,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronScimitar,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SteelScimitar,
                     amount: 1,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::WoodenShield,
                     amount: 4,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronFullHelm,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronPlatebody,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronPlatelegs,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Shortbow,
                     amount: 6,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BronzeArrow,
                     amount: 750,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::AirRune,
                     amount: 300,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::MindRune,
                     amount: 300,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::WaterRune,
                     amount: 200,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::EarthRune,
                     amount: 200,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::FireRune,
                     amount: 200,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Shrimps,
                     amount: 25,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Egg,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BucketOfMilk,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::PotOfFlour,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Knife,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Needle,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::GrimySagewort,
                     amount: 15,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::VialOfWater,
                     amount: 15,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::RawEssence,
                     amount: 50,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BoxTrap,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Hammer,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Plank,
                     amount: 25,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Nails,
                     amount: 500,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SagewortSeed,
                     amount: 15,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Spade,
                     amount: 10,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SeedDibber,
                     amount: 10,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::ClueScroll,
                     amount: 3,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Feather,
                     amount: 500,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Antipoison,
                     amount: 10,
+                    noted: false,
                 },
             ],
         )
@@ -206,7 +243,11 @@ impl GeneralStore {
             name.to_string(),
             stock
                 .iter()
-                .map(|&(id, amount)| ItemStack { id, amount })
+                .map(|&(id, amount)| ItemStack {
+                    id,
+                    amount,
+                    noted: false,
+                })
                 .collect(),
         )
     }
@@ -258,6 +299,7 @@ impl GeneralStore {
                 self.stock.push(ItemStack {
                     id: b.id,
                     amount: 0,
+                    noted: false,
                 });
             }
         }
@@ -355,6 +397,7 @@ impl GeneralStore {
                 self.stock.push(ItemStack {
                     id: stack.id,
                     amount: 1,
+                    noted: false,
                 });
             }
             sold += 1;
@@ -558,7 +601,11 @@ impl TradingPost {
                 let id = if o.is_buy { o.item } else { ItemId::Coins };
                 match out.iter_mut().find(|s| s.id == id) {
                     Some(s) => s.amount += ready,
-                    None => out.push(ItemStack { id, amount: ready }),
+                    None => out.push(ItemStack {
+                        id,
+                        amount: ready,
+                        noted: false,
+                    }),
                 }
             }
         }
@@ -614,10 +661,12 @@ mod value_tests {
             ItemStack {
                 id: ItemId::Coins,
                 amount: 1500,
+                noted: false,
             },
             ItemStack {
                 id: ItemId::WillowLogs,
                 amount: 10,
+                noted: false,
             },
         ];
         let logs = TradingPost::market_guide_price(ItemId::WillowLogs) as u64;

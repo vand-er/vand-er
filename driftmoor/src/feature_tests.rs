@@ -171,7 +171,7 @@ impl Sim {
     }
 
     fn equip(&mut self, slot: EquipSlot, id: ItemId, amount: u32) {
-        self.g.equipment.worn.insert(slot, ItemStack { id, amount });
+        self.g.equipment.worn.insert(slot, ItemStack { id, amount, noted: false });
     }
 
     /// Makes the player sturdy enough that unrelated monsters can't end a scenario.
@@ -2137,6 +2137,7 @@ fn grave_reclaim() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Coins,
         amount: 5000,
+        noted: false,
     });
     for _ in 0..3 {
         s.give(ItemId::VoidlashWhip, 1);
@@ -3660,6 +3661,7 @@ fn quantities() -> Outcome {
     s.g.bank = vec![ItemStack {
         id: ItemId::Logs,
         amount: 30,
+        noted: false,
     }];
     let banked = |s: &Sim| {
         s.g.bank
@@ -4868,10 +4870,12 @@ fn drag_swaps_inventory_slots() -> Outcome {
     s.g.inventory.slots[0] = Some(ItemStack {
         id: ItemId::Logs,
         amount: 1,
+        noted: false,
     });
     s.g.inventory.slots[5] = Some(ItemStack {
         id: ItemId::Shrimps,
         amount: 1,
+        noted: false,
     });
     s.act(Command::SwapInventorySlots(0, 5));
     check!(
@@ -5267,6 +5271,7 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
     let bones = ItemStack {
         id: ItemId::Bones,
         amount: 1,
+        noted: false,
     };
     s.g.world.spawn_ground_item(bones, at);
     let pile = |s: &Sim| {
@@ -5799,7 +5804,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank] {
-        s.g.bank.push(ItemStack { id, amount: 3 });
+        s.g.bank.push(ItemStack { id, amount: 3, noted: false });
     }
     let free = s.g.inventory.free_slots();
     check!(free >= 6, "the pack needs room ({free} free)");
@@ -5812,7 +5817,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     // The Placeholder option keeps the slot even with the switch off.
     s.act(Command::WithdrawPlaceholder(0));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0 } && s.count(ItemId::Needle) == 3,
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0, noted: false } && s.count(ItemId::Needle) == 3,
         "Placeholder should withdraw all and leave an empty line: {:?}",
         s.g.bank[0]
     );
@@ -5829,7 +5834,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let slot = s.slot(ItemId::Needle)?;
     s.act(Command::DepositInventorySlot(slot, u32::MAX));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3 },
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3, noted: false },
         "the deposit should fill the needle placeholder, not append: {:?}",
         s.g.bank
     );
@@ -5852,7 +5857,7 @@ fn bank_tabs_sort_the_bank() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank, ItemId::Hammer, ItemId::Knife] {
-        s.g.bank.push(ItemStack { id, amount: 2 });
+        s.g.bank.push(ItemStack { id, amount: 2, noted: false });
     }
     for id in [ItemId::Needle, ItemId::Hammer, ItemId::Knife] {
         s.act(Command::SetBankTab(id, 1));
@@ -6088,6 +6093,94 @@ fn quest_guidance_points_at_the_next_step() -> Outcome {
     Ok(())
 }
 
+/// The bank's Note switch: unstackable items come out as one stack of notes that can't be
+/// eaten, worn or used, and a deposit or a booth turns them back into items.
+/// https://oldschool.runescape.wiki/w/Bank_note
+fn bank_notes_withdraw_as_one_stack() -> Outcome {
+    use crate::types::EquipSlot;
+    let mut s = Sim::new();
+    let (booth, bpos) = s.obj(ObjectKind::BankBooth)?;
+    s.tp_next_to(bpos)?;
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.bank = vec![
+        ItemStack { id: ItemId::Shrimps, amount: 40, noted: false },
+        ItemStack { id: ItemId::BronzeSword, amount: 2, noted: false },
+        ItemStack { id: ItemId::Coins, amount: 100, noted: false },
+    ];
+    let line = |s: &Sim, id| s.g.bank.iter().position(|l| l.id == id).unwrap_or(usize::MAX);
+    s.g.ui.bank_open = true;
+    s.act(Command::ToggleBankNoted);
+    check!(s.g.settings.bank_withdraw_noted, "the Note switch didn't turn on");
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    let held: Vec<ItemStack> = s.g.inventory.slots.iter().flatten().copied().collect();
+    check!(
+        held == vec![ItemStack { id: ItemId::Shrimps, amount: 40, noted: true }],
+        "40 shrimps didn't come out as one stack of notes: {held:?}"
+    );
+    check!(s.count(ItemId::Shrimps) == 0, "notes count as shrimps");
+    // Each withdrawal joins the same note stack; coins have no note and come as coins.
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Coins), u32::MAX));
+    check!(
+        s.g.inventory.count_noted(ItemId::BronzeSword) == 2 && s.g.inventory.free_slots() == 25,
+        "two sword notes didn't share a slot: {:?}",
+        s.g.inventory.slots.iter().flatten().collect::<Vec<_>>()
+    );
+    check!(s.count(ItemId::Coins) == 100, "coins came out as notes");
+    // Notes can't be eaten, worn or used on another item.
+    s.g.player_hp = 3;
+    let shrimp = s.slot(ItemId::Shrimps)?;
+    let sword = s.slot(ItemId::BronzeSword)?;
+    s.act(Command::UseInventorySlot(shrimp));
+    check!(
+        s.g.player_hp == 3 && s.g.inventory.count_noted(ItemId::Shrimps) == 40,
+        "a shrimp note was eaten"
+    );
+    let wielded = s.g.equipment.worn.get(&EquipSlot::Weapon).copied();
+    s.act(Command::UseInventorySlot(sword));
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).copied() == wielded
+            && s.g.inventory.count_noted(ItemId::BronzeSword) == 2,
+        "a sword note was wielded"
+    );
+    s.act(Command::UseItemOn(shrimp, sword));
+    check!(s.g.inventory.count_noted(ItemId::BronzeSword) == 2, "a note was used on another");
+    // Depositing turns notes back into items in the bank.
+    s.act(Command::DepositInventorySlot(shrimp, u32::MAX));
+    check!(
+        s.g.bank.iter().any(|l| *l == ItemStack { id: ItemId::Shrimps, amount: 40, noted: false }),
+        "the deposited notes aren't 40 shrimps in the bank: {:?}",
+        s.g.bank
+    );
+    // Using notes on a booth swaps them back too.
+    s.g.ui.bank_open = false;
+    s.act(Command::UseItemOnObject(sword, booth));
+    s.tick(3);
+    check!(
+        s.count(ItemId::BronzeSword) == 2 && s.g.inventory.count_noted(ItemId::BronzeSword) == 0,
+        "the booth didn't swap the sword notes back"
+    );
+    // The switch and any notes carried are kept with the character.
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.settings.bank_withdraw_noted, "the Note switch was lost on load");
+    check!(
+        s.g.inventory.count_noted(ItemId::Shrimps) == 40,
+        "the shrimp notes were lost on load"
+    );
+    // Back on Item, withdrawals are items again.
+    s.act(Command::DepositAll);
+    s.act(Command::ToggleBankNoted);
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), 3));
+    check!(
+        s.count(ItemId::Shrimps) == 3 && s.g.inventory.free_slots() == 25,
+        "Item mode didn't withdraw 3 shrimps"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6122,6 +6215,7 @@ fn banking() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Coins,
         amount: 5000,
+        noted: false,
     });
     let coins_in_bank =
         s.g.bank
@@ -6813,6 +6907,7 @@ fn save_and_load() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Wool,
         amount: 9,
+        noted: false,
     });
     s.act(Command::SaveGame);
     check!(
@@ -8346,6 +8441,7 @@ fn interact_while_walking() -> Outcome {
         ItemStack {
             id: ItemId::Bones,
             amount: 1,
+            noted: false,
         },
         here,
     );
@@ -8626,6 +8722,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Loadouts save, show and withdraw gear and pack",
         loadouts_restore_gear_and_pack,
+    ),
+    (
+        "Core",
+        "The bank's Note switch withdraws one stack of notes; a bank swaps them back",
+        bank_notes_withdraw_as_one_stack,
     ),
     (
         "Core",
