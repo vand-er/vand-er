@@ -1,6 +1,7 @@
 //! The ground: one mesh coloured by terrain and blended at the corners, fading into fog
 //! at the edge, with walls, rocks, fences and wheat raised.
 
+use crate::render::palette as pal;
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
 use macroquad::prelude::*;
@@ -155,7 +156,7 @@ impl GroundMesh {
 }
 
 /// A tile's colour; `checker` lightens it a little.
-fn terrain_color(terrain: Terrain, checker: f32) -> Color {
+pub(crate) fn terrain_color(terrain: Terrain, checker: f32) -> Color {
     match terrain {
         Terrain::Grass => Color::new(0.24 + checker, 0.44 + checker, 0.17, 1.0),
         Terrain::DirtPath => Color::new(0.48 + checker, 0.39 + checker, 0.27, 1.0),
@@ -242,9 +243,14 @@ fn draw_tile(world: &World, pos: TilePos, fog: impl Fn(Color) -> Color) {
                 wall_block(world, pos, center, vec3(1.0, h, 1.0), col, edge);
             }
         }
-        Terrain::CastleWall => {
-            wall_block(world, pos, center, vec3(1.0, 2.2, 1.0), col, fog(DARKGRAY))
-        }
+        Terrain::CastleWall => wall_block(
+            world,
+            pos,
+            center,
+            vec3(1.0, 2.2, 1.0),
+            col,
+            fog(pal::CASTLE_EDGE),
+        ),
         Terrain::HouseWall => {
             // Plaster panel with a timber frame.
             let frame = fog(Color::new(0.33, 0.2, 0.1, 1.0));

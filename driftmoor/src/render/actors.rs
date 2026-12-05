@@ -9,6 +9,7 @@ use crate::render;
 use crate::render::camera::world_to_screen;
 use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
 use crate::render::effects::draw_firework;
+use crate::render::palette as pal;
 use crate::render::scene::Scene;
 use crate::tools::demo::Demo;
 use crate::types::{EquipSlot, HitSplat, Skill, SplatKind, TICK_DURATION};
@@ -66,13 +67,13 @@ pub(crate) fn draw_creature_3d(
                 vec3(0.7, 1.08, 0.14),
                 vec3(0.06, 0.12, 0.06),
                 None,
-                LIGHTGRAY,
+                pal::HORN,
             );
             draw_cube(
                 vec3(0.7, 1.08, -0.14),
                 vec3(0.06, 0.12, 0.06),
                 None,
-                LIGHTGRAY,
+                pal::HORN,
             );
             for (x, z) in [(0.42, 0.2), (0.42, -0.2), (-0.42, 0.2), (-0.42, -0.2)] {
                 leg(x, z, 0.46, 0.14, body);
@@ -103,7 +104,7 @@ pub(crate) fn draw_creature_3d(
                 vec3(0.3, 0.5, 0.0) * s,
                 vec3(0.07, 0.04, 0.05) * s,
                 None,
-                ORANGE,
+                pal::BEAK,
             );
             draw_cube(
                 vec3(-0.22, 0.42, 0.0) * s,
@@ -111,15 +112,15 @@ pub(crate) fn draw_creature_3d(
                 None,
                 body,
             );
-            leg(0.04 * s, 0.07 * s, 0.18 * s, 0.03 * s, ORANGE);
-            leg(0.04 * s, -0.07 * s, 0.18 * s, 0.03 * s, ORANGE);
+            leg(0.04 * s, 0.07 * s, 0.18 * s, 0.03 * s, pal::BEAK);
+            leg(0.04 * s, -0.07 * s, 0.18 * s, 0.03 * s, pal::BEAK);
             true
         }
         NpcKind::GiantFrog => {
             draw_cube(vec3(0.0, 0.3, 0.0), vec3(0.8, 0.45, 0.7), None, body);
             draw_cube(vec3(0.38, 0.5, 0.0), vec3(0.3, 0.3, 0.55), None, body);
-            draw_sphere(vec3(0.45, 0.68, 0.18), 0.09, None, YELLOW);
-            draw_sphere(vec3(0.45, 0.68, -0.18), 0.09, None, YELLOW);
+            draw_sphere(vec3(0.45, 0.68, 0.18), 0.09, None, pal::EYE_AMBER);
+            draw_sphere(vec3(0.45, 0.68, -0.18), 0.09, None, pal::EYE_AMBER);
             for z in [0.38, -0.38] {
                 draw_cube(vec3(-0.25, 0.15, z), vec3(0.45, 0.22, 0.18), None, body);
                 draw_cube(vec3(0.25, 0.1, z * 0.8), vec3(0.14, 0.2, 0.12), None, body);
@@ -263,13 +264,13 @@ pub(crate) fn draw_hitsplats_and_name(
     }
     if let Some(ratio) = hp_ratio {
         let bw = 38.0;
-        draw_rectangle(sx - bw * 0.5, sy - 10.0, bw, 5.0, RED);
+        draw_rectangle(sx - bw * 0.5, sy - 10.0, bw, 5.0, pal::UI_HP_BAR_BACK);
         draw_rectangle(
             sx - bw * 0.5,
             sy - 10.0,
             bw * ratio.clamp(0.0, 1.0),
             5.0,
-            GREEN,
+            pal::UI_HP_BAR_FILL,
         );
     }
     if let Some((name, col)) = label {
@@ -445,7 +446,7 @@ pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animat
             let weapon = npc_weapon(npc.kind);
             let look = assets::anim::Look {
                 shirt: body_color,
-                legs: DARKGRAY,
+                legs: pal::TROUSERS,
                 skin: head_color,
                 hair: Color::from_rgba(60, 45, 30, 255),
                 weapon,

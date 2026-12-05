@@ -3,6 +3,7 @@
 //! return false so the regular character model is drawn instead.
 
 use crate::creatures::Shape;
+use crate::render::palette as pal;
 use macroquad::prelude::*;
 
 fn cube(p: Vec3, size: Vec3, c: Color) {
@@ -46,8 +47,8 @@ pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
             cube(vec3(0.0, 1.0, 0.0) * s, vec3(1.9, 0.9, 1.0) * s, body);
             cube(vec3(1.15, 1.45, 0.0) * s, vec3(0.6, 0.35, 0.35) * s, body);
             cube(vec3(1.55, 1.6, 0.0) * s, vec3(0.6, 0.45, 0.5) * s, head);
-            cube(vec3(1.85, 1.75, 0.15) * s, vec3(0.08, 0.08, 0.08) * s, YELLOW);
-            cube(vec3(1.85, 1.75, -0.15) * s, vec3(0.08, 0.08, 0.08) * s, YELLOW);
+            cube(vec3(1.85, 1.75, 0.15) * s, vec3(0.08, 0.08, 0.08) * s, pal::EYE_AMBER);
+            cube(vec3(1.85, 1.75, -0.15) * s, vec3(0.08, 0.08, 0.08) * s, pal::EYE_AMBER);
             cube(vec3(-1.4, 0.8, 0.0) * s, vec3(1.2, 0.3, 0.3) * s, body);
             for z in [1.0, -1.0] {
                 cube(vec3(0.0, 1.6, 0.9 * z) * s, vec3(1.4, 0.08, 1.2) * s, darker(head, 0.85));
@@ -60,8 +61,8 @@ pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
         Shape::Spider => {
             cube(vec3(-0.25, 0.45, 0.0) * s, vec3(0.6, 0.45, 0.55) * s, body);
             cube(vec3(0.25, 0.4, 0.0) * s, vec3(0.32, 0.3, 0.32) * s, head);
-            cube(vec3(0.42, 0.45, 0.08) * s, vec3(0.04, 0.05, 0.05) * s, RED);
-            cube(vec3(0.42, 0.45, -0.08) * s, vec3(0.04, 0.05, 0.05) * s, RED);
+            cube(vec3(0.42, 0.45, 0.08) * s, vec3(0.04, 0.05, 0.05) * s, pal::EYE_RED);
+            cube(vec3(0.42, 0.45, -0.08) * s, vec3(0.04, 0.05, 0.05) * s, pal::EYE_RED);
             for i in 0..4 {
                 let x = 0.25 - i as f32 * 0.18;
                 for z in [1.0f32, -1.0] {
@@ -96,8 +97,8 @@ pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
             }
             cube(vec3(0.85, 0.5, 0.0) * s, vec3(0.2, 0.55, 0.22) * s, body);
             cube(vec3(1.0, 0.82, 0.0) * s, vec3(0.32, 0.2, 0.28) * s, head);
-            cube(vec3(1.12, 0.88, 0.09) * s, vec3(0.04, 0.05, 0.05) * s, YELLOW);
-            cube(vec3(1.12, 0.88, -0.09) * s, vec3(0.04, 0.05, 0.05) * s, YELLOW);
+            cube(vec3(1.12, 0.88, 0.09) * s, vec3(0.04, 0.05, 0.05) * s, pal::EYE_AMBER);
+            cube(vec3(1.12, 0.88, -0.09) * s, vec3(0.04, 0.05, 0.05) * s, pal::EYE_AMBER);
             true
         }
         Shape::Blob => {
@@ -111,12 +112,12 @@ pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
         Shape::Bird => {
             cube(vec3(0.0, 0.55, 0.0) * s, vec3(0.55, 0.4, 0.35) * s, body);
             cube(vec3(0.3, 0.85, 0.0) * s, vec3(0.22, 0.22, 0.2) * s, head);
-            cube(vec3(0.45, 0.83, 0.0) * s, vec3(0.12, 0.06, 0.06) * s, ORANGE);
+            cube(vec3(0.45, 0.83, 0.0) * s, vec3(0.12, 0.06, 0.06) * s, pal::BEAK);
             for z in [1.0f32, -1.0] {
                 cube(vec3(-0.05, 0.62, 0.3 * z) * s, vec3(0.4, 0.06, 0.3) * s, darker(body, 0.85));
             }
-            leg(0.05 * s, 0.08 * s, 0.35 * s, 0.05 * s, ORANGE);
-            leg(0.05 * s, -0.08 * s, 0.35 * s, 0.05 * s, ORANGE);
+            leg(0.05 * s, 0.08 * s, 0.35 * s, 0.05 * s, pal::BEAK);
+            leg(0.05 * s, -0.08 * s, 0.35 * s, 0.05 * s, pal::BEAK);
             true
         }
         Shape::Bat => {
@@ -148,8 +149,8 @@ pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
                 cube(vec3(0.0, 1.1, 0.48 * z) * s, vec3(0.2, 0.7, 0.2) * s, body);
                 cube(vec3(0.0, 0.35, 0.18 * z) * s, vec3(0.24, 0.7, 0.24) * s, darker(body, 0.85));
             }
-            cube(vec3(0.24, 1.8, 0.09) * s, vec3(0.03, 0.05, 0.05) * s, YELLOW);
-            cube(vec3(0.24, 1.8, -0.09) * s, vec3(0.03, 0.05, 0.05) * s, YELLOW);
+            cube(vec3(0.24, 1.8, 0.09) * s, vec3(0.03, 0.05, 0.05) * s, pal::EYE_AMBER);
+            cube(vec3(0.24, 1.8, -0.09) * s, vec3(0.03, 0.05, 0.05) * s, pal::EYE_AMBER);
             true
         }
     }

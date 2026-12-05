@@ -3,6 +3,7 @@
 
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::render::camera::tile_to_world_vec3;
+use crate::render::palette as pal;
 use crate::types::TilePos;
 use macroquad::prelude::*;
 use std::collections::VecDeque;
@@ -76,7 +77,7 @@ pub fn draw_projectile(p: &Projectile) {
             // The shaft points the way the arrow flies: head in front, fletching behind.
             let tail = pos - dir * 0.28;
             shaft(tail, dir, 0.52, 0.05, Color::from_rgba(165, 115, 60, 255));
-            draw_cube(pos + dir * 0.27, Vec3::splat(0.08), None, LIGHTGRAY);
+            draw_cube(pos + dir * 0.27, Vec3::splat(0.08), None, pal::FX_ARROWHEAD);
             draw_cube(
                 tail,
                 vec3(0.1, 0.1, 0.1),
@@ -89,11 +90,11 @@ pub fn draw_projectile(p: &Projectile) {
             draw_sphere(pos, 0.26, None, Color::from_rgba(160, 210, 255, 110));
         }
         ProjectileKind::FlameBolt => {
-            draw_sphere(pos, 0.20, None, ORANGE);
+            draw_sphere(pos, 0.20, None, pal::FX_FLAME_BOLT);
             draw_sphere(pos, 0.28, None, Color::from_rgba(255, 65, 20, 130));
         }
         ProjectileKind::Dragonfire => {
-            draw_sphere(pos, 0.28, None, RED);
+            draw_sphere(pos, 0.28, None, pal::FX_DRAGONFIRE);
             draw_sphere(pos, 0.38, None, Color::from_rgba(255, 140, 0, 150));
         }
         ProjectileKind::Splash => {
@@ -137,7 +138,16 @@ pub(crate) fn draw_firework(pos: Vec3) {
                 1.95 + (ang * 2.0).sin() * 0.25,
                 ang.sin() * 0.55,
             );
-        draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
+        draw_sphere(
+            p,
+            0.10,
+            None,
+            if i % 2 == 0 {
+                pal::FX_SPARK_GOLD
+            } else {
+                pal::FX_SPARK_RED
+            },
+        );
     }
 }
 
@@ -146,7 +156,10 @@ pub(crate) fn draw_firework(pos: Vec3) {
 pub(crate) fn draw_path_marker(path: &VecDeque<TilePos>) {
     if let Some(&dest) = path.back() {
         let c = tile_to_world_vec3(dest) + vec3(0.0, 0.02, 0.0);
-        for (h, col) in [(0.48, Color::new(0.0, 0.0, 0.0, 0.6)), (0.45, YELLOW)] {
+        for (h, col) in [
+            (0.48, Color::new(0.0, 0.0, 0.0, 0.6)),
+            (0.45, pal::FX_PATH_MARKER),
+        ] {
             let corners = [
                 c + vec3(-h, 0.0, -h),
                 c + vec3(h, 0.0, -h),

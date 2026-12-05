@@ -3,31 +3,30 @@
 use crate::banner_clash::{self, BannerClashMatch, CwTeam};
 use crate::ui::clash_hud;
 use crate::render::camera::tile_to_world_vec3;
+use crate::render::palette as pal;
 use crate::types::TilePos;
 use crate::world::{ObjectKind, TransportKind, TrapState, World};
 use macroquad::prelude::*;
 
 /// Ladders, ships, spirit trees and the rest of the travel objects.
 pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
-    let wood = Color::from_rgba(120, 82, 45, 255);
-    let stone = Color::from_rgba(120, 118, 115, 255);
     match kind {
         TransportKind::LadderDown | TransportKind::LadderUp => {
             for z in [0.25, -0.25] {
-                draw_cube(p + vec3(0.0, 1.0, z), vec3(0.08, 2.0, 0.08), None, wood);
+                draw_cube(p + vec3(0.0, 1.0, z), vec3(0.08, 2.0, 0.08), None, pal::WOOD);
             }
             for k in 0..6 {
                 draw_cube(
                     p + vec3(0.0, 0.2 + k as f32 * 0.32, 0.0),
                     vec3(0.06, 0.05, 0.5),
                     None,
-                    wood,
+                    pal::WOOD,
                 );
             }
         }
         TransportKind::Trapdoor => {
-            draw_cube(p + vec3(0.0, 0.04, 0.0), vec3(0.9, 0.08, 0.9), None, wood);
-            draw_cube(p + vec3(0.0, 0.09, 0.0), vec3(0.15, 0.04, 0.15), None, GOLD);
+            draw_cube(p + vec3(0.0, 0.04, 0.0), vec3(0.9, 0.08, 0.9), None, pal::WOOD);
+            draw_cube(p + vec3(0.0, 0.09, 0.0), vec3(0.15, 0.04, 0.15), None, pal::BRASS);
         }
         TransportKind::StairsDown | TransportKind::StairsUp => {
             for k in 0..4 {
@@ -36,7 +35,7 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
                     p + vec3(-0.35 + k as f32 * 0.23, h / 2.0, 0.0),
                     vec3(0.23, h, 0.9),
                     None,
-                    stone,
+                    pal::STONE,
                 );
             }
         }
@@ -55,8 +54,8 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
             );
         }
         TransportKind::Gangplank => {
-            draw_cube(p + vec3(0.0, 0.12, 0.0), vec3(0.6, 0.08, 1.0), None, wood);
-            draw_cylinder(p + vec3(0.0, 0.0, 0.0), 0.06, 0.06, 2.6, None, wood);
+            draw_cube(p + vec3(0.0, 0.12, 0.0), vec3(0.6, 0.08, 1.0), None, pal::WOOD);
+            draw_cylinder(p + vec3(0.0, 0.0, 0.0), 0.06, 0.06, 2.6, None, pal::WOOD);
             draw_cube(
                 p + vec3(0.0, 1.9, 0.25),
                 vec3(0.04, 1.2, 0.7),
@@ -111,17 +110,17 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
             );
         }
         TransportKind::Glider => {
-            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(0.4, 0.2, 0.25), None, wood);
+            draw_cube(p + vec3(0.0, 0.9, 0.0), vec3(0.4, 0.2, 0.25), None, pal::WOOD);
             draw_cube(
                 p + vec3(0.0, 1.05, 0.0),
                 vec3(0.6, 0.04, 2.2),
                 None,
                 Color::from_rgba(230, 220, 190, 255),
             );
-            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.1, 0.9, 0.1), None, wood);
+            draw_cube(p + vec3(0.0, 0.45, 0.0), vec3(0.1, 0.9, 0.1), None, pal::WOOD);
         }
         TransportKind::Canoe => {
-            draw_cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), None, wood);
+            draw_cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), None, pal::WOOD);
             draw_cube(
                 p + vec3(0.0, 0.25, 0.0),
                 vec3(1.4, 0.06, 0.28),
@@ -136,7 +135,7 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
                 None,
                 Color::from_rgba(170, 40, 50, 255),
             );
-            draw_cube(p + vec3(0.0, 0.07, 0.0), vec3(0.7, 0.04, 0.4), None, GOLD);
+            draw_cube(p + vec3(0.0, 0.07, 0.0), vec3(0.7, 0.04, 0.4), None, pal::BRASS);
         }
         TransportKind::Minecart => {
             draw_cube(
@@ -146,11 +145,11 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
                 Color::from_rgba(90, 90, 95, 255),
             );
             for (x, z) in [(0.3, 0.3), (0.3, -0.3), (-0.3, 0.3), (-0.3, -0.3)] {
-                draw_cylinder(p + vec3(x, 0.0, z), 0.12, 0.12, 0.2, None, DARKGRAY);
+                draw_cylinder(p + vec3(x, 0.0, z), 0.12, 0.12, 0.2, None, pal::IRON_DARK);
             }
         }
         TransportKind::Balloon => {
-            draw_cube(p + vec3(0.0, 0.3, 0.0), vec3(0.7, 0.6, 0.7), None, wood);
+            draw_cube(p + vec3(0.0, 0.3, 0.0), vec3(0.7, 0.6, 0.7), None, pal::WOOD);
             draw_sphere(
                 p + vec3(0.0, 2.4, 0.0),
                 1.1,
@@ -158,7 +157,7 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
                 Color::from_rgba(200, 60, 60, 255),
             );
             for (x, z) in [(0.3, 0.3), (-0.3, -0.3)] {
-                draw_cube(p + vec3(x, 1.2, z), vec3(0.03, 1.4, 0.03), None, wood);
+                draw_cube(p + vec3(x, 1.2, z), vec3(0.03, 1.4, 0.03), None, pal::WOOD);
             }
         }
         TransportKind::Obelisk => {
@@ -176,16 +175,16 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
             );
         }
         TransportKind::Lever => {
-            draw_cube(p + vec3(0.0, 0.2, 0.0), vec3(0.4, 0.4, 0.3), None, stone);
+            draw_cube(p + vec3(0.0, 0.2, 0.0), vec3(0.4, 0.4, 0.3), None, pal::STONE);
             draw_cube(
                 p + vec3(0.1, 0.6, 0.0),
                 vec3(0.06, 0.6, 0.06),
                 None,
-                DARKGRAY,
+                pal::IRON_DARK,
             );
         }
         TransportKind::Portal => {
-            draw_cube(p + vec3(0.0, 1.1, 0.0), vec3(0.2, 2.2, 1.2), None, stone);
+            draw_cube(p + vec3(0.0, 1.1, 0.0), vec3(0.2, 2.2, 1.2), None, pal::STONE);
             draw_cube(
                 p + vec3(0.0, 1.0, 0.0),
                 vec3(0.22, 1.7, 0.85),
@@ -206,7 +205,7 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
         if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(p);
         } else if obj.depleted_ticks > 0 {
-            draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, BROWN);
+            draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, pal::STUMP);
         } else {
             draw_object(obj.kind, p);
         }
@@ -225,7 +224,7 @@ fn draw_fire(p: Vec3) {
         0.62,
         0.01,
         None,
-        Color::new(1.0, 0.55, 0.15, 0.22),
+        pal::FIRE_GLOW,
     );
     let t = get_time() as f32 + p.x * 1.7 + p.z * 2.3;
     let flick = |speed: f32, phase: f32| 0.82 + 0.18 * (t * speed + phase).sin();
@@ -233,8 +232,8 @@ fn draw_fire(p: Vec3) {
         let k = i as f32;
         let h = (0.75 - k * 0.18) * flick(9.0 + k * 3.0, k * 2.1);
         let base = p + vec3(dx, 0.18, dz);
-        draw_cylinder(base, 0.0, 0.26 - k * 0.05, h, None, ORANGE);
-        draw_cylinder(base, 0.0, 0.14 - k * 0.03, h * 1.2, None, YELLOW);
+        draw_cylinder(base, 0.0, 0.26 - k * 0.05, h, None, pal::FLAME_OUTER);
+        draw_cylinder(base, 0.0, 0.14 - k * 0.03, h * 1.2, None, pal::FLAME_INNER);
     }
 }
 
@@ -279,16 +278,16 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
     let rgb = |r, g, b| Color::from_rgba(r, g, b, 255);
     match kind {
         ObjectKind::Tree => {
-            draw_cylinder(p + vec3(0.0, 0.6, 0.0), 0.18, 0.22, 1.2, None, BROWN);
-            draw_sphere(p + vec3(0.0, 1.65, 0.0), 0.78, None, DARKGREEN);
+            draw_cylinder(p + vec3(0.0, 0.6, 0.0), 0.18, 0.22, 1.2, None, pal::BARK);
+            draw_sphere(p + vec3(0.0, 1.65, 0.0), 0.78, None, pal::LEAVES);
         }
         ObjectKind::OakTree => {
-            draw_cylinder(p + vec3(0.0, 0.7, 0.0), 0.26, 0.32, 1.4, None, BROWN);
-            draw_sphere(p + vec3(0.0, 1.95, 0.0), 1.05, None, rgb(32, 110, 32));
+            draw_cylinder(p + vec3(0.0, 0.7, 0.0), 0.26, 0.32, 1.4, None, pal::BARK);
+            draw_sphere(p + vec3(0.0, 1.95, 0.0), 1.05, None, pal::OAK_LEAVES);
         }
         ObjectKind::WillowTree => {
-            draw_cylinder(p + vec3(0.0, 0.65, 0.0), 0.24, 0.30, 1.3, None, BROWN);
-            draw_sphere(p + vec3(0.0, 1.75, 0.0), 0.95, None, rgb(65, 130, 48));
+            draw_cylinder(p + vec3(0.0, 0.65, 0.0), 0.24, 0.30, 1.3, None, pal::BARK);
+            draw_sphere(p + vec3(0.0, 1.75, 0.0), 0.95, None, pal::WILLOW_LEAVES);
         }
         ObjectKind::CopperRock => rock(p, rgb(185, 105, 55)),
         ObjectKind::TinRock => rock(p, rgb(175, 180, 185)),
@@ -300,25 +299,25 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
         }
         ObjectKind::Transport(kind) => draw_transport(kind, p),
         ObjectKind::FishingSpotNet => {
-            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, SKYBLUE);
+            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, pal::FISHING_FOAM);
         }
         ObjectKind::CookingRange | ObjectKind::Furnace => {
-            boxy(p, 0.55, vec3(0.85, 1.1, 0.85), DARKGRAY);
+            boxy(p, 0.55, vec3(0.85, 1.1, 0.85), pal::HEARTH_STONE);
             draw_cube(
                 p + vec3(0.0, 0.45, 0.44),
                 vec3(0.45, 0.45, 0.05),
                 None,
-                ORANGE,
+                pal::FLAME_OUTER,
             );
         }
         ObjectKind::BankBooth => boxy(p, 0.65, vec3(0.95, 1.3, 0.65), rgb(130, 90, 45)),
         ObjectKind::MarketBooth => {
             boxy(p, 0.70, vec3(0.95, 1.4, 0.75), rgb(45, 85, 145));
-            boxy(p, 1.45, vec3(0.75, 0.12, 0.55), GOLD);
+            boxy(p, 1.45, vec3(0.75, 0.12, 0.55), pal::BRASS);
         }
         ObjectKind::CryptChest => {
             boxy(p, 0.45, vec3(0.90, 0.90, 0.65), rgb(115, 85, 145));
-            boxy(p, 0.92, vec3(0.75, 0.08, 0.50), GOLD);
+            boxy(p, 0.92, vec3(0.75, 0.08, 0.50), pal::BRASS);
         }
         ObjectKind::EmberPitEntrance => {
             draw_cylinder(
@@ -333,16 +332,16 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
         }
         ObjectKind::KeepDoor => boxy(p, 0.95, vec3(0.95, 1.9, 0.25), rgb(95, 75, 55)),
         ObjectKind::Altar => {
-            boxy(p, 0.55, vec3(0.95, 1.1, 0.65), LIGHTGRAY);
-            boxy(p, 1.12, vec3(0.75, 0.05, 0.45), GOLD);
+            boxy(p, 0.55, vec3(0.95, 1.1, 0.65), pal::ALTAR_STONE);
+            boxy(p, 1.12, vec3(0.75, 0.05, 0.45), pal::BRASS);
         }
-        ObjectKind::GateClosed => boxy(p, 0.65, vec3(0.95, 1.3, 0.16), BROWN),
+        ObjectKind::GateClosed => boxy(p, 0.65, vec3(0.95, 1.3, 0.16), pal::WOOD),
         ObjectKind::GateOpen => {
             draw_cube(
                 p + vec3(-0.42, 0.65, 0.42),
                 vec3(0.16, 1.3, 0.90),
                 None,
-                BROWN,
+                pal::WOOD,
             );
         }
         ObjectKind::Waystone(_) => {
@@ -358,11 +357,11 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
         }
         ObjectKind::Fire => draw_fire(p),
         ObjectKind::AirRunebindingAltar => {
-            draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, LIGHTGRAY);
-            draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, SKYBLUE);
+            draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, pal::ALTAR_STONE);
+            draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, pal::AIR_ORB);
         }
         ObjectKind::SilkStall => boxy(p, 0.55, vec3(0.95, 1.1, 0.75), rgb(145, 55, 145)),
-        ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), BROWN),
+        ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), pal::WOOD),
         ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
         ObjectKind::BuildingPlot => draw_building_plot(p),
         ObjectKind::Anvil => boxy(p, 0.40, vec3(0.70, 0.80, 0.40), rgb(55, 55, 62)),
@@ -431,7 +430,7 @@ pub(crate) fn draw_standards(
             Color::from_rgba(90, 62, 35, 255),
         );
         draw_cube(at + vec3(0.32, 1.95, 0.0), vec3(0.6, 0.75, 0.04), None, col);
-        draw_cube(at + vec3(0.0, 2.43, 0.0), vec3(0.14, 0.1, 0.14), None, GOLD);
+        draw_cube(at + vec3(0.0, 2.43, 0.0), vec3(0.14, 0.1, 0.14), None, pal::BRASS);
     }
 }
 

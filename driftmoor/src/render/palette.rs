@@ -3,6 +3,7 @@
 
 use crate::combat::NpcKind;
 use crate::types::{ItemId, Rgb};
+use macroquad::color::colors;
 use macroquad::prelude::Color;
 
 /// The colour an item is drawn in: its inventory icon, ground model and held model.
@@ -187,4 +188,214 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
 /// A stored (r, g, b) appearance colour, opaque.
 pub fn rgb((r, g, b): Rgb) -> Color {
     Color::from_rgba(r, g, b, 255)
+}
+
+// ---------------------------------------------------------------------------------------
+// World: trees, wood, stone, fire and the small details on creatures. Muted earth tones,
+// so characters and items stand out against the land (issue #139).
+// ---------------------------------------------------------------------------------------
+
+/// An (r, g, b, a) colour in 0-255, usable in a `const`.
+const fn rgba8(r: u8, g: u8, b: u8, a: u8) -> Color {
+    Color::new(
+        r as f32 / 255.0,
+        g as f32 / 255.0,
+        b as f32 / 255.0,
+        a as f32 / 255.0,
+    )
+}
+
+/// A tree trunk.
+pub const BARK: Color = rgba8(96, 70, 46, 255);
+/// A felled tree's stump while it grows back.
+pub const STUMP: Color = rgba8(84, 64, 44, 255);
+/// A normal tree's canopy: darker than both grass and dark grass, so trees read in a forest.
+pub const LEAVES: Color = rgba8(30, 58, 28, 255);
+/// An oak's canopy: a touch warmer than a normal tree, still darker than dark grass.
+pub const OAK_LEAVES: Color = rgba8(46, 64, 24, 255);
+/// A willow's canopy: a soft sage green, lighter than grass.
+pub const WILLOW_LEAVES: Color = rgba8(86, 118, 56, 255);
+/// Worked wood: gates, ladders, the agility log.
+pub const WOOD: Color = rgba8(118, 84, 52, 255);
+/// Dressed stone: stairs, levers, portals.
+pub const STONE: Color = rgba8(120, 116, 108, 255);
+/// The churned water of a fishing spot: pale enough to find on any water.
+pub const FISHING_FOAM: Color = rgba8(176, 200, 204, 255);
+/// The outer tongue of a flame, and the mouth of a range or furnace.
+pub const FLAME_OUTER: Color = rgba8(212, 112, 44, 255);
+/// The hot core of a flame.
+pub const FLAME_INNER: Color = rgba8(236, 188, 96, 255);
+/// The warm light a fire throws on the ground.
+pub const FIRE_GLOW: Color = rgba8(230, 130, 50, 56);
+/// Soot-dark stone of a range or furnace.
+pub const HEARTH_STONE: Color = rgba8(78, 74, 70, 255);
+/// Metal trim: chest bands, booth awnings, finials.
+pub const BRASS: Color = rgba8(192, 156, 74, 255);
+/// Dark iron: cart wheels, lever handles.
+pub const IRON_DARK: Color = rgba8(62, 62, 66, 255);
+/// The dark edge band of a castle wall.
+pub const CASTLE_EDGE: Color = rgba8(72, 70, 66, 255);
+/// Pale worked stone of an altar.
+pub const ALTAR_STONE: Color = rgba8(176, 170, 158, 255);
+/// The orb on top of the air runebinding altar.
+pub const AIR_ORB: Color = rgba8(150, 188, 206, 255);
+/// A cow's horns.
+pub const HORN: Color = rgba8(204, 194, 176, 255);
+/// A bird's beak and legs.
+pub const BEAK: Color = rgba8(200, 130, 52, 255);
+/// Amber creature eyes (frogs, dragons, birds of prey).
+pub const EYE_AMBER: Color = rgba8(206, 176, 70, 255);
+/// Red creature eyes (spiders).
+pub const EYE_RED: Color = rgba8(168, 40, 34, 255);
+/// The trousers of a named NPC.
+pub const TROUSERS: Color = rgba8(66, 62, 58, 255);
+
+// Effects stay bright on purpose: a projectile, a firework or the walk-to marker has to
+// read at a glance against the muted world. They are macroquad's own colours, unchanged.
+
+/// An arrow's head.
+pub const FX_ARROWHEAD: Color = colors::LIGHTGRAY;
+/// The core of a flame bolt.
+pub const FX_FLAME_BOLT: Color = colors::ORANGE;
+/// The core of a dragon's breath.
+pub const FX_DRAGONFIRE: Color = colors::RED;
+/// Firework sparks, alternating.
+pub const FX_SPARK_GOLD: Color = colors::YELLOW;
+pub const FX_SPARK_RED: Color = colors::RED;
+/// The outline round the tile the player is walking to.
+pub const FX_PATH_MARKER: Color = colors::YELLOW;
+
+// Overhead health bar (interface, not world art).
+
+/// The empty part of an overhead health bar.
+pub const UI_HP_BAR_BACK: Color = colors::RED;
+/// The filled part of an overhead health bar.
+pub const UI_HP_BAR_FILL: Color = colors::GREEN;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// (name, colour, highest allowed HSV saturation) for every world colour.
+    const WORLD: &[(&str, Color, f32)] = &[
+        ("BARK", BARK, 0.65),
+        ("STUMP", STUMP, 0.65),
+        ("LEAVES", LEAVES, 0.65),
+        ("OAK_LEAVES", OAK_LEAVES, 0.65),
+        ("WILLOW_LEAVES", WILLOW_LEAVES, 0.65),
+        ("WOOD", WOOD, 0.65),
+        ("STONE", STONE, 0.65),
+        ("FISHING_FOAM", FISHING_FOAM, 0.65),
+        ("FLAME_OUTER", FLAME_OUTER, 0.8),
+        ("FLAME_INNER", FLAME_INNER, 0.8),
+        ("FIRE_GLOW", FIRE_GLOW, 0.8),
+        ("HEARTH_STONE", HEARTH_STONE, 0.65),
+        ("BRASS", BRASS, 0.65),
+        ("IRON_DARK", IRON_DARK, 0.65),
+        ("CASTLE_EDGE", CASTLE_EDGE, 0.65),
+        ("ALTAR_STONE", ALTAR_STONE, 0.65),
+        ("AIR_ORB", AIR_ORB, 0.65),
+        ("HORN", HORN, 0.65),
+        ("BEAK", BEAK, 0.75),
+        ("EYE_AMBER", EYE_AMBER, 0.7),
+        ("EYE_RED", EYE_RED, 0.8),
+        ("TROUSERS", TROUSERS, 0.65),
+    ];
+
+    fn saturation(c: Color) -> f32 {
+        let max = c.r.max(c.g).max(c.b);
+        let min = c.r.min(c.g).min(c.b);
+        if max == 0.0 { 0.0 } else { (max - min) / max }
+    }
+
+    fn luminance(c: Color) -> f32 {
+        0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+    }
+
+    #[test]
+    fn world_colours_are_muted_earth_tones() {
+        for &(name, c, max_sat) in WORLD {
+            let s = saturation(c);
+            assert!(s <= max_sat, "{name} saturation {s:.2} > {max_sat}");
+            let top = c.r.max(c.g).max(c.b);
+            assert!(top <= 0.95, "{name} channel {top:.2} is too bright");
+        }
+    }
+
+    #[test]
+    fn trees_and_fishing_spots_stand_out_from_the_ground() {
+        use crate::render::terrain::terrain_color;
+        use crate::world::Terrain;
+        let ground = |t| terrain_color(t, 0.0);
+        let differs = |name: &str, c: Color, t: Terrain| {
+            let d = (luminance(c) - luminance(ground(t))).abs();
+            assert!(d >= 0.04, "{name} is too close to {t:?} ({d:.3})");
+        };
+        // Normal trees and oaks grow on grass and, thickest, on dark grass (worldgen decorate).
+        for (name, leaves) in [("LEAVES", LEAVES), ("OAK_LEAVES", OAK_LEAVES)] {
+            differs(name, leaves, Terrain::Grass);
+            differs(name, leaves, Terrain::DarkGrass);
+        }
+        // Willows grow in swamps and in groves on grass.
+        differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Swamp);
+        differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Grass);
+        assert!(luminance(FISHING_FOAM) > luminance(ground(Terrain::Water)) + 0.3);
+        assert!(
+            luminance(BARK) < luminance(ground(Terrain::Grass)),
+            "trunks read darker than grass"
+        );
+    }
+
+    /// Raw macroquad colour constants are placeholders; world drawing uses this palette.
+    #[test]
+    fn world_drawing_uses_the_palette_not_raw_constants() {
+        const RAW: &[&str] = &[
+            "DARKGREEN",
+            "GREEN",
+            "LIME",
+            "SKYBLUE",
+            "BLUE",
+            "DARKBLUE",
+            "ORANGE",
+            "YELLOW",
+            "GOLD",
+            "BROWN",
+            "DARKBROWN",
+            "RED",
+            "MAROON",
+            "PURPLE",
+            "VIOLET",
+            "MAGENTA",
+            "PINK",
+            "BEIGE",
+            "GRAY",
+            "DARKGRAY",
+            "LIGHTGRAY",
+            "DARKPURPLE",
+        ];
+        let files = [
+            ("render/objects.rs", include_str!("objects.rs")),
+            ("render/terrain.rs", include_str!("terrain.rs")),
+            ("render/actors.rs", include_str!("actors.rs")),
+            ("render/effects.rs", include_str!("effects.rs")),
+            ("render/markers.rs", include_str!("markers.rs")),
+            ("render/scene.rs", include_str!("scene.rs")),
+            (
+                "assets/creature_models.rs",
+                include_str!("../assets/creature_models.rs"),
+            ),
+        ];
+        for (file, src) in files {
+            for (n, line) in src.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or("");
+                for word in code.split(|ch: char| !(ch.is_ascii_alphanumeric() || ch == '_')) {
+                    assert!(
+                        !RAW.contains(&word),
+                        "{file}:{}: raw colour {word}; add a named colour to render/palette.rs",
+                        n + 1
+                    );
+                }
+            }
+        }
+    }
 }
