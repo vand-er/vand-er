@@ -59,16 +59,19 @@ fn draw_wall(world: &World, pos: TilePos, side: Side, material: Material, lit: &
     };
     match material {
         Material::Timber => {
+            // In the region's style: its wall colour, and an eave shaped by its roofs.
+            let look = crate::render::ground::house_look(pos);
             let top = mid.y + 1.9;
-            slab(lit, low - 0.05, top, 1.0 + THICK, THICK, pal::HOUSE_WALL);
-            slab(
-                lit,
-                top,
-                top + 0.12,
-                1.0 + 2.0 * THICK,
-                THICK * 2.2,
-                pal::HOUSE_EAVE,
-            );
+            slab(lit, low - 0.05, top, 1.0 + THICK, THICK, look.wall);
+            let (over, thick, deep) = match look.roof_kind {
+                pal::RoofKind::Tiled => (2.0, 0.12, 2.2),
+                pal::RoofKind::Slate => (2.2, 0.16, 2.4),
+                pal::RoofKind::Thatch => (3.0, 0.24, 3.2),
+                pal::RoofKind::Turf => (2.6, 0.28, 3.0),
+                pal::RoofKind::Flat => (1.0, 0.16, 1.0),
+            };
+            let (len, depth) = (1.0 + over * THICK, THICK * deep);
+            slab(lit, top, top + thick, len, depth, look.roof);
         }
         Material::Stone => {
             let top = mid.y + 2.2;
@@ -142,7 +145,7 @@ pub(crate) fn draw_door(
     );
     // A lintel over the doorway, the colour of the wall beside it.
     let lintel = match world.get_terrain(pos) {
-        Terrain::WoodFloor => pal::HOUSE_WALL,
+        Terrain::WoodFloor => crate::render::ground::house_look(pos).wall,
         _ => pal::CASTLE_WALL,
     };
     let mid = (a + b) * 0.5;

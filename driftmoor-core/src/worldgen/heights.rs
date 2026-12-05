@@ -191,7 +191,7 @@ fn roll(t: Terrain) -> f32 {
 }
 
 /// Value noise in 0..1 on a lattice `cell` tiles wide, smoothly interpolated.
-pub(crate) fn value_noise(x: f32, y: f32, cell: f32, salt: i32) -> f32 {
+pub fn value_noise(x: f32, y: f32, cell: f32, salt: i32) -> f32 {
     let (gx, gy) = (x / cell, y / cell);
     let (ix, iy) = (gx.floor() as i32, gy.floor() as i32);
     let (fx, fy) = (gx - ix as f32, gy - iy as f32);

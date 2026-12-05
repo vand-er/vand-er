@@ -439,7 +439,7 @@ fn gate_frame(p: Vec3, east_west: bool, open: bool) -> Mat4 {
 /// stiles and a diagonal brace, hung on iron straps from the hinge post. `stubs` runs rails
 /// out to the fence tile on either side.
 fn draw_gate(b: &mut LitBatch, p: Vec3, east_west: bool, open: bool, stubs: [bool; 2]) {
-    let wood = crate::render::terrain::terrain_color(Terrain::Fence, 0.0);
+    let wood = crate::render::terrain::terrain_color(Terrain::Fence);
     let line = fence_line(east_west);
     let side = if east_west { Vec3::Z } else { Vec3::X };
     // The posts at the tile edges on the fence line, with rails out to the fence.

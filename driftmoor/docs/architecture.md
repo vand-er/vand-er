@@ -222,6 +222,24 @@ side whose neighbour is neither deck nor walkable ground, and `draw_rails` runs 
 with a post at each tile corner and a taller, stouter end post where the rail stops at a bank.
 The ends that meet land stay open.
 
+Regions have their own look (#104). `worldgen::style::style_at(pos)` names a tile's
+`Style` (Heartland, WhiteKingdom, Westland, Fjord, Desert, Haunted, Elven, Jungle, Blight,
+Underground) from the kingdoms' atlas lines; core stores no colours. `render::palette::style_look`
+turns a style into a `StyleLook`: house wall and roof colours, a `RoofKind` (tiled, slate,
+thatch, turf, flat) that shapes the eave on a house wall's top today (tile walls in
+`terrain::draw_house_wall`, timber edge walls in `walls::draw_wall`) and is there for whole
+roofs, and a ground tint. `render::ground::StyleField` samples the tint once per 8x8 block
+and interpolates between block centres, so it fades in over a few tiles; the ground mesh and
+the minimap both use it (one field per frame).
+
+The ground has no checkerboard (#56). Each corner's colour is multiplied by
+`ground::ground_noise`, smooth value noise within 5% either way, and `ground::cut_corner`
+cuts a path's bends on the diagonal: a path tile with open ground on two sides that share
+a corner gives that half of the tile to the grass, and grass with path on two such sides
+gives its half to the path, so a 45-degree road runs as one straight edge. A cut tile is
+drawn as four triangles round its middle, which lies on the fold, so its surface (and
+`height_at`) is unchanged. Shores are straight through the water's level (above).
+
 ### Walls and doors on tile edges
 
 `driftmoor_core::walls` keeps 16 bits per tile in `World::walls`: walls on its N/E/S/W
