@@ -6,6 +6,7 @@ use crate::rules::{aggression, hit_delay, multi};
 use crate::sim::hits::{HitTarget, PendingHit};
 use crate::types::{EquipSlot, HitSplat, ItemId, SplatKind, TilePos};
 use crate::{GameState, PendingInteraction};
+use std::collections::HashMap;
 
 impl GameState {
     /// Moves and fights every NPC. Returns the damage they dealt to the player this tick.
@@ -25,6 +26,18 @@ impl GameState {
         let mut total_dmg_to_player = 0;
         let mut poisoned_now = false;
         let mut poison_deaths: Vec<(NpcKind, TilePos)> = Vec::new();
+        // NPCs don't walk onto each other's tiles (OSRS wiki: Safespot), so packs spread out.
+        let mut taken: HashMap<TilePos, u32> = HashMap::new();
+        for n in self.npcs.iter().filter(|n| n.is_alive()) {
+            *taken.entry(n.pos).or_default() += 1;
+        }
+        fn move_npc(taken: &mut HashMap<TilePos, u32>, npc: &mut crate::combat::Npc, to: TilePos) {
+            if let Some(c) = taken.get_mut(&npc.pos) {
+                *c = c.saturating_sub(1);
+            }
+            *taken.entry(to).or_default() += 1;
+            npc.pos = to;
+        }
         for npc in &mut self.npcs {
             npc.prev_pos = npc.pos;
             npc.hitsplats.retain_mut(|h| {
@@ -173,19 +186,34 @@ impl GameState {
                 } else if npc.pos.chebyshev_distance(npc.spawn_pos) < 12 {
                     // A straight step at the player, never a detour: an NPC stuck behind an
                     // obstacle stays stuck (a safespot) until the leash pulls it home.
-                    if let Some(step) = self.world.npc_step(npc.pos, player_pos) {
-                        npc.pos = step;
+                    let occupied = |t: TilePos| taken.get(&t).is_some_and(|&c| c > 0);
+                    if let Some(step) = self.world.npc_step(npc.pos, player_pos, occupied) {
+                        move_npc(&mut taken, npc, step);
                     }
                 } else {
                     npc.target_player = false;
                 }
-            } else if !frozen && crate::rng::gen_range(0, 12) == 0 {
-                let dx = crate::rng::gen_range(-1, 2);
-                let dy = crate::rng::gen_range(-1, 2);
-                let cand = TilePos::new(npc.pos.x + dx, npc.pos.y + dy);
-                if cand.chebyshev_distance(npc.spawn_pos) <= 4 && self.world.is_tile_walkable(cand)
-                {
-                    npc.pos = cand;
+            } else if !frozen {
+                // Idle: now and then pick a spot within the wander range and walk there.
+                let radius = npc.kind.wander_radius();
+                if npc.wander_to.is_none() && radius > 0 && crate::rng::gen_range(0, 8) == 0 {
+                    let dest = TilePos::new(
+                        npc.spawn_pos.x + crate::rng::gen_range(-radius, radius + 1),
+                        npc.spawn_pos.y + crate::rng::gen_range(-radius, radius + 1),
+                    );
+                    if dest != npc.pos && self.world.is_tile_walkable(dest) {
+                        npc.wander_to = Some(dest);
+                    }
+                }
+                if let Some(dest) = npc.wander_to {
+                    let occupied = |t: TilePos| taken.get(&t).is_some_and(|&c| c > 0);
+                    match self.world.npc_walk_step(npc.pos, dest, occupied) {
+                        Some(step) => move_npc(&mut taken, npc, step),
+                        None => npc.wander_to = None,
+                    }
+                    if npc.pos == dest {
+                        npc.wander_to = None;
+                    }
                 }
             }
         }

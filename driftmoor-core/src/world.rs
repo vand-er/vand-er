@@ -1011,7 +1011,32 @@ impl World {
     /// blocked, which is what makes safespots work. An NPC diagonal to its target steps
     /// sideways to get directly beside it, since melee can't reach diagonally.
     /// https://oldschool.runescape.wiki/w/Safespot, https://oldschool.runescape.wiki/w/Pathfinding
-    pub fn npc_step(&self, from: TilePos, target: TilePos) -> Option<TilePos> {
+    /// Tiles in `taken` (other NPCs) are skipped too.
+    pub fn npc_step(
+        &self,
+        from: TilePos,
+        target: TilePos,
+        taken: impl Fn(TilePos) -> bool,
+    ) -> Option<TilePos> {
+        self.naive_step(from, target)
+            .filter(|&t| t != target)
+            .find(|&t| self.can_step(from, t) && !taken(t))
+    }
+
+    /// One step of an NPC walking to `target` (wandering): like `npc_step`, but it may end
+    /// on the target.
+    pub fn npc_walk_step(
+        &self,
+        from: TilePos,
+        target: TilePos,
+        taken: impl Fn(TilePos) -> bool,
+    ) -> Option<TilePos> {
+        self.naive_step(from, target)
+            .find(|&t| self.can_step(from, t) && !taken(t))
+    }
+
+    /// The tiles an NPC tries, in order: diagonally toward `target`, along x, along y.
+    fn naive_step(&self, from: TilePos, target: TilePos) -> impl Iterator<Item = TilePos> {
         let dx = (target.x - from.x).signum();
         let dy = (target.y - from.y).signum();
         let diagonal = TilePos::new(from.x + dx, from.y + dy);
@@ -1019,8 +1044,7 @@ impl World {
         let along_y = TilePos::new(from.x, from.y + dy);
         [diagonal, along_x, along_y]
             .into_iter()
-            .filter(|&t| t != from && t != target)
-            .find(|&t| self.can_step(from, t))
+            .filter(move |&t| t != from)
     }
 
     fn find_path_until(

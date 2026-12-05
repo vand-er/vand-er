@@ -3121,6 +3121,89 @@ fn prayer_drain_rates() -> Outcome {
     Ok(())
 }
 
+/// Idle NPCs wander within their own range (bankers stay put) and never stand on each
+/// other's tiles (OSRS wiki: Non-player character, Safespot).
+fn npcs_wander_and_never_stack() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.settings.auto_retaliate = false;
+    let (bid, bpos) = s.npc(NpcKind::Banker)?;
+    let (cid, _) = s.npc(NpcKind::Cow)?;
+    let cow_home =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == cid)
+            .ok_or("cow gone")?
+            .spawn_pos;
+    let mut cow_tiles = std::collections::HashSet::new();
+    for _ in 0..300 {
+        s.tick(1);
+        let banker = s.g.npcs.iter().find(|n| n.id == bid).ok_or("banker gone")?;
+        check!(
+            banker.pos == bpos,
+            "the banker wandered to {:?}",
+            banker.pos
+        );
+        let cow = s.g.npcs.iter().find(|n| n.id == cid).ok_or("cow gone")?;
+        if !cow.target_player && cow.is_alive() {
+            check!(
+                cow.pos.chebyshev_distance(cow_home) <= NpcKind::Cow.wander_radius(),
+                "the cow wandered {} tiles from home",
+                cow.pos.chebyshev_distance(cow_home)
+            );
+            cow_tiles.insert(cow.pos);
+        }
+    }
+    check!(
+        cow_tiles.len() >= 3,
+        "the cow only ever stood on {} tiles",
+        cow_tiles.len()
+    );
+    // Three goblins chasing the player end up on three tiles, not one.
+    let (_, gpos) = s.npc(NpcKind::Goblin)?;
+    let player_at = tile_in_line(&s, gpos, 5)?;
+    let ids: Vec<usize> =
+        s.g.npcs
+            .iter()
+            .filter(|n| n.kind == NpcKind::Goblin && n.is_alive())
+            .take(3)
+            .map(|n| n.id)
+            .collect();
+    check!(ids.len() == 3, "fewer than three goblins");
+    let starts: Vec<TilePos> = [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1)]
+        .iter()
+        .map(|&(dx, dy)| TilePos::new(gpos.x + dx, gpos.y + dy))
+        .filter(|&t| s.g.world.is_tile_walkable(t) && t != player_at)
+        .take(3)
+        .collect();
+    check!(starts.len() == 3, "no room for three goblins");
+    s.tp(player_at);
+    for (&id, &at) in ids.iter().zip(&starts) {
+        let n =
+            s.g.npcs
+                .iter_mut()
+                .find(|n| n.id == id)
+                .ok_or("goblin gone")?;
+        n.pos = at;
+        n.prev_pos = at;
+        n.spawn_pos = at;
+        n.target_player = true;
+    }
+    s.tick(15);
+    let tiles: std::collections::HashSet<TilePos> =
+        s.g.npcs
+            .iter()
+            .filter(|n| ids.contains(&n.id) && n.is_alive())
+            .map(|n| n.pos)
+            .collect();
+    check!(
+        tiles.len() == 3,
+        "three chasing goblins stood on {} tile(s)",
+        tiles.len()
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -5708,6 +5791,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
+    ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

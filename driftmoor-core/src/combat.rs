@@ -142,6 +142,40 @@ impl NpcKind {
         }
     }
 
+    /// How far from its spawn an NPC wanders when idle: 0 for those that keep their post
+    /// (bankers, shopkeepers, guards, bosses), a little for townsfolk, and the usual 5 for
+    /// everything else (OSRS wiki: Non-player character).
+    pub fn wander_radius(self) -> i32 {
+        match self {
+            NpcKind::Banker
+            | NpcKind::Shopkeeper
+            | NpcKind::MarketClerk
+            | NpcKind::Guard
+            | NpcKind::Guildmaster
+            | NpcKind::Pell
+            | NpcKind::Orrin
+            | NpcKind::Cook
+            | NpcKind::Visitor(_)
+            | NpcKind::WarlordGrukk
+            | NpcKind::Magmaw
+            | NpcKind::Vyrnax
+            | NpcKind::Morvane
+            | NpcKind::Ulrich
+            | NpcKind::Kessa
+            | NpcKind::Brannoc
+            | NpcKind::Sylas
+            | NpcKind::Ezrin => 0,
+            NpcKind::Corwin
+            | NpcKind::Ada
+            | NpcKind::Tomas
+            | NpcKind::Elsie
+            | NpcKind::Aldwin
+            | NpcKind::Mirela => 2,
+            NpcKind::Creature(cr) if cr.def().boss => 0,
+            _ => 5,
+        }
+    }
+
     /// Bosses, minigame waves and random-event monsters fight anyone, whatever their level
     /// and however long the player has been about (OSRS wiki: Tolerance, exceptions).
     pub fn always_aggressive(self) -> bool {
@@ -967,6 +1001,8 @@ pub struct Npc {
     pub frozen_ticks: u8,
     /// Ticks after a freeze ends before another can take hold.
     pub freeze_immune_ticks: u8,
+    /// Where an idle NPC is wandering to, a step a tick.
+    pub wander_to: Option<TilePos>,
 }
 impl Npc {
     pub fn new(id: usize, kind: NpcKind, spawn_pos: TilePos) -> Self {
@@ -987,6 +1023,7 @@ impl Npc {
             poison: Default::default(),
             frozen_ticks: 0,
             freeze_immune_ticks: 0,
+            wander_to: None,
         }
     }
     /// Marks the NPC dead and starts its respawn timer. A dead NPC keeps no
@@ -994,6 +1031,7 @@ impl Npc {
     pub fn die(&mut self) {
         self.current_hp = 0;
         self.respawn_timer = self.kind.stats().respawn_ticks;
+        self.wander_to = None;
         self.target_player = false;
         self.target_bot_id = None;
         self.poison.cure();
