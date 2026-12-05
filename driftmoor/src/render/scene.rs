@@ -9,6 +9,7 @@ use crate::render::effects::draw_path_marker;
 use crate::render::objects::{draw_objects, draw_standards};
 use crate::render::terrain::draw_terrain;
 use crate::tools::demo::Demo;
+use crate::types::TilePos;
 use crate::{GameState, ui::frame, render};
 use macroquad::prelude::*;
 
@@ -25,6 +26,12 @@ pub(crate) struct Scene {
     /// How far through the current tick this frame is, 0..1.
     pub(crate) tick_alpha: f32,
     pub(crate) dt: f32,
+}
+
+/// Is `pos` inside the drawn square around the player? Anything outside it (bots, their
+/// labels, ground items) is skipped, as the terrain under it is not drawn either.
+pub(crate) fn within_view(pos: TilePos, player: TilePos, view_r: i32) -> bool {
+    pos.chebyshev_distance(player) <= view_r
 }
 
 impl Scene {
@@ -122,6 +129,9 @@ pub(crate) fn draw_world(
     draw_objects(&state.world, state.player_pos, view_r);
     draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
     for g in &state.world.ground_items {
+        if !within_view(g.pos, state.player_pos, view_r) {
+            continue;
+        }
         let gp = tile_to_world_vec3(g.pos);
         models.draw_ground(g.stack.id, gp, g.id);
     }
@@ -130,5 +140,18 @@ pub(crate) fn draw_world(
     draw_player(state, &mut anims.player, s);
     for proj in &state.projectiles {
         render::effects::draw_projectile(proj);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn things_past_the_drawn_terrain_are_culled() {
+        let me = TilePos { x: 100, y: 100 };
+        assert!(within_view(TilePos { x: 126, y: 80 }, me, 26));
+        assert!(!within_view(TilePos { x: 127, y: 100 }, me, 26));
+        assert!(!within_view(TilePos { x: 100, y: 60 }, me, 26));
     }
 }

@@ -466,6 +466,9 @@ pub(crate) fn draw_bots(
 ) {
     let (dt, tick_alpha, cam) = (s.dt, s.tick_alpha, &s.cam);
     for bot in &state.bots {
+        if !crate::render::scene::within_view(bot.pos, state.player_pos, s.view_r) {
+            continue;
+        }
         let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
         let ba = bot_anims
             .entry(bot.id)
@@ -610,6 +613,9 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         _ => None,
     };
     for bot in &state.bots {
+        if !crate::render::scene::within_view(bot.pos, state.player_pos, view_r) {
+            continue;
+        }
         let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
         let tag = format!("{} (level-{})", bot.name, bot.skills.combat_level());
         let named = state.settings.bot_names || foe == Some(bot.id);
