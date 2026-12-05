@@ -339,7 +339,7 @@ impl LitBatch {
 
     /// The faces gathered but not yet drawn, as (world points, colour) triangles. For tests.
     #[cfg(test)]
-    fn triangles(&self) -> Vec<([Vec3; 3], Color)> {
+    pub(crate) fn triangles(&self) -> Vec<([Vec3; 3], Color)> {
         self.i
             .chunks(3)
             .map(|t| {
