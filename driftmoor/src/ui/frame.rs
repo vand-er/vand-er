@@ -156,6 +156,8 @@ pub enum TabIcon {
     Settings,
     Friends,
     Logout,
+    Loot,
+    XpTracker,
 }
 
 pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
@@ -288,6 +290,31 @@ pub fn draw_tab_icon(icon: TabIcon, cx: f32, cy: f32) {
             );
             draw_circle(cx + 2.5, cy + 1.0, 1.5, BRASS);
             draw_rectangle(cx - 9.0, cy + 9.0, 18.0, 2.0, BRASS_DARK);
+        }
+        TabIcon::Loot => {
+            // A tied sack with a coin in front.
+            let sack = Color::new(0.62, 0.46, 0.28, 1.0);
+            draw_circle(cx, cy + 3.0, 8.0, sack);
+            draw_triangle(
+                vec2(cx - 4.0, cy - 9.0),
+                vec2(cx + 4.0, cy - 9.0),
+                vec2(cx, cy - 3.0),
+                sack,
+            );
+            draw_rectangle(cx - 4.0, cy - 5.0, 8.0, 2.0, WALNUT_DARK);
+            draw_circle(cx + 5.0, cy + 6.0, 4.0, BRASS);
+            draw_circle_lines(cx + 5.0, cy + 6.0, 4.0, 1.0, BRASS_DARK);
+        }
+        TabIcon::XpTracker => {
+            // A ring with an arrow rising through it.
+            draw_circle_lines(cx, cy, 9.0, 2.5, BRASS);
+            draw_triangle(
+                vec2(cx, cy - 8.0),
+                vec2(cx - 6.0, cy - 1.0),
+                vec2(cx + 6.0, cy - 1.0),
+                steel,
+            );
+            draw_rectangle(cx - 2.0, cy - 2.0, 4.0, 9.0, steel);
         }
         TabIcon::Settings => {
             for k in 0..8 {

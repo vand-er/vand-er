@@ -131,6 +131,8 @@ pub struct Settings {
     pub opponent_info: bool,
     /// The prayers the Prayer orb turns on together.
     pub quick_prayers: std::collections::BTreeSet<crate::types::Prayer>,
+    /// XP drops float up the game view.
+    pub xp_drops: bool,
 }
 
 impl Default for Settings {
@@ -147,6 +149,7 @@ impl Default for Settings {
             chat_timestamps: false,
             opponent_info: true,
             quick_prayers: Default::default(),
+            xp_drops: true,
         }
     }
 }

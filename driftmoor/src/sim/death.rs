@@ -75,6 +75,9 @@ impl GameState {
                     | Command::ToggleShiftDrop
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
+                    | Command::ToggleXpDrops
+                    | Command::ResetXpTracker
+                    | Command::ResetLootTracker
                     | Command::SetupQuickPrayers
                     | Command::PickQuickPrayer(_)
                     | Command::CyclePlayerAttackOption

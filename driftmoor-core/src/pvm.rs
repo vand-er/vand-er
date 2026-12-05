@@ -22,6 +22,9 @@ pub struct PvmState {
     /// Kills of each boss, by name.
     #[serde(default)]
     pub boss_kc: std::collections::BTreeMap<String, u32>,
+    /// Every monster's drops, with kill counts (the loot tracker tab).
+    #[serde(default)]
+    pub loot: crate::trackers::LootLog,
     /// NPC ids of the current wave's monsters.
     #[serde(skip, default)]
     pub ember_wave_npcs: Vec<usize>,
@@ -49,6 +52,7 @@ impl Default for PvmState {
             crypt_kills: [false; 6],
             ember_pit_wave: 0,
             boss_kc: Default::default(),
+            loot: Default::default(),
             ember_wave_npcs: Vec::new(),
         }
     }

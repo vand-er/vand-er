@@ -73,6 +73,7 @@ impl GameState {
         self.run_energy = (data.run_energy.clamp(0.0, 100.0) * 100.0) as u32;
         self.skills = data.skills;
         self.xp_drops.reset(&self.skills);
+        self.xp_tracker.reset(&self.skills);
         self.inventory = data.inventory;
         self.equipment = data.equipment;
         self.bank = data.bank;

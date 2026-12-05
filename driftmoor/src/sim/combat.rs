@@ -259,6 +259,7 @@ impl GameState {
             let kc = *kc;
             self.log_game(format!("Your {name} kill count is now {kc}."));
         }
+        self.pvm.loot.record(kind.stats().name, &drops);
         self.pending_drops
             .push((self.tick_count + DROP_DELAY_TICKS, drop_pos, drops));
         if matches!(kind, NpcKind::Goblin | NpcKind::Raider) {

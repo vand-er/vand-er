@@ -74,6 +74,7 @@ impl GameState {
         self.regenerate_hitpoints();
         self.trim_chat_log();
         self.reward_quest_completion();
+        self.xp_tracker.observe(&self.skills, self.tick_count);
     }
 
     /// Finishing a quest restores run energy and cures poison.

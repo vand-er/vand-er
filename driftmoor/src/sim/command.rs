@@ -64,6 +64,9 @@ pub enum Command {
     ToggleShiftDrop,
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
+    ToggleXpDrops,
+    ResetXpTracker,
+    ResetLootTracker,
     /// The Prayer orb: turn the quick-prayers on, or every prayer off.
     ToggleQuickPrayers,
     /// Open the prayer book to choose the quick-prayers.

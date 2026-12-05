@@ -119,7 +119,7 @@ in the Blightlands.
 | Esc | Close menus and windows |
 
 The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
-equipment, prayers and the spellbook.
+equipment, prayers and the spellbook, plus a loot tracker and an XP tracker.
 
 ### Saving & profiles
 

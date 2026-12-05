@@ -430,6 +430,8 @@ pub enum SidebarTab {
     Settings,
     Friends,
     Logout,
+    Loot,
+    XpTracker,
 }
 
 #[derive(Debug, Clone, Default)]

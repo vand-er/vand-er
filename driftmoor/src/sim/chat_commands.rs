@@ -43,7 +43,12 @@ impl GameState {
                     .find(|(name, _)| name.to_lowercase().contains(&arg))
                 {
                     Some((name, kc)) => format!("{name} kill count: {kc}"),
-                    None => format!("No boss kills matching \"{arg}\" yet."),
+                    None => match (self.pvm.loot.sources.iter())
+                        .find(|s| s.name.to_lowercase().contains(&arg))
+                    {
+                        Some(s) => format!("{} kill count: {}", s.name, s.kills),
+                        None => format!("No kills matching \"{arg}\" yet."),
+                    },
                 }
             }
             "price" => {

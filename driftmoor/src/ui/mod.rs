@@ -325,6 +325,12 @@ pub struct HudView<'a> {
     pub special_tip: Option<&'a str>,
     /// Timer infoboxes: poison and potion boosts.
     pub timers: &'a [crate::sim::opponent::Timer],
+    /// Drops by monster, for the loot tracker tab.
+    pub loot: &'a driftmoor_core::trackers::LootLog,
+    /// XP gained this session, for the XP tracker tab.
+    pub xp_tracker: &'a driftmoor_core::trackers::XpTracker,
+    /// The game tick, for XP rates.
+    pub tick: u64,
 }
 
 /// The mouse this frame.

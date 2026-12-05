@@ -280,6 +280,9 @@ impl App {
                 slayer: slayer.as_deref(),
                 special_tip: special_tip.as_deref(),
                 timers: &timers,
+                loot: &state.pvm.loot,
+                xp_tracker: &state.xp_tracker,
+                tick: state.tick_count,
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };
@@ -299,7 +302,11 @@ impl App {
         if !view_covered {
             clash_hud::draw_clash_hud(&state.cw);
         }
-        state.xp_drops.check(&state.skills);
+        if state.settings.xp_drops {
+            state.xp_drops.check(&state.skills);
+        } else {
+            state.xp_drops.reset(&state.skills);
+        }
         if !view_covered {
             state.xp_drops.draw(dt);
         }

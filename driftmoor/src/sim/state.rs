@@ -193,6 +193,8 @@ pub(crate) struct GameState {
     pub(crate) tick_count: u64,
     /// "+25 Woodcutting XP" drops floating over the game view.
     pub(crate) xp_drops: xp_drops::XpDrops,
+    /// XP gained per skill this session, with rates (the XP tracker tab).
+    pub(crate) xp_tracker: driftmoor_core::trackers::XpTracker,
 }
 
 /// What a brand-new character carries: an OSRS-style starter kit and an empty bank.
@@ -431,6 +433,7 @@ impl GameState {
             action: assets::anim::ActionState::default(),
             tick_count: 0,
             xp_drops: xp_drops::XpDrops::default(),
+            xp_tracker: Default::default(),
             known_levels: Skill::ALL
                 .iter()
                 .map(|&s| (s, SkillSet::default().get_level(s)))

@@ -6,12 +6,14 @@ mod friends;
 mod inventory;
 mod leaderboard;
 mod logout;
+mod loot;
 mod magic;
 mod music;
 mod prayer;
 mod quests;
 mod settings;
 mod skills;
+mod xp_tracker;
 
 use super::*;
 
@@ -24,7 +26,7 @@ const TOP_TABS: [(SidebarTab, TabIcon, &str); 7] = [
     (SidebarTab::Prayer, TabIcon::Prayer, "Prayer"),
     (SidebarTab::Magic, TabIcon::Magic, "Magic"),
 ];
-/// Seven slots under the side panel; the two empty ones are left as plain wood.
+/// Seven slots under the side panel.
 const BOTTOM_TABS: [Option<(SidebarTab, TabIcon, &str)>; 7] = [
     Some((
         SidebarTab::Leaderboard,
@@ -32,10 +34,10 @@ const BOTTOM_TABS: [Option<(SidebarTab, TabIcon, &str)>; 7] = [
         "Leaderboard (H)",
     )),
     Some((SidebarTab::Friends, TabIcon::Friends, "Friends")),
-    None,
+    Some((SidebarTab::Loot, TabIcon::Loot, "Loot Tracker")),
     Some((SidebarTab::Logout, TabIcon::Logout, "Logout")),
     Some((SidebarTab::Settings, TabIcon::Settings, "Settings")),
-    None,
+    Some((SidebarTab::XpTracker, TabIcon::XpTracker, "XP Tracker")),
     Some((SidebarTab::Music, TabIcon::Music, "Music")),
 ];
 
@@ -101,5 +103,7 @@ pub(super) fn draw_panel(
         SidebarTab::Settings => settings::draw(v, input, action, running),
         SidebarTab::Friends => friends::draw(ui, v),
         SidebarTab::Logout => logout::draw(ui, input, action),
+        SidebarTab::Loot => loot::draw(ui, v, input, action),
+        SidebarTab::XpTracker => xp_tracker::draw(ui, v, input, action),
     }
 }

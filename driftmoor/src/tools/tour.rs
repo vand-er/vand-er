@@ -55,6 +55,8 @@ const STEPS: &[&str] = &[
     "settings",
     "friends",
     "logout",
+    "loot-tracker",
+    "xp-tracker",
     "chat-trade-filter",
     "bank",
     "shop",
@@ -314,6 +316,22 @@ impl Tour {
             "settings" => g.ui.active_tab = SidebarTab::Settings,
             "friends" => g.ui.active_tab = SidebarTab::Friends,
             "logout" => g.ui.active_tab = SidebarTab::Logout,
+            "loot-tracker" => {
+                let at = g.player_pos;
+                for kind in [NpcKind::Goblin, NpcKind::Goblin, NpcKind::Cow, NpcKind::Vyrnax] {
+                    g.handle_npc_death(kind, at);
+                }
+                g.ui.active_tab = SidebarTab::Loot;
+            }
+            "xp-tracker" => {
+                for (skill, xp) in [(crate::types::Skill::Fishing, 40), (crate::types::Skill::Attack, 64)] {
+                    for _ in 0..3 {
+                        g.skills.add_xp(skill, xp);
+                        g.game_tick();
+                    }
+                }
+                g.ui.active_tab = SidebarTab::XpTracker;
+            }
             "chat-trade-filter" => g.settings.chat_filter = ChatFilter::Trade,
             "bank" => g.ui.bank_open = true,
             "shop" => g.ui.shop_open = true,

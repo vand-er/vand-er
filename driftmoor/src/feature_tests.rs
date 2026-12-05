@@ -4690,6 +4690,48 @@ fn poison_and_boost_timers() -> Outcome {
     Ok(())
 }
 
+fn loot_and_xp_trackers() -> Outcome {
+    let mut s = Sim::new();
+    let at = s.g.player_pos;
+    s.g.handle_npc_death(NpcKind::Goblin, at);
+    s.g.handle_npc_death(NpcKind::Goblin, at);
+    s.g.handle_npc_death(NpcKind::Cow, at);
+    let goblin = s.g.pvm.loot.get("Goblin").map(|g| g.kills);
+    check!(goblin == Some(2), "goblin kills tracked as {goblin:?}");
+    check!(
+        s.g.pvm.loot.sources[0].name == "Cow",
+        "the latest kill is not listed first"
+    );
+    let kc = s.g.chat_command("!kc gob");
+    check!(
+        kc.as_deref() == Some("Goblin kill count: 2"),
+        "!kc gob gave {kc:?}"
+    );
+    s.act(Command::ResetLootTracker);
+    check!(s.g.pvm.loot.sources.is_empty(), "Reset left loot behind");
+
+    s.tick(1);
+    s.g.skills.add_xp(Skill::Fishing, 10);
+    s.tick(1);
+    s.g.skills.add_xp(Skill::Fishing, 10);
+    s.tick(100);
+    let fishing = s.g.xp_tracker.skills.get(&Skill::Fishing).copied();
+    check!(
+        fishing.is_some_and(|t| t.gained() == 20 && t.last_gain == 10),
+        "fishing tracked as {fishing:?}"
+    );
+    let rate = fishing.unwrap().xp_per_hour(s.g.tick_count);
+    check!(
+        rate > 1000 && rate < 1300,
+        "20 XP in about a minute is {rate}/hr"
+    );
+    s.act(Command::ResetXpTracker);
+    check!(s.g.xp_tracker.skills.is_empty(), "Reset left XP behind");
+    s.act(Command::ToggleXpDrops);
+    check!(!s.g.settings.xp_drops, "XP drops did not turn off");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7311,6 +7353,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
     ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
+    ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
