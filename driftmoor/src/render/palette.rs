@@ -191,6 +191,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
         NpcKind::Tailor => ((150, 50, 70, 255), (200, 150, 115, 255)),
         NpcKind::Tanner => ((95, 70, 45, 255), (210, 160, 120, 255)),
+        NpcKind::Steward(_) => ((40, 90, 70, 255), (220, 180, 145, 255)),
     };
     let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
     (rgba(body), rgba(head))
@@ -381,12 +382,6 @@ pub const FIRE_LOG: Color = rgba8(92, 58, 30, 255);
 pub const CAVE_ROCK: Color = rgba8(90, 84, 76, 255);
 /// The black opening of a cave entrance.
 pub const CAVE_MOUTH: Color = rgba8(10, 8, 8, 255);
-/// A waystone: a tall grey standing stone.
-pub const WAYSTONE: Color = rgba8(120, 122, 128, 255);
-/// The cap on top of a waystone.
-pub const WAYSTONE_CAP: Color = rgba8(105, 107, 112, 255);
-/// The pale blue rune band round a waystone.
-pub const WAYSTONE_RUNE: Color = rgba8(120, 190, 235, 255);
 /// A teleport obelisk's dark stone.
 pub const OBELISK: Color = rgba8(70, 60, 80, 255);
 /// The gem on top of an obelisk.
@@ -1017,9 +1012,6 @@ mod tests {
         ("HERB_PATCH_SOIL", HERB_PATCH_SOIL, 0.65),
         ("CAVE_ROCK", CAVE_ROCK, 0.65),
         ("CAVE_MOUTH", CAVE_MOUTH, 0.65),
-        ("WAYSTONE", WAYSTONE, 0.65),
-        ("WAYSTONE_CAP", WAYSTONE_CAP, 0.65),
-        ("WAYSTONE_RUNE", WAYSTONE_RUNE, 0.65),
         ("OBELISK", OBELISK, 0.65),
         ("OBELISK_GEM", OBELISK_GEM, 0.65),
         ("PORTAL", PORTAL, 0.65),

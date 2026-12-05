@@ -1,6 +1,6 @@
+pub use crate::stalls::Wares;
 use crate::types::{ItemId, ItemStack, TilePos, in_map, tile_index};
 use std::collections::{HashMap, VecDeque};
-pub use crate::stalls::Wares;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Terrain {
@@ -124,8 +124,6 @@ pub enum ObjectKind {
     BoxTrap(TrapState),
     /// Where furniture can be built (see `rules::construction`).
     BuildingPlot,
-    /// A town's respawn stone (an index into `respawn::WAYSTONES`).
-    Waystone(u8),
     /// A ladder, ship, spirit tree... see `World::stations`.
     Transport(TransportKind),
     /// A town well: a stone ring with a winch. Fills buckets (see `rules::water`).
@@ -257,7 +255,6 @@ impl ObjectKind {
             ObjectKind::Grave => "Grave",
             ObjectKind::BoxTrap(TrapState::Caught) => "Shaking box trap",
             ObjectKind::BoxTrap(_) => "Box trap",
-            ObjectKind::Waystone(_) => "Waystone",
             ObjectKind::Transport(t) => t.name(),
             ObjectKind::Well => "Well",
             ObjectKind::Fountain(_) => "Fountain",
@@ -297,7 +294,6 @@ impl ObjectKind {
             ObjectKind::Grave => "Loot",
             ObjectKind::BoxTrap(TrapState::Caught) => "Check",
             ObjectKind::BoxTrap(_) => "Dismantle",
-            ObjectKind::Waystone(_) => "Attune",
             ObjectKind::Transport(t) => t.action(),
             ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
             ObjectKind::MarketStall(_) => "Browse",

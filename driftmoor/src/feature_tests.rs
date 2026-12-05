@@ -5298,36 +5298,37 @@ fn toll_gate_charges_ten_coins() -> Outcome {
     Ok(())
 }
 
-fn waystone_sets_respawn() -> Outcome {
+fn steward_sets_respawn() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    let stones = (s.g.world.objects.iter())
-        .filter(|o| matches!(o.kind, ObjectKind::Waystone(_)))
+    let stewards = (s.g.npcs.iter())
+        .filter(|n| matches!(n.kind, NpcKind::Steward(_)))
         .count();
-    check!(stones == 4, "{stones} waystones in the world, not 4");
-    let (id, stone) = (s.g.world.objects.iter())
-        .find(|o| o.kind == ObjectKind::Waystone(1))
-        .map(|o| (o.id, o.pos))
-        .ok_or("no Fenwick waystone")?;
-    s.tp_next_to(stone)?;
+    check!(stewards == 4, "{stewards} stewards in the world, not 4");
     let coins = s.count(ItemId::Coins);
     s.g.inventory.remove_amount(ItemId::Coins, coins);
-    s.act(Command::InteractObject(id));
-    s.tick(2);
-    check!(s.log_has("costs 5,000 coins"), "attuned without paying");
+    talk_to(&mut s, NpcKind::Steward(1))?;
+    check!(
+        s.log_has("5,000 coins, once"),
+        "changed the respawn without paying"
+    );
+    check!(
+        s.g.pvm.respawn.town() == "Millbrook",
+        "the respawn moved for free"
+    );
     s.give(ItemId::Coins, 5_000);
-    s.act(Command::InteractObject(id));
-    s.tick(2);
+    talk_to(&mut s, NpcKind::Steward(1))?;
     check!(
         s.g.pvm.respawn.town() == "Fenwick",
-        "the waystone didn't take"
+        "the steward didn't set it"
     );
     check!(s.count(ItemId::Coins) == 0, "the fee wasn't 5,000 coins");
+    let point = driftmoor_core::respawn::RESPAWN_POINTS[1].anchor;
     die(&mut s)?;
     check!(
         s.until(20, |g| g.dying_ticks == 0
-            && g.player_pos.chebyshev_distance(stone) <= 1),
-        "woke at {:?}, not beside the Fenwick waystone",
+            && g.player_pos.chebyshev_distance(point) <= 9),
+        "woke at {:?}, not in Fenwick",
         s.g.player_pos
     );
     check!(s.log_has("You wake in Fenwick"), "no wake-up line");
@@ -10840,7 +10841,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Walls stand on tile edges: their tiles stay floor, nothing walks, sees or hits across", edge_walls_block_but_keep_their_tiles),
     ("World", "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open", doors_open_close_and_block),
     ("World", "Collision grid: kept up as doors, gates and trees change, never rebuilt every tick", collision_grid_follows_doors_gates_and_trees),
-    ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
+    ("World", "A town steward sets where you wake after dying, for a one-time fee", steward_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
     ("Interface", "The client layout switches between Fixed and Resizable and is saved", client_layout_switches_and_is_saved),

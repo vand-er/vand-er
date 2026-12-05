@@ -246,12 +246,6 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
         ObjectKind::GateOpen => draw_gate(b, p, true, true, [false; 2]),
         // Doors need the world to find their doorway: see `draw_objects`.
         ObjectKind::Door(..) => {}
-        ObjectKind::Waystone(_) => {
-            // A tall grey standing stone with a pale blue rune band.
-            boxy(b, p, 0.75, vec3(0.42, 1.5, 0.3), pal::WAYSTONE);
-            boxy(b, p, 1.55, vec3(0.32, 0.16, 0.24), pal::WAYSTONE_CAP);
-            boxy(b, p, 1.0, vec3(0.44, 0.1, 0.32), pal::WAYSTONE_RUNE);
-        }
         ObjectKind::TollGate => {
             // A barred gate across the north-south fence, with a red-painted top rail.
             boxy(b, p, 0.6, vec3(0.14, 1.2, 0.96), pal::TOLL_GATE);

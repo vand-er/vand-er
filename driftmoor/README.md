@@ -180,8 +180,8 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Death**: you keep your 3 most valuable items. The rest wait in a grave where you fell for
   15 minutes (items worth 100k or more cost a small fee to take back), then any banker holds
   them. In the Blightlands they drop on the floor for whoever gets there first. Minigame deaths
-  are safe. You wake in Millbrook, or at the waystone you attuned to in Fenwick, Ashford
-  or Edgemere (a one-time fee of 5k, 10k or 20k; switching back is free).
+  are safe. You wake in Millbrook, or in Fenwick, Ashford
+  or Edgemere once you pay that town's steward (a one-time fee of 5k, 10k or 20k; switching back is free).
 - **A whole continent** (1400 x 1040 tiles plus an underground band of dungeons), laid out the
   way a classic-MMO veteran expects: starter castle town in the south, the great walled city
   to the north, the Blightlands (PvP, levels 1-56; the deeper you go, the wider the

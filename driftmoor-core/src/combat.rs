@@ -50,6 +50,8 @@ pub enum NpcKind {
     Tailor,
     /// Tans cowhides into leather for a coin each (`rules::crafting`).
     Tanner,
+    /// A town steward who sets where you wake after dying (`respawn::RESPAWN_POINTS[i]`).
+    Steward(u8),
     /// A monster or boss from the creature table (`creatures.rs`).
     Creature(crate::creatures::Cr),
     /// A random-event visitor: talk to them for a gift, or dismiss them.
@@ -156,6 +158,7 @@ impl NpcKind {
             | NpcKind::MarketClerk
             | NpcKind::Tailor
             | NpcKind::Tanner
+            | NpcKind::Steward(_)
             | NpcKind::Guard
             | NpcKind::Guildmaster
             | NpcKind::Pell
@@ -747,6 +750,21 @@ impl NpcKind {
             },
             NpcKind::Tailor => NpcStats {
                 name: "Odile the Tailor",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 10,
+            },
+            NpcKind::Steward(_) => NpcStats {
+                name: "Steward",
                 combat_level: 0,
                 max_hp: 10,
                 attack: 1,

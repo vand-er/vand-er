@@ -4,7 +4,7 @@
 use crate::assets::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
-use crate::combat::{calculate_melee_hit, is_trimmed_max_hit, melee_max_hit, Npc, NpcKind};
+use crate::combat::{Npc, NpcKind, calculate_melee_hit, is_trimmed_max_hit, melee_max_hit};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
 use crate::rules::{hit_delay, multi};
@@ -132,8 +132,11 @@ impl GameState {
             let weapon = self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
             if let Some(spec) = crate::assets::anim::spec_for(weapon) {
                 let ticks = self.attack_cooldown.max(2);
-                self.action
-                    .play(crate::assets::anim::Act::Special(spec), Some(npc_pos), ticks);
+                self.action.play(
+                    crate::assets::anim::Act::Special(spec),
+                    Some(npc_pos),
+                    ticks,
+                );
             }
             // Venomfang only poisons when the special actually lands.
             if spec_dmg > 0
@@ -346,6 +349,10 @@ impl GameState {
             }
             NpcKind::Tailor => self.open_makeover(),
             NpcKind::Tanner => self.talk_to_tanner(npc.kind.stats().name),
+            NpcKind::Steward(i) => {
+                let reply = self.pvm.respawn.choose(i, &mut self.inventory);
+                self.log_game(format!("{}: {reply}", npc.kind.stats().name));
+            }
             _ => {
                 self.log_game(format!("{}: Good day, adventurer!", npc.kind.stats().name));
             }
