@@ -2,15 +2,18 @@
 //! play (input, ticks, drawing, interface) to saving on quit.
 
 use crate::assets::item_models::{self, ItemModels};
-use crate::clash_hud;
 use crate::render::actors::{Animators, draw_labels};
 use crate::render::scene::{Scene, draw_world};
 use crate::sim::command::Command;
 use crate::tools::{self, demo::Demo, tour::Tour};
 use crate::types::TICK_DURATION;
-use crate::ui::draw_hud_and_handle_ui;
-use crate::{GameState, frame, input, login};
+use crate::ui::clash_hud;
+use crate::ui::frame;
+use crate::ui::{HudView, draw_hud_and_handle_ui};
+use crate::{GameState, input};
 use macroquad::prelude::*;
+
+pub(crate) mod login;
 
 /// Seconds between autosaves.
 #[cfg(not(target_arch = "wasm32"))]
@@ -226,34 +229,33 @@ impl App {
         let ui_action = if bare {
             None
         } else {
-            draw_hud_and_handle_ui(
-                &mut state.ui,
+            let v = HudView {
                 models,
-                &state.world,
-                state.player_pos,
-                &state.npcs,
-                &state.bots,
-                &state.skills,
-                state.player_hp,
-                state.prayer_points,
-                state.run_energy,
-                &mut state.running,
-                &state.inventory,
-                &state.equipment,
-                &state.bank,
-                &state.shop,
-                &state.market,
-                state.active_trade.as_ref(),
-                &state.active_prayers,
-                state.combat_style,
-                &state.quests,
-                &state.chat_log,
-                region,
-                state.music_muted,
-                state.spec.spec_energy,
-                state.spec.spec_armed,
-                state.cam_yaw,
-            )
+                world: &state.world,
+                player_pos: state.player_pos,
+                npcs: &state.npcs,
+                bots: &state.bots,
+                skills: &state.skills,
+                current_hp: state.player_hp,
+                prayer_points: state.prayer_points,
+                run_energy: state.run_energy,
+                inventory: &state.inventory,
+                equipment: &state.equipment,
+                bank: &state.bank,
+                shop: &state.shop,
+                market: &state.market,
+                active_trade: state.active_trade.as_ref(),
+                active_prayers: &state.active_prayers,
+                combat_style: state.combat_style,
+                quests: &state.quests,
+                chat_log: &state.chat_log,
+                region_name: region,
+                music_muted: state.music_muted,
+                spec_energy: state.spec.spec_energy,
+                spec_armed: state.spec.spec_armed,
+                cam_yaw: state.cam_yaw,
+            };
+            draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };
         if let Some(ui_action) = ui_action {
             let logout = matches!(ui_action, Command::Logout);

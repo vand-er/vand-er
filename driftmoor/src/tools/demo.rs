@@ -112,13 +112,13 @@ const SPEC_ORB: Vec2 = vec2(784.0, 200.0);
 const GLOBE: Vec2 = vec2(934.0, 182.0);
 const MAP_WHOLE_BUTTON: Vec2 = vec2(592.0, 18.0);
 fn tab_centre(i: usize) -> Vec2 {
-    let w = crate::frame::SIDE_W / 7.0;
-    vec2(crate::frame::SIDE_X + (i as f32 + 0.5) * w, crate::frame::TOP_TABS_Y + crate::frame::TAB_H / 2.0)
+    let w = crate::ui::frame::SIDE_W / 7.0;
+    vec2(crate::ui::frame::SIDE_X + (i as f32 + 0.5) * w, crate::ui::frame::TOP_TABS_Y + crate::ui::frame::TAB_H / 2.0)
 }
 /// Centre of prayer button `i` (in the order the Prayer tab lists them).
 fn prayer_button(i: usize) -> Vec2 {
-    let cw = crate::frame::PANEL_INNER_W / 3.0;
-    vec2(crate::frame::PANEL_INNER_X + (i % 3) as f32 * cw + cw / 2.0 - 2.0, crate::frame::PANEL_Y + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
+    let cw = crate::ui::frame::PANEL_INNER_W / 3.0;
+    vec2(crate::ui::frame::PANEL_INNER_X + (i % 3) as f32 * cw + cw / 2.0 - 2.0, crate::ui::frame::PANEL_Y + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
 }
 
 // ------------------------------------------------------------------------- dice
@@ -258,7 +258,7 @@ impl Hand {
     }
 
     fn view() -> Rect {
-        let v = crate::frame::view_rect();
+        let v = crate::ui::frame::view_rect();
         Rect::new(v.x + 8.0, v.y + 30.0, v.w - 16.0, v.h - 40.0)
     }
 
@@ -490,7 +490,7 @@ impl Demo {
         let num = |k: &str| env(k).and_then(|v| v.trim().parse::<f32>().ok());
         let bare = env("DRIFTMOOR_DEMO_BARE").is_some_and(|v| v != "0");
         if bare {
-            crate::frame::set_full_view(true);
+            crate::ui::frame::set_full_view(true);
         }
         let says = env("DRIFTMOOR_DEMO_SAY")
             .unwrap_or_default()
@@ -632,7 +632,7 @@ impl Demo {
             return;
         }
         let ndc = clip.truncate() / clip.w;
-        let v = crate::frame::view_rect();
+        let v = crate::ui::frame::view_rect();
         let head = vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h);
         // The overhead text's own yellow (macroquad YELLOW, as in draw_hitsplats_and_name).
         let mut y = head.y - 14.0 - self.title_lift;
@@ -678,7 +678,7 @@ impl Demo {
             return None;
         }
         let ndc = clip.truncate() / clip.w;
-        let v = crate::frame::view_rect();
+        let v = crate::ui::frame::view_rect();
         let p = vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h);
         Hand::view().contains(p).then_some(p)
     }
@@ -1830,9 +1830,9 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
 
 /// The game frame's edge round the banner band: walnut outside, a brass line inside.
 fn draw_edge(y: f32, h: f32) {
-    let w = crate::frame::FRAME_W;
-    draw_rectangle_lines(0.0, y, w, h, 2.0, crate::frame::WALNUT_DARK);
-    draw_rectangle_lines(1.0, y + 1.0, w - 2.0, h - 2.0, 2.0, crate::frame::BRASS_DARK);
+    let w = crate::ui::frame::FRAME_W;
+    draw_rectangle_lines(0.0, y, w, h, 2.0, crate::ui::frame::WALNUT_DARK);
+    draw_rectangle_lines(1.0, y + 1.0, w - 2.0, h - 2.0, 2.0, crate::ui::frame::BRASS_DARK);
 }
 
 /// Rows `y..y+h` of a screenshot (which comes bottom row first).

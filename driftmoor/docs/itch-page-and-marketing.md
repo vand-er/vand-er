@@ -100,7 +100,7 @@ Numbers of record, from `DESCRIPTION.md` "Fact sources" (each row names the code
 | Transport networks | 12 | `src/worldgen/transport.rs` |
 | Prayers | 9 | `enum Prayer` |
 | Quests | 7 (18 QP) | `QuestId::ALL` in `src/quests.rs` |
-| Spells | 12 (Home + 4 combat + 7 teleports) | `src/ui.rs`, `src/spells.rs` |
+| Spells | 12 (Home + 4 combat + 7 teleports) | `src/ui/tabs/magic.rs`, `driftmoor-core/src/spells.rs` |
 | Animated actions | 38 | `enum Act` in `src/anim.rs` (39 incl. `None`) |
 | Map / tick | 1400 x 1040 surface (1400 x 1400 total), 600 ms | `src/types.rs` |
 | Autosave | 60 s desktop, **15 s in browser** | `src/main.rs` |

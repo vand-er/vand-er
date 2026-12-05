@@ -1,7 +1,7 @@
 //! XP drops: "+25 Woodcutting" floats up the right edge of the game view and fades
 //! whenever a skill gains experience, whatever granted it.
 
-use crate::frame::{HIGHLIGHT, INK, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{HIGHLIGHT, INK, VIEW_W, VIEW_X, VIEW_Y};
 use crate::types::{Skill, SkillSet};
 use macroquad::prelude::*;
 use std::collections::HashMap;

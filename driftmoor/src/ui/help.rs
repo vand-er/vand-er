@@ -2,7 +2,7 @@
 //! banner shown when entering an area, the active-quest tracker, and examine texts.
 
 use crate::combat::NpcKind;
-use crate::frame::{self, BRASS, HIGHLIGHT, INK, VIEW_H, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK, VIEW_H, VIEW_W, VIEW_X, VIEW_Y};
 use crate::items::Inventory;
 use crate::quests::{QuestId, QuestLog, QuestStatus};
 use crate::types::{ItemId, Skill};

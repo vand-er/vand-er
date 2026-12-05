@@ -224,13 +224,13 @@ and hear is generated in code.*
 | 600 ms ticks | `src/types.rs` `TICK_DURATION = 0.600` |
 | 1400 x 1040 surface, underground band | `src/types.rs` `MAP_WIDTH`, `MAP_HEIGHT`, `SURFACE_H`; `CREATIVE.md` |
 | 23 skills, levels 1-99 | `src/types.rs` `Skill::ALL: [Skill; 23]`, XP table `clamp(1, 99)` |
-| Fresh start: level 1, Hitpoints 10, starter kit, Millbrook | `README.md`; `src/help.rs`; `src/login.rs` |
+| Fresh start: level 1, Hitpoints 10, starter kit, Millbrook | `README.md`; `src/ui/help.rs`; `src/app/login.rs` |
 | 24 bots, 9 roles | `src/bots.rs` `spawn_mmo_population` (array of 24), `enum BotRole` (9 variants) |
 | 7 quests, 18 quest points | `src/quests.rs` `QuestId::ALL: [QuestId; 7]`, `quest_points` (1+2+3+1+5+1+5) |
-| Quest step text | `src/help.rs` (per-quest next-step lines) |
+| Quest step text | `src/ui/help.rs` (per-quest next-step lines) |
 | 9 prayers | `src/types.rs` `enum Prayer` |
 | 4 melee styles | `src/types.rs` `enum CombatStyle` |
-| 12 spells (Home + 4 combat + 7 teleports) | `src/ui.rs` spellbook; `src/spells.rs` `TELEPORTS` (7) |
+| 12 spells (Home + 4 combat + 7 teleports) | `src/ui/tabs/magic.rs` spellbook; `driftmoor-core/src/spells.rs` `TELEPORTS` (7) |
 | Frost Storm freezes, Crimson Drain heals | `src/special_combat.rs`; `src/combat.rs` |
 | 3 special attacks and their names | `src/special_combat.rs` |
 | 103 item types | `src/types.rs` `enum ItemId`; `src/item_models.rs` `all_items()` |
@@ -249,6 +249,6 @@ and hear is generated in code.*
 | 38 animated actions | `src/anim.rs` `enum Act` (39 variants including `None`) |
 | Autosave every 60 s | `src/main.rs` `AUTOSAVE_SECS = 60.0`; `README.md` |
 | Profile folders | `README.md`; `src/save.rs` |
-| No asset files, procedural audio | `README.md`; `src/audio.rs` |
-| F1 help, controls | `src/help.rs`; `README.md` |
+| No asset files, procedural audio | `README.md`; `src/audio/mod.rs` |
+| F1 help, controls | `src/ui/help.rs`; `README.md` |
 | Middle-mouse drag camera, smooth zoom, quest journal with step lists, HTML5 build | Release brief. **Not yet in this branch's code**: `src/main.rs` currently zooms in fixed steps and turns the camera with the arrow keys only. Check before publishing. |

@@ -11,18 +11,13 @@ mod assets;
 mod input;
 mod tools;
 mod audio;
-mod clash_hud;
 #[cfg(test)]
 mod feature_tests;
-mod frame;
 mod save;
 mod sim;
 use sim::state::{GameState, PendingInteraction};
-mod help;
-mod login;
 #[cfg(test)]
 mod tests;
-mod xp_drops;
 mod ui;
 #[cfg(test)]
 mod worldgen_tests;
@@ -33,8 +28,8 @@ fn window_conf() -> Conf {
     Conf {
         window_title: "Driftmoor".to_string(),
         // Fixed frame: the interface is laid out for exactly this size.
-        window_width: frame::FRAME_W as i32,
-        window_height: frame::FRAME_H as i32,
+        window_width: ui::frame::FRAME_W as i32,
+        window_height: ui::frame::FRAME_H as i32,
         window_resizable: false,
         ..Default::default()
     }

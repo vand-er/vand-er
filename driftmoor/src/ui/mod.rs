@@ -1,0 +1,315 @@
+//! The fixed-frame interface: game view, minimap and orbs, the tabbed side panel, the
+//! filterable chat box, and modal windows (bank, shop, Trading Post, trade).
+//! Everything is laid out in the fixed coordinates from `frame.rs`.
+
+mod bank;
+mod chat;
+pub mod clash_hud;
+pub mod frame;
+pub mod help;
+mod journal;
+mod market;
+mod menu;
+mod minimap;
+mod orbs;
+mod overlays;
+mod shop;
+mod tabs;
+mod trade;
+pub mod world_map;
+pub mod xp_drops;
+
+pub use world_map::{WorldMapView, build_world_map};
+
+use crate::assets::item_models::ItemModels;
+use crate::bots::SimBot;
+use crate::combat::Npc;
+use crate::economy::{GeneralStore, TradingPost};
+use crate::items::{Equipment, Inventory};
+use crate::quests::{QuestId, QuestLog, QuestStatus};
+use crate::sim::command::Command;
+use crate::types::{
+    ActivePrayers, ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer,
+    SidebarTab, Skill, SkillSet, TilePos,
+};
+use crate::world::World;
+use frame::{TabIcon, *};
+use macroquad::prelude::*;
+
+#[derive(Debug, Clone)]
+pub struct MenuOption {
+    pub label: String,
+    pub target_name: String,
+    pub target_color: Color,
+    pub action: Command,
+}
+
+pub struct RightClickMenu {
+    pub x: f32,
+    pub y: f32,
+    pub options: Vec<MenuOption>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChatFilter {
+    All,
+    Game,
+    Public,
+    Trade,
+}
+
+pub struct UiState {
+    pub active_tab: SidebarTab,
+    pub bank_open: bool,
+    pub shop_open: bool,
+    pub market_open: bool,
+    pub chat_input: String,
+    pub typing_chat: bool,
+    pub context_menu: Option<RightClickMenu>,
+    pub hover_text: String,
+    /// True while the leaderboard tab is showing (H toggles it).
+    pub leaderboard_open: bool,
+    pub bank_scroll: usize,
+    pub chat_filter: ChatFilter,
+    /// Inventory slot under the mouse, for the item tooltip.
+    pub hovered_item: Option<String>,
+    /// Set when the compass is clicked; the camera turns back to its default heading.
+    pub reset_camera: bool,
+    /// The full world map, when open.
+    pub world_map: Option<WorldMapView>,
+    /// The world map picture, built the first time the map is opened.
+    pub world_map_tex: Option<Texture2D>,
+    /// The quest whose journal page is open (click a quest in the Quests tab).
+    pub quest_journal: Option<QuestId>,
+}
+
+impl Default for UiState {
+    fn default() -> Self {
+        Self {
+            active_tab: SidebarTab::Inventory,
+            bank_open: false,
+            shop_open: false,
+            market_open: false,
+            chat_input: String::new(),
+            typing_chat: false,
+            context_menu: None,
+            hover_text: "Walk here".to_string(),
+            leaderboard_open: false,
+            bank_scroll: 0,
+            chat_filter: ChatFilter::All,
+            hovered_item: None,
+            reset_camera: false,
+            world_map: None,
+            world_map_tex: None,
+            quest_journal: None,
+        }
+    }
+}
+
+/// Is a point inside the 3D game view?
+pub fn in_game_view(x: f32, y: f32) -> bool {
+    crate::ui::frame::view_rect().contains(vec2(x, y))
+}
+
+/// Short stack labels: 25000 -> "25K", 3200000 -> "3M".
+fn amount_label(n: u32) -> (String, Color) {
+    if n >= 10_000_000 {
+        (
+            format!("{}M", n / 1_000_000),
+            Color::new(0.4, 1.0, 0.55, 1.0),
+        )
+    } else if n >= 100_000 {
+        (format!("{}K", n / 1000), WHITE)
+    } else {
+        (n.to_string(), Color::new(1.0, 0.95, 0.25, 1.0))
+    }
+}
+
+/// An item slot: icon plus stack count.
+fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
+    models.draw_icon(stack.id, x, y, size);
+    if stack.amount > 1 || stack.id.def().stackable {
+        let (txt, col) = amount_label(stack.amount);
+        draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
+        draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);
+    }
+}
+
+fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
+    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
+    draw_text(t, x, y, size, col);
+}
+
+fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
+    let w = measure_text(t, None, size as u16, 1.0).width;
+    text(t, cx - w / 2.0, y, size, col);
+}
+
+/// A frame button with a label in the middle; true when it was left-clicked.
+fn text_button(label: &str, r: Rect, col: Color, input: &Input) -> bool {
+    let hover = r.contains(input.mouse);
+    frame::button(r.x, r.y, r.w, r.h, false, hover);
+    centered(label, r.x + r.w / 2.0, r.y + 24.0, 18.0, col);
+    input.left_clicked && hover
+}
+
+/// A modal window centred in the game view, with a close button. Returns (x, y, close_clicked).
+fn modal(title: &str, w: f32, h: f32, mouse: Vec2, clicked: bool) -> (f32, f32, bool) {
+    let x = VIEW_X + (VIEW_W - w) / 2.0;
+    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
+    brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
+    slate(x, y + 28.0, w, h - 28.0);
+    text(title, x + 8.0, y + 20.0, 20.0, HIGHLIGHT);
+    let close = Rect::new(x + w - 26.0, y + 2.0, 24.0, 22.0);
+    frame::button(
+        close.x,
+        close.y,
+        close.w,
+        close.h,
+        false,
+        close.contains(mouse),
+    );
+    centered("x", close.x + close.w / 2.0, close.y + 16.0, 20.0, INK);
+    (x, y + 28.0, clicked && close.contains(mouse))
+}
+
+/// Everything the interface shows, borrowed from the game for one frame.
+#[derive(Clone, Copy)]
+pub struct HudView<'a> {
+    pub models: &'a ItemModels,
+    pub world: &'a World,
+    pub player_pos: TilePos,
+    pub npcs: &'a [Npc],
+    pub bots: &'a [SimBot],
+    pub skills: &'a SkillSet,
+    pub current_hp: u32,
+    pub prayer_points: f32,
+    pub run_energy: f32,
+    pub inventory: &'a Inventory,
+    pub equipment: &'a Equipment,
+    pub bank: &'a [ItemStack],
+    pub shop: &'a GeneralStore,
+    pub market: &'a TradingPost,
+    pub active_trade: Option<&'a crate::trade::TradeSession>,
+    pub active_prayers: &'a ActivePrayers,
+    pub combat_style: CombatStyle,
+    pub quests: &'a QuestLog,
+    pub chat_log: &'a [ChatMessage],
+    pub region_name: &'a str,
+    pub music_muted: bool,
+    pub spec_energy: u8,
+    pub spec_armed: bool,
+    pub cam_yaw: f32,
+}
+
+/// The mouse this frame.
+#[derive(Clone, Copy)]
+struct Input {
+    mouse: Vec2,
+    mx: f32,
+    my: f32,
+    clicked: bool,
+    right_clicked: bool,
+    menu_open: bool,
+    /// A left click that is not meant for the open right-click menu.
+    left_clicked: bool,
+}
+
+impl Input {
+    fn read(ui: &UiState) -> Self {
+        let (mx, my) = mouse_position();
+        let clicked = is_mouse_button_pressed(MouseButton::Left);
+        let menu_open = ui.context_menu.is_some();
+        Input {
+            mouse: vec2(mx, my),
+            mx,
+            my,
+            clicked,
+            right_clicked: is_mouse_button_pressed(MouseButton::Right),
+            menu_open,
+            // Clicks belong to the context menu while it is open.
+            left_clicked: clicked && !menu_open,
+        }
+    }
+}
+
+/// Draws the whole interface around the game view and returns what the player clicked.
+pub fn draw_hud_and_handle_ui(
+    ui: &mut UiState,
+    v: &HudView,
+    running: &mut bool,
+) -> Option<Command> {
+    let mut action: Option<Command> = None;
+    let input = Input::read(ui);
+    let (mouse, left_clicked) = (input.mouse, input.left_clicked);
+    ui.hovered_item = None;
+
+    if ui.leaderboard_open && ui.active_tab != SidebarTab::Leaderboard {
+        ui.active_tab = SidebarTab::Leaderboard;
+    }
+
+    draw_frame_around_view();
+
+    overlays::draw_overlays(ui, v);
+    minimap::draw_minimap(ui, v, &input, &mut action);
+    orbs::draw_orbs(ui, v, &input, &mut action, running);
+    tabs::draw_tabs(ui, &input, &mut action);
+    tabs::draw_panel(ui, v, &input, &mut action, running);
+    chat::draw_chat(ui, v, &input);
+    if ui.world_map.is_some() {
+        world_map::draw_world_map(ui, v.world, v.player_pos, mouse, left_clicked);
+    }
+    if let Some(q) = ui.quest_journal
+        && journal::draw_quest_journal(q, v.quests, v.inventory, mouse, left_clicked)
+    {
+        ui.quest_journal = None;
+    }
+    if ui.bank_open {
+        bank::draw_bank(ui, v, &input, &mut action);
+    }
+    if ui.shop_open {
+        shop::draw_shop(ui, v, &input, &mut action);
+    }
+    if ui.market_open {
+        market::draw_market(ui, v, &input, &mut action);
+    }
+    if let Some(trade) = v.active_trade {
+        trade::draw_trade(ui, v, &input, &mut action, trade);
+    }
+    menu::draw_tooltip(ui, &input);
+    menu::draw_context_menu(ui, &input, &mut action);
+
+    ui.leaderboard_open = ui.active_tab == SidebarTab::Leaderboard;
+    action
+}
+
+/// The frame is drawn around the game view (never over it).
+fn draw_frame_around_view() {
+    wood(0.0, 0.0, FRAME_W, VIEW_Y - 3.0);
+    wood(0.0, 0.0, VIEW_X - 3.0, FRAME_H);
+    wood(
+        VIEW_X + VIEW_W + 3.0,
+        0.0,
+        FRAME_W - VIEW_X - VIEW_W - 3.0,
+        FRAME_H,
+    );
+    wood(
+        0.0,
+        VIEW_Y + VIEW_H + 3.0,
+        FRAME_W,
+        FRAME_H - VIEW_Y - VIEW_H - 3.0,
+    );
+    brass_border(VIEW_X - 4.0, VIEW_Y - 4.0, VIEW_W + 8.0, VIEW_H + 8.0);
+    // Chat box: parchment-dark slate inside a brass rim, filter row beneath.
+    slate(CHAT_X, CHAT_Y, CHAT_W, CHAT_H);
+    brass_border(CHAT_X - 3.0, CHAT_Y - 3.0, CHAT_W + 6.0, CHAT_H + 6.0);
+    // Side panel between the two tab rows.
+    slate(SIDE_X + 4.0, PANEL_Y, SIDE_W - 8.0, PANEL_H);
+    brass_border(
+        SIDE_X - 3.0,
+        TOP_TABS_Y - 3.0,
+        SIDE_W + 6.0,
+        TAB_H * 2.0 + PANEL_H + 6.0,
+    );
+}

@@ -34,14 +34,7 @@ pub(crate) fn hotkeys(state: &mut GameState) {
         state.running = !state.running;
     }
     if !state.ui.typing_chat && is_key_pressed(KeyCode::W) {
-        state.ui.world_map = match state.ui.world_map {
-            Some(_) => None,
-            None => Some(ui::WorldMapView {
-                zoom: 1.0,
-                center: vec2(state.player_pos.x as f32, state.player_pos.y as f32),
-                drag_from: None,
-            }),
-        };
+        ui::WorldMapView::toggle(&mut state.ui.world_map, state.player_pos);
     }
     if !state.ui.typing_chat && is_key_pressed(KeyCode::F) {
         // On the world map: the whole continent at once, and back.

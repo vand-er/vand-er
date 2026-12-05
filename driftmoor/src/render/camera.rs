@@ -1,7 +1,7 @@
 //! Camera feel: smooth zoom and the pitch limits shared by the keyboard and the
 //! middle-mouse drag. Pure functions so they can be unit tested.
 
-use crate::frame;
+use crate::ui::frame;
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use macroquad::prelude::{Camera, Camera3D, Vec2, Vec3, vec2, vec3, vec4};
 

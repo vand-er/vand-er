@@ -8,7 +8,7 @@
 use crate::GameState;
 use crate::combat::NpcKind;
 use crate::assets::item_models::{self, ItemModels};
-use crate::login::LoginScreen;
+use crate::app::login::LoginScreen;
 use crate::types::{ItemId, ItemStack, SidebarTab, TilePos};
 use crate::sim::command::Command;
 use crate::ui::{ChatFilter, MenuOption, RightClickMenu};

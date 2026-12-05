@@ -7,7 +7,7 @@ use crate::render::camera::{
 use crate::sim::command::Command;
 use crate::types::TilePos;
 use crate::ui::{MenuOption, RightClickMenu, in_game_view};
-use crate::{GameState, frame, help};
+use crate::{GameState, ui::frame, ui::help};
 use macroquad::prelude::*;
 
 /// What the mouse is over in the 3D view.

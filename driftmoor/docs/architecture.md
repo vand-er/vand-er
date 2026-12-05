@@ -61,9 +61,10 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
     scene.rs                    draws the world from core state with tick interpolation
     terrain.rs                  height mesh, slope shading, water, cliffs, bridges, roof hiding
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
-    camera.rs, minimap.rs, palette.rs (every colour lives here, not in core)
+    camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
-                                skills, quests, combat, prayer, spellbook, settings, chat, orbs, overlays
+                                skills, quests, combat, prayer, spellbook, settings, chat, orbs, overlays,
+                                minimap (it takes clicks, so it sits with the interface)
   src/assets/                   icons, item_models, creature_models, anim (art only)
   src/audio/                    plays Events as sounds and music regions
   src/tools/                    demo, tour, anim_tour, inspect, creative, banner art
@@ -171,8 +172,20 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    modules at its root, so `crate::types::...` paths still work there. Still in the binary:
    `GameState` and `sim/` (it holds UI, sound and animation state until step 5), `save.rs` (step 6),
    and the item and creature tables (moving those into `data/` comes with the content-as-data work).
-5. **Presentation split:** `render/`, `ui/` per window, `tools/` for demo, tour and inspector.
-   `main.rs` shrinks to the loop.
+5. **Presentation split** (#277, done). `main.rs` is 45 lines: the window config and
+   `App::new().await.run()`. `app/` holds the frame loop (`App`: login, autosave, ticks, interface,
+   quit) and the login screen. `input/` turns keys, chat typing and clicks in the 3D view into
+   Commands. `render/` draws the world: `scene.rs` (camera and player position per frame),
+   `terrain.rs`, `actors.rs`, `objects.rs`, `effects.rs`, `camera.rs`, `palette.rs`. `ui/` has one
+   file per window or tab (`tabs/` for the side panel; bank, shop, market, trade, chat, journal,
+   world map, minimap, orbs, overlays, menu) plus `frame.rs`, `help.rs`, `xp_drops.rs` and
+   `clash_hud.rs`; the interface reads the game through one borrowed `HudView` instead of 27
+   arguments. `assets/` holds icons and models, `tools/` the demo, tour, inspector, creative mode and
+   animation tour, and `audio/` the sound. `GameState` lives in `sim/state.rs`, with its methods split
+   across `sim/` by topic. Verified as pure moves: the command and talk probes, the full tests, and
+   demo frames for 11 scenes compared against the commit before. Still over the function budget
+   and left for the work that touches them: `login::LoginScreen::frame`, `frame::draw_tab_icon`,
+   `draw_creature_3d`, `draw_transport`, `tick_npcs`.
 6. **Settings store and versioned saves**, ahead of the plugin and QoL epics.
 
 After step 2, features and restructuring can run in parallel. Each later feature moves the code

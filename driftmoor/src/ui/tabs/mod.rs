@@ -1,0 +1,101 @@
+//! The side panel: its tab rows, and one file per tab.
+
+mod combat;
+mod equipment;
+mod friends;
+mod inventory;
+mod leaderboard;
+mod logout;
+mod magic;
+mod music;
+mod prayer;
+mod quests;
+mod settings;
+mod skills;
+
+use super::*;
+
+const TOP_TABS: [(SidebarTab, TabIcon, &str); 7] = [
+    (SidebarTab::Combat, TabIcon::Combat, "Combat Options"),
+    (SidebarTab::Skills, TabIcon::Skills, "Skills"),
+    (SidebarTab::Quests, TabIcon::Quests, "Quest List"),
+    (SidebarTab::Inventory, TabIcon::Inventory, "Inventory"),
+    (SidebarTab::Equipment, TabIcon::Equipment, "Worn Equipment"),
+    (SidebarTab::Prayer, TabIcon::Prayer, "Prayer"),
+    (SidebarTab::Magic, TabIcon::Magic, "Magic"),
+];
+/// Seven slots under the side panel; the two empty ones are left as plain wood.
+const BOTTOM_TABS: [Option<(SidebarTab, TabIcon, &str)>; 7] = [
+    Some((
+        SidebarTab::Leaderboard,
+        TabIcon::Leaderboard,
+        "Leaderboard (H)",
+    )),
+    Some((SidebarTab::Friends, TabIcon::Friends, "Friends")),
+    None,
+    Some((SidebarTab::Logout, TabIcon::Logout, "Logout")),
+    Some((SidebarTab::Settings, TabIcon::Settings, "Settings")),
+    None,
+    Some((SidebarTab::Music, TabIcon::Music, "Music")),
+];
+
+/// The two rows of side panel tabs; clicking one opens it.
+pub(super) fn draw_tabs(ui: &mut UiState, input: &Input, action: &mut Option<Command>) {
+    let Input {
+        mouse,
+        left_clicked,
+        ..
+    } = *input;
+    let draw_tab_row = |ui: &mut UiState,
+                        tabs: &[Option<(SidebarTab, TabIcon, &str)>],
+                        y: f32,
+                        action: &mut Option<Command>| {
+        let w = SIDE_W / tabs.len() as f32;
+        for (i, slot) in tabs.iter().enumerate() {
+            let r = Rect::new(SIDE_X + i as f32 * w, y, w, TAB_H);
+            let Some((tab, icon, name)) = slot else {
+                frame::button(r.x, r.y, r.w - 1.0, r.h, false, false);
+                continue;
+            };
+            let hover = r.contains(mouse);
+            frame::button(r.x, r.y, r.w - 1.0, r.h, ui.active_tab == *tab, hover);
+            draw_tab_icon(*icon, r.x + r.w / 2.0, r.y + r.h / 2.0);
+            if hover {
+                ui.hover_text = name.to_string();
+                if left_clicked {
+                    if *tab == SidebarTab::Leaderboard {
+                        *action = Some(Command::ToggleLeaderboard);
+                    }
+                    ui.active_tab = *tab;
+                }
+            }
+        }
+    };
+    let top: Vec<_> = TOP_TABS.iter().map(|t| Some(*t)).collect();
+    draw_tab_row(ui, &top, TOP_TABS_Y, action);
+    draw_tab_row(ui, &BOTTOM_TABS, BOTTOM_TABS_Y, action);
+}
+
+/// The open tab's contents.
+pub(super) fn draw_panel(
+    ui: &mut UiState,
+    v: &HudView,
+    input: &Input,
+    action: &mut Option<Command>,
+    running: &mut bool,
+) {
+    match ui.active_tab {
+        SidebarTab::Inventory => inventory::draw(ui, v, input, action),
+        SidebarTab::Skills => skills::draw(ui, v, input),
+        SidebarTab::Quests => quests::draw(ui, v, input),
+        SidebarTab::Equipment => equipment::draw(ui, v, input, action),
+        SidebarTab::Combat => combat::draw(ui, v, input, action),
+        SidebarTab::Prayer => prayer::draw(ui, v, input, action),
+        SidebarTab::Magic => magic::draw(ui, input, action),
+        SidebarTab::Leaderboard => leaderboard::draw(ui, v),
+        SidebarTab::Music => music::draw(ui, v, input, action),
+        SidebarTab::Settings => settings::draw(ui, input, action, running),
+        SidebarTab::Friends => friends::draw(ui, v),
+        SidebarTab::Logout => logout::draw(ui, input, action),
+    }
+}

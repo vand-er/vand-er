@@ -21,7 +21,7 @@ use crate::types::{
 };
 use crate::ui::UiState;
 use crate::world::World;
-use crate::{assets, help, random_events, skilling_expanded, special_combat, xp_drops};
+use crate::{assets, ui::help, random_events, skilling_expanded, special_combat, ui::xp_drops};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 

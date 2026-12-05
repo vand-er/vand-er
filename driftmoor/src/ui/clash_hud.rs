@@ -1,7 +1,7 @@
 //! Banner Clash on screen: team colours and the score box.
 
 use crate::banner_clash::BannerClashMatch;
-use crate::frame::{INK, VIEW_H, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{INK, VIEW_H, VIEW_W, VIEW_X, VIEW_Y};
 use macroquad::prelude::*;
 
 /// Team colours, for the standards and the score box.
@@ -50,7 +50,7 @@ pub fn draw_clash_hud(m: &BannerClashMatch) {
             "You have their standard!",
             x + 8.0,
             y + 49.0,
-            crate::frame::HIGHLIGHT,
+            crate::ui::frame::HIGHLIGHT,
         );
     }
 }

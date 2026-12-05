@@ -1,7 +1,7 @@
 //! World objects with their own models: ladders, ships, spirit trees and other transports.
 
 use crate::banner_clash::{self, BannerClashMatch, CwTeam};
-use crate::clash_hud;
+use crate::ui::clash_hud;
 use crate::render::camera::tile_to_world_vec3;
 use crate::types::TilePos;
 use crate::world::{ObjectKind, TransportKind, World};

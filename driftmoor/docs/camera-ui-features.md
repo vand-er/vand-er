@@ -9,7 +9,7 @@ Commits that touched gameplay code (the other recent commits are itch/media only
 | Commit    | What                                                                  |
 |-----------|-----------------------------------------------------------------------|
 | `a353908` | Quest journal steps, middle-drag camera, smooth zoom, F1/README/tour   |
-| `1d26d0f` | XP drops (`src/xp_drops.rs`), scripted demo mode (`src/tools/demo.rs`)       |
+| `1d26d0f` | XP drops (`src/ui/xp_drops.rs`), scripted demo mode (`src/tools/demo.rs`)       |
 | `b1275e2` | World map area + whole-map mode, Banner Clash HUD + standards, Ember Pits floor, demo rework |
 | `5af2c05` | Middle-drag inverted, stuck-drag fixes (Rust + `web/index.html`)       |
 | `1e0c656` | Web (wasm) build, covered in its own doc                               |
@@ -65,7 +65,7 @@ yaw 0.78, pitch 0.72, dist 20.0, target 20.0, drag None.
   `(yaw + dx*0.008, clamp_pitch(pitch + dy*0.006))`. Dragging right does what the Right arrow
   does (yaw goes up). Dragging down (dy > 0) raises the camera like the Up arrow. The old
   behaviour was "grab the world" (`yaw - dx`, `pitch - dy`).
-- Clicking the compass sets `ui.reset_camera` (`ui.rs` ~405). `main.rs` ~3981 then sets
+- Clicking the compass sets `ui.reset_camera` (`ui/minimap.rs`). `App::draw_interface` (`app/mod.rs`) then sets
   `cam_yaw = 0.78` ("Face north").
 
 ### Stuck-drag fix
@@ -82,7 +82,7 @@ yaw 0.78, pitch 0.72, dist 20.0, target 20.0, drag None.
 Run `cargo test -p driftmoor camera::`. All 4 pass.
 
 To change the feel, edit the consts. To change direction, edit `drag_rotate` AND its test.
-Also update the help text in `src/help.rs`: guide page "Moving around" (~:48) and the
+Also update the help text in `src/ui/help.rs`: guide page "Moving around" (~:48) and the
 `CONTROLS` rows (~:103-106: Arrow keys, Middle-drag, Mouse wheel, +/-, PgUp/PgDn).
 
 ## Quest journal and quest steps
@@ -97,9 +97,9 @@ Also update the help text in `src/help.rs`: guide page "Moving around" (~:48) an
   the subtitle.
 - The in-progress hint line comes from `help::next_step(quests, q, inv)` (`src/help.rs:330`). That
   function also feeds the on-screen quest tracker.
-- UI: in the Quests sidebar tab (`ui.rs` ~644-662) a click on a row toggles
+- UI: in the Quests sidebar tab (`ui/tabs/quests.rs`) a click on a row toggles
   `ui.quest_journal: Option<QuestId>` (`ui.rs:112`). The row hover says "Read journal: ...".
-  The modal is drawn by `draw_quest_journal` (`ui.rs:1597`), called at `ui.rs` ~1205. It shows a
+  The modal is drawn by `draw_quest_journal` (`ui/journal.rs`), called from `draw_hud_and_handle_ui` (`ui/mod.rs`). It shows a
   parchment page, the title, "Quest Points: N - start hint", done steps with a tick and struck
   through, the current step with a red arrow, faux-bold text and a blue hint, future steps dimmed,
   and "QUEST COMPLETE!" when done. An x button closes it, and so does Esc via `close_windows`.
@@ -121,7 +121,7 @@ Wool for the Weaver (1), Star-Crossed Letters (5), The Sealed Letter (1), Goblin
 
 Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at step 2 of 3.
 
-## XP drops (`src/xp_drops.rs`)
+## XP drops (`src/ui/xp_drops.rs`)
 - Text like "+25 Woodcutting XP" floats up the right edge of the game view and fades. It fires for
   any XP gain, whatever its source. `LIFE = 1.8` s, `RISE = 90` px, 18 px text. The box is
   right-aligned at `VIEW_X+VIEW_W-10`, base y `VIEW_Y+300`, and stacks 24 px per drop.
@@ -139,7 +139,7 @@ Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at ste
   (`MAP_WIDTH x SURFACE_H`). `whole()` builds that view, and `toggle_whole(home)` (:145) switches
   between whole and zoom 1.0 centred on the player.
 - Keys: W opens or closes the map (`main.rs` ~3050), F calls `toggle_whole` only while the map is
-  open (`main.rs` ~3060), Esc closes it. The globe orb by the minimap (`ui.rs` ~396) also toggles it.
+  open (`input/keys.rs`), Esc closes it. The globe orb by the minimap (`ui/minimap.rs`) also toggles it.
 - `draw_world_map` (`ui.rs:1736`): the wheel multiplies or divides zoom by 1.5, between
   `fit_zoom` and 8.0. Left-drag pans. The centre is clamped, and the map is centred when smaller
   than the view. Labels are filtered by zoom (City always, Town >= 0.9, Area/Dungeon >= 1.4,

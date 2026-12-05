@@ -224,7 +224,7 @@ clip was cut for length; `DRIFTMOOR_DEMO=market` reproduces it.
 
 ## Related in-game features worth capturing
 
-- **XP drops** (`src/xp_drops.rs`): "+N Skill" floats up the right edge of the game view
+- **XP drops** (`src/ui/xp_drops.rs`): "+N Skill" floats up the right edge of the game view
   for 1.8 s, rising 90 px, whenever any skill gains XP. It resets on load, so loaded
   totals make no drops. Hidden in `_BARE` frames.
 - **Whole-map world map**: open the map from the globe by the minimap, then press **F**
@@ -239,8 +239,8 @@ clip was cut for length; `DRIFTMOOR_DEMO=market` reproduces it.
 
 - Never commit `demo-data/` or raw shots. `_OUT` belongs in scratch or `/tmp`.
 - Interface click spots are hard-coded pixel centres (`SPEC_ORB`, `GLOBE`,
-  `MAP_WHOLE_BUTTON`, `tab_centre`, `prayer_button`, `demo.rs:~110`). If `ui.rs` /
-  `frame.rs` layout moves, update them or the scripted clicks miss.
+  `MAP_WHOLE_BUTTON`, `tab_centre`, `prayer_button`, `demo.rs:~110`). If `ui/` /
+  `ui/frame.rs` layout moves, update them or the scripted clicks miss.
 - Bot names in `LINEUP`/`PKERS`/`DRAGON`/`TEAMS` must exist in `g.bots`, otherwise the
   spot is silently skipped.
 - `get_screen_data` is bottom row first. `crop_rows` handles that; any new image code

@@ -9,7 +9,7 @@ use crate::render::effects::draw_path_marker;
 use crate::render::objects::{draw_objects, draw_standards};
 use crate::render::terrain::draw_terrain;
 use crate::tools::demo::Demo;
-use crate::{GameState, frame, render};
+use crate::{GameState, ui::frame, render};
 use macroquad::prelude::*;
 
 /// What every drawing step of this frame shares.

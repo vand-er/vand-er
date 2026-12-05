@@ -1,7 +1,7 @@
 //! Getting around: transport stations, travel between stops, and teleporting.
 
 use crate::assets::anim::Act;
-use crate::frame;
+use crate::ui::frame;
 use crate::sim::command::Command;
 use crate::sim::state::GameState;
 use crate::types::{ItemId, TilePos};

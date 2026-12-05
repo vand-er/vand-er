@@ -70,7 +70,7 @@ Autosave: `driftmoor/src/main.rs:74-79`. `AUTOSAVE_SECS` is 60.0 on desktop and 
 
 ## `index.html`
 
-- Canvas `#glcanvas` (`tabindex="1"`). The CSS is `position:absolute; inset:0; margin:auto; width/height:100%; max-width:1020px; max-height:671px`. The canvas fills the iframe up to the game's fixed frame and is centred when the iframe is bigger (fullscreen). The 1020x671 values must match `FRAME_W`/`FRAME_H` in `driftmoor/src/frame.rs:9-10`, which `window_conf()` (`main.rs:2921`, `window_resizable: false`) also uses. If you change the frame size, update the CSS, the itch viewport and the README.
+- Canvas `#glcanvas` (`tabindex="1"`). The CSS is `position:absolute; inset:0; margin:auto; width/height:100%; max-width:1020px; max-height:671px`. The canvas fills the iframe up to the game's fixed frame and is centred when the iframe is bigger (fullscreen). The 1020x671 values must match `FRAME_W`/`FRAME_H` in `driftmoor/src/ui/frame.rs`, which `window_conf()` (`main.rs`, `window_resizable: false`) also uses. If you change the frame size, update the CSS, the itch viewport and the README.
 - Background `#14100c`. The `#loading` div ("Loading Driftmoor...") is hidden by a `requestAnimationFrame` poll once `wasm_exports` exists. Rust then draws its own "Driftmoor - building the world..." frame twice before world generation (`main.rs:~2935`), because otherwise the browser shows nothing until the first presented frame.
 - Input:
   - `mousedown`: focuses the canvas so keys work. It calls `preventDefault` on the middle button, which stops autoscroll.

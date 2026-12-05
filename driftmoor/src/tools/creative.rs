@@ -5,7 +5,7 @@
 
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos, in_map};
 use crate::render::camera::{screen_ray_to_ground, world_to_screen};
-use crate::{GameState, frame};
+use crate::{GameState, ui::frame};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 

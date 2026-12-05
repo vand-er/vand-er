@@ -1,6 +1,6 @@
 //! The login screen: pick a saved character, create a new one, or delete one.
 
-use crate::frame::{self, BRASS, FRAME_H, FRAME_W, HIGHLIGHT, INK, SLATE_DARK, SLATE_LIGHT};
+use crate::ui::frame::{self, BRASS, FRAME_H, FRAME_W, HIGHLIGHT, INK, SLATE_DARK, SLATE_LIGHT};
 use crate::save::{self, MAX_NAME_LEN, ProfileSummary, SaveData};
 use crate::world::World;
 use macroquad::prelude::*;
