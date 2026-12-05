@@ -83,6 +83,10 @@ pub enum Command {
     LootThreshold(i8),
     /// Turn the music (true) or the sound effects (false) up (+) or down (-).
     Volume(bool, i8),
+    /// Camera options: invert the middle-mouse drag, allow far zoom, or step the zoom speed.
+    ToggleInvertDrag,
+    ToggleFarZoom,
+    ZoomSpeed(i8),
     /// Turn the camera to face a compass point (0 north, 1 east, 2 south, 3 west).
     LookDirection(u8),
     /// Wheel notches over the minimap (positive zooms in).

@@ -117,6 +117,17 @@ impl GameState {
             Command::ToggleDisplay(t) => self.settings.display.toggle(t),
             Command::LootThreshold(steps) => self.settings.display.step_loot_threshold(steps),
             Command::Volume(music, steps) => self.settings.step_volume(music, steps),
+            Command::ToggleInvertDrag => {
+                self.settings.camera.invert_drag = !self.settings.camera.invert_drag
+            }
+            Command::ToggleFarZoom => {
+                let cam = &mut self.settings.camera;
+                cam.far_zoom = !cam.far_zoom;
+                // Turning it off pulls a far camera back in.
+                let max = crate::render::camera::max_dist(cam);
+                self.cam_dist_target = self.cam_dist_target.min(max);
+            }
+            Command::ZoomSpeed(steps) => self.settings.camera.step_zoom_speed(steps),
             Command::ToggleAlert(which) => {
                 let a = &mut self.settings.alerts;
                 match which {

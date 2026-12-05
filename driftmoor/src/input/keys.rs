@@ -77,7 +77,8 @@ pub(crate) fn camera_keys(state: &mut GameState, dt: f32) {
         || is_key_down(KeyCode::PageDown);
     if zoom_in != zoom_out {
         let notches = if zoom_in { 8.0 * dt } else { -8.0 * dt };
-        state.cam_dist_target = render::camera::zoom_target(state.cam_dist_target, notches);
+        state.cam_dist_target =
+            render::camera::zoom_target(state.cam_dist_target, notches, &state.settings.camera);
     }
 }
 
@@ -99,7 +100,11 @@ pub(crate) fn mouse_camera(state: &mut GameState, dt: f32) {
     let wheel = mouse_wheel().1;
     if view_free && wheel.abs() > 0.01 {
         // Some platforms report whole notches, others pixels: keep one step per event.
-        state.cam_dist_target = render::camera::zoom_target(state.cam_dist_target, wheel.signum());
+        state.cam_dist_target = render::camera::zoom_target(
+            state.cam_dist_target,
+            wheel.signum(),
+            &state.settings.camera,
+        );
     }
     if is_mouse_button_pressed(MouseButton::Middle) && view_free {
         state.cam_drag_from = Some(mouse);
@@ -113,8 +118,13 @@ pub(crate) fn mouse_camera(state: &mut GameState, dt: f32) {
     }
     if let Some(from) = state.cam_drag_from {
         let d = mouse - from;
-        (state.cam_yaw, state.cam_pitch) =
-            render::camera::drag_rotate(state.cam_yaw, state.cam_pitch, d.x, d.y);
+        (state.cam_yaw, state.cam_pitch) = render::camera::drag_rotate(
+            state.cam_yaw,
+            state.cam_pitch,
+            d.x,
+            d.y,
+            &state.settings.camera,
+        );
         state.cam_drag_from = Some(mouse);
     }
     state.cam_dist = render::camera::ease_dist(state.cam_dist, state.cam_dist_target, dt);

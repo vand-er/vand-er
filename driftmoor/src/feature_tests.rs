@@ -5192,6 +5192,33 @@ fn two_level_ups_play_one_jingle_and_volume_steps() -> Outcome {
     Ok(())
 }
 
+fn camera_options_change_zoom_and_drag() -> Outcome {
+    use crate::render::camera::{FAR_MAX_DIST, MAX_DIST, drag_rotate, zoom_target};
+    let mut s = Sim::new();
+    let far = zoom_target(20.0, -100.0, &s.g.settings.camera);
+    check!(far == MAX_DIST, "the usual zoom reaches {far}");
+    s.act(Command::ToggleFarZoom);
+    let far = zoom_target(20.0, -100.0, &s.g.settings.camera);
+    check!(far == FAR_MAX_DIST, "far zoom reaches {far}");
+    s.g.cam_dist_target = far;
+    s.act(Command::ToggleFarZoom);
+    check!(
+        s.g.cam_dist_target == MAX_DIST,
+        "turning far zoom off left the camera at {}",
+        s.g.cam_dist_target
+    );
+    let step = |s: &Sim| 20.0 - zoom_target(20.0, 1.0, &s.g.settings.camera);
+    let usual = step(&s);
+    s.act(Command::ZoomSpeed(1));
+    check!(step(&s) > usual, "a faster zoom speed didn't zoom further");
+    let (yaw, _) = drag_rotate(1.0, 0.7, 50.0, 0.0, &s.g.settings.camera);
+    check!(yaw > 1.0, "dragging right turned the wrong way");
+    s.act(Command::ToggleInvertDrag);
+    let (yaw, _) = drag_rotate(1.0, 0.7, 50.0, 0.0, &s.g.settings.camera);
+    check!(yaw < 1.0, "inverted drag still turns the same way");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7828,6 +7855,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
+    ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

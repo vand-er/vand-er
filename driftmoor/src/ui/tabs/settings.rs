@@ -210,6 +210,32 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
     }
     if text_button_small("+", Rect::new(px + pw - small, row, small, 28.0), input) {
         *action = Some(Command::LootThreshold(1));
+    } // Camera: drag direction and far zoom side by side, then the zoom speed.
+    let row = row + 44.0;
+    text("Camera", px, row, 15.0, HIGHLIGHT);
+    let half = (pw - 6.0) / 2.0;
+    let cam = v.settings.camera;
+    let pairs = [
+        (cam.invert_drag, "Invert drag", Command::ToggleInvertDrag),
+        (cam.far_zoom, "Far zoom", Command::ToggleFarZoom),
+    ];
+    for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (half + 6.0), row + 8.0, half, 28.0);
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+        let label = format!("{name}: {}", if on { "on" } else { "off" });
+        centered(&label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) {
+            *action = Some(cmd);
+        }
+    }
+    let row = row + 44.0;
+    let label = format!("Zoom speed: {}", cam.zoom_speed);
+    centered(&label, px + pw / 2.0, row + 19.0, 15.0, INK);
+    if text_button_small("-", Rect::new(px, row, small, 28.0), input) {
+        *action = Some(Command::ZoomSpeed(-1));
+    }
+    if text_button_small("+", Rect::new(px + pw - small, row, small, 28.0), input) {
+        *action = Some(Command::ZoomSpeed(1));
     }
 }
 

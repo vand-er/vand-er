@@ -106,7 +106,8 @@ tree, rock or stall that empties as it grows back. Status bars draws Hitpoints a
 side of the side panel; hovering food shows how much it would heal. XP globes puts a ring for each
 recently trained skill along the top of the view for ten seconds. Loot timers puts a pie over each
 dropped pile that empties over its two minutes on the ground, and Hide loot under (10 to 5,000 gp)
-stops drawing cheaper piles and moves their Take below Walk here. The Sound page has the music
+stops drawing cheaper piles and moves their Take below Walk here. Its Camera rows invert the middle-mouse
+drag, allow a far zoom (half as far again) and set the zoom speed (1-5). The Sound page has the music
 switch and Music and Effects volume bars (0-10, saved per character).
 
 ## What's in it

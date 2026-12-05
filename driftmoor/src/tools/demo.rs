@@ -340,7 +340,7 @@ impl Hand {
     fn update(&mut self, t: f32, g: &mut GameState) {
         while self.notches.front().is_some_and(|n| n.0 <= t) {
             let (_, dir) = self.notches.pop_front().unwrap();
-            let next = crate::render::camera::zoom_target(g.cam_dist_target, dir);
+            let next = crate::render::camera::zoom_target(g.cam_dist_target, dir, &Default::default());
             if next >= self.dist.0 && next <= self.dist.1 {
                 g.cam_dist_target = next;
             }

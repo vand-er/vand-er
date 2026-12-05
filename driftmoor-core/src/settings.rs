@@ -116,6 +116,45 @@ pub const MINIMAP_ZOOM: (u8, u8, u8) = (25, 46, 70);
 /// How far the world is drawn, in tiles: (nearest, default, furthest).
 pub const VIEW_DISTANCE: (u8, u8, u8) = (20, 26, 60);
 
+/// How the camera handles: the middle-mouse drag direction, how far each wheel notch
+/// zooms, and whether it can zoom out past the usual limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CameraOptions {
+    /// Dragging moves the world with the mouse instead of the camera.
+    pub invert_drag: bool,
+    /// 1 (slow) to `ZOOM_SPEEDS.len()` (fast); 3 is the usual step.
+    pub zoom_speed: u8,
+    /// Lets the camera pull back half as far again.
+    pub far_zoom: bool,
+}
+
+/// The share of the distance each wheel notch zooms, by zoom speed (1 is index 0).
+pub const ZOOM_SPEEDS: [f32; 5] = [0.06, 0.09, 0.12, 0.16, 0.2];
+
+impl Default for CameraOptions {
+    fn default() -> Self {
+        Self {
+            invert_drag: false,
+            zoom_speed: 3,
+            far_zoom: false,
+        }
+    }
+}
+
+impl CameraOptions {
+    /// The share of the distance one wheel notch zooms.
+    pub fn zoom_step(&self) -> f32 {
+        ZOOM_SPEEDS[(self.zoom_speed.max(1) as usize - 1).min(ZOOM_SPEEDS.len() - 1)]
+    }
+
+    /// Zoom speed after `steps` presses of + or -.
+    pub fn step_zoom_speed(&mut self, steps: i8) {
+        let n = ZOOM_SPEEDS.len() as i32;
+        self.zoom_speed = (self.zoom_speed as i32 + steps as i32).clamp(1, n) as u8;
+    }
+}
+
 /// The volume settings run from 0 (silent) to this (full).
 pub const VOLUME_STEPS: u8 = 10;
 
@@ -187,6 +226,8 @@ pub struct Settings {
     pub music_volume: u8,
     /// Sound-effect volume, 0 to `VOLUME_STEPS`.
     pub sfx_volume: u8,
+    /// Drag direction, zoom speed and zoom range.
+    pub camera: CameraOptions,
     /// Which alerts chime and flash the game view.
     pub alerts: Alerts,
     /// Display options on the Settings tab's second page.
@@ -323,6 +364,7 @@ impl Default for Settings {
             view_distance: VIEW_DISTANCE.1,
             music_volume: VOLUME_STEPS,
             sfx_volume: VOLUME_STEPS,
+            camera: CameraOptions::default(),
             alerts: Alerts::default(),
             display: Display::default(),
         }
