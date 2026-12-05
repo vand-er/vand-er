@@ -60,6 +60,8 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
   src/render/
     scene.rs                    draws the world from core state with tick interpolation
     terrain.rs                  height mesh, slope shading, water, cliffs, bridges, roof hiding
+    lit.rs                      LIGHT and LitBatch: one light, lit boxes/spheres/cylinders/cones
+                                batched into meshes; walls, scenery, creatures and characters
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
     camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
@@ -84,6 +86,16 @@ module, with a doc comment linking the wiki page that defines the order:
 6. World timers: resource respawns, ground item visibility and despawn, fires, gravestones
 7. Regeneration: HP every 100 ticks, prayer drain, run energy, special attack energy
 8. Emit Events for the presentation layer
+
+### Lighting
+
+Every model in the 3D view is built through `render::lit::LitBatch` (`cube`, `block`,
+`cube_faces_in`, `sphere`, `ellipsoid`, `cylinder`, `cone`, and `cube_in`/`rod_in` in an
+explicit frame; shapes go in the batch's `frame`). Each face is shaded once on the CPU from the
+one `lit::LIGHT` direction (`lit::brightness`), then tinted (`alpha`, `flash`) and faded into
+`fog`. Faces gather into meshes of at most 4,800 indices, so a whole scene is a handful of draw
+calls. No outlines, no shaders: form comes from the light. New models use the batch, not raw
+`draw_cube`.
 
 ### Two doors in and out
 

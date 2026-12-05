@@ -977,10 +977,9 @@ fn item_model(id: ItemId) -> Vec<Part> {
 
 // ------------------------------------------------------------------ meshing
 
-const LIGHT: Vec3 = Vec3::new(0.45, 0.85, 0.3);
-
+/// Items are lit by the same light as the rest of the world.
 fn shade(c: Color, normal: Vec3) -> [u8; 4] {
-    let b = 0.5 + 0.5 * normal.normalize().dot(LIGHT.normalize()).max(0.0);
+    let b = crate::render::lit::brightness(normal);
     [
         (c.r * b * 255.0) as u8,
         (c.g * b * 255.0) as u8,
