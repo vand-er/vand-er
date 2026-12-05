@@ -38,7 +38,7 @@ const MAX_BUY_PERCENT: i64 = 130;
 pub const RESTOCK_TICKS: u64 = 100;
 
 fn default_shop_name() -> String {
-    "Millbrook General Store".to_string()
+    "Millbrook Castle Provisions".to_string()
 }
 
 impl Default for GeneralStore {

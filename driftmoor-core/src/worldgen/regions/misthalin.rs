@@ -271,7 +271,8 @@ fn millbrook(b: &mut Builder) {
         ],
     );
     house(b, 788, 595, 795, 602, (791, 602));
-    house(b, 822, 589, 829, 598, (825, 598));
+    // The town bank, by the general store and a short walk from the castle.
+    b.bank(t(822, 589), t(829, 598));
     house(b, 797, 614, 805, 621, (801, 614));
     house(b, 809, 616, 817, 623, (813, 616));
     house(b, 819, 619, 825, 626, (822, 619));

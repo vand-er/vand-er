@@ -29,7 +29,7 @@ rectangle of the underground band (`worldgen::dungeon_area`).
 
 | Kingdom | Place | Role | Atlas |
 |---|---|---|---|
-| misthalin | Millbrook | starter castle town (original) | 3222, 3218 |
+| misthalin | Millbrook | starter castle town with a small bank (original) | 3222, 3218 |
 | misthalin | Fenwick | market village, willows (original) | 3093, 3245 |
 | misthalin | Gloomwood Manor | haunted manor north of Fenwick | 3109, 3350 |
 | misthalin | Tidewatch Tower | wizards' tower on the coast (original) | 3109, 3160 |

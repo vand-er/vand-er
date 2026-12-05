@@ -4152,6 +4152,32 @@ fn follow_a_bot() -> Outcome {
     Ok(())
 }
 
+fn millbrook_has_a_bank() -> Outcome {
+    let s = Sim::new();
+    let spawn = legacy(25, 107);
+    let booth =
+        s.g.world
+            .objects
+            .iter()
+            .filter(|o| o.kind == ObjectKind::BankBooth)
+            .map(|o| o.pos.chebyshev_distance(spawn))
+            .min()
+            .ok_or("no bank booths")?;
+    check!(
+        booth <= 40,
+        "nearest bank booth is {booth} tiles from the spawn"
+    );
+    let names: Vec<&str> = s.g.shops.iter().map(|sh| sh.name.as_str()).collect();
+    let mut sorted = names.clone();
+    sorted.sort();
+    sorted.dedup();
+    check!(
+        sorted.len() == names.len(),
+        "two shops share a name: {names:?}"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6760,6 +6786,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
     ("Movement", "Talk-to walks up beside the NPC (bankers over the counter)", talk_from_beside),
     ("Movement", "Follow a bot until another click", follow_a_bot),
+    ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
