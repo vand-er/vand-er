@@ -7682,6 +7682,75 @@ fn agility_shortcuts() -> Outcome {
     Ok(())
 }
 
+/// Every house, hall and small tower has a roof. The one over the player hides while they
+/// are inside (selective) and shows again outside; with "Hide roofs" on, none show.
+/// https://oldschool.runescape.wiki/w/Settings (#31, #39)
+fn roofs_hide_over_the_player() -> Outcome {
+    use driftmoor_core::roofs::RoofStyle;
+    use driftmoor_core::settings::DisplayToggle;
+    let mut s = Sim::new();
+    let roofs = s.g.world.roofs.clone();
+    for style in [
+        RoofStyle::Thatch,
+        RoofStyle::Slate,
+        RoofStyle::Flat,
+        RoofStyle::Spire,
+    ] {
+        check!(
+            roofs.iter().any(|r| r.style == style),
+            "no {style:?} roof in the world"
+        );
+    }
+    check!(roofs.len() > 100, "only {} roofs in the world", roofs.len());
+    let (id, door, side) = find_door(&s, DoorState::Closed)?;
+    let roof = *roofs
+        .iter()
+        .find(|r| r.covers(door))
+        .ok_or("the house behind the nearest door has no roof")?;
+    check!(
+        roofs.iter().filter(|r| r.covers(door)).count() == 1,
+        "two roofs over one house"
+    );
+    let outside = side.beyond(door);
+    let hide_all = |s: &Sim| s.g.settings.display.hide_roofs;
+    s.tp(outside);
+    s.tick(1);
+    check!(
+        roof.shown(s.g.player_pos, hide_all(&s)),
+        "the roof is hidden from outside"
+    );
+    // Open the door and walk in: the roof over you lifts.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    s.act(Command::WalkHere(door));
+    check!(s.until(5, |g| g.player_pos == door), "couldn't walk in");
+    check!(
+        !roof.shown(s.g.player_pos, hide_all(&s)),
+        "the roof shows over the player inside"
+    );
+    let other = roofs
+        .iter()
+        .find(|r| **r != roof && !r.covers(door))
+        .ok_or("one roof")?;
+    check!(
+        other.shown(s.g.player_pos, hide_all(&s)),
+        "another building's roof hid too"
+    );
+    s.act(Command::WalkHere(outside));
+    check!(s.until(5, |g| g.player_pos == outside), "couldn't walk out");
+    check!(
+        roof.shown(s.g.player_pos, hide_all(&s)),
+        "the roof didn't come back outside"
+    );
+    // "Hide roofs" on: every roof is hidden, wherever you stand.
+    s.act(Command::ToggleDisplay(DisplayToggle::HideRoofs));
+    check!(
+        roofs.iter().all(|r| !r.shown(s.g.player_pos, hide_all(&s))),
+        "Hide roofs left a roof showing"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10460,6 +10529,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
+    ("World", "Roofs: hidden over the player inside, shown outside, all hidden with Hide roofs", roofs_hide_over_the_player),
     ("Movement", "Walking away drops the old facing target", walking_away_drops_the_target),
     ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
     ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),

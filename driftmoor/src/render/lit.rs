@@ -169,6 +169,18 @@ impl LitBatch {
         self.faces += 1;
     }
 
+    /// A flat polygon in world space (points in order), lit as facing away from `inside`
+    /// (a point within the solid it bounds). For shapes that are not boxes: roofs.
+    pub(crate) fn face_out(&mut self, pts: &[Vec3], inside: Vec3, c: Color) {
+        let n = (pts[1] - pts[0]).cross(pts[2] - pts[0]);
+        if n.length_squared() < 1e-12 {
+            return;
+        }
+        let mid = pts.iter().copied().sum::<Vec3>() / pts.len() as f32;
+        let n = if n.dot(mid - inside) < 0.0 { -n } else { n };
+        self.poly(pts, n, c);
+    }
+
     /// A flat polygon given in the batch's frame; its normal is worked out from the points.
     fn local_poly(&mut self, pts: &[Vec3], c: Color) {
         let m = self.frame;

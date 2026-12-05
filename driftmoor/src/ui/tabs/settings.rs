@@ -239,21 +239,28 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
             *action = Some(Command::SetClientLayout(layout));
         }
     }
-    // The overlays in two columns, lit while on.
+    // The overlays in two columns, lit while on (a little tighter than other rows, so the
+    // camera options still fit below).
     let top = py + 62.0;
+    const PITCH: f32 = 28.0;
     for (i, t) in DisplayToggle::ALL.into_iter().enumerate() {
         let (col, line) = ((i % 2) as f32, (i / 2) as f32);
-        let r = Rect::new(px + col * (half + 6.0), top + line * 30.0, half, 28.0);
+        let r = Rect::new(
+            px + col * (half + 6.0),
+            top + line * PITCH,
+            half,
+            PITCH - 2.0,
+        );
         let on = v.settings.display.get(t);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
-        centered(t.label(), r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        centered(t.label(), r.x + r.w / 2.0, r.y + 18.0, 15.0, INK);
         if left_clicked && r.contains(mouse) {
             *action = Some(Command::ToggleDisplay(t));
         }
     }
     // The destination tile's colour: each click steps to the next.
     let lines = DisplayToggle::ALL.len().div_ceil(2) as f32;
-    let row = top + lines * 30.0;
+    let row = top + lines * PITCH;
     let colour = v.settings.display.destination_colour;
     let label = format!("Destination tile: {}", colour.label());
     let r = Rect::new(px, row, pw, 28.0);
@@ -280,7 +287,7 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
     if text_button_small("+", Rect::new(px + pw - small, row, small, 28.0), input) {
         *action = Some(Command::LootThreshold(1));
     } // Camera: drag direction and far zoom side by side, then the zoom speed.
-    let row = row + 44.0;
+    let row = row + 40.0;
     text("Camera", px, row - 2.0, 15.0, HIGHLIGHT);
     let cam = v.settings.camera;
     let pairs = [

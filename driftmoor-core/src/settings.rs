@@ -549,6 +549,9 @@ pub struct Display {
     pub true_tile: bool,
     /// The destination tile outline's colour.
     pub destination_colour: TileColour,
+    /// "Hide roofs": off hides only the roof over the player (selective), on hides every
+    /// roof (always). https://oldschool.runescape.wiki/w/Settings
+    pub hide_roofs: bool,
 }
 
 /// A colour for a tile outline. Core names it; the renderer's palette draws it.
@@ -624,6 +627,7 @@ impl Default for Display {
             hovered_tile: false,
             true_tile: false,
             destination_colour: TileColour::default(),
+            hide_roofs: false,
         }
     }
 }
@@ -639,10 +643,11 @@ pub enum DisplayToggle {
     QuestGuidance,
     HoveredTile,
     TrueTile,
+    HideRoofs,
 }
 
 impl DisplayToggle {
-    pub const ALL: [DisplayToggle; 8] = [
+    pub const ALL: [DisplayToggle; 9] = [
         DisplayToggle::RespawnTimers,
         DisplayToggle::StatusBars,
         DisplayToggle::XpGlobes,
@@ -651,6 +656,7 @@ impl DisplayToggle {
         DisplayToggle::QuestGuidance,
         DisplayToggle::HoveredTile,
         DisplayToggle::TrueTile,
+        DisplayToggle::HideRoofs,
     ];
 
     pub fn label(self) -> &'static str {
@@ -663,6 +669,7 @@ impl DisplayToggle {
             DisplayToggle::QuestGuidance => "Quest guidance",
             DisplayToggle::HoveredTile => "Hovered tile",
             DisplayToggle::TrueTile => "True tile",
+            DisplayToggle::HideRoofs => "Hide roofs",
         }
     }
 }
@@ -678,6 +685,7 @@ impl Display {
             DisplayToggle::QuestGuidance => self.quest_guidance,
             DisplayToggle::HoveredTile => self.hovered_tile,
             DisplayToggle::TrueTile => self.true_tile,
+            DisplayToggle::HideRoofs => self.hide_roofs,
         }
     }
 
@@ -701,6 +709,7 @@ impl Display {
             DisplayToggle::QuestGuidance => self.quest_guidance = !self.quest_guidance,
             DisplayToggle::HoveredTile => self.hovered_tile = !self.hovered_tile,
             DisplayToggle::TrueTile => self.true_tile = !self.true_tile,
+            DisplayToggle::HideRoofs => self.hide_roofs = !self.hide_roofs,
         }
     }
 }

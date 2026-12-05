@@ -202,6 +202,21 @@ doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`
 `HouseWall`, `Fence`) remain for town walls, towers, legacy towns and inner walls.
 `render::walls` draws edge walls as thin slabs and hangs the doors.
 
+### Roofs and the camera cutaway
+
+`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Thatch, Slate, Flat,
+Spire) per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
+one for every house, hall and bank (pens get none; a room inside a roofed hall shares its
+roof, `roofs::add`), `Builder::tower` caps rings of radius 3 or less with a spire, and
+`Builder::finish` finds the older tile-walled houses with `roofs::tile_houses` (a floor
+room ringed by `HouseWall`, stopping at doorways). `Roof::shown(player, hide_all)` is the
+rule: hidden while the player stands under it, or always with Settings > Display > Hide
+roofs (`Display::hide_roofs`), as OSRS's selective/always option. `render::roofs` draws
+them in the colours of `palette::roof_colours` (one place, for per-kingdom sets later).
+`render::sight::Sight` is the camera's line to the player's chest: an edge wall or wall
+block it crosses below the wall's top is drawn as a 0.35-tall stub (`STUB`), and a roof
+it passes through is left out. Roofs are drawing only: they never block movement or sight.
+
 ### Two doors in and out
 
 - **In:** every way a player or bot changes the world is a `Command`. UI clicks, key presses,
