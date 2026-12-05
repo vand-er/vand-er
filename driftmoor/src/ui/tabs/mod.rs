@@ -101,7 +101,7 @@ pub(super) fn draw_panel(
         SidebarTab::Leaderboard => leaderboard::draw(ui, v),
         SidebarTab::Music => music::draw(ui, v, input, action),
         SidebarTab::Settings => settings::draw(v, input, action, running),
-        SidebarTab::Friends => friends::draw(ui, v),
+        SidebarTab::Friends => friends::draw(ui, v, input),
         SidebarTab::Logout => logout::draw(ui, input, action),
         SidebarTab::Loot => loot::draw(ui, v, input, action),
         SidebarTab::XpTracker => xp_tracker::draw(ui, v, input, action),

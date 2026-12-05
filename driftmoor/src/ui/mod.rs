@@ -123,6 +123,9 @@ pub struct UiState {
     pub bank_scroll: usize,
     /// Typing a bank search: only items whose name holds this text show.
     pub bank_search: Option<String>,
+    /// The friends list: rows scrolled past, and sorted by location instead of name.
+    pub friends_scroll: usize,
+    pub friends_by_location: bool,
     /// How many wrapped chat lines back from the newest the chat box shows.
     pub chat_scroll: usize,
     /// How many items a left-click in the bank moves (`u32::MAX` for all).
@@ -206,6 +209,8 @@ impl Default for UiState {
             leaderboard_open: false,
             bank_scroll: 0,
             bank_search: None,
+            friends_scroll: 0,
+            friends_by_location: false,
             chat_scroll: 0,
             bank_quantity: 1,
             shop_quantity: 1,
