@@ -9,7 +9,12 @@ pub(super) fn draw_bank(
     input: &Input,
     action: &mut Option<Command>,
 ) {
-    let HudView { models, bank, .. } = *v;
+    let HudView {
+        models,
+        bank,
+        settings,
+        ..
+    } = *v;
     let Input {
         mouse,
         left_clicked,
@@ -17,7 +22,7 @@ pub(super) fn draw_bank(
         menu_open,
         ..
     } = *input;
-    let (bw, bh) = (500.0, 380.0);
+    let (bw, bh) = (516.0, 404.0);
     // The title carries the bank's worth at Trading Post prices (RuneLite's Bank plugin).
     let title = format!(
         "The Bank of Driftmoor (Value: {} gp)",
@@ -34,9 +39,39 @@ pub(super) fn draw_bank(
         Some(q) => search(bank, q),
         None => (0..bank.len()).collect(),
     };
-    let visible_rows = ((bh - 28.0 - 50.0) / cell).floor() as usize;
+    let visible_rows = ((bh - 28.0 - 92.0) / cell).floor() as usize;
     let total_rows = shown.len().div_ceil(cols);
     let max_scroll = total_rows.saturating_sub(visible_rows);
+    // A scrollbar down the right of the grid: drag or click the track to move.
+    let track = Rect::new(
+        bx + bw - 18.0,
+        by + 6.0,
+        12.0,
+        visible_rows as f32 * cell - 2.0,
+    );
+    draw_rectangle(
+        track.x,
+        track.y,
+        track.w,
+        track.h,
+        Color::new(0.0, 0.0, 0.0, 0.3),
+    );
+    if max_scroll > 0 {
+        let thumb_h = (track.h * visible_rows as f32 / total_rows as f32).max(20.0);
+        let thumb_y = track.y + (track.h - thumb_h) * ui.bank_scroll as f32 / max_scroll as f32;
+        frame::button(
+            track.x,
+            thumb_y,
+            track.w,
+            thumb_h,
+            false,
+            track.contains(mouse),
+        );
+        if is_mouse_button_down(MouseButton::Left) && track.contains(mouse) && !menu_open {
+            let f = ((mouse.y - track.y - thumb_h / 2.0) / (track.h - thumb_h)).clamp(0.0, 1.0);
+            ui.bank_scroll = (f * max_scroll as f32).round() as usize;
+        }
+    }
     if Rect::new(bx, by, bw, bh).contains(mouse) {
         let wheel = mouse_wheel().1;
         if wheel < 0.0 {
@@ -57,22 +92,48 @@ pub(super) fn draw_bank(
         let x = bx + 8.0 + ((slot - first) % cols) as f32 * cell;
         let y = by + 6.0 + ((slot - first) / cols) as f32 * cell;
         let r = Rect::new(x, y, cell - 2.0, cell - 2.0);
+        let placeholder = stack.amount == 0;
         if r.contains(mouse) {
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
             let name = stack.id.def().name;
-            ui.hover_text = format!("Withdraw {name} / right-click for more options");
-            ui.hovered_item = Some(price_tip(stack.id, stack.amount));
-            if left_clicked {
+            if placeholder {
+                ui.hover_text = format!("Placeholder for {name} / right-click to release");
+            } else {
+                ui.hover_text = format!("Withdraw {name} / right-click for more options");
+                ui.hovered_item = Some(price_tip(stack.id, stack.amount));
+            }
+            if left_clicked && !placeholder {
                 *action = Some(Command::WithdrawBankIndex(i, ui.bank_quantity));
             } else if right_clicked && !menu_open {
-                let options =
+                let mut options = if placeholder {
+                    Vec::new()
+                } else {
                     quantity::options("Withdraw", name, &quantity::BANK, Some(stack.amount), |n| {
                         Command::WithdrawBankIndex(i, n)
-                    });
+                    })
+                };
+                let (label, cmd) = if placeholder {
+                    ("Release", Command::ReleasePlaceholders(Some(i)))
+                } else {
+                    ("Placeholder", Command::WithdrawPlaceholder(i))
+                };
+                options.push(MenuOption {
+                    label: label.to_string(),
+                    target_name: name.to_string(),
+                    target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+                    target_level: None,
+                    action: cmd,
+                });
                 quantity::open_menu(ui, input, options);
             }
         }
-        item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
+        if placeholder {
+            // A placeholder is the item's icon, faded, with no amount.
+            models.draw_icon(stack.id, x + 3.0, y + 3.0, cell - 8.0);
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.16, 0.14, 0.12, 0.62));
+        } else {
+            item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
+        }
     }
     // Deposit the inventory, or everything worn: two buttons side by side.
     let deposits = [
@@ -80,7 +141,7 @@ pub(super) fn draw_bank(
         ("worn items", Command::DepositWorn),
     ];
     for (k, (what, cmd)) in deposits.into_iter().enumerate() {
-        let r = Rect::new(bx + 8.0 + k as f32 * 80.0, by + bh - 68.0, 76.0, 32.0);
+        let r = Rect::new(bx + 8.0 + k as f32 * 80.0, by + bh - 104.0, 76.0, 32.0);
         frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
         centered("Deposit", r.x + r.w / 2.0, r.y + 14.0, 13.0, INK);
         centered(what, r.x + r.w / 2.0, r.y + 27.0, 13.0, INK);
@@ -90,13 +151,13 @@ pub(super) fn draw_bank(
     }
     quantity::row(
         bx + 170.0,
-        by + bh - 68.0 + 3.0,
+        by + bh - 104.0 + 3.0,
         &quantity::BANK,
         &mut ui.bank_quantity,
         input,
     );
     // Search: click to start typing a name, click again (or Esc) to clear it.
-    let sr = Rect::new(bx + bw - 80.0, by + bh - 68.0, 72.0, 32.0);
+    let sr = Rect::new(bx + bw - 80.0, by + bh - 104.0, 72.0, 32.0);
     frame::button(
         sr.x,
         sr.y,
@@ -113,6 +174,60 @@ pub(super) fn draw_bank(
         };
         ui.bank_scroll = 0;
     }
+    // The second row: the placeholder switch and Release all.
+    let row2 = by + bh - 64.0;
+    let pr = Rect::new(bx + 8.0, row2, 156.0, 28.0);
+    frame::button(
+        pr.x,
+        pr.y,
+        pr.w,
+        pr.h,
+        settings.bank_placeholders,
+        pr.contains(mouse),
+    );
+    let on = if settings.bank_placeholders {
+        "on"
+    } else {
+        "off"
+    };
+    centered(
+        &format!("Placeholders: {on}"),
+        pr.x + pr.w / 2.0,
+        pr.y + 19.0,
+        15.0,
+        INK,
+    );
+    if pr.contains(mouse) {
+        ui.hover_text = "Always leave a placeholder when a bank line empties".to_string();
+        if left_clicked {
+            *action = Some(Command::ToggleBankPlaceholders);
+        }
+    }
+    let held = bank.iter().filter(|l| l.amount == 0).count();
+    let rr = Rect::new(bx + 170.0, row2, 156.0, 28.0);
+    frame::button(
+        rr.x,
+        rr.y,
+        rr.w,
+        rr.h,
+        false,
+        rr.contains(mouse) && held > 0,
+    );
+    let col = if held > 0 {
+        INK
+    } else {
+        Color::new(0.45, 0.42, 0.38, 1.0)
+    };
+    centered(
+        &format!("Release all ({held})"),
+        rr.x + rr.w / 2.0,
+        rr.y + 19.0,
+        15.0,
+        col,
+    );
+    if left_clicked && rr.contains(mouse) && held > 0 {
+        *action = Some(Command::ReleasePlaceholders(None));
+    }
     if let Some(q) = &ui.bank_search {
         let caret = if (get_time() * 2.0) as i64 % 2 == 0 {
             "_"
@@ -121,21 +236,8 @@ pub(super) fn draw_bank(
         };
         text(
             &format!("Search: {q}{caret}  ({} found)", shown.len()),
-            bx + 8.0,
-            by + bh - 78.0,
-            15.0,
-            HIGHLIGHT,
-        );
-    }
-    if max_scroll > 0 {
-        text(
-            &format!(
-                "Scroll for more ({}/{})",
-                ui.bank_scroll + 1,
-                max_scroll + 1
-            ),
-            bx + bw - 230.0,
-            by - 9.0,
+            bx + 334.0,
+            by + bh - 45.0,
             15.0,
             HIGHLIGHT,
         );

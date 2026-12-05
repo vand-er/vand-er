@@ -370,7 +370,9 @@ impl GameState {
             b.amount -= take;
             rest -= take;
         }
-        self.bank.retain(|b| b.amount > 0);
+        if !self.settings.bank_placeholders {
+            self.bank.retain(|b| b.amount > 0 || b.id != ItemId::Coins);
+        }
         debug_assert_eq!(rest, 0, "paid more coins than there were");
     }
 }

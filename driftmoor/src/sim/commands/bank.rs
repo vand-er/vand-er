@@ -1,4 +1,6 @@
-//! The bank window: deposit and withdraw.
+//! The bank window: deposit and withdraw. A bank line can be a placeholder (amount 0):
+//! it keeps the item's slot, and the next deposit of that item fills it.
+//! https://oldschool.runescape.wiki/w/Bank#Placeholders
 
 use crate::GameState;
 use crate::assets::anim::Act;
@@ -46,7 +48,8 @@ impl GameState {
         }
     }
 
-    /// Every item stacks in the bank, so a deposit joins any existing stack of that item.
+    /// Every item stacks in the bank, so a deposit joins any existing stack (or placeholder)
+    /// of that item.
     pub(crate) fn add_to_bank(&mut self, stack: ItemStack) {
         if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {
             existing.amount += stack.amount;
@@ -55,12 +58,20 @@ impl GameState {
         }
     }
 
-    /// Withdraws up to `amount` of bank line `bidx`: as many as there are and as fit.
-    pub(super) fn withdraw(&mut self, bidx: usize, amount: u32) {
+    /// Withdraws up to `amount` of bank line `bidx`: as many as there are and as fit. When
+    /// the line empties it stays as a placeholder if `placeholder`.
+    pub(super) fn withdraw(&mut self, bidx: usize, amount: u32, placeholder: bool) {
         self.action.keep(Act::Bank, None, 3);
         let Some(line) = self.bank.get(bidx).copied() else {
             return;
         };
+        if line.amount == 0 {
+            self.log_game(format!(
+                "That's a placeholder: deposit {} to fill it.",
+                line.id.def().name
+            ));
+            return;
+        }
         let mut amount = amount.min(line.amount);
         if !line.id.def().stackable {
             // Each unstackable item takes a slot of its own.
@@ -70,10 +81,22 @@ impl GameState {
             self.log_game("You don't have enough inventory space.");
             return;
         }
-        if line.amount > amount {
+        if line.amount > amount || placeholder {
             self.bank[bidx].amount -= amount;
         } else {
             self.bank.remove(bidx);
+        }
+    }
+
+    /// Removes the placeholder at `bidx`, or every placeholder (None).
+    pub(super) fn release_placeholders(&mut self, bidx: Option<usize>) {
+        match bidx {
+            Some(i) => {
+                if self.bank.get(i).is_some_and(|l| l.amount == 0) {
+                    self.bank.remove(i);
+                }
+            }
+            None => self.bank.retain(|l| l.amount > 0),
         }
     }
 }

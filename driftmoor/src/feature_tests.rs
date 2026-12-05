@@ -5764,6 +5764,59 @@ fn region_names_have_bounds() -> Outcome {
     Ok(())
 }
 
+fn bank_placeholders_keep_slots() -> Outcome {
+    let mut s = Sim::new();
+    s.g.bank.clear();
+    for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank] {
+        s.g.bank.push(ItemStack { id, amount: 3 });
+    }
+    let free = s.g.inventory.free_slots();
+    check!(free >= 6, "the pack needs room ({free} free)");
+    // Off by default: emptying a line closes the gap.
+    s.act(Command::WithdrawBankIndex(0, u32::MAX));
+    check!(
+        s.g.bank.iter().map(|l| l.id).collect::<Vec<_>>() == vec![ItemId::Needle, ItemId::Plank],
+        "with placeholders off the emptied line should go"
+    );
+    // The Placeholder option keeps the slot even with the switch off.
+    s.act(Command::WithdrawPlaceholder(0));
+    check!(
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0 } && s.count(ItemId::Needle) == 3,
+        "Placeholder should withdraw all and leave an empty line: {:?}",
+        s.g.bank[0]
+    );
+    // A placeholder can't be withdrawn from.
+    s.act(Command::WithdrawBankIndex(0, 1));
+    check!(
+        s.count(ItemId::Needle) == 3 && s.log_has("placeholder"),
+        "withdrawing a placeholder should say so"
+    );
+    // With the switch on, emptying a line always leaves one; deposits fill them in place.
+    s.act(Command::ToggleBankPlaceholders);
+    s.act(Command::WithdrawBankIndex(1, u32::MAX));
+    check!(s.g.bank.len() == 2 && s.g.bank[1].amount == 0, "planks left no placeholder");
+    let slot = s.slot(ItemId::Needle)?;
+    s.act(Command::DepositInventorySlot(slot, u32::MAX));
+    check!(
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3 },
+        "the deposit should fill the needle placeholder, not append: {:?}",
+        s.g.bank
+    );
+    // Placeholders and the switch survive a save.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.settings.bank_placeholders && s.g.bank[1].amount == 0,
+        "placeholders were lost on load"
+    );
+    s.act(Command::WithdrawBankIndex(0, u32::MAX));
+    s.act(Command::ReleasePlaceholders(Some(1)));
+    check!(s.g.bank.len() == 1, "Release should remove one placeholder");
+    s.act(Command::ReleasePlaceholders(None));
+    check!(s.g.bank.is_empty(), "Release all should leave an empty bank");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8245,6 +8298,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Region names cover bounded areas; the smallest wins",
         region_names_have_bounds,
+    ),
+    (
+        "Core",
+        "Bank placeholders keep an emptied item's slot",
+        bank_placeholders_keep_slots,
     ),
     (
         "Core",

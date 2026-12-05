@@ -231,6 +231,8 @@ pub struct Settings {
     /// Keys type straight into the chat line (Enter sends); the letter hotkeys then work
     /// only through their F-keys.
     pub direct_chat: bool,
+    /// Emptying a bank line leaves a greyed placeholder that keeps its slot.
+    pub bank_placeholders: bool,
     /// Marked tiles and objects and highlighted monsters.
     pub markers: crate::markers::Markers,
     /// Take a screenshot on its own at these moments.
@@ -432,6 +434,7 @@ impl Default for Settings {
             player_attack: AttackOption::default(),
             shift_drop: true,
             direct_chat: false,
+            bank_placeholders: false,
             markers: Default::default(),
             auto_shots: AutoShots::default(),
             keybinds: Default::default(),

@@ -68,7 +68,15 @@ impl GameState {
             Command::DismissNpc(id) => self.dismiss_visitor(id),
             // Bank.
             Command::DepositInventorySlot(idx, n) => self.deposit_slot(idx, n),
-            Command::WithdrawBankIndex(idx, n) => self.withdraw(idx, n),
+            Command::WithdrawBankIndex(idx, n) => {
+                let keep = self.settings.bank_placeholders;
+                self.withdraw(idx, n, keep)
+            }
+            Command::WithdrawPlaceholder(idx) => self.withdraw(idx, u32::MAX, true),
+            Command::ToggleBankPlaceholders => {
+                self.settings.bank_placeholders = !self.settings.bank_placeholders
+            }
+            Command::ReleasePlaceholders(idx) => self.release_placeholders(idx),
             Command::DepositAll => self.deposit_all(),
             Command::DepositWorn => self.deposit_worn(),
             Command::CloseBank => {

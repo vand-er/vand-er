@@ -351,7 +351,54 @@ impl Tour {
                 g.ui.active_tab = SidebarTab::XpTracker;
             }
             "chat-trade-filter" => g.settings.chat_filter = ChatFilter::Trade,
-            "bank" => g.ui.bank_open = true,
+            "bank" => {
+                // A full bank (so it scrolls) with an emptied line kept as a placeholder.
+                g.ui.bank_open = true;
+                g.settings.bank_placeholders = true;
+                for (k, id) in [
+                    ItemId::Wool,
+                    ItemId::Stake,
+                    ItemId::Antipoison,
+                    ItemId::Baguette,
+                    ItemId::Kebab,
+                    ItemId::Beer,
+                    ItemId::DeathRune,
+                    ItemId::BloodRune,
+                    ItemId::Knife,
+                    ItemId::Needle,
+                    ItemId::LeatherBody,
+                    ItemId::GrimySagewort,
+                    ItemId::CleanSagewort,
+                    ItemId::VialOfWater,
+                    ItemId::AttackPotion,
+                    ItemId::RawEssence,
+                    ItemId::BoxTrap,
+                    ItemId::Hammer,
+                    ItemId::Plank,
+                    ItemId::SagewortSeed,
+                    ItemId::Coins,
+                    ItemId::BronzeSword,
+                    ItemId::IronScimitar,
+                    ItemId::SteelScimitar,
+                    ItemId::CobaltScimitar,
+                    ItemId::OrichalcumScimitar,
+                    ItemId::StarmetalScimitar,
+                    ItemId::WoodenShield,
+                    ItemId::IronKiteshield,
+                    ItemId::StarmetalKiteshield,
+                    ItemId::AntiDragonShield,
+                    ItemId::BronzePlatebody,
+                    ItemId::Logs,
+                    ItemId::OakLogs,
+                    ItemId::Shrimps,
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7 });
+                }
+                g.bank[3].amount = 0;
+            }
             "bank-search" => {
                 g.ui.bank_open = true;
                 for id in [ItemId::Logs, ItemId::Coins, ItemId::OakLogs, ItemId::Shrimps] {

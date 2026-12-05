@@ -44,6 +44,12 @@ pub enum Command {
     DepositInventorySlot(usize, u32),
     /// Withdraw up to this many of a bank line (`u32::MAX` for all).
     WithdrawBankIndex(usize, u32),
+    /// Withdraw all of a bank line and leave a placeholder in its slot.
+    WithdrawPlaceholder(usize),
+    /// Turn "always leave placeholders" on or off.
+    ToggleBankPlaceholders,
+    /// Remove one placeholder, or (None) all of them.
+    ReleasePlaceholders(Option<usize>),
     DepositAll,
     /// Put everything worn into the bank.
     DepositWorn,
