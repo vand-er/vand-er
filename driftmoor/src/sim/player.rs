@@ -88,14 +88,16 @@ impl GameState {
         if self.player_path.is_empty() {
             self.run_invert = false;
         }
-        // Only a real 2-tile running step costs energy; any other tick restores some.
+        // Only a real 2-tile running step costs energy; any other tick restores some, except
+        // while crossing an agility obstacle.
+        // https://oldschool.runescape.wiki/w/Energy
         let agility = self.skills.get_level(Skill::Agility);
         if tiles_moved == 2 {
             self.run_energy = self.run_energy.saturating_sub(energy::drain(0, agility));
             if self.run_energy == 0 {
                 self.running = false;
             }
-        } else {
+        } else if self.agility_ticks == 0 {
             self.run_energy = (self.run_energy + energy::regen(agility)).min(energy::MAX);
         }
     }

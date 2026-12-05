@@ -249,6 +249,7 @@ impl GameState {
         let def_level = (self.skills.boosted_level(Skill::Defence) + stance).saturating_sub(1);
         let def_bonus = self.equipment.total_bonuses().defence_slash;
         let warded = self.active_prayers.contains(&Prayer::WardMelee);
+        let player_combat = self.skills.combat_level();
         for bot in &mut self.bots {
             // A bot in a trade window with the player waits for it to finish.
             if trading == Some(bot.id) {
@@ -258,6 +259,7 @@ impl GameState {
                 &mut self.world,
                 &mut self.npcs,
                 self.player_pos,
+                player_combat,
                 &mut self.chat_log,
             );
             if swung {

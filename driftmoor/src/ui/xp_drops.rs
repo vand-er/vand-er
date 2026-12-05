@@ -2,6 +2,7 @@
 //! the skills that gained and the XP between them, into a box with the total XP, and fade
 //! as they reach it. https://oldschool.runescape.wiki/w/Minimap (XP drops)
 
+use crate::render::text::{centred_x, measure, shadow_text, text};
 use crate::types::{Skill, SkillSet};
 use crate::ui::frame::{BRASS, HIGHLIGHT, INK, VIEW_W, VIEW_X, VIEW_Y};
 use macroquad::prelude::*;
@@ -84,7 +85,7 @@ impl XpDrops {
         let right = VIEW_X + VIEW_W - 10.0;
         // The counter: total XP in a small box.
         let total = format!("XP {}", driftmoor_core::text::commas(skills.total_xp()));
-        let w = measure_text(&total, None, 16, 1.0).width;
+        let w = measure(&total, 16.0);
         let (bx, bw) = (right - w - 8.0, w + 12.0);
         draw_rectangle(
             bx,
@@ -94,7 +95,7 @@ impl XpDrops {
             Color::new(0.06, 0.05, 0.04, 0.7),
         );
         draw_rectangle_lines(bx, COUNTER_Y, bw, COUNTER_H, 1.0, BRASS);
-        shadowed(
+        shadow_text(
             &total,
             (right - w - 2.0).round(),
             COUNTER_Y + 16.0,
@@ -111,20 +112,20 @@ impl XpDrops {
             // Fades over the last stretch into the box.
             let alpha = ((1.0 - k) / 0.25).min(1.0);
             let label = format!("+{}", driftmoor_core::text::commas(d.xp as u64));
-            let lw = measure_text(&label, None, 18, 1.0).width;
+            let lw = measure(&label, 18.0);
             let mut x = (right - lw).round();
-            shadowed(&label, x, y, 18.0, fade(HIGHLIGHT, alpha));
+            shadow_text(&label, x, y, 18.0, fade(HIGHLIGHT, alpha));
             // The badges sit left of the number, in skill order.
             for &skill in d.skills.iter().rev() {
                 x -= BADGE + 3.0;
-                skill_badge(skill, x, y - 14.0, alpha);
+                skill_badge(skill, x, y - 15.0, alpha);
             }
         }
     }
 }
 
 /// A skill badge's size in pixels.
-pub const BADGE: f32 = 18.0;
+pub const BADGE: f32 = 20.0;
 
 /// A small square badge for a skill: its colour and a two-letter code.
 pub fn skill_badge(skill: Skill, x: f32, y: f32, alpha: f32) {
@@ -138,16 +139,15 @@ pub fn skill_badge(skill: Skill, x: f32, y: f32, alpha: f32) {
         BADGE - 2.0,
         Color::from_rgba(r, g, b, (255.0 * alpha) as u8),
     );
-    let w = measure_text(code, None, 13, 1.0).width;
-    let tx = (x + (BADGE - w) / 2.0).round();
-    draw_text(
+    let tx = centred_x(x + BADGE / 2.0, measure(code, 13.0));
+    text(
         code,
         tx + 1.0,
-        y + 14.0,
+        y + 15.0,
         13.0,
         Color::new(0.0, 0.0, 0.0, 0.6 * alpha),
     );
-    draw_text(code, tx, y + 13.0, 13.0, Color::new(1.0, 1.0, 1.0, alpha));
+    text(code, tx, y + 14.0, 13.0, Color::new(1.0, 1.0, 1.0, alpha));
 }
 
 /// Each skill's badge code and colour.
@@ -181,17 +181,6 @@ fn badge_look(skill: Skill) -> (&'static str, (u8, u8, u8)) {
 
 fn fade(c: Color, a: f32) -> Color {
     Color::new(c.r, c.g, c.b, c.a * a)
-}
-
-fn shadowed(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(
-        t,
-        x + 1.0,
-        y + 1.0,
-        size,
-        Color::new(0.0, 0.0, 0.0, 0.8 * col.a),
-    );
-    draw_text(t, x, y, size, col);
 }
 
 #[cfg(test)]

@@ -127,7 +127,7 @@ pub(super) fn draw_chat(
         let mut x = CHAT_X + 8.0;
         if let Some(head) = &line.head {
             text(head, x, y, 16.0, INK);
-            x += measure_text(head, None, 16, 1.0).width;
+            x += measure(head, 16.0);
         }
         text(&line.text, x, y, 16.0, line.col);
     }
@@ -136,7 +136,7 @@ pub(super) fn draw_chat(
             "Scrolled back {} lines (wheel down for newest)",
             ui.chat_scroll
         );
-        let w = measure_text(&note, None, 14, 1.0).width;
+        let w = measure(&note, 14.0);
         let (nx, ny) = (CHAT_X + CHAT_W - w - 12.0, CHAT_Y + 4.0);
         draw_rectangle(nx - 4.0, ny, w + 8.0, 18.0, Color::new(0.0, 0.0, 0.0, 0.55));
         text(&note, nx, ny + 13.0, 14.0, HIGHLIGHT);
@@ -205,11 +205,8 @@ fn wrap_message(msg: &ChatMessage, width: f32, stamp: bool) -> Vec<ChatLine> {
         (Some(_), false) => Color::new(0.55, 0.8, 1.0, 1.0),
         (None, _) => Color::new(0.85, 0.88, 0.8, 1.0),
     };
-    let fits = |s: &str, room: f32| measure_text(s, None, 16, 1.0).width <= room;
-    let mut room = width
-        - head
-            .as_ref()
-            .map_or(0.0, |h| measure_text(h, None, 16, 1.0).width);
+    let fits = |s: &str, room: f32| measure(s, 16.0) <= room;
+    let mut room = width - head.as_ref().map_or(0.0, |h| measure(h, 16.0));
     let mut out: Vec<ChatLine> = Vec::new();
     let mut current = String::new();
     for word in msg.text.split(' ') {
@@ -268,8 +265,7 @@ pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
     let blue = Color::new(0.05, 0.10, 0.55, 1.0);
     let ink = Color::new(0.10, 0.07, 0.03, 1.0);
     let line = |t: &str, ty: f32, size: f32, c: Color| {
-        let tw = measure_text(t, None, size as u16, 1.0).width;
-        draw_text(t, (x + (w - tw) / 2.0).round(), (y + ty).round(), size, c);
+        crate::render::text::centred(t, x + w / 2.0, y + ty, size, c);
     };
     let article = if skill.name().starts_with(['A', 'E', 'I', 'O', 'U']) {
         "an"

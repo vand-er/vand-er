@@ -1799,7 +1799,7 @@ fn pixel_text(text: &str, cx: f32, base: f32, scale: f32, col: Color) {
 fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
     const K: usize = 8;
     let px = GRID * K as f32;
-    let dims = measure_text(text, None, px as u16, 1.0);
+    let dims = measure_text(text, None, px as u16, 1.0); // raw font: demo pixel captions
     let (cw, ch) = (dims.width.ceil() as usize / K + 3, GRID as usize + 6);
     let (w, h) = (cw * K, ch * K);
     let rt = render_target(w as u32, h as u32);
@@ -1808,7 +1808,7 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
     cam.render_target = Some(rt.clone());
     set_camera(&cam);
     clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-    draw_text(text, K as f32, px, px, WHITE);
+    draw_text(text, K as f32, px, px, WHITE); // raw font: demo pixel captions
     set_default_camera();
     let img = rt.texture.get_texture_data();
     // Read back bottom row first.

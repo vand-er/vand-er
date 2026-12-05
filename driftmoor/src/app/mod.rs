@@ -52,11 +52,10 @@ impl App {
         for _ in 0..2 {
             clear_background(Color::from_rgba(20, 16, 12, 255));
             let msg = "Driftmoor - building the world...";
-            let size = measure_text(msg, None, 28, 1.0);
             let ink = Color::from_rgba(230, 220, 190, 255);
-            draw_text(
+            crate::render::text::centred(
                 msg,
-                (screen_width() - size.width) / 2.0,
+                screen_width() / 2.0,
                 screen_height() / 2.0,
                 28.0,
                 ink,

@@ -91,6 +91,8 @@ pub struct Station {
     pub network: &'static str,
     /// Coins charged to travel from this network (0 = free).
     pub cost: u32,
+    /// A quest the player must finish before this network takes them.
+    pub requires: Option<crate::quests::QuestId>,
 }
 
 /// An item that lies on the ground and comes back after it is picked up.
@@ -834,6 +836,7 @@ impl Builder {
                 name,
                 network,
                 cost,
+                requires: crate::rules::transport::unlock(network),
             });
         }
     }

@@ -547,7 +547,7 @@ pub(crate) fn draw_loot_labels(
             if value > 0 && id != crate::types::ItemId::Coins {
                 text += &format!(" ({} gp)", driftmoor_core::text::short_gp(value));
             }
-            let w = measure_text(&text, None, 14, 1.0).width;
+            let w = crate::render::text::measure(&text, 14.0);
             boxes.push((p.x, p.y - 6.0 - (n - 1 - k) as f32 * 0.01, w));
             texts.push((text, color));
         }
@@ -560,8 +560,7 @@ pub(crate) fn draw_loot_labels(
         if y < view.y + 14.0 || y > view.y + view.h {
             continue;
         }
-        draw_text(text, x + 1.0, y + 1.0, 14.0, BLACK);
-        draw_text(text, x, y, 14.0, *color);
+        crate::render::text::hard_shadow_text(text, x, y, 14.0, *color);
     }
 }
 

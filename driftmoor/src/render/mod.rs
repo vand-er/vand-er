@@ -1,4 +1,5 @@
-//! Drawing the world from the game state: camera, colours, actors, objects and effects.
+//! Drawing the world from the game state: camera, colours, actors, objects and effects,
+//! plus the one text drawer every screen uses.
 
 pub mod actors;
 pub mod camera;
@@ -8,3 +9,4 @@ pub mod objects;
 pub mod palette;
 pub mod scene;
 pub mod terrain;
+pub mod text;

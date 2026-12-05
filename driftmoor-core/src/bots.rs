@@ -443,6 +443,7 @@ impl SimBot {
         world: &mut World,
         npcs: &mut [Npc],
         player_pos: TilePos,
+        player_combat: u32,
         chat_log: &mut Vec<ChatMessage>,
     ) -> bool {
         self.prev_pos = self.pos;
@@ -608,8 +609,10 @@ impl SimBot {
                 }
             }
             BotRole::BlightPker => {
-                // Attack player if player crosses the Blightlands Ditch (y < 26)
-                if world.is_blightlands(player_pos) && self.pos.chebyshev_distance(player_pos) <= 10
+                // Hunt a player across the Blightlands Ditch, but only one within this
+                // bot's combat range at the current Blightlands levels.
+                if self.can_pk(world, player_pos, player_combat)
+                    && self.pos.chebyshev_distance(player_pos) <= 10
                 {
                     if self.pos.chebyshev_distance(player_pos) <= 1 {
                         if self.action_cooldown == 0 {
@@ -635,6 +638,18 @@ impl SimBot {
             }
         }
         swung_at_player
+    }
+
+    /// Whether this bot may fight a player of combat level `player_combat` at `player_pos`:
+    /// both in the Blightlands, with the level gap within both Blightlands levels.
+    /// https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+    pub fn can_pk(&self, world: &World, player_pos: TilePos, player_combat: u32) -> bool {
+        crate::rules::pvp::in_combat_range(
+            self.skills.combat_level(),
+            world.blight_level(self.pos),
+            player_combat,
+            world.blight_level(player_pos),
+        )
     }
 
     /// One Blightlands PKer swing at the player: a slash with a mid-tier scimitar's
