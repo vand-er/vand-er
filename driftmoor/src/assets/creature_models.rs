@@ -14,6 +14,27 @@ fn darker(c: Color, k: f32) -> Color {
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
+/// How tall a shape stands at scale 1, from its feet to the top of the model. Humanoid
+/// shapes use the person model's height.
+pub fn shape_height(shape: Shape) -> f32 {
+    match shape {
+        Shape::Humanoid | Shape::Giant | Shape::Skeleton => crate::render::actors::PERSON_HEIGHT,
+        Shape::Ghost => 1.95,
+        Shape::Quadruped => 1.1,
+        Shape::Bear => 1.5,
+        Shape::Dragon => 1.95,
+        Shape::Spider => 0.7,
+        Shape::Scorpion => 1.05,
+        Shape::Crab => 0.5,
+        Shape::Serpent => 0.95,
+        Shape::Blob => 1.3,
+        Shape::Bird => 0.95,
+        Shape::Bat => 1.5,
+        Shape::Insect => 0.7,
+        Shape::Demon => 2.1,
+    }
+}
+
 pub fn draw_shape(shape: Shape, body: Color, head: Color, s: f32) -> bool {
     let leg = |x: f32, z: f32, h: f32, w: f32, c: Color| cube(vec3(x, h * 0.5, z), vec3(w, h, w), c);
     match shape {

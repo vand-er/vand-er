@@ -8,8 +8,6 @@ use crate::types::{HitSplat, Prayer, Skill, SplatKind};
 
 /// Ticks per natural Hitpoint. https://oldschool.runescape.wiki/w/Hitpoints
 pub(crate) const HP_REGEN_TICKS: u8 = 100;
-/// How long the overhead health bar lingers after the last hitsplat fades.
-const HP_BAR_TICKS: u8 = 8;
 
 impl GameState {
     /// Overhead text, level-up fireworks, hitsplats, attack, eat and bury delays, prayer drain.
@@ -24,19 +22,7 @@ impl GameState {
         if self.player_firework_ticks > 0 {
             self.player_firework_ticks -= 1;
         }
-        self.player_hitsplats.retain_mut(|h| {
-            if h.ticks_remaining > 1 {
-                h.ticks_remaining -= 1;
-                true
-            } else {
-                false
-            }
-        });
-        self.hp_bar_ticks = if self.player_hitsplats.is_empty() {
-            self.hp_bar_ticks.saturating_sub(1)
-        } else {
-            HP_BAR_TICKS
-        };
+        HitSplat::age(&mut self.player_hitsplats, &mut self.hp_bar_ticks);
         self.attack_cooldown = self.attack_cooldown.saturating_sub(1);
         self.eat_delay = self.eat_delay.saturating_sub(1);
         self.bury_delay = self.bury_delay.saturating_sub(1);
@@ -182,11 +168,7 @@ impl GameState {
         if let Some(poison) = self.spec.tick() {
             if poison > 0 && self.player_hp > 0 && !self.creative {
                 self.player_hp = self.player_hp.saturating_sub(poison);
-                self.player_hitsplats.push(HitSplat {
-                    damage: poison,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Poison,
-                });
+                self.player_hitsplats.push(HitSplat::new(poison, SplatKind::Poison));
                 if self.player_hp == 0 {
                     self.start_dying();
                 }

@@ -297,16 +297,15 @@ impl Tour {
                 g.active_prayers.insert(crate::types::Prayer::WardMelee);
                 g.spec.poison.inflict(3);
                 g.player_hitsplats.push(crate::types::HitSplat {
-                    damage: 14,
                     ticks_remaining: 200,
-                    kind: crate::types::SplatKind::MaxHit,
+                    ..crate::types::HitSplat::new(14, crate::types::SplatKind::MaxHit)
                 });
                 for (damage, kind) in [
                     (0, crate::types::SplatKind::Damage),
                     (3, crate::types::SplatKind::Poison),
                     (12, crate::types::SplatKind::Damage),
                 ] {
-                    g.player_hitsplats.push(crate::types::HitSplat { damage, ticks_remaining: 200, kind });
+                    g.player_hitsplats.push(crate::types::HitSplat { ticks_remaining: 200, ..crate::types::HitSplat::new(damage, kind) });
                 }
                 // The opponent box on the nearest monster, and a Slayer task under it.
                 let me = g.player_pos;
@@ -314,8 +313,7 @@ impl Tour {
                     .min_by_key(|n| n.pos.chebyshev_distance(me))
                 {
                     g.fighting = Some((crate::PendingInteraction::AttackNpc(n.id), g.tick_count));
-                }
-                g.pvm.assign_slayer_task(&g.skills);
+                }                g.pvm.assign_slayer_task(&g.skills);
                 g.skills.boost(crate::types::Skill::Attack, 4);
             }
             "skills" => {
