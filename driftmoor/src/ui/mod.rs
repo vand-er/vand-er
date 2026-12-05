@@ -131,6 +131,9 @@ pub struct UiState {
     pub world_menu_at: Option<Vec2>,
     /// The last click on the world: (time, where, red for an action, yellow for a walk).
     pub click_mark: Option<(f64, Vec2, bool)>,
+    /// The world's default option under the mouse and how many more there are, drawn in
+    /// colours while `hover_text` still holds its plain text.
+    pub hover_option: Option<(MenuOption, usize)>,
     /// How many wrapped chat lines back from the newest the chat box shows.
     pub chat_scroll: usize,
     /// How many items a left-click in the bank moves (`u32::MAX` for all).
@@ -218,6 +221,7 @@ impl Default for UiState {
             friends_by_location: false,
             world_menu_at: None,
             click_mark: None,
+            hover_option: None,
             chat_scroll: 0,
             bank_quantity: 1,
             shop_quantity: 1,

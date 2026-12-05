@@ -10,8 +10,8 @@ pub(super) fn draw_overlays(ui: &mut UiState, v: &HudView) {
         region_name,
         ..
     } = *v;
-    text(&ui.hover_text, VIEW_X + 6.0, VIEW_Y + 20.0, 20.0, INK);
-    text(region_name, VIEW_X + 6.0, VIEW_Y + 40.0, 16.0, HIGHLIGHT);
+    draw_hover_text(ui);
+    hard_text(region_name, VIEW_X + 6.0, VIEW_Y + 40.0, 16.0, HIGHLIGHT);
     let mut y = VIEW_Y + 50.0;
     if let Some(foe) = v.opponent.filter(|_| v.settings.opponent_info) {
         draw_opponent(foe, y);
@@ -119,5 +119,41 @@ fn draw_timers(timers: &[crate::sim::opponent::Timer], y: f32) {
         centered(&t.value, x + w / 2.0, y + 29.0, 17.0, INK);
         let clock = format!("{}:{:02}", t.secs / 60, t.secs % 60);
         centered(&clock, x + w / 2.0, y + 42.0, 12.0, INK);
+    }
+}
+
+/// Text with an opaque one-pixel shadow, readable over any ground.
+fn hard_text(t: &str, x: f32, y: f32, size: f32, col: Color) {
+    draw_text(t, x + 1.0, y + 1.0, size, BLACK);
+    draw_text(t, x, y, size, col);
+}
+
+/// The mouseover text, top left: a white action, the target in its menu colour with its
+/// level, and "/ N more options" (OSRS: Choose Option). Text set by the interface instead
+/// is drawn plain white.
+fn draw_hover_text(ui: &UiState) {
+    let (x, y, size) = (VIEW_X + 6.0, VIEW_Y + 20.0, 20.0);
+    let world = ui
+        .hover_option
+        .as_ref()
+        .filter(|(opt, _)| ui.hover_text == format!("{}{}", opt.label, opt.target_text()));
+    let Some((opt, more)) = world else {
+        hard_text(&ui.hover_text, x, y, size, WHITE);
+        return;
+    };
+    let w = |t: &str| measure_text(t, None, size as u16, 1.0).width;
+    let mut cx = x;
+    hard_text(&opt.label, cx, y, size, WHITE);
+    cx += w(&opt.label);
+    hard_text(&opt.target_name, cx, y, size, opt.target_color);
+    cx += w(&opt.target_name);
+    if let Some((theirs, mine)) = opt.target_level {
+        let lvl = format!(" (level-{theirs})");
+        hard_text(&lvl, cx, y, size, level_color(theirs, mine));
+        cx += w(&lvl);
+    }
+    if *more > 0 {
+        let more = format!(" / {more} more option{}", if *more == 1 { "" } else { "s" });
+        hard_text(&more, cx, y, size, WHITE);
     }
 }

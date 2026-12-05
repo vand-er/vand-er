@@ -84,6 +84,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     };
     let options = menu_options(state, &hover);
     state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_text());
+    state.ui.hover_option = Some((options[0].clone(), options.len() - 1));
     if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
         let primary = options[0].action.clone();
         // A click anywhere uses up an armed spell, cast or not.
