@@ -426,7 +426,7 @@ pub fn object_examine(kind: ObjectKind) -> String {
         ObjectKind::CookingRange | ObjectKind::Fire => " Use it to cook raw food.",
         ObjectKind::BankBooth => " Store your items here safely.",
         ObjectKind::Altar => " Pray here to restore your Prayer points.",
-        ObjectKind::Furnace => " Smelt copper and tin ore into bronze here.",
+        ObjectKind::Furnace => " Smelt ore into bronze, iron or steel bars here.",
         ObjectKind::Anvil => " Smith bars into equipment here (bring a hammer).",
         ObjectKind::MarketBooth => " Buy and sell with other players.",
         ObjectKind::Transport(_) => " Travel to another town for a fee.",

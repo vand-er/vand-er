@@ -143,6 +143,8 @@ impl GameState {
         self.attacked_by = None;
         self.last_attacked = None;
         self.firemaking = None;
+        self.forging = None;
+        self.forge_choice = None;
         self.ui.armed_spell = None;
         self.set_grave(data.grave);
         self.help.guide_page = if data.guide_seen { None } else { Some(0) };

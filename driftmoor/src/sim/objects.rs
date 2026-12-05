@@ -7,7 +7,9 @@ use crate::assets::anim::Act;
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::quests::QuestStatus;
+use crate::rng::gen_range;
 use crate::rules::gather_chance::SuccessCurve;
+use crate::rules::smithing::{self, Job};
 use crate::rules::{depletion, farming, firemaking};
 use crate::types::{EquipSlot, ItemId, Skill, TilePos};
 use crate::world::{ObjectKind, WorldObject};
@@ -98,14 +100,10 @@ impl GameState {
                 self.log_game("You recharge your Prayer points.");
             }
             ObjectKind::GateClosed | ObjectKind::GateOpen => self.swing_gate(obj),
-            ObjectKind::Furnace => self.smelt_bronze(obj.pos),
+            ObjectKind::Furnace | ObjectKind::Anvil => self.start_forging(kind, obj.pos),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
             ObjectKind::SilkStall => self.steal_silk(obj),
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
-            ObjectKind::Anvil => {
-                self.action.play(Act::Smith, Some(obj.pos), 4);
-                self.log_game("You inspect the anvil. Smelt ores at the furnace!");
-            }
             ObjectKind::Tree
             | ObjectKind::OakTree
             | ObjectKind::WillowTree
@@ -354,18 +352,103 @@ impl GameState {
         }
     }
 
-    fn smelt_bronze(&mut self, at: TilePos) {
-        if !(self.inventory.contains(ItemId::CopperOre) && self.inventory.contains(ItemId::TinOre))
-        {
-            self.log_game("You need Copper ore and Tin ore to smelt bronze.");
+    /// Arriving at a furnace or anvil: the option picked from the menu, or else the best bar
+    /// or item the player can make. It repeats in `tick_forging` until the materials run out.
+    fn start_forging(&mut self, kind: ObjectKind, at: TilePos) {
+        let level = self.skills.get_level(Skill::Smithing);
+        let choice = self.forge_choice.take();
+        let job = if kind == ObjectKind::Furnace {
+            match choice {
+                Some(job @ Job::Smelt(_)) => Some(job),
+                _ => smithing::best_bar(&self.inventory, level).map(Job::Smelt),
+            }
+        } else {
+            if !self.inventory.contains(ItemId::Hammer) {
+                self.log_game("You need a hammer to work the metal with.");
+                return;
+            }
+            match choice {
+                Some(job @ Job::Smith(_)) => Some(job),
+                _ => smithing::best_smith(&self.inventory, level).map(Job::Smith),
+            }
+        };
+        let Some(job) = job else {
+            self.log_game(if kind == ObjectKind::Furnace {
+                "You don't have the ores to smelt a bar you have the level for."
+            } else {
+                "You don't have the bars to smith anything you have the level for."
+            });
+            return;
+        };
+        self.forging = Some((job, at, 0));
+        self.forge_once();
+    }
+
+    /// Makes the next bar or item, every few ticks, until the player moves or runs out.
+    pub(super) fn tick_forging(&mut self) {
+        let Some((job, at, left)) = self.forging else {
+            return;
+        };
+        if !self.player_path.is_empty() || self.pending_interaction.is_some() {
+            self.forging = None;
             return;
         }
-        self.inventory.remove_amount(ItemId::CopperOre, 1);
-        self.inventory.remove_amount(ItemId::TinOre, 1);
-        self.action.play(Act::Smelt, Some(at), 4);
-        self.inventory.add_or_overflow(ItemId::BronzeSword, 1);
-        self.log_game("You smelt the copper and tin into a Bronze sword.");
-        self.grant_xp(Skill::Smithing, 25);
+        if left > 1 {
+            self.forging = Some((job, at, left - 1));
+            return;
+        }
+        self.forge_once();
+    }
+
+    fn forge_once(&mut self) {
+        let Some((job, at, _)) = self.forging else {
+            return;
+        };
+        let level = self.skills.get_level(Skill::Smithing);
+        let step = match job {
+            Job::Smelt(i) => smithing::smelt(i, level, gen_range(0, 100), &mut self.inventory),
+            Job::Smith(i) => smithing::smith(i, level, &mut self.inventory),
+        };
+        let act = if matches!(job, Job::Smelt(_)) {
+            Act::Smelt
+        } else {
+            Act::Smith
+        };
+        match step {
+            smithing::Step::Made { item, n, xp_tenths } => {
+                self.action.play(act, Some(at), job.ticks() + 1);
+                let name = item.def().name;
+                self.log_game(if n > 1 {
+                    format!("You make {n} {name}.")
+                } else if matches!(job, Job::Smelt(_)) {
+                    format!("You retrieve a {}.", name.to_lowercase())
+                } else {
+                    format!("You hammer the metal into a {}.", name.to_lowercase())
+                });
+                self.smith_xp_tenths += xp_tenths;
+                let whole = self.smith_xp_tenths / 10;
+                self.smith_xp_tenths %= 10;
+                self.grant_xp(Skill::Smithing, whole);
+            }
+            smithing::Step::Impure => {
+                self.action.play(act, Some(at), job.ticks() + 1);
+                self.log_game("The ore is too impure and you fail to refine it.");
+            }
+            smithing::Step::TooLow(l) => {
+                self.log_game(format!("You need a Smithing level of {l} to make that."));
+                self.forging = None;
+                return;
+            }
+            smithing::Step::Missing => {
+                self.log_game(match job {
+                    Job::Smelt(_) => "You have run out of ore to smelt.",
+                    Job::Smith(_) => "You don't have enough bars to make that.",
+                });
+                self.forging = None;
+                return;
+            }
+        }
+        self.forging = Some((job, at, job.ticks()));
     }
 
     fn bind_air_runes(&mut self, at: TilePos) {

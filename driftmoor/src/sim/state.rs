@@ -101,6 +101,12 @@ pub(crate) struct GameState {
     pub(crate) path_goal: Option<(TilePos, TilePos)>,
     /// Logs being lit, and ticks to the next attempt.
     pub(crate) firemaking: Option<(ItemId, u8)>,
+    /// Smelting or smithing in progress: the job, where, and ticks to the next item.
+    pub(crate) forging: Option<(crate::rules::smithing::Job, TilePos, u8)>,
+    /// The furnace or anvil option picked from the right-click menu, used on arrival.
+    pub(crate) forge_choice: Option<crate::rules::smithing::Job>,
+    /// Smithing XP in tenths not yet granted (a bronze bar is 6.2).
+    pub(crate) smith_xp_tenths: u32,
     /// The prayer drain counter (`rules::prayer_drain`).
     pub(crate) prayer_drain: u32,
     /// The last tick something attacked the player (logging out waits 16 ticks after it).
@@ -362,6 +368,9 @@ impl GameState {
             teleporting: None,
             path_goal: None,
             firemaking: None,
+            forging: None,
+            forge_choice: None,
+            smith_xp_tenths: 0,
             prayer_drain: 0,
             last_attacked: None,
             load_confirm_until: 0,

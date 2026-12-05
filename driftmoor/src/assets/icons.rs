@@ -703,6 +703,22 @@ fn paint(k: &mut Canvas, id: ItemId) {
                 c(246, 246, 250),
             );
         }
+        I::BronzeBar | I::IronBar | I::SteelBar => {
+            let metal = match id {
+                I::BronzeBar => BRONZE,
+                I::IronBar => IRON,
+                _ => STEEL_M,
+            };
+            k.poly(&[(4.0, 15.0), (8.0, 9.0), (20.0, 9.0), (16.0, 15.0)], metal);
+            k.poly(
+                &[(4.0, 15.0), (16.0, 15.0), (16.0, 18.0), (4.0, 18.0)],
+                [metal[0] * 0.7, metal[1] * 0.7, metal[2] * 0.7],
+            );
+            k.poly(
+                &[(16.0, 15.0), (20.0, 9.0), (20.0, 12.0), (16.0, 18.0)],
+                [metal[0] * 0.55, metal[1] * 0.55, metal[2] * 0.55],
+            );
+        }
         I::SeedDibber => {
             k.line(12.0, 21.0, 12.0, 8.0, 1.2, wood());
             k.line(7.0, 6.0, 17.0, 6.0, 1.2, dark_wood());

@@ -17,6 +17,7 @@ use crate::sim::command::Command;
 use driftmoor_core::settings::{ChatFilter, Settings};
 use driftmoor_core::spells::CombatSpell;
 use crate::world::ObjectKind;
+use driftmoor_core::rules::smithing::Job;
 
 type Outcome = Result<(), String>;
 
@@ -682,18 +683,66 @@ fn firemaking() -> Outcome {
 
 fn smithing() -> Outcome {
     let mut s = Sim::new();
-    s.give(ItemId::CopperOre, 1);
-    s.give(ItemId::TinOre, 1);
+    s.give(ItemId::CopperOre, 3);
+    s.give(ItemId::TinOre, 3);
     let (id, pos) = s.obj(ObjectKind::Furnace)?;
     s.tp_next_to(pos)?;
-    let swords = s.count(ItemId::BronzeSword);
     s.act(Command::InteractObject(id));
     s.tick(2);
     check!(
-        s.count(ItemId::BronzeSword) > swords,
-        "furnace made nothing"
+        s.count(ItemId::BronzeBar) == 1,
+        "first bar not made at once"
     );
-    check!(s.xp(Skill::Smithing) > 0, "no Smithing XP");
+    check!(
+        s.count(ItemId::BronzeSword) == 0,
+        "the furnace made a sword"
+    );
+    // One bar every 4 ticks until the ore runs out.
+    check!(
+        s.until(12, |g| g.inventory.count(ItemId::BronzeBar) == 3),
+        "didn't keep smelting"
+    );
+    check!(s.count(ItemId::CopperOre) == 0, "ore not used");
+    s.tick(5);
+    check!(s.log_has("run out of ore"), "no out-of-ore message");
+    // 3 x 6.2 XP.
+    check!(
+        s.xp(Skill::Smithing) == 18,
+        "smelt XP {}",
+        s.xp(Skill::Smithing)
+    );
+    // Steel needs level 30: shown in the menu, refused at the furnace.
+    s.give(ItemId::IronOre, 1);
+    s.give(ItemId::Coal, 2);
+    s.act(Command::Forge(id, Job::Smelt(2)));
+    s.tick(2);
+    check!(s.log_has("Smithing level of 30"), "steel smelted below 30");
+    check!(s.count(ItemId::Coal) == 2, "coal used anyway");
+
+    // The anvil needs a hammer, then smiths the chosen item from the bars.
+    let (anvil, apos) = s.obj(ObjectKind::Anvil)?;
+    s.tp_next_to(apos)?;
+    s.act(Command::InteractObject(anvil));
+    s.tick(2);
+    check!(s.log_has("need a hammer"), "smithed without a hammer");
+    s.give(ItemId::Hammer, 1);
+    s.set_level(Skill::Smithing, 7);
+    let helm = driftmoor_core::rules::smithing::SMITHS
+        .iter()
+        .position(|r| r.item == ItemId::BronzeFullHelm)
+        .ok_or("no helm recipe")?;
+    let xp = s.xp(Skill::Smithing);
+    s.act(Command::Forge(anvil, Job::Smith(helm)));
+    s.tick(2);
+    check!(
+        s.count(ItemId::BronzeFullHelm) == 1 && s.count(ItemId::BronzeBar) == 1,
+        "helm not smithed from 2 bars"
+    );
+    check!(s.xp(Skill::Smithing) == xp + 25, "helm should give 25 XP");
+    // Walking away stops the job; one bar is not enough for a second helm anyway.
+    s.tick(6);
+    check!(s.log_has("enough bars"), "no out-of-bars message");
+    check!(s.g.forging.is_none(), "still forging");
     Ok(())
 }
 

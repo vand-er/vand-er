@@ -69,6 +69,8 @@ in the Blightlands.
   areas, so one monster fights you at a time.
 - **Death the modern way**: keep your 3 most valuable items; the rest wait 15 minutes in a
   grave where you fell, then with the bankers. Die in the Blightlands and it all hits the floor.
+- **Smithing**: smelt bronze, iron and steel bars at a furnace and hammer them into weapons,
+  arrowtips and armour at an anvil.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps, plus
   Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:

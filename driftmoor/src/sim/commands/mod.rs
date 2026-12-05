@@ -22,6 +22,10 @@ impl GameState {
             // Targeting: set what the player is walking to and why.
             Command::WalkHere(tile) => self.walk_here(tile),
             Command::InteractObject(id) => self.queue_object(id),
+            Command::Forge(id, job) => {
+                self.queue_object(id);
+                self.forge_choice = Some(job);
+            }
             Command::AttackNpc(id) => self.queue_attack_npc(id),
             Command::AttackBot(id) => self.queue_attack_bot(id),
             Command::TalkNpc(id) => self.queue_talk_npc(id),

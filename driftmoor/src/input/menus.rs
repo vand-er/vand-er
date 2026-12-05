@@ -269,6 +269,7 @@ fn object_options(
             color,
             Command::InteractObject(obj.id),
         ));
+        forge_options(state, obj, options);
     }
     examines.push(opt(
         "Examine ",
@@ -276,6 +277,51 @@ fn object_options(
         SKYBLUE,
         Command::Examine(help::object_examine(obj.kind)),
     ));
+}
+
+/// A furnace lists every bar; an anvil lists what can be made from the bars carried.
+/// Options the player lacks the level for are shown in red.
+fn forge_options(
+    state: &GameState,
+    obj: &crate::world::WorldObject,
+    options: &mut Vec<MenuOption>,
+) {
+    use driftmoor_core::rules::smithing::{BARS, Job, SMITHS};
+    let level = state.skills.get_level(crate::types::Skill::Smithing);
+    let color = |need: u32| {
+        if level >= need {
+            SKYBLUE
+        } else {
+            Color::new(1.0, 0.45, 0.35, 1.0)
+        }
+    };
+    match obj.kind {
+        crate::world::ObjectKind::Furnace => {
+            for (i, b) in BARS.iter().enumerate() {
+                options.push(opt(
+                    "Smelt ",
+                    b.bar.def().name,
+                    color(b.level),
+                    Command::Forge(obj.id, Job::Smelt(i)),
+                ));
+            }
+        }
+        crate::world::ObjectKind::Anvil => {
+            for (i, r) in SMITHS.iter().enumerate() {
+                if !state.inventory.contains(r.bar) {
+                    continue;
+                }
+                let bars = if r.bars == 1 { "bar" } else { "bars" };
+                options.push(opt(
+                    "Smith ",
+                    format!("{} ({} {})", r.item.def().name, r.bars, bars),
+                    color(r.level),
+                    Command::Forge(obj.id, Job::Smith(i)),
+                ));
+            }
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]

@@ -85,6 +85,9 @@ changes where Attack goes, for monsters and for players.
 - **Skills 1–99**: Attack, Strength, Defence, Hitpoints, Ranged, Magic, Prayer, Woodcutting,
   Mining, Fishing, Cooking, Firemaking, Smithing, Crafting, Fletching, Herblore, Thieving,
   Agility, Runebinding, Farming, Construction, Hunter and Slayer.
+- **Smithing**: smelt bronze, iron (half the ore is too impure) and steel (2 coal) bars at a
+  furnace, then hammer them into axes, swords, arrowtips, helms, shields, platelegs and
+  platebodies at an anvil. Left-click makes the best thing you can; right-click picks one.
 - **Combat**: accuracy and max-hit rolls from levels and gear, melee styles that depend on
   the weapon and stab, slash or crush, bows and arrows (Accurate, Rapid or Longrange), spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain: pick one in the spellbook, then click a target; each needs its Magic level and a miss splashes), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword. Some
