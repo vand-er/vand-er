@@ -22,6 +22,7 @@ const GENERAL: &[(I, u32)] = &[
     (I::Hammer, 5),
     (I::Spade, 3),
     (I::Needle, 5),
+    (I::Thread, 20),
     (I::BronzePickaxe, 3),
     (I::BronzeAxe, 3),
     (I::VialOfWater, 20),
@@ -157,7 +158,12 @@ fn hollowmere(b: &mut Builder) {
     b.shop(
         "Hollowmere Furs and Hides",
         t(1073, 411),
-        &[(I::LeatherBody, 10), (I::Cowhide, 30), (I::Needle, 5)],
+        &[
+            (I::LeatherBody, 10),
+            (I::Cowhide, 30),
+            (I::Needle, 5),
+            (I::Thread, 20),
+        ],
     );
     b.house(t(1039, 406), t(1047, 413), t(1043, 406));
     b.house(t(1050, 406), t(1058, 413), t(1054, 406));

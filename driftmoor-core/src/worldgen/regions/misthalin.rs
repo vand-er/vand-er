@@ -266,6 +266,7 @@ fn millbrook(b: &mut Builder) {
             (I::Egg, 5),
             (I::Knife, 5),
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Tinderbox, 5),
             (I::Hammer, 5),
             (I::Shrimps, 10),
@@ -402,6 +403,7 @@ fn fenwick(b: &mut Builder) {
         &[
             (I::Knife, 5),
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Tinderbox, 5),
             (I::Hammer, 5),
             (I::VialOfWater, 10),
@@ -628,6 +630,7 @@ fn ashford(b: &mut Builder) {
             (I::BucketOfMilk, 5),
             (I::Knife, 5),
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Tinderbox, 10),
             (I::Hammer, 10),
             (I::BronzePickaxe, 5),
@@ -667,10 +670,13 @@ fn ashford(b: &mut Builder) {
             (I::LeatherGloves, 5),
             (I::LeatherBoots, 5),
             (I::Needle, 10),
+            (I::Thread, 50),
             (I::Wool, 20),
             (I::Cowhide, 10),
         ],
     );
+    // The tanner works by the leather counter.
+    b.npc(N::Tanner, t(816, 472));
 
     // ---- middle east: the apothecary and houses
     shop_house(
@@ -826,6 +832,7 @@ fn edgemere(b: &mut Builder) {
             (I::Shrimps, 20),
             (I::VialOfWater, 10),
             (I::Needle, 5),
+            (I::Thread, 20),
         ],
     );
     house(b, 770, 389, 778, 397, (774, 397));

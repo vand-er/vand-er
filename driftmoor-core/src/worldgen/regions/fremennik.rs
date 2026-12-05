@@ -211,6 +211,7 @@ fn skjoldvik(b: &mut Builder) {
             (ItemId::BronzeAxe, 5),
             (ItemId::BronzePickaxe, 5),
             (ItemId::Needle, 5),
+            (ItemId::Thread, 20),
             (ItemId::VialOfWater, 20),
             (ItemId::Logs, 20),
             (ItemId::Beer, 10),
