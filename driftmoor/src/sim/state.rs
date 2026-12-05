@@ -115,6 +115,8 @@ pub(crate) struct GameState {
     pub(crate) forging: Option<(crate::rules::smithing::Job, TilePos, u8)>,
     /// The furnace or anvil option picked from the right-click menu, used on arrival.
     pub(crate) forge_choice: Option<crate::rules::smithing::Job>,
+    /// The piece picked from a building plot's menu (else the best one is built).
+    pub(crate) build_choice: Option<usize>,
     /// XP in tenths not yet granted, per skill (a bronze bar is 6.2, a herb 12.5).
     pub(crate) xp_tenths: std::collections::BTreeMap<Skill, u32>,
     /// Ticks before another potion can be drunk.
@@ -403,6 +405,7 @@ impl GameState {
             firemaking: None,
             forging: None,
             forge_choice: None,
+            build_choice: None,
             xp_tenths: Default::default(),
             drink_delay: 0,
             restore_ticks: 0,

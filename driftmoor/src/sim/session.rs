@@ -159,6 +159,7 @@ impl GameState {
         self.firemaking = None;
         self.forging = None;
         self.forge_choice = None;
+        self.build_choice = None;
         self.making = None;
         self.ui.armed_spell = None;
         self.set_grave(data.grave);

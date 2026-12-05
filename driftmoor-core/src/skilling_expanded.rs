@@ -1,7 +1,7 @@
 use crate::items::Inventory;
 use crate::types::{ItemId, Skill, SkillSet};
 
-/// Handles Crafting (Needle + Cowhide) and Construction practice (Hammer + Plank). Herblore
+/// Handles Crafting (Needle + Cowhide) and points a used hammer at building plots. Herblore
 /// is in `rules::potions` and the sim.
 pub fn try_inventory_skill_use(
     item: ItemId,
@@ -27,23 +27,12 @@ pub fn try_inventory_skill_use(
             ))
         }
 
-        // CONSTRUCTION: a hammer on a plank is joinery practice (there is nowhere to build yet).
-        ItemId::Hammer => {
-            if inv.remove_amount(ItemId::Plank, 1) {
-                Some((
-                    Skill::Construction,
-                    85,
-                    "You practise your joinery on the plank, but build nothing that lasts."
-                        .to_string(),
-                ))
-            } else {
-                Some((
-                    Skill::Construction,
-                    0,
-                    "You need a Plank in your inventory to build furniture.".to_string(),
-                ))
-            }
-        }
+        // CONSTRUCTION happens at building plots (`rules::construction`).
+        ItemId::Hammer => Some((
+            Skill::Construction,
+            0,
+            "Take a hammer, planks and nails to a building plot to build furniture.".to_string(),
+        )),
 
         _ => {
             let _ = skills;

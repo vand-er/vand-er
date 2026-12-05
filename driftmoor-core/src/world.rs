@@ -121,6 +121,8 @@ pub enum ObjectKind {
     Grave,
     /// A laid box trap: `Set` waits for prey, `Caught` holds it, `Sprung` let it escape.
     BoxTrap(TrapState),
+    /// Where furniture can be built (see `rules::construction`).
+    BuildingPlot,
     /// A town's respawn stone (an index into `respawn::WAYSTONES`).
     Waystone(u8),
     /// A ladder, ship, spirit tree... see `World::stations`.
@@ -215,6 +217,7 @@ impl ObjectKind {
             ObjectKind::TollGate => "Toll gate",
             ObjectKind::Fire => "Fire",
             ObjectKind::Anvil => "Anvil",
+            ObjectKind::BuildingPlot => "Building plot",
             ObjectKind::Furnace => "Furnace",
             ObjectKind::MarketBooth => "Trading Post booth",
             ObjectKind::CryptChest => "Crypt chest",
@@ -248,6 +251,7 @@ impl ObjectKind {
             ObjectKind::GateOpen => "Close",
             ObjectKind::TollGate => "Pay-toll (10gp)",
             ObjectKind::Anvil => "Smith",
+            ObjectKind::BuildingPlot => "Build",
             ObjectKind::Furnace => "Smelt",
             ObjectKind::MarketBooth => "Exchange",
             ObjectKind::CryptChest => "Open",

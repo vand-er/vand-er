@@ -167,6 +167,10 @@ impl Default for GeneralStore {
                     amount: 25,
                 },
                 ItemStack {
+                    id: ItemId::Nails,
+                    amount: 500,
+                },
+                ItemStack {
                     id: ItemId::SagewortSeed,
                     amount: 15,
                 },

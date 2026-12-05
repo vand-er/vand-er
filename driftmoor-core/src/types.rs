@@ -335,6 +335,7 @@ pub enum ItemId {
     Sparkhopper,
     Hammer,
     Plank,
+    Nails,
     SagewortSeed,
     ClashTicket,
     DecorativePlatebody,

@@ -203,7 +203,9 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
             continue;
         }
         let p = tile_to_world_vec3(obj.pos);
-        if obj.depleted_ticks > 0 {
+        if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
+            draw_built_piece(p);
+        } else if obj.depleted_ticks > 0 {
             draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, BROWN);
         } else {
             draw_object(obj.kind, p);
@@ -233,6 +235,34 @@ fn draw_fire(p: Vec3) {
         let base = p + vec3(dx, 0.18, dz);
         draw_cylinder(base, 0.0, 0.26 - k * 0.05, h, None, ORANGE);
         draw_cylinder(base, 0.0, 0.14 - k * 0.03, h * 1.2, None, YELLOW);
+    }
+}
+
+/// A building plot: a pegged-out square of boards with a sawhorse on it.
+fn draw_building_plot(p: Vec3) {
+    let board = Color::from_rgba(150, 112, 66, 255);
+    for (dx, dz, w, d) in [
+        (0.0, -0.42, 0.9, 0.06),
+        (0.0, 0.42, 0.9, 0.06),
+        (-0.42, 0.0, 0.06, 0.9),
+        (0.42, 0.0, 0.06, 0.9),
+    ] {
+        draw_cube(p + vec3(dx, 0.03, dz), vec3(w, 0.06, d), None, board);
+    }
+    let leg = Color::from_rgba(112, 80, 46, 255);
+    draw_cube(p + vec3(0.0, 0.32, 0.0), vec3(0.5, 0.06, 0.08), None, board);
+    for dx in [-0.2, 0.2] {
+        draw_cube(p + vec3(dx, 0.15, 0.0), vec3(0.05, 0.3, 0.22), None, leg);
+    }
+}
+
+/// Finished furniture on a plot: a plank table.
+fn draw_built_piece(p: Vec3) {
+    let top = Color::from_rgba(176, 130, 80, 255);
+    let leg = Color::from_rgba(120, 86, 50, 255);
+    draw_cube(p + vec3(0.0, 0.48, 0.0), vec3(0.8, 0.07, 0.56), None, top);
+    for (dx, dz) in [(-0.33, -0.22), (0.33, -0.22), (-0.33, 0.22), (0.33, 0.22)] {
+        draw_cube(p + vec3(dx, 0.22, dz), vec3(0.07, 0.45, 0.07), None, leg);
     }
 }
 
@@ -334,6 +364,7 @@ fn draw_object(kind: ObjectKind, p: Vec3) {
         ObjectKind::SilkStall => boxy(p, 0.55, vec3(0.95, 1.1, 0.75), rgb(145, 55, 145)),
         ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), BROWN),
         ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
+        ObjectKind::BuildingPlot => draw_building_plot(p),
         ObjectKind::Anvil => boxy(p, 0.40, vec3(0.70, 0.80, 0.40), rgb(55, 55, 62)),
         ObjectKind::BoxTrap(state) => {
             // A small wooden box; set, its lid is propped open on a stick.

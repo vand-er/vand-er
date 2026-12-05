@@ -426,6 +426,9 @@ fn object_options(
             Command::InteractObject(obj.id),
         ));
         forge_options(state, obj, options);
+        if obj.kind == crate::world::ObjectKind::BuildingPlot && obj.depleted_ticks == 0 {
+            build_options(state, obj, options);
+        }
         // A station offers to go straight back to the last stop taken on its network.
         let last = state
             .world
@@ -449,6 +452,28 @@ fn object_options(
         SKYBLUE,
         Command::Examine(help::object_examine(obj.kind)),
     ));
+}
+
+/// A building plot lists every piece with its planks and nails, red when the level is short.
+fn build_options(
+    state: &GameState,
+    obj: &crate::world::WorldObject,
+    options: &mut Vec<MenuOption>,
+) {
+    use driftmoor_core::rules::construction::PIECES;
+    let level = state.skills.get_level(crate::types::Skill::Construction);
+    for (i, p) in PIECES.iter().enumerate() {
+        options.push(opt(
+            "Build ",
+            format!("{} ({} planks, {} nails)", p.name, p.planks, p.nails),
+            if level >= p.level {
+                SKYBLUE
+            } else {
+                Color::new(1.0, 0.45, 0.35, 1.0)
+            },
+            Command::Build(obj.id, i),
+        ));
+    }
 }
 
 /// A furnace lists every bar; an anvil lists what can be made from the bars carried.

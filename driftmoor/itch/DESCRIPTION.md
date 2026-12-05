@@ -72,6 +72,8 @@ in the Blightlands.
   Pay once at a town's waystone to wake there instead of Millbrook.
 - **Smithing**: smelt bronze, iron and steel bars at a furnace and hammer them into weapons,
   arrowtips and armour at an anvil.
+- **Construction**: build furniture from planks and nails on the plots of Millbrook's
+  builder's yard.
 - **Herblore**: clean herbs and brew Attack potions whose boost wears off over time.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps, plus
   Slayer tasks from Master Orrin.

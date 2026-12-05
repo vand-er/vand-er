@@ -58,6 +58,10 @@ impl GameState {
         };
         if obj.depleted_ticks > 0 {
             self.pending_interaction = None;
+            if obj.kind == ObjectKind::BuildingPlot {
+                self.build_choice = None;
+                self.log_game("Your work still stands there, waiting for the buyer's cart.");
+            }
             return;
         }
         if let Some(item) = self.pending_use.take() {
@@ -120,6 +124,7 @@ impl GameState {
                 self.log_game(msg);
             }
             ObjectKind::Furnace | ObjectKind::Anvil => self.start_forging(kind, obj.pos),
+            ObjectKind::BuildingPlot => self.build_on_plot(obj.id),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
             ObjectKind::SilkStall => self.steal_silk(obj),
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
@@ -465,6 +470,36 @@ impl GameState {
 
     /// Arriving at a furnace or anvil: the option picked from the menu, or else the best bar
     /// or item the player can make. It repeats in `tick_forging` until the materials run out.
+    /// Builds the chosen piece (or the best one the level and materials allow) on a plot,
+    /// which then shows it until the buyer's cart comes.
+    fn build_on_plot(&mut self, obj_id: usize) {
+        use crate::rules::construction;
+        let level = self.skills.get_level(Skill::Construction);
+        let choice = self.build_choice.take();
+        let Some(i) = choice.or_else(|| construction::best(level, &self.inventory)) else {
+            let first = &construction::PIECES[0];
+            self.log_game(
+                construction::missing(first, level, &self.inventory)
+                    .unwrap_or_else(|| "You can't build anything here.".to_string()),
+            );
+            return;
+        };
+        match construction::build(i, level, &mut self.inventory) {
+            Ok(xp) => {
+                let name = construction::PIECES[i].name.to_lowercase();
+                if let Some(obj) = self.world.objects.iter_mut().find(|o| o.id == obj_id) {
+                    obj.deplete(construction::STANDS_FOR);
+                    self.action.play(Act::Construct, Some(obj.pos), 4);
+                }
+                self.grant_xp(Skill::Construction, xp);
+                self.log_game(format!(
+                    "You build a {name}. A buyer from the yard will cart it away soon."
+                ));
+            }
+            Err(why) => self.log_game(why),
+        }
+    }
+
     fn start_forging(&mut self, kind: ObjectKind, at: TilePos) {
         let level = self.skills.get_level(Skill::Smithing);
         let choice = self.forge_choice.take();

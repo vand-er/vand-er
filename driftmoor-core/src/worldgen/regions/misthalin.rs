@@ -248,6 +248,8 @@ fn millbrook(b: &mut Builder) {
             (I::Hammer, 10),
             (I::Knife, 5),
             (I::Spade, 5),
+            (I::Plank, 20),
+            (I::Nails, 300),
         ],
     );
     shop_house(
@@ -295,6 +297,13 @@ fn millbrook(b: &mut Builder) {
     spawn(b, 833, 601, I::Logs, 1, 100);
     spawn(b, 838, 595, I::Hammer, 1, 200);
     path(b, &[(841, 598), (852, 598)], 1);
+    // The builder's yard beside it: plots to build furniture on (Construction).
+    b.plaza(t(842, 600), t(852, 604));
+    for x in [844, 847, 850] {
+        b.object(t(x, 602), O::BuildingPlot);
+    }
+    spawn(b, 852, 600, I::Plank, 2, 100);
+    b.region("Millbrook builder's yard", t(847, 602));
     house(b, 843, 584, 849, 591, (849, 588));
     house(b, 856, 586, 862, 593, (856, 590));
     path(b, &[(850, 588), (852, 588)], 1);

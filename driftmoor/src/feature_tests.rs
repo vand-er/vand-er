@@ -920,16 +920,47 @@ fn hunter() -> Outcome {
 }
 
 fn construction() -> Outcome {
+    use driftmoor_core::rules::construction::{PIECES, STANDS_FOR};
     let mut s = Sim::new();
     s.give(ItemId::Hammer, 1);
-    s.give(ItemId::Plank, 2);
+    s.give(ItemId::Plank, 6);
+    s.give(ItemId::Nails, 3);
+    // A hammer on its own builds nothing and gives no XP.
     let slot = s.slot(ItemId::Hammer)?;
     s.act(Command::UseInventorySlot(slot));
-    check!(s.count(ItemId::Plank) == 1, "plank not used");
-    check!(s.xp(Skill::Construction) > 0, "no Construction XP");
     check!(
-        !s.log_has("Player-Owned"),
-        "the message promised furniture that doesn't exist"
+        s.count(ItemId::Plank) == 6 && s.xp(Skill::Construction) == 0,
+        "hammering a plank still gives free XP"
+    );
+    // A plot builds the best piece the level allows: a rough stool at level 1.
+    let (id, pos) = s.obj(ObjectKind::BuildingPlot)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::Build(id, 1));
+    s.tick(3);
+    check!(
+        s.log_has("level of 4") && s.count(ItemId::Plank) == 6,
+        "a bookshelf was built below its level"
+    );
+    s.act(Command::InteractObject(id));
+    check!(s.until(10, |g| g.inventory.count(ItemId::Plank) == 4), "no stool was built");
+    check!(
+        s.count(ItemId::Nails) == 1 && s.xp(Skill::Construction) == PIECES[0].xp,
+        "the stool should take 2 nails and give {} XP",
+        PIECES[0].xp
+    );
+    let built = |s: &Sim| s.g.world.objects.iter().any(|o| o.id == id && o.depleted_ticks > 0);
+    check!(built(&s), "the plot doesn't show the stool");
+    // While the stool stands nothing more is built there.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.count(ItemId::Plank) == 4, "built on an occupied plot");
+    check!(s.until(STANDS_FOR + 5, |g| !g.world.objects.iter().any(|o| o.id == id && o.depleted_ticks > 0)), "the stool was never carted away");
+    // One nail short: nothing is built.
+    s.act(Command::InteractObject(id));
+    s.tick(3);
+    check!(
+        s.count(ItemId::Plank) == 4 && s.log_has("nails"),
+        "built without enough nails"
     );
     Ok(())
 }
@@ -8398,7 +8429,7 @@ const SCENARIOS: &[Scenario] = &[
         herblore_and_potions,
     ),
     ("Skills", "Hunter (box trap)", hunter),
-    ("Skills", "Construction (hammer + plank)", construction),
+    ("Skills", "Construction: furniture on a building plot", construction),
     ("Skills", "Thieving: silk stall at level 20, guards catch thieves", thieving),
     ("Skills", "Agility (log balance)", agility),
     ("Skills", "Runebinding (air altar)", runebinding),

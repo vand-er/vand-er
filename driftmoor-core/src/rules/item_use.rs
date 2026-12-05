@@ -19,7 +19,7 @@ pub enum Combo {
 }
 
 /// Pairs that work by using the first item with the second carried, and what they make
-/// (hammering a plank is practice that makes nothing, so it has no Make-X menu).
+/// (`None` makes nothing to pick, so it has no Make-X menu).
 const PAIRS: &[(ItemId, ItemId, Option<ItemId>)] = &[
     (
         ItemId::CleanSagewort,
@@ -32,7 +32,6 @@ const PAIRS: &[(ItemId, ItemId, Option<ItemId>)] = &[
         Some(ItemId::AttackPotion),
     ),
     (ItemId::Needle, ItemId::Cowhide, Some(ItemId::LeatherBody)),
-    (ItemId::Hammer, ItemId::Plank, None),
 ];
 
 /// For an item that starts a pair with a product: the other item and the product.

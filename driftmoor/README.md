@@ -131,6 +131,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Smithing**: smelt bronze, iron (half the ore is too impure) and steel (2 coal) bars at a
   furnace, then hammer them into axes, swords, arrowtips, helms, shields, platelegs and
   platebodies at an anvil. Left-click makes the best thing you can; right-click picks one.
+- **Construction**: take a hammer, planks and nails (Millbrook Tools sells both) to a
+  building plot in Millbrook's builder's yard and build a stool, bookshelf, bench, crate or
+  table, each with its own level. The piece stands for a minute until a buyer carts it off.
 - **Herblore**: clean sagewort, mix it into a vial of water and finish it with a marsh beetle
   for a 3-dose Attack potion. Each dose boosts Attack by 3 + 10% (green in the Skills tab),
   wearing off a level a minute.

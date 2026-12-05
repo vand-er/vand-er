@@ -26,6 +26,10 @@ impl GameState {
                 self.queue_object(id);
                 self.forge_choice = Some(job);
             }
+            Command::Build(id, piece) => {
+                self.queue_object(id);
+                self.build_choice = Some(piece);
+            }
             Command::AttackNpc(id) => self.queue_attack_npc(id),
             Command::AttackBot(id) => self.queue_attack_bot(id),
             Command::TalkNpc(id) => self.queue_talk_npc(id),

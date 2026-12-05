@@ -738,6 +738,12 @@ fn paint(k: &mut Canvas, id: ItemId) {
             k.line(5.0, 16.5, 18.0, 6.0, 0.2, wood());
             k.line(6.5, 18.0, 19.5, 7.5, 0.2, wood());
         }
+        I::Nails => {
+            for (x, y) in [(6.0, 8.0), (11.0, 6.0), (15.0, 10.0)] {
+                k.line(x, y, x + 3.0, y + 10.0, 0.9, c(150, 150, 158));
+                k.line(x - 1.5, y, x + 1.5, y - 0.5, 0.9, c(185, 185, 195));
+            }
+        }
         I::CopperOre => ore(k, c(215, 115, 55)),
         I::TinOre => ore(k, c(210, 215, 220)),
         I::IronOre => ore(k, c(140, 70, 50)),

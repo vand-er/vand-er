@@ -16,6 +16,8 @@ pub enum Command {
     /// Make one batch of a fletching recipe (an index into `rules::fletching::RECIPES`).
     Fletch(usize),
     /// Walk to a furnace or anvil (an object id) and make this there until the materials run out.
+    /// Walk to a building plot and build `construction::PIECES[i]` on it.
+    Build(usize, usize),
     Forge(usize, driftmoor_core::rules::smithing::Job),
     TradeDecline,
     ToggleLeaderboard,
@@ -181,6 +183,7 @@ impl Command {
             Command::WalkHere(_)
                 | Command::InteractObject(_)
                 | Command::Forge(..)
+                | Command::Build(..)
                 | Command::AttackNpc(_)
                 | Command::AttackBot(_)
                 | Command::TalkNpc(_)

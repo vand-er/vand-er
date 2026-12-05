@@ -3,6 +3,7 @@
 pub mod accuracy;
 pub mod aggression;
 pub mod attack_type;
+pub mod construction;
 pub mod death;
 pub mod depletion;
 pub mod energy;

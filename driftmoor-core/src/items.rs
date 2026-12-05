@@ -350,6 +350,17 @@ impl ItemId {
                 value: 100,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::Nails => ItemDef {
+                name: "Nails",
+                stackable: true,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 3,
+                bonus: EquipmentBonus::default(),
+            },
             ItemId::SagewortSeed => ItemDef {
                 name: "Sagewort seed",
                 stackable: true,

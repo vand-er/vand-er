@@ -640,6 +640,16 @@ fn item_model(id: ItemId) -> Vec<Part> {
             bx(vec3(0.0, 0.041, 0.03), vec3(0.44, 0.003, 0.006), WOOD),
             bx(vec3(0.0, 0.041, -0.03), vec3(0.44, 0.003, 0.006), WOOD),
         ],
+        I::Nails => (0..3)
+            .map(|k| {
+                let x = -0.06 + k as f32 * 0.06;
+                bx(
+                    vec3(x, 0.015, 0.0),
+                    vec3(0.012, 0.012, 0.16),
+                    rgb(150, 150, 158),
+                )
+            })
+            .collect(),
         I::CopperOre => ore(rgb(210, 110, 50)),
         I::TinOre => ore(rgb(200, 205, 210)),
         I::IronOre => ore(rgb(140, 70, 50)),
@@ -1213,6 +1223,7 @@ pub fn all_items() -> Vec<ItemId> {
         I::Sparkhopper,
         I::Hammer,
         I::Plank,
+        I::Nails,
         I::SagewortSeed,
         I::ClashTicket,
         I::DecorativePlatebody,
