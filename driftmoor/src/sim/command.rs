@@ -41,6 +41,7 @@ pub enum Command {
     ToggleSpecialAttack,
     CastGustBolt,
     ToggleMuteMusic,
+    ToggleAutoRetaliate,
     /// Which messages the chat box shows.
     SetChatFilter(ChatFilter),
     SaveGame,

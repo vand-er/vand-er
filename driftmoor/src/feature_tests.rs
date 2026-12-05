@@ -7,7 +7,7 @@
 //! The report is also written to `target/driftmoor-feature-report.md`.
 
 use crate::legacy::legacy;
-use crate::GameState;
+use crate::{GameState, PendingInteraction};
 use crate::banner_clash;
 use crate::combat::NpcKind;
 use crate::keep;
@@ -841,6 +841,9 @@ fn magic_spells() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     s.give(ItemId::FireRune, 10);
+    // The cow fights back; keep the player from swinging at it so the spell delay is all
+    // that's measured.
+    s.act(Command::ToggleAutoRetaliate);
     let (_, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
     let (air, mind, fire) = (
@@ -1038,6 +1041,90 @@ fn bury_delay() -> Outcome {
     s.act(Command::UseInventorySlot(slot));
     check!(s.count(ItemId::Bones) == 1, "couldn't bury after 2 ticks");
     Ok(())
+}
+
+/// An idle player hit by an NPC fights back the next tick while Auto Retaliate is on (the
+/// default), and only stands there when it's off (OSRS wiki: Auto Retaliate).
+fn auto_retaliate() -> Outcome {
+    fn hit_while_idle(retaliate: bool) -> Result<(GameState, usize), String> {
+        let mut s = Sim::new();
+        s.tank();
+        if !retaliate {
+            s.act(Command::ToggleAutoRetaliate);
+        }
+        let (id, pos) = s.npc(NpcKind::Goblin)?;
+        s.tp_next_to(pos)?;
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+            n.target_player = true;
+            n.attack_cooldown = 0;
+        }
+        s.tick(1);
+        Ok((s.g, id))
+    }
+    let (g, id) = hit_while_idle(true)?;
+    check!(
+        g.settings.auto_retaliate,
+        "Auto Retaliate should default to on"
+    );
+    check!(
+        matches!(g.pending_interaction, Some(PendingInteraction::AttackNpc(n)) if n == id),
+        "the player didn't target the goblin that hit them"
+    );
+    let mut s = Sim { g };
+    let hp = |s: &Sim| {
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| (n.current_hp, n.hitsplats.len()))
+    };
+    let before = hp(&s);
+    check!(
+        s.until(20, |g| g
+            .npcs
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| (n.current_hp, n.hitsplats.len()))
+            != before),
+        "the player never swung back"
+    );
+    let (g, _) = hit_while_idle(false)?;
+    check!(!g.settings.auto_retaliate, "the toggle didn't turn it off");
+    check!(
+        g.pending_interaction.is_none(),
+        "retaliated with Auto Retaliate off"
+    );
+    Ok(())
+}
+
+/// A player who is walking somewhere keeps walking when hit.
+fn no_retaliate_while_busy() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    s.tp_next_to(pos)?;
+    if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+        n.target_player = true;
+        n.attack_cooldown = 0;
+    }
+    s.g.running = false;
+    let start = s.g.player_pos;
+    let far = [(8, 0), (-8, 0), (0, 8), (0, -8)]
+        .into_iter()
+        .map(|(dx, dy)| TilePos::new(start.x + dx, start.y + dy))
+        .find(|t| s.g.world.is_tile_walkable(*t))
+        .ok_or("nowhere to walk")?;
+    s.act(Command::WalkHere(far));
+    for _ in 0..12 {
+        s.tick(1);
+        if !s.g.player_hitsplats.is_empty() && !s.g.player_path.is_empty() {
+            check!(
+                s.g.pending_interaction.is_none(),
+                "a walking player was pulled into a fight"
+            );
+            return Ok(());
+        }
+    }
+    Err("the goblin never hit the player mid-walk".into())
 }
 
 fn death_and_respawn() -> Outcome {
@@ -3502,6 +3589,16 @@ const SCENARIOS: &[Scenario] = &[
         equipment_and_requirements,
     ),
     ("Combat", "Eating heals", eating_heals),
+    (
+        "Combat",
+        "Auto Retaliate fights back when idle",
+        auto_retaliate,
+    ),
+    (
+        "Combat",
+        "No retaliating while walking away",
+        no_retaliate_while_busy,
+    ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),
     ("Combat", "Death and respawn", death_and_respawn),

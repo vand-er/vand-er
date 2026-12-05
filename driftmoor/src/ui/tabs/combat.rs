@@ -10,6 +10,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         combat_style,
         spec_energy,
         spec_armed,
+        settings,
         ..
     } = *v;
     let Input {
@@ -91,5 +92,18 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         if left_clicked {
             *action = Some(Command::ToggleSpecialAttack);
         }
+    }
+    // Auto Retaliate, lit while on.
+    let on = settings.auto_retaliate;
+    let r = Rect::new(px, y + 44.0, pw, 40.0);
+    frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+    let label = if on {
+        "Auto Retaliate: on"
+    } else {
+        "Auto Retaliate: off"
+    };
+    centered(label, r.x + r.w / 2.0, r.y + 26.0, 18.0, INK);
+    if left_clicked && r.contains(mouse) {
+        *action = Some(Command::ToggleAutoRetaliate);
     }
 }

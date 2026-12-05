@@ -15,9 +15,21 @@ pub enum ChatFilter {
     Trade,
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub music_muted: bool,
     pub chat_filter: ChatFilter,
+    /// Fight back when attacked while idle. On by default, as in OSRS.
+    pub auto_retaliate: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            music_muted: false,
+            chat_filter: ChatFilter::default(),
+            auto_retaliate: true,
+        }
+    }
 }

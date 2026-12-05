@@ -89,6 +89,7 @@ impl GameState {
                 self.player_prev_pos = self.player_pos;
                 self.player_path.clear();
                 self.pending_interaction = None;
+                self.attacked_by = None;
                 self.player_hp = self.skills.get_level(Skill::Hitpoints);
                 self.active_prayers.clear();
                 self.spec.player_poison_dmg = 0;
@@ -103,6 +104,21 @@ impl GameState {
                     self.log_game("You were knocked out of the Banner Clash match.");
                 }
             }
+        }
+    }
+
+    /// Auto Retaliate: a player hit this tick while idle (not walking, nothing queued) targets
+    /// the attacker, and swings on the next tick's interaction phase. Retaliating sets the
+    /// attack delay to half the weapon's speed, rounded up.
+    /// https://oldschool.runescape.wiki/w/Auto_Retaliate
+    pub(super) fn auto_retaliate(&mut self) {
+        let Some(attacker) = self.attacked_by.take() else {
+            return;
+        };
+        let idle = self.pending_interaction.is_none() && self.player_path.is_empty();
+        if self.settings.auto_retaliate && idle {
+            self.pending_interaction = Some(attacker);
+            self.attack_cooldown = self.equipment.attack_speed().div_ceil(2);
         }
     }
 

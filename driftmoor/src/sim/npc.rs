@@ -1,9 +1,9 @@
 //! NPC and bot phases of the tick: respawns, poison, aggression, chasing, wandering and attacks.
 
-use crate::GameState;
 use crate::combat::{NpcKind, calculate_npc_melee_hit};
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::types::{EquipSlot, HitSplat, ItemId, TilePos};
+use crate::{GameState, PendingInteraction};
 
 impl GameState {
     /// Moves and fights every NPC. Returns the damage they dealt to the player this tick.
@@ -106,6 +106,7 @@ impl GameState {
                             poisoned_now = true;
                         }
                         total_dmg_to_player += dmg;
+                        self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
                         self.player_hitsplats.push(HitSplat {
                             damage: dmg,
                             ticks_remaining: 3,
@@ -158,6 +159,7 @@ impl GameState {
             );
             if bot_dmg > 0 {
                 total_dmg_to_player += bot_dmg;
+                self.attacked_by = Some(PendingInteraction::AttackBot(bot.id));
                 self.player_hitsplats.push(HitSplat {
                     damage: bot_dmg,
                     ticks_remaining: 3,

@@ -30,6 +30,17 @@ fn a_version_2_save_loads_as_the_current_version() {
 }
 
 #[test]
+fn settings_saved_before_auto_retaliate_load_with_it_on() {
+    let json = v2_with(|v| {
+        v["version"] = 3.into();
+        v["settings"] = serde_json::json!({ "music_muted": true, "chat_filter": "Trade" });
+    });
+    let data = save::from_json(&json).unwrap();
+    assert!(data.settings.music_muted);
+    assert!(data.settings.auto_retaliate);
+}
+
+#[test]
 fn a_save_from_the_original_small_map_moves_onto_the_continent() {
     let raw = v2_with(|v| {
         v["version"] = 0.into();

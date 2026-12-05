@@ -77,6 +77,9 @@ pub(crate) struct GameState {
     /// Ticks left until the next gathering roll, or `None` before the first one. A new click
     /// clears it, so the first roll comes one full interval after the player starts.
     pub(crate) gather_clock: Option<u8>,
+    /// Who attacked the player this tick (an `AttackNpc` or `AttackBot` target), for Auto
+    /// Retaliate. Cleared every tick.
+    pub(crate) attacked_by: Option<PendingInteraction>,
     pub(crate) pending_interaction: Option<PendingInteraction>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
     pub(crate) player_overhead: Option<(String, u8)>,
@@ -300,6 +303,7 @@ impl GameState {
             eat_delay: 0,
             bury_delay: 0,
             gather_clock: None,
+            attacked_by: None,
             pending_interaction: None,
             player_hitsplats: Vec::new(),
             player_overhead: None,

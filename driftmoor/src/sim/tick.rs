@@ -29,8 +29,9 @@ impl GameState {
         let npc_hits = self.tick_npcs();
         let bot_hits = self.tick_bots();
 
-        // Hits on the player land together, then poison.
+        // Hits on the player land together, then Auto Retaliate, then poison.
         self.apply_damage_to_player(npc_hits + bot_hits);
+        self.auto_retaliate();
         self.tick_player_poison();
 
         // World timers and activities.

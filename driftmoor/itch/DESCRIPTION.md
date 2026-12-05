@@ -106,7 +106,7 @@ in the Blightlands.
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
-The sidebar tabs hold combat styles and special attacks, skills, quests, inventory,
+The sidebar tabs hold combat styles, Auto Retaliate and special attacks, skills, quests, inventory,
 equipment, prayers and the spellbook.
 
 ### Saving & profiles

@@ -73,7 +73,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
-Sidebar tabs: combat styles and special attack, skills, quests, inventory, equipment,
+Sidebar tabs: combat styles, Auto Retaliate and special attack, skills, quests, inventory, equipment,
 prayers and the spellbook. Click a quest to open its journal page: every step in order,
 done steps ticked and struck through, the current one highlighted with a hint. Click an inventory item to use, eat, bury or equip it; right click for Drop and Examine.
 
