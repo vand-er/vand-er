@@ -74,7 +74,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Right-click an item > Use | Then click another item (knife on logs) or an object (raw food on a fire, ore on a furnace) |
 | Make menu: click, Space or 1-9 | Make that product, 1, 5, 10 or All of it (the amount is remembered); Esc closes |
 | W or F3 / globe by the minimap | World map |
-| Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?"). Lines starting with `!` get an answer from the game: `!lvl <skill>`, `!total`, `!qp`, `!kc <boss>`, `!price <item>` |
+| Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?"). Lines starting with `!` get an answer from the game: `!lvl <skill>`, `!total`, `!qp`, `!kc <boss>`, `!price <item>`. Start a line with a colour (`red:`, `green:`, `cyan:`, `purple:`, `white:`, `flash1-3:`, `glow1-3:`) and/or a motion (`wave:`, `wave2:`, `shake:`, `scroll:`, `slide:`) to style your overhead text |
 | Settings > Direct chat | Keys type straight into the chat line and Enter sends; R, W, F, M and H then work only as F2, F3, F4, F6 and F7 |
 | Compass | Click to face north; right-click to look north, east, south or west |
 | Mouse wheel over the minimap | Zoom the minimap (remembered) |

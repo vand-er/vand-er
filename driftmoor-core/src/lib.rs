@@ -5,6 +5,7 @@
 pub mod bank_tabs;
 pub mod banner_clash;
 pub mod bots;
+pub mod chat_effects;
 pub mod clues;
 pub mod combat;
 pub mod creatures;

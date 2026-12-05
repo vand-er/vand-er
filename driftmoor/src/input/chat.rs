@@ -30,7 +30,7 @@ pub(crate) fn enter_pressed(state: &mut GameState) {
             state.player_overhead = Some((text.clone(), 7));
             state.chat_log.push(ChatMessage {
                 sender: Some(state.profile.clone()),
-                text: text.clone(),
+                text: driftmoor_core::chat_effects::strip(&text).to_string(),
                 is_trade: text.to_lowercase().contains("selling")
                     || text.to_lowercase().contains("buying"),
                 is_game: false,

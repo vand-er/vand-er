@@ -247,7 +247,7 @@ pub(crate) fn draw_hitsplats_and_name(
     cam: &Camera3D,
     world_pos: Vec3,
     label: Option<(&str, Color)>,
-    overhead: Option<&str>,
+    overhead: Option<(&str, f32)>,
     hitsplats: &[HitSplat],
     hp_ratio: Option<f32>,
     trim: bool,
@@ -279,13 +279,17 @@ pub(crate) fn draw_hitsplats_and_name(
         draw_text(name, x + 1.0, y + 1.0, 14.0, BLACK);
         draw_text(name, x, y, 14.0, col);
     }
-    if let Some(chat) = overhead {
+    if let Some((chat, age)) = overhead {
         // Laid out together after everyone, so lines don't overlap or leave the view.
+        let styled = driftmoor_core::chat_effects::parse(chat);
         chats.push(OverheadChat {
-            text: chat.to_string(),
+            text: styled.text.to_string(),
+            colour: styled.colour,
+            motion: styled.motion,
+            age,
             x: sx,
             y: sy - 30.0,
-            w: measure_text(chat, None, 16, 1.0).width,
+            w: measure_text(styled.text, None, 16, 1.0).width,
         });
     }
     // Splats cluster round mid-body in up to four fixed slots, the newest kept
@@ -588,6 +592,8 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
     let (cam, tick_alpha, view_r, player_world) = (&s.cam, s.tick_alpha, s.view_r, s.player_world);
     let trim = state.settings.max_hit_trim;
     let mut chats = Vec::new();
+    // Seconds since a line with `left` ticks to go was said (lines last about 7 ticks).
+    let said = |left: u8| (7u8.saturating_sub(left) as f32 + tick_alpha) * 0.6;
     for npc in &state.npcs {
         // A monster that just died keeps its killing hitsplat (and an empty bar) until the
         // splat fades.
@@ -606,7 +612,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             cam,
             np,
             None,
-            npc.overhead_text.as_ref().map(|(s, _)| s.as_str()),
+            npc.overhead_text.as_ref().map(|(s, left)| (s.as_str(), said(*left))),
             &npc.hitsplats,
             hp_r,
             trim,
@@ -627,7 +633,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         let named = state.settings.bot_names || foe == Some(bot.id);
         let chat = (bot.overhead_text.as_ref())
             .filter(|_| state.settings.bot_chatter)
-            .map(|(s, _)| s.as_str());
+            .map(|(s, left)| (s.as_str(), said(*left)));
         let hp_r = if bot.current_hp < bot.max_hp {
             Some(bot.current_hp as f32 / bot.max_hp as f32)
         } else {
@@ -654,7 +660,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         cam,
         player_world,
         None,
-        state.player_overhead.as_ref().map(|(s, _)| s.as_str()),
+        state.player_overhead.as_ref().map(|(s, left)| (s.as_str(), said(*left))),
         &state.player_hitsplats,
         player_hp_bar,
         trim,
@@ -673,14 +679,45 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         if y < view.y + 14.0 {
             continue;
         }
+        draw_effect_text(c, x, y, w);
+    }
+}
+
+/// An overhead line in its chat effect's colour and motion, letter by letter when it moves.
+fn draw_effect_text(c: &OverheadChat, x: f32, y: f32, w: f32) {
+    use driftmoor_core::chat_effects::{ChatMotion, colour_at, offset_at};
+    let t = if matches!(c.motion, ChatMotion::Shake | ChatMotion::Slide) {
+        c.age
+    } else {
+        get_time() as f32
+    };
+    let (r, g, b) = colour_at(c.colour, get_time() as f32);
+    let col = Color::new(r, g, b, 1.0);
+    if c.motion == ChatMotion::None {
         draw_text(&c.text, x + 1.0, y + 1.0, 16.0, BLACK);
-        draw_text(&c.text, x, y, 16.0, YELLOW);
+        draw_text(&c.text, x, y, 16.0, col);
+        return;
+    }
+    let mut cx = x;
+    let mut buf = [0u8; 4];
+    for (i, ch) in c.text.chars().enumerate() {
+        let s: &str = ch.encode_utf8(&mut buf);
+        let (dx, dy) = offset_at(c.motion, i, w, t);
+        let (px, py) = ((cx + dx).round(), (y + dy).round());
+        draw_text(s, px + 1.0, py + 1.0, 16.0, BLACK);
+        draw_text(s, px, py, 16.0, col);
+        cx += measure_text(s, None, 16, 1.0).width;
     }
 }
 
 /// One overhead chat line waiting to be placed: centre x, baseline y and width.
 pub(crate) struct OverheadChat {
+    /// The words, without effect prefixes.
     text: String,
+    colour: driftmoor_core::chat_effects::ChatColour,
+    motion: driftmoor_core::chat_effects::ChatMotion,
+    /// Seconds since it was said.
+    age: f32,
     x: f32,
     y: f32,
     w: f32,

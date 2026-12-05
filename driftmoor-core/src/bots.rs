@@ -418,10 +418,11 @@ impl SimBot {
     }
 
     pub fn say(&mut self, msg: &str, chat_log: &mut Vec<ChatMessage>, is_trade: bool) {
+        // Effect prefixes (`red:wave:`) show overhead; the chat box gets the plain words.
         self.overhead_text = Some((msg.to_string(), 7));
         chat_log.push(ChatMessage {
             sender: Some(self.name.to_string()),
-            text: msg.to_string(),
+            text: crate::chat_effects::strip(msg).to_string(),
             is_trade,
             is_game: false,
             ..Default::default()
@@ -523,16 +524,16 @@ impl SimBot {
                 }
                 BotRole::BankStanderMerchant | BotRole::MarketTrader => {
                     let lines = [
-                        "selling starmetal sabre 25.5k!!",
+                        "flash1:wave:selling starmetal sabre 25.5k!!",
                         "buying cowhides 100gp ea - press 123",
                         "free armour trimming!!",
                         "buying wyrm bones 10k",
-                        "selling full starmetal 180k!!",
+                        "glow1:scroll:selling full starmetal 180k!!",
                     ];
                     self.say(lines[gen_range(0, lines.len())], chat_log, true);
                 }
                 BotRole::BlightPker => {
-                    let lines = ["safer!!", "gl", "eat up noob", "spec!!", "sit"];
+                    let lines = ["safer!!", "gl", "eat up noob", "red:shake:spec!!", "sit"];
                     self.say(lines[gen_range(0, lines.len())], chat_log, false);
                 }
             }

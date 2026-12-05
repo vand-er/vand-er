@@ -5889,6 +5889,32 @@ fn bank_tabs_sort_the_bank() -> Outcome {
     Ok(())
 }
 
+fn chat_effect_prefixes() -> Outcome {
+    use driftmoor_core::chat_effects::{ChatColour, ChatMotion, parse};
+    let mut s = Sim::new();
+    s.g.ui.typing_chat = true;
+    s.g.ui.chat_input = "red:wave:anyone for the crypts?".to_string();
+    crate::input::chat::enter_pressed(&mut s.g);
+    let said = s.g.chat_log.iter().rev().find(|m| m.sender.is_some()).ok_or("nothing said")?;
+    check!(
+        said.text == "anyone for the crypts?",
+        "the chat box shows the prefixes: {}",
+        said.text
+    );
+    let overhead = s.g.player_overhead.as_ref().ok_or("no overhead text")?;
+    let styled = parse(&overhead.0);
+    check!(
+        styled.colour == ChatColour::Red && styled.motion == ChatMotion::Wave,
+        "the overhead line lost its effects: {}",
+        overhead.0
+    );
+    // Bots use effects too, and their chat-box lines are plain as well.
+    let mut log = Vec::new();
+    s.g.bots[0].say("glow1:scroll:selling logs", &mut log, true);
+    check!(log[0].text == "selling logs", "a bot's chat line kept its prefixes");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8390,6 +8416,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Bank tabs show only their own items and survive a save",
         bank_tabs_sort_the_bank,
+    ),
+    (
+        "Core",
+        "Chat effect prefixes colour and move overhead text",
+        chat_effect_prefixes,
     ),
     (
         "Core",
