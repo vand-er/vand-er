@@ -192,7 +192,12 @@ pub struct Builder {
     protected: Vec<bool>,
     /// Walls on tile edges (see `walls`).
     pub walls: Vec<u16>,
+    /// One roof per building (see `roofs`).
+    pub roofs: Vec<crate::roofs::Roof>,
 }
+
+/// The widest tower ring (in tiles from its centre) that gets a spire.
+const TOWER_SPIRE_R: i32 = 3;
 
 /// Cheap deterministic noise.
 pub fn hash(x: i32, y: i32) -> u32 {
@@ -235,6 +240,7 @@ impl Builder {
             peaks: Vec::new(),
             protected: vec![false; n],
             walls: crate::walls::empty_grid(),
+            roofs: Vec::new(),
         }
     }
 
@@ -630,6 +636,9 @@ impl Builder {
                 }
             }
         }
+        if let Some(style) = crate::roofs::style_for(material) {
+            self.roof(crate::roofs::Roof::new(a, b, style));
+        }
         for p in border {
             let outer = [
                 (p.y == y0, Side::N),
@@ -652,6 +661,12 @@ impl Builder {
                     self.wall_edge(p, side, material);
                 }
             }
+        }
+    }
+    /// Record a building's roof (none in the dungeons, which have rock overhead).
+    pub fn roof(&mut self, roof: crate::roofs::Roof) {
+        if roof.min.y < DUNGEON_Y {
+            crate::roofs::add(&mut self.roofs, roof);
         }
     }
     /// A timber house with a wooden floor.
@@ -682,6 +697,18 @@ impl Builder {
         }
         if self.get(door).is_some() {
             self.set(door, Terrain::StoneFloor);
+        }
+        // A small tower is capped with a spire; bigger rings are walled yards.
+        if r <= TOWER_SPIRE_R {
+            let (a, b) = (
+                TilePos::new(c.x - r, c.y - r),
+                TilePos::new(c.x + r, c.y + r),
+            );
+            self.roof(crate::roofs::Roof::new(
+                a,
+                b,
+                crate::roofs::RoofStyle::Spire,
+            ));
         }
     }
     /// A plaza of paving.
@@ -1156,6 +1183,10 @@ impl Builder {
                     .map(|q| (k, q))
             })
             .collect();
+        let old_houses = crate::roofs::tile_houses(&self.tiles, MAP_WIDTH, MAP_HEIGHT, &self.roofs);
+        for roof in old_houses {
+            self.roof(roof);
+        }
         Built {
             heights: heights::build(&self.tiles, &self.peaks),
             tiles: self.tiles,
@@ -1170,6 +1201,7 @@ impl Builder {
             signposts: self.signposts,
             walls: self.walls,
             shortcuts: self.shortcuts,
+            roofs: self.roofs,
         }
     }
 }
@@ -1196,6 +1228,7 @@ pub struct Built {
     /// Walls on tile edges (see `walls`).
     pub walls: Vec<u16>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
+    pub roofs: Vec<crate::roofs::Roof>,
 }
 
 /// Build the whole world, once. `World::new` clones the result.

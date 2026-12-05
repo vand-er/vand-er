@@ -3,6 +3,7 @@
 
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
+use crate::render::sight::{STUB, Sight};
 use crate::types::TilePos;
 use crate::world::{Terrain, World};
 use driftmoor_core::walls::{DoorState, Material, Side};
@@ -24,9 +25,19 @@ fn edge_ends(world: &World, pos: TilePos, side: Side) -> (Vec3, Vec3) {
     (a, b)
 }
 
+/// How high above the ground a wall of `material` stands (with its cap).
+fn wall_top(material: Material) -> f32 {
+    match material {
+        Material::Timber => 2.02,
+        Material::Stone => 2.5,
+        Material::Fence => 1.1,
+    }
+}
+
 /// The walls on the north and west edges of `pos` (each edge is drawn once, by the tile
-/// south or east of it).
-pub(crate) fn draw_edge_walls(world: &World, pos: TilePos, lit: &mut LitBatch) {
+/// south or east of it). A wall that hides the player from the camera (`sight`) is cut
+/// down to a stub.
+pub(crate) fn draw_edge_walls(world: &World, pos: TilePos, lit: &mut LitBatch, sight: &Sight) {
     let edges = world.edges_at(pos);
     if edges & driftmoor_core::walls::WALLS == 0 {
         return;
@@ -34,14 +45,24 @@ pub(crate) fn draw_edge_walls(world: &World, pos: TilePos, lit: &mut LitBatch) {
     let material = Material::of(edges);
     for side in [Side::N, Side::W] {
         if edges & side.bit() != 0 {
-            draw_wall(world, pos, side, material, lit);
+            let (a, b) = edge_ends(world, pos, side);
+            let top = a.y.max(b.y) + wall_top(material);
+            let cut = sight.blocked_by_edge(vec2(a.x, a.z), vec2(b.x, b.z), top);
+            draw_wall(world, pos, side, material, cut, lit);
         }
     }
 }
 
 /// One wall slab along an edge, from its lower end up, a little longer than the edge so
-/// walls meeting at a corner close it.
-fn draw_wall(world: &World, pos: TilePos, side: Side, material: Material, lit: &mut LitBatch) {
+/// walls meeting at a corner close it. A `cut` wall is only a low stub.
+fn draw_wall(
+    world: &World,
+    pos: TilePos,
+    side: Side,
+    material: Material,
+    cut: bool,
+    lit: &mut LitBatch,
+) {
     let (a, b) = edge_ends(world, pos, side);
     let low = a.y.min(b.y);
     let mid = (a + b) * 0.5;
@@ -57,6 +78,14 @@ fn draw_wall(world: &World, pos: TilePos, side: Side, material: Material, lit: &
         let size = span(len, thick) + vec3(0.0, to - from, 0.0);
         lit.block(vec3(mid.x, from, mid.z), size, col);
     };
+    if cut && material != Material::Fence {
+        let (col, thick) = match material {
+            Material::Timber => (crate::render::ground::house_look(pos).wall, THICK),
+            _ => (pal::CASTLE_WALL, THICK * 1.4),
+        };
+        slab(lit, low - 0.05, mid.y + STUB, 1.0 + THICK, thick, col);
+        return;
+    }
     match material {
         Material::Timber => {
             // In the region's style: its wall colour, and an eave shaped by its roofs.

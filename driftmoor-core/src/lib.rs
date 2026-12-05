@@ -33,6 +33,7 @@ pub mod respawn;
 pub mod random_events;
 pub mod rules;
 pub mod rng;
+pub mod roofs;
 pub mod save;
 pub mod settings;
 pub mod shortcuts;

@@ -8,6 +8,7 @@
 use crate::render::ground;
 use crate::render::lit::{self, Faces, LitBatch};
 use crate::render::palette as pal;
+use crate::render::sight::{STUB, Sight};
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
 use driftmoor_core::heightfield::{Deck, Heightfield};
@@ -17,9 +18,10 @@ use macroquad::prelude::*;
 /// Draws the ground within `view_r` of `around` (a circle, in the player's own area) as one
 /// mesh over the corner heights, whose corners blend the colours of the tiles that meet
 /// there, then the raised tiles (walls, rocks, fences, wheat). The last few tiles fade into
-/// `fog`, so the drawn world has no hard edge.
+/// `fog`, so the drawn world has no hard edge. Walls that hide the player from the camera
+/// (`sight`) are cut down to stubs.
 /// https://oldschool.runescape.wiki/w/Graphics_settings (draw distance)
-pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Color) {
+pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Color, sight: &Sight) {
     let min_x = (around.x - view_r).max(0);
     let max_x = (around.x + view_r).min(MAP_WIDTH - 1);
     let min_y = (around.y - view_r).max(0);
@@ -103,8 +105,8 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                 }
             }
             lit.fog_amount = fade(tx as f32 + 0.5, ty as f32 + 0.5);
-            draw_tile(world, pos, &mut lit);
-            crate::render::walls::draw_edge_walls(world, pos, &mut lit);
+            draw_tile(world, pos, &mut lit, sight);
+            crate::render::walls::draw_edge_walls(world, pos, &mut lit, sight);
         }
     }
     ground.flush();
@@ -494,14 +496,36 @@ fn block_span(world: &World, pos: TilePos) -> Option<(f32, f32)> {
     Some((low, mid + h))
 }
 
+/// Whether the wall block on `pos` hides the player from the camera (`sight`), so it is
+/// cut down to a stub. Only walls are cut, not rock.
+fn cut_away(world: &World, pos: TilePos, sight: Option<&Sight>) -> bool {
+    let Some(sight) = sight else {
+        return false;
+    };
+    if !matches!(
+        world.get_terrain(pos),
+        Terrain::CastleWall | Terrain::HouseWall
+    ) {
+        return false;
+    }
+    let Some((_, top)) = block_span(world, pos) else {
+        return false;
+    };
+    let lo = vec2(pos.x as f32, pos.y as f32);
+    sight.blocked_by_box(lo, lo + Vec2::ONE, top + 0.4)
+}
+
 /// The faces of the block spanning `span` on `pos` that can be seen: not its underside,
-/// and not a side pressed against a block that covers it from bottom to top. A straight run
-/// of wall reads as one solid mass, shaded by the light instead of outlined.
-fn open_faces(world: &World, pos: TilePos, span: (f32, f32)) -> Faces {
+/// and not a side pressed against a block that covers it from bottom to top (and is not
+/// cut away). A straight run of wall reads as one solid mass, shaded by the light instead
+/// of outlined.
+fn open_faces(world: &World, pos: TilePos, span: (f32, f32), sight: Option<&Sight>) -> Faces {
     let mut faces = Faces::ALL.without(Faces::BOTTOM);
     for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
         let next = TilePos::new(pos.x + dx, pos.y + dy);
-        if block_span(world, next).is_some_and(|(lo, hi)| lo <= span.0 && hi >= span.1) {
+        if block_span(world, next).is_some_and(|(lo, hi)| lo <= span.0 && hi >= span.1)
+            && !cut_away(world, next, sight)
+        {
             faces = faces.without(Faces::side(dx, dy));
         }
     }
@@ -509,13 +533,20 @@ fn open_faces(world: &World, pos: TilePos, span: (f32, f32)) -> Faces {
 }
 
 /// The solid block on the tile, `width` wide, with its covered faces left out.
-fn solid(lit: &mut LitBatch, world: &World, pos: TilePos, width: f32, col: Color) {
+fn solid(
+    lit: &mut LitBatch,
+    world: &World,
+    pos: TilePos,
+    width: f32,
+    col: Color,
+    sight: Option<&Sight>,
+) {
     let Some(span) = block_span(world, pos) else {
         return;
     };
     let (lo, hi) = span;
     let center = vec3(pos.x as f32 + 0.5, (lo + hi) / 2.0, pos.y as f32 + 0.5);
-    let faces = open_faces(world, pos, span);
+    let faces = open_faces(world, pos, span, sight);
     lit.cube_faces_in(
         &Mat4::IDENTITY,
         center,
@@ -527,14 +558,28 @@ fn solid(lit: &mut LitBatch, world: &World, pos: TilePos, width: f32, col: Color
 
 /// The raised part of a tile (walls, rocks, fences, wheat), lit and fogged by `lit`. Flat
 /// ground is drawn by `draw_terrain`'s mesh.
-fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
+fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch, sight: &Sight) {
     let terrain = world.get_terrain(pos);
     let col = terrain_color(terrain);
     let center = crate::render::camera::tile_ground(world, pos);
+    let sight = Some(sight);
+    if cut_away(world, pos, sight)
+        && let Some((lo, _)) = block_span(world, pos)
+    {
+        // A wall in the way of the camera: a low stub along its foot.
+        let h = center.y + STUB - lo;
+        let col = if terrain == Terrain::HouseWall {
+            ground::house_look(pos).wall
+        } else {
+            col
+        };
+        lit.block(vec3(center.x, lo, center.z), vec3(1.0, h, 1.0), col);
+        return;
+    }
     match terrain {
-        Terrain::CaveWall => solid(lit, world, pos, 1.0, col),
+        Terrain::CaveWall => solid(lit, world, pos, 1.0, col, sight),
         Terrain::CastleWall => {
-            solid(lit, world, pos, 1.0, col);
+            solid(lit, world, pos, 1.0, col, sight);
             // Battlements: a merlon on every other tile, so the top reads as notched.
             if let Some((_, top)) = block_span(world, pos)
                 && (pos.x + pos.y).rem_euclid(2) == 0
@@ -542,7 +587,7 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
                 lit.block(vec3(center.x, top, center.z), vec3(0.62, 0.36, 0.62), col);
             }
         }
-        Terrain::HouseWall => draw_house_wall(world, pos, center, lit),
+        Terrain::HouseWall => draw_house_wall(world, pos, center, lit, sight),
         // A mountain is the ground itself; about one rock tile in ten carries a boulder.
         Terrain::Rock if mountain(world, pos) => {
             let mut s = crate::render::seed::Seeded::tile(pos.x ^ 0x2c1f, pos.y);
@@ -572,7 +617,7 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
             crate::render::deadland::ditch_stones(lit, pos.x, pos.y, ground);
         }
         // Rock outcrops stand a little apart, so each reads as its own boulder.
-        Terrain::Rock => solid(lit, world, pos, 0.96, col),
+        Terrain::Rock => solid(lit, world, pos, 0.96, col, sight),
         Terrain::Bridge => draw_deck(world, pos, col, lit),
         Terrain::Fence => draw_fence(world, pos, center, col, lit),
         Terrain::Wheat => {
@@ -588,9 +633,15 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
 
 /// A house wall in its region's style (`ground::house_look`): the wall, and along its top
 /// an eave shaped by how the region roofs its houses.
-fn draw_house_wall(world: &World, pos: TilePos, center: Vec3, lit: &mut LitBatch) {
+fn draw_house_wall(
+    world: &World,
+    pos: TilePos,
+    center: Vec3,
+    lit: &mut LitBatch,
+    sight: Option<&Sight>,
+) {
     let look = ground::house_look(pos);
-    solid(lit, world, pos, 1.0, look.wall);
+    solid(lit, world, pos, 1.0, look.wall, sight);
     let mut faces = Faces::ALL;
     for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
         if world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::HouseWall {
@@ -1034,7 +1085,7 @@ mod tests {
         set(at(3), Terrain::Rock);
         let span = |x: i32| block_span(&world, at(x)).unwrap();
         assert_eq!(span(1), (0.0, 2.2));
-        let mid = open_faces(&world, at(1), span(1));
+        let mid = open_faces(&world, at(1), span(1), None);
         assert!(
             !mid.has(Faces::POS_X) && !mid.has(Faces::NEG_X),
             "no seams along the run"
@@ -1042,14 +1093,14 @@ mod tests {
         assert!(mid.has(Faces::POS_Z) && mid.has(Faces::NEG_Z) && mid.has(Faces::TOP));
         assert!(!mid.has(Faces::BOTTOM));
         assert!(
-            open_faces(&world, at(0), span(0)).has(Faces::NEG_X),
+            open_faces(&world, at(0), span(0), None).has(Faces::NEG_X),
             "the end of the wall is closed"
         );
         // A taller block beside a short one hides the short one's side, not the other way.
         let rock = block_height(&world, at(3)).unwrap();
         assert!(rock < 2.2);
-        assert!(open_faces(&world, at(2), span(2)).has(Faces::POS_X));
-        assert!(!open_faces(&world, at(3), span(3)).has(Faces::NEG_X));
+        assert!(open_faces(&world, at(2), span(2), None).has(Faces::POS_X));
+        assert!(!open_faces(&world, at(3), span(3), None).has(Faces::NEG_X));
     }
 
     #[test]
@@ -1259,7 +1310,10 @@ mod tests {
         for p in outcrops {
             assert_eq!(block_height(&world, p), None);
             let mut b = LitBatch::new();
-            draw_tile(&world, p, &mut b);
+            // A camera straight over the far corner of the map: nothing is cut away.
+            let sight =
+                crate::render::sight::Sight::new(vec3(-9.0, 50.0, -9.0), vec3(-9.0, 0.0, -9.0));
+            draw_tile(&world, p, &mut b, &sight);
             assert!(b.faces() > 20, "a lumpy boulder at {p:?}");
         }
     }

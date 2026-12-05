@@ -27,6 +27,8 @@ pub(crate) struct Scene {
     /// How far through the current tick this frame is, 0..1.
     pub(crate) tick_alpha: f32,
     pub(crate) dt: f32,
+    /// The camera's line of sight to the player: walls and roofs across it are cut away.
+    pub(crate) sight: render::sight::Sight,
 }
 
 /// Is `pos` inside the drawn square around the player, and in the same part of the map
@@ -119,7 +121,9 @@ impl Scene {
         } else {
             view_r
         };
+        let sight = render::sight::Sight::new(cam.position, player_world);
         Scene {
+            sight,
             cam,
             player_world,
             player_act,
@@ -151,7 +155,7 @@ pub(crate) fn draw_world(
     };
     clear_background(fog);
     set_camera(cam);
-    draw_terrain(&state.world, state.player_pos, view_r, fog);
+    draw_terrain(&state.world, state.player_pos, view_r, fog, &s.sight);
     draw_tile_indicators(
         &state.world,
         &state.player_path,
@@ -174,6 +178,14 @@ pub(crate) fn draw_world(
     draw_npcs(state, &mut anims.npcs, s);
     draw_bots(state, &mut anims.bots, s, demo);
     draw_player(state, &mut anims.player, s);
+    render::roofs::draw_roofs(
+        &state.world,
+        state.player_pos,
+        state.settings.display.hide_roofs,
+        &s.sight,
+        view_r,
+        fog,
+    );
     for proj in &state.projectiles {
         render::effects::draw_projectile(&state.world, proj);
     }

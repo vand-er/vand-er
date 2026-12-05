@@ -470,6 +470,8 @@ pub struct World {
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// The ship moored at each gangplank that has water to float one (see `moorings`).
     pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
+    /// One roof per building (see `roofs`), shared by every copy of the world.
+    pub roofs: std::sync::Arc<Vec<crate::roofs::Roof>>,
 }
 
 /// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
@@ -543,6 +545,7 @@ impl World {
                     signposts: built.signposts,
                     shortcuts: built.shortcuts,
                     moorings: Vec::new(),
+                    roofs: std::sync::Arc::new(built.roofs),
                 };
                 world.moorings = crate::moorings::moor_all(&world);
                 world.rebuild_blocked();

@@ -556,6 +556,59 @@ pub fn style_look(style: Style) -> StyleLook {
     }
 }
 
+// Roofs over whole buildings (`render::roofs`).
+
+/// Grey-blue slates, and the dark ridge tiles on top: a tower's spire.
+pub const ROOF_SLATE: Color = Color::new(0.36, 0.38, 0.43, 1.0);
+pub const ROOF_SLATE_RIDGE: Color = Color::new(0.25, 0.26, 0.30, 1.0);
+/// A flat stone roof's paving.
+pub const ROOF_STONE: Color = Color::new(0.45, 0.43, 0.40, 1.0);
+
+/// The colours of one roof: its covering, the ridge or rim, and the gable ends.
+pub struct RoofColours {
+    pub cover: Color,
+    pub ridge: Color,
+    pub ends: Color,
+}
+
+/// How a roof of `style` in a region that looks like `look` is built and coloured: a house
+/// takes its region's roofs and walls; halls, banks and towers are stone everywhere.
+pub fn roof_look(
+    style: driftmoor_core::roofs::RoofStyle,
+    look: StyleLook,
+) -> (RoofKind, RoofColours) {
+    use driftmoor_core::roofs::RoofStyle;
+    match style {
+        RoofStyle::Gable => {
+            let c = look.roof;
+            // palette: computed (the ridge a shade darker than the roof)
+            let ridge = Color::new(c.r * 0.75, c.g * 0.75, c.b * 0.75, 1.0);
+            let colours = RoofColours {
+                cover: c,
+                ridge,
+                ends: look.wall,
+            };
+            (look.roof_kind, colours)
+        }
+        RoofStyle::Spire => (
+            RoofKind::Slate,
+            RoofColours {
+                cover: ROOF_SLATE,
+                ridge: ROOF_SLATE_RIDGE,
+                ends: CASTLE_WALL,
+            },
+        ),
+        RoofStyle::Flat => (
+            RoofKind::Flat,
+            RoofColours {
+                cover: ROOF_STONE,
+                ridge: CASTLE_WALL,
+                ends: CASTLE_WALL,
+            },
+        ),
+    }
+}
+
 // Wells and fountains.
 
 /// Stone sets for wells and fountains: (block, coping).
@@ -1058,6 +1111,9 @@ mod tests {
         ("WOOD_FLOOR", WOOD_FLOOR, 0.65),
         ("ROCK", ROCK, 0.65),
         ("HOUSE_WALL", HOUSE_WALL, 0.65),
+        ("ROOF_SLATE", ROOF_SLATE, 0.65),
+        ("ROOF_SLATE_RIDGE", ROOF_SLATE_RIDGE, 0.65),
+        ("ROOF_STONE", ROOF_STONE, 0.65),
         ("FENCE", FENCE, 0.65),
         ("SNOW", SNOW, 0.65),
         ("CAVE_FLOOR", CAVE_FLOOR, 0.65),

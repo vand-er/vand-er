@@ -192,7 +192,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   can walk right up to them inside, and nothing walks, shoots or casts through them (nor
   cuts the corner past one). Houses have doors: a closed one blocks the way until you
   click it open (you can close it again; left open, it swings shut after five minutes),
-  and bank doors stand open for good. See [WORLD.md](WORLD.md) for the gazetteer.
+  and bank doors stand open for good. Houses wear their region's roofs (tiles, slate,
+  thatch, turf or flat), halls and banks flat stone ones behind a parapet, and small towers a spire. The roof over you lifts while
+  you're inside (Settings > Display > Hide roofs hides them all), and walls or roofs that
+  would hide you from the camera are cut down. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
