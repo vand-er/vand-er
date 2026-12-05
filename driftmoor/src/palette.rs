@@ -2,7 +2,7 @@
 //! this file says what colour they are drawn in. See docs/adr/0001.
 
 use crate::combat::NpcKind;
-use crate::types::ItemId;
+use crate::types::{ItemId, Rgb};
 use macroquad::prelude::Color;
 
 /// The colour an item is drawn in: its inventory icon, ground model and held model.
@@ -118,7 +118,6 @@ pub fn item_color(id: ItemId) -> Color {
 /// An NPC's body (clothes or hide) and head (skin) colours. Creatures take theirs from the
 /// creature table; named NPCs are listed here.
 pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
-    let rgb = |(r, g, b): (u8, u8, u8)| Color::from_rgba(r, g, b, 255);
     let (body, head) = match kind {
         NpcKind::Creature(cr) => return (rgb(cr.def().body), rgb(cr.def().head)),
         NpcKind::Corwin => ((70, 70, 90, 255), (225, 185, 150, 255)),
@@ -163,4 +162,9 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
     };
     let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
     (rgba(body), rgba(head))
+}
+
+/// A stored (r, g, b) appearance colour, opaque.
+pub fn rgb((r, g, b): Rgb) -> Color {
+    Color::from_rgba(r, g, b, 255)
 }

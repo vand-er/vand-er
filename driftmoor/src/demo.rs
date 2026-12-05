@@ -1156,8 +1156,8 @@ impl Demo {
                 let base = banner_clash::CRIMSON_BASE_POS;
                 let at = Self::walkable_near(g, TilePos::new(base.x - 5, base.y - 2));
                 g.teleport_player(at);
-                let azure = Color::from_rgba(60, 110, 225, 255);
-                let crimson = Color::from_rgba(200, 45, 40, 255);
+                let azure = (60, 110, 225);
+                let crimson = (200, 45, 40);
                 let spots = [(-2, 2), (-6, 0), (1, -3), (-3, -5), (-8, -4), (2, 2), (-1, -1), (-7, 3), (-10, -2), (-4, 4)];
                 for (i, s) in spots.iter().enumerate() {
                     let p = Self::walkable_near(g, TilePos::new(at.x + s.0, at.y + s.1));
@@ -1273,7 +1273,7 @@ impl Demo {
                 g.cam_pitch = 0.6;
                 set_dist(g, 19.0);
                 self.stage_crowd(g, at, TEAMS);
-                let (azure, crimson) = (Color::from_rgba(60, 110, 225, 255), Color::from_rgba(200, 45, 40, 255));
+                let (azure, crimson) = ((60, 110, 225), (200, 45, 40));
                 for &(i, _, _) in &self.crowd {
                     let left = TEAMS.iter().find(|t| t.0 == g.bots[i].name).is_some_and(|t| t.1 < 0.0);
                     g.bots[i].shirt_color = if left { crimson } else { azure };

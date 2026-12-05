@@ -150,6 +150,10 @@ pub enum CombatStyle {
     Controlled,
 }
 
+/// A colour as (red, green, blue). The simulation stores appearance this way; the renderer
+/// turns it into a draw colour (see `palette.rs`).
+pub type Rgb = (u8, u8, u8);
+
 /// The prayers the player has switched on. Ordered, so anything summed over them (like the
 /// drain) comes out the same every run.
 pub type ActivePrayers = BTreeSet<Prayer>;

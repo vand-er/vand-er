@@ -2100,12 +2100,12 @@ async fn main() {
                 (anim::Swing::Slash, s.min(0.9))
             });
             let look = anim::Look {
-                shirt: bot.shirt_color,
-                legs: bot.legs_color,
+                shirt: palette::rgb(bot.shirt_color),
+                legs: palette::rgb(bot.legs_color),
                 skin: Color::from_rgba(225, 185, 150, 255),
                 hair: Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255),
-                weapon: Some((anim::WeaponShape::Sword, bot.weapon_color)),
-                shield: bot.has_shield.then_some(bot.weapon_color),
+                weapon: Some((anim::WeaponShape::Sword, palette::rgb(bot.weapon_color))),
+                shield: bot.has_shield.then_some(palette::rgb(bot.weapon_color)),
                 scale: 1.0,
             };
             let pose = anim::npc_pose(ba, act, attack, None, true, dt);
