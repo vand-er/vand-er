@@ -112,6 +112,7 @@ in the Blightlands.
 | Ctrl + click | Run (or walk, with run on) just that once |
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | Right-click an item > Use | Then click another item (knife on logs) or an object (raw food on a fire, ore on a furnace) |
+| Make menu: click, Space or 1-9 | Make that product, 1, 5, 10 or All of it (the amount is remembered); Esc closes |
 | W / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions; `!lvl`, `!kc`, `!price` and friends answer too) |
 | H | Leaderboard |

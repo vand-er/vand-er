@@ -32,6 +32,10 @@ pub enum Command {
     UseItemOn(usize, usize),
     /// Use the item in a slot on a world object (walking there first).
     UseItemOnObject(usize, usize),
+    /// Make this many of a product from the Make-X menu (0 makes as many as possible).
+    Make(crate::sim::making::MakeJob, u32),
+    /// Pick the Make-X amount without making anything yet.
+    SetMakeAmount(u32),
     DropInventorySlot(usize),
     /// Drag the item in one inventory slot onto another: the two swap.
     SwapInventorySlots(usize, usize),

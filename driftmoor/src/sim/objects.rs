@@ -85,7 +85,7 @@ impl GameState {
     fn use_object_once(&mut self, kind: ObjectKind, obj: &WorldObject) {
         match kind {
             ObjectKind::Transport(_) => self.use_station(obj.id),
-            ObjectKind::CookingRange | ObjectKind::Fire => self.cook(obj.pos, None),
+            ObjectKind::CookingRange | ObjectKind::Fire => self.offer_cooking(obj.pos, None),
             ObjectKind::Grave => self.loot_grave(),
             ObjectKind::BoxTrap(_) => self.take_box_trap(obj),
             ObjectKind::BankBooth => {
@@ -399,7 +399,7 @@ impl GameState {
         const RAW: [ItemId; 3] = [ItemId::RawShrimps, ItemId::RawAnchovies, ItemId::RawBeef];
         match obj.kind {
             ObjectKind::Fire | ObjectKind::CookingRange if RAW.contains(&item) => {
-                self.cook(obj.pos, Some(item))
+                self.offer_cooking(obj.pos, Some(item))
             }
             ObjectKind::Furnace
                 if smithing::BARS
@@ -416,7 +416,7 @@ impl GameState {
     }
 
     /// Cooks one raw food, the `prefer`red one first when carried.
-    fn cook(&mut self, at: TilePos, prefer: Option<ItemId>) {
+    pub(crate) fn cook(&mut self, at: TilePos, prefer: Option<ItemId>) {
         if self.inventory.contains(ItemId::RawShrimps)
             || self.inventory.contains(ItemId::RawAnchovies)
             || self.inventory.contains(ItemId::RawBeef)

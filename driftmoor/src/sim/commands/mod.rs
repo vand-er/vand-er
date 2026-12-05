@@ -50,6 +50,11 @@ impl GameState {
                 })
             }
             Command::UseItemOn(a, b) => self.use_item_on_item(a, b),
+            Command::Make(job, amount) => {
+                self.settings.make_amount = amount;
+                self.start_making(job, amount);
+            }
+            Command::SetMakeAmount(amount) => self.settings.make_amount = amount,
             Command::UseItemOnObject(slot, obj) => self.use_item_on_object_queued(slot, obj),
             Command::TradeAccept => self.accept_trade(),
             Command::TradeDecline => self.decline_trade(),

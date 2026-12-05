@@ -32,6 +32,7 @@ impl GameState {
         self.tick_pending_interaction();
         self.tick_firemaking();
         self.tick_forging();
+        self.tick_making();
 
         // NPCs, then bots. Both return the damage they dealt to the player this tick.
         let npc_hits = self.tick_npcs();

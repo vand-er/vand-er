@@ -131,27 +131,12 @@ fn click_item(
             *action = Some(Command::SelectUse(None));
             return;
         }
-        use driftmoor_core::rules::{fletching::RECIPES, item_use};
-        if let item_use::Combo::Fletch(recipes) = item_use::combine(picked_id, item) {
-            let level = v.skills.get_level(crate::types::Skill::Fletching);
-            let ready: Vec<MenuOption> = (recipes.iter())
-                .filter(|&&r| RECIPES[r].ready(v.inventory, level))
-                .map(|&r| item_option(RECIPES[r].label, "", Command::Fletch(r)))
-                .collect();
-            if ready.len() > 1 {
-                quantity::open_menu(ui, input, ready);
-                return;
-            }
-        }
+        let _ = (picked_id, input);
         *action = Some(Command::UseItemOn(picked, idx));
         return;
     }
-    let fletch = fletch_options(ui, v, trading, item);
-    if fletch.len() > 1 {
-        quantity::open_menu(ui, input, fletch);
-    } else {
-        *action = Some(primary(ui, v, trading, idx, item));
-    }
+    // Making more than one thing opens the Make-X menu (`sim::making`).
+    *action = Some(primary(ui, v, trading, idx, item));
 }
 
 /// What a left-click does with the item in slot `idx`, given the windows that are open.

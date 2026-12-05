@@ -540,12 +540,11 @@ fn cooking_burn_chance() -> Outcome {
         let mut s = Sim::new();
         s.set_level(Skill::Cooking, level);
         s.give(ItemId::RawShrimps, n);
-        let (id, pos) = s.obj(ObjectKind::CookingRange)?;
+        let (_, pos) = s.obj(ObjectKind::CookingRange)?;
         s.tp_next_to(pos)?;
-        for _ in 0..n {
-            s.act(Command::InteractObject(id));
-            s.tick(1);
-        }
+        let job = crate::sim::making::MakeJob::Cook(ItemId::RawShrimps, pos);
+        s.act(Command::Make(job, 0));
+        s.until(n * 4 + 4, |g| g.inventory.count(ItemId::RawShrimps) == 0);
         check!(
             s.count(ItemId::RawShrimps) == 0,
             "not all shrimps were cooked"
@@ -561,12 +560,11 @@ fn cooking_burn_chance() -> Outcome {
         let mut s = Sim::new();
         s.set_level(Skill::Cooking, level);
         s.give(ItemId::RawBeef, 20);
-        let (id, pos) = s.obj(ObjectKind::CookingRange)?;
+        let (_, pos) = s.obj(ObjectKind::CookingRange)?;
         s.tp_next_to(pos)?;
-        for _ in 0..20 {
-            s.act(Command::InteractObject(id));
-            s.tick(1);
-        }
+        let job = crate::sim::making::MakeJob::Cook(ItemId::RawBeef, pos);
+        s.act(Command::Make(job, 0));
+        s.until(90, |g| g.inventory.count(ItemId::RawBeef) == 0);
         let burnt = s.count(ItemId::BurntMeat);
         check!(
             (burnt > 0) == burns,
@@ -794,9 +792,15 @@ fn fletching() -> Outcome {
     s.give(ItemId::BronzeArrowtips, 10);
     s.give(ItemId::Bowstring, 1);
     let xp = s.xp(Skill::Fletching);
-    // At level 1 shafts are the only choice, so the knife makes them straight away.
+    // The knife offers shafts and the (greyed) bow; one batch of shafts is picked.
     let knife = s.slot(ItemId::Knife)?;
     s.act(Command::UseInventorySlot(knife));
+    let menu = s.g.ui.make_menu.clone().ok_or("the knife didn't open the menu")?;
+    check!(
+        menu.len() == 2 && menu[0].can && !menu[1].can,
+        "the knife's menu at level 1 is {menu:?}"
+    );
+    s.act(Command::Make(menu[0].job, 1));
     check!(
         s.count(ItemId::ArrowShaft) == 15 && s.count(ItemId::Logs) == 1,
         "one log should make 15 arrow shafts"
@@ -830,7 +834,8 @@ fn fletching() -> Outcome {
     let knife = s.slot(ItemId::Knife)?;
     s.act(Command::UseInventorySlot(knife));
     check!(
-        s.log_has("Choose what to make") && s.count(ItemId::Logs) == 1,
+        s.g.ui.make_menu.as_ref().is_some_and(|m| m.iter().filter(|c| c.can).count() == 2)
+            && s.count(ItemId::Logs) == 1,
         "with two choices the knife should ask, not pick"
     );
     s.act(Command::Fletch(
@@ -5261,7 +5266,7 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
 fn use_item_on_items_and_objects() -> Outcome {
     let mut s = Sim::new();
     s.tp(legacy(60, 100));
-    // Knife on logs at Fletching 1: only shafts are ready, so they are made at once.
+    // Knife on logs at Fletching 1: the menu offers shafts (and a greyed bow).
     s.give(ItemId::Knife, 1);
     s.give(ItemId::Logs, 1);
     let shafts = s.count(ItemId::ArrowShaft);
@@ -5272,6 +5277,8 @@ fn use_item_on_items_and_objects() -> Outcome {
         "Use didn't pick the logs"
     );
     s.act(Command::UseItemOn(logs, knife));
+    let menu = s.g.ui.make_menu.clone().ok_or("logs on a knife opened no menu")?;
+    s.act(Command::Make(menu[0].job, 1));
     check!(
         s.count(ItemId::ArrowShaft) == shafts + 15 && s.count(ItemId::Logs) == 0,
         "logs on a knife made {} shafts",
@@ -5323,6 +5330,62 @@ fn use_item_on_items_and_objects() -> Outcome {
     check!(
         s.log_has("use that there") && s.count(ItemId::Logs) == 1,
         "logs on a furnace did something"
+    );
+    Ok(())
+}
+
+/// Make-X: ten raw shrimps on a range, made 1, 5 or All at a time, one every 4 ticks,
+/// stopped by walking off (OSRS wiki: Make-All).
+fn make_x_cooks_a_batch() -> Outcome {
+    let mut s = Sim::new();
+    s.set_level(Skill::Cooking, 40);
+    let cooked0 = s.count(ItemId::Shrimps);
+    s.give(ItemId::RawShrimps, 10);
+    let (range, pos) = s.obj(ObjectKind::CookingRange)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(range));
+    s.tick(2);
+    let menu = s.g.ui.make_menu.clone().ok_or("ten shrimps opened no menu")?;
+    check!(
+        menu.len() == 1 && menu[0].product == ItemId::Shrimps,
+        "the menu is {menu:?}"
+    );
+    check!(
+        s.count(ItemId::RawShrimps) == 10,
+        "something cooked before a choice"
+    );
+    s.act(Command::Make(menu[0].job, 5));
+    check!(
+        s.g.settings.make_amount == 5,
+        "the amount wasn't remembered"
+    );
+    s.tick(30);
+    check!(
+        s.count(ItemId::Shrimps) == cooked0 + 5 && s.count(ItemId::RawShrimps) == 5,
+        "Make 5 cooked {}",
+        s.count(ItemId::Shrimps) - cooked0
+    );
+    s.act(Command::Make(menu[0].job, 0));
+    s.tick(5);
+    let partway = s.count(ItemId::RawShrimps);
+    check!(partway < 5 && partway > 0, "All cooked {partway} left after 5 ticks");
+    let at = s.g.player_pos;
+    s.act(Command::WalkHere(TilePos::new(at.x + 3, at.y)));
+    s.tick(12);
+    check!(
+        s.count(ItemId::RawShrimps) == partway,
+        "walking off didn't stop the cooking"
+    );
+    // One raw food is cooked straight away, without the menu.
+    let mut s = Sim::new();
+    s.give(ItemId::RawBeef, 1);
+    let (range, pos) = s.obj(ObjectKind::CookingRange)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(range));
+    s.tick(2);
+    check!(
+        s.g.ui.make_menu.is_none() && s.count(ItemId::RawBeef) == 0,
+        "one beef opened a menu"
     );
     Ok(())
 }
@@ -7966,6 +8029,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
+    ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

@@ -23,6 +23,9 @@ impl GameState {
         let Some(stack) = self.inventory.slots.get(idx).and_then(|s| *s) else {
             return;
         };
+        if self.offer_pair(stack.id) {
+            return;
+        }
         let handled = self.use_special_item(idx, stack.id)
             || self.use_for_skill(idx, stack.id)
             || self.consume(idx, stack.id)
@@ -41,35 +44,41 @@ impl GameState {
         let (Some(x), Some(y)) = (item(a), item(b)) else {
             return;
         };
-        let slot_of = |g: &Self, id: ItemId| {
-            if item(a) == Some(id) {
-                a
-            } else if g.inventory.slots.get(b).copied().flatten().map(|s| s.id) == Some(id) {
-                b
-            } else {
-                a
-            }
-        };
+        // The slot holding `id`, one of the two.
+        let slot_of = |id: ItemId| if x == id { a } else { b };
         match combine(x, y) {
-            Combo::Fletch(recipes) => {
-                // The first the player can make now; else the first, which says what's missing.
-                let level = self.skills.get_level(Skill::Fletching);
-                let ready = recipes
-                    .iter()
-                    .copied()
-                    .find(|&r| fletching::RECIPES[r].ready(&self.inventory, level));
-                self.fletch(ready.unwrap_or(recipes[0]));
-            }
+            Combo::Fletch(recipes) => self.offer_fletching(&recipes),
             Combo::Light(logs) => {
-                let idx = slot_of(self, logs);
+                let idx = slot_of(logs);
                 self.burn_logs(idx, logs);
             }
             Combo::Use(id) => {
-                let idx = slot_of(self, id);
-                self.use_for_skill(idx, id);
+                if !self.offer_pair(id) {
+                    let idx = slot_of(id);
+                    self.use_for_skill(idx, id);
+                }
             }
             Combo::Nothing => self.log_game("You can't see a way to use those together."),
         }
+    }
+
+    /// With materials for more than one of a pair's product (herb into vial, hide with a
+    /// needle), opens the Make-X menu for it; false when one go is all there is.
+    fn offer_pair(&mut self, first: ItemId) -> bool {
+        use crate::sim::making::{MakeChoice, MakeJob};
+        let Some((_, product)) = driftmoor_core::rules::item_use::pair(first) else {
+            return false;
+        };
+        let job = MakeJob::Use(first);
+        if self.make_available(job) <= 1 {
+            return false;
+        }
+        self.offer_make(vec![MakeChoice {
+            job,
+            product,
+            can: true,
+        }]);
+        true
     }
 
     /// The Hitpoints orb's click: drinks a carried antipoison while poisoned.
@@ -124,7 +133,7 @@ impl GameState {
     }
 
     /// Makes one batch of a fletching recipe.
-    pub(super) fn fletch(&mut self, recipe: usize) {
+    pub(crate) fn fletch(&mut self, recipe: usize) {
         let Some(r) = fletching::RECIPES.get(recipe) else {
             return;
         };
@@ -159,25 +168,22 @@ impl GameState {
         if options.is_empty() {
             return false;
         }
-        let level = self.skills.get_level(Skill::Fletching);
-        let ready: Vec<usize> = options
+        if options
             .iter()
-            .copied()
-            .filter(|&i| fletching::RECIPES[i].ready(&self.inventory, level))
-            .collect();
-        match ready.as_slice() {
-            [one] => self.fletch(*one),
-            [] => self.log_game(format!(
+            .all(|&i| fletching::RECIPES[i].batch(&self.inventory) == 0)
+        {
+            self.log_game(format!(
                 "You have nothing to use the {} with.",
                 id.def().name
-            )),
-            _ => self.log_game("Choose what to make from the menu."),
+            ));
+        } else {
+            self.offer_fletching(&options);
         }
         true
     }
 
     /// Tool-on-material skilling (fletching, crafting, herblore, construction).
-    fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
+    pub(crate) fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
         if self.use_for_fletching(id) || self.use_for_herblore(idx, id) {
             return true;
         }

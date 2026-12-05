@@ -18,13 +18,35 @@ pub enum Combo {
     Nothing,
 }
 
-/// Pairs that work by using the first item with the second carried.
-const PAIRS: &[(ItemId, ItemId)] = &[
-    (ItemId::CleanSagewort, ItemId::VialOfWater),
-    (ItemId::SagewortPotionUnf, ItemId::MarshBeetle),
-    (ItemId::Needle, ItemId::Cowhide),
-    (ItemId::Hammer, ItemId::Plank),
+/// Pairs that work by using the first item with the second carried, and what they make
+/// (hammering a plank is practice that makes nothing, so it has no Make-X menu).
+const PAIRS: &[(ItemId, ItemId, Option<ItemId>)] = &[
+    (
+        ItemId::CleanSagewort,
+        ItemId::VialOfWater,
+        Some(ItemId::SagewortPotionUnf),
+    ),
+    (
+        ItemId::SagewortPotionUnf,
+        ItemId::MarshBeetle,
+        Some(ItemId::AttackPotion),
+    ),
+    (ItemId::Needle, ItemId::Cowhide, Some(ItemId::LeatherBody)),
+    (ItemId::Hammer, ItemId::Plank, None),
 ];
+
+/// For an item that starts a pair with a product: the other item and the product.
+pub fn pair(first: ItemId) -> Option<(ItemId, ItemId)> {
+    PAIRS
+        .iter()
+        .find(|p| p.0 == first)
+        .and_then(|&(_, second, product)| Some((second, product?)))
+}
+
+/// Tools are kept when used (the needle, the hammer).
+pub fn is_tool(id: ItemId) -> bool {
+    matches!(id, ItemId::Needle | ItemId::Hammer)
+}
 
 /// What using `a` on `b` (or `b` on `a`) does.
 pub fn combine(a: ItemId, b: ItemId) -> Combo {
@@ -43,7 +65,7 @@ pub fn combine(a: ItemId, b: ItemId) -> Combo {
             return Combo::Light(other);
         }
     }
-    for &(first, second) in PAIRS {
+    for &(first, second, _) in PAIRS {
         if (a, b) == (first, second) || (b, a) == (first, second) {
             return Combo::Use(first);
         }

@@ -9,6 +9,7 @@ pub mod frame;
 pub mod help;
 mod journal;
 mod lamp;
+mod make_menu;
 mod market;
 mod menu;
 mod minimap;
@@ -160,6 +161,8 @@ pub struct UiState {
     pub skill_guide: Option<Skill>,
     /// The inventory slot (and its item) picked with "Use", waiting for a target.
     pub selected_use: Option<(usize, crate::types::ItemId)>,
+    /// The Make-X menu's products, while it is open over the chatbox.
+    pub make_menu: Option<Vec<crate::sim::making::MakeChoice>>,
     /// The chat box shows "Congratulations" for this skill and level until a click.
     pub level_up_popup: Option<(Skill, u32)>,
     /// The inventory slot pressed and where: a release there is a click, a drag swaps.
@@ -251,6 +254,7 @@ impl Default for UiState {
             lamp_open: false,
             skill_guide: None,
             selected_use: None,
+            make_menu: None,
             level_up_popup: None,
             inv_press: None,
             alert_flash: None,
@@ -498,6 +502,7 @@ pub fn draw_hud_and_handle_ui(
     tabs::draw_tabs(ui, &input, &mut action);
     tabs::draw_panel(ui, v, &input, &mut action, running);
     chat::draw_chat(ui, v, &input, &mut action);
+    make_menu::draw(ui, v, &input, &mut action);
     if v.settings.display.status_bars {
         status_bars(v, ui.hovered_heal);
     }

@@ -258,6 +258,8 @@ pub struct Settings {
     pub loot_highlight: Vec<ItemId>,
     /// Items whose piles are never drawn; their Take goes below "Walk here".
     pub loot_hidden: Vec<ItemId>,
+    /// The Make-X amount last picked (0 is All).
+    pub make_amount: u32,
     /// Which alerts chime and flash the game view.
     pub alerts: Alerts,
     /// Display options on the Settings tab's second page.
@@ -405,6 +407,7 @@ impl Default for Settings {
             camera: CameraOptions::default(),
             loot_highlight: Vec::new(),
             loot_hidden: Vec::new(),
+            make_amount: 0,
             alerts: Alerts::default(),
             display: Display::default(),
         }

@@ -152,6 +152,8 @@ pub(crate) struct GameState {
     pub(crate) pending_interaction: Option<PendingInteraction>,
     /// The item being used on the object the player is walking to.
     pub(crate) pending_use: Option<ItemId>,
+    /// Make-X: what is being made over and over (see `making`).
+    pub(crate) making: Option<crate::sim::making::Making>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
     pub(crate) player_overhead: Option<(String, u8)>,
     pub(crate) player_firework_ticks: u8,
@@ -415,6 +417,7 @@ impl GameState {
             death_storage: Vec::new(),
             pending_interaction: None,
             pending_use: None,
+            making: None,
             player_hitsplats: Vec::new(),
             player_overhead: None,
             player_firework_ticks: 0,

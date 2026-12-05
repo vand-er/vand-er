@@ -88,6 +88,7 @@ impl GameState {
                     | Command::ZoomSpeed(_)
                     | Command::ToggleLootHighlight(_)
                     | Command::ToggleLootHidden(_)
+                    | Command::SetMakeAmount(_)
                     | Command::LookDirection(_)
                     | Command::ZoomMinimap(_)
                     | Command::ResetXpTracker
