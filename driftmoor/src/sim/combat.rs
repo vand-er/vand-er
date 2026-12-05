@@ -148,7 +148,11 @@ impl GameState {
         if !accuracy::roll_hit(attack, accuracy::npc_defence_roll(def_level, def_bonus)) {
             return Some(0);
         }
-        let max_hit = (rng_lvl / 6 + 2).max(2);
+        let max_hit = accuracy::ranged_max_hit(
+            rng_lvl,
+            self.combat_style == CombatStyle::Accurate,
+            self.equipment.total_bonuses().ranged_strength,
+        );
         Some(crate::rng::gen_range(0, max_hit + 1))
     }
 

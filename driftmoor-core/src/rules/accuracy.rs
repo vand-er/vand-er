@@ -15,6 +15,14 @@ pub fn effective_ranged_attack(level: u32, accurate: bool) -> u32 {
     level + if accurate { 3 } else { 0 } + 8
 }
 
+/// The ranged max hit: effective ranged strength (level, +3 on Accurate, +8) times the
+/// ammunition's ranged strength + 64, over 640, plus a half, rounded down.
+/// https://oldschool.runescape.wiki/w/Maximum_ranged_hit
+pub fn ranged_max_hit(level: u32, accurate: bool, ranged_strength: i32) -> u32 {
+    let effective = effective_ranged_attack(level, accurate);
+    (effective * (ranged_strength + 64).max(0) as u32 * 2 + 640) / 1280
+}
+
 /// Effective magic attack: level + 9. https://oldschool.runescape.wiki/w/Damage_per_second/Magic
 pub fn effective_magic_attack(level: u32) -> u32 {
     level + 9
@@ -43,6 +51,14 @@ pub fn roll_hit(attack_roll: u32, defence_roll: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bronze_arrows_max_hit() {
+        // Level 1, not Accurate, bronze arrows (+7): (9 * 71 / 640 + 0.5) = 1.49 -> 1.
+        assert_eq!(ranged_max_hit(1, false, 7), 1);
+        // Level 99 Accurate: 110 * 71 / 640 + 0.5 = 12.7 -> 12.
+        assert_eq!(ranged_max_hit(99, true, 7), 12);
+    }
 
     #[test]
     fn closed_form_matches_counting_every_pair() {

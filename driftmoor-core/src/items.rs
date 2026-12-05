@@ -16,6 +16,8 @@ pub struct EquipmentBonus {
     pub defence_ranged: i32,
     pub melee_strength: i32,
     pub prayer_bonus: i32,
+    /// Ammunition's ranged strength, for the ranged max hit.
+    pub ranged_strength: i32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -401,6 +403,7 @@ impl ItemId {
                     defence_crush: 105,
                     melee_strength: 4,
                     prayer_bonus: 1,
+                    ranged_strength: 0,
                     ..Default::default()
                 },
             },
@@ -419,6 +422,7 @@ impl ItemId {
                     defence_crush: 68,
                     melee_strength: 2,
                     prayer_bonus: 1,
+                    ranged_strength: 0,
                     ..Default::default()
                 },
             },
@@ -436,6 +440,7 @@ impl ItemId {
                     attack_crush: 80,
                     melee_strength: 132,
                     prayer_bonus: 8,
+                    ranged_strength: 0,
                     ..Default::default()
                 },
             },
@@ -457,6 +462,7 @@ impl ItemId {
                     defence_crush: 11,
                     melee_strength: 4,
                     prayer_bonus: 2,
+                    ranged_strength: 0,
                     ..Default::default()
                 },
             },
@@ -505,6 +511,7 @@ impl ItemId {
                     attack_crush: 82,
                     melee_strength: 72,
                     prayer_bonus: 5,
+                    ranged_strength: 0,
                     ..Default::default()
                 },
             },
@@ -1347,7 +1354,7 @@ impl ItemId {
                 prayer_xp: 0,
                 value: 7,
                 bonus: EquipmentBonus {
-                    melee_strength: 7,
+                    ranged_strength: 7,
                     ..Default::default()
                 },
             },
@@ -1697,6 +1704,7 @@ impl Equipment {
             total.defence_ranged += b.defence_ranged;
             total.melee_strength += b.melee_strength;
             total.prayer_bonus += b.prayer_bonus;
+            total.ranged_strength += b.ranged_strength;
         }
         total
     }
