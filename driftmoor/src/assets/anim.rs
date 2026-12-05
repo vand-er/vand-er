@@ -1569,7 +1569,7 @@ pub fn draw_fx(act: Act, t: f32, rig: &Rig, target: Option<Vec3>) {
     let toward = |h: f32, back: f32| match target {
         Some(tp) => {
             let d = vec3(rig.base.x - tp.x, 0.0, rig.base.z - tp.z).normalize_or_zero();
-            vec3(tp.x, h, tp.z) + d * back
+            vec3(tp.x, rig.base.y + h, tp.z) + d * back
         }
         None => rig.base + rig.fwd * 0.7 + vec3(0.0, h, 0.0),
     };

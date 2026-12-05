@@ -4,6 +4,7 @@
 use crate::ui::frame;
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use driftmoor_core::settings::CameraOptions;
+use driftmoor_core::world::World;
 use macroquad::prelude::{Camera, Camera3D, Vec2, Vec3, vec2, vec3, vec4};
 
 /// Closest zoom: the character fills a good part of the view.
@@ -215,7 +216,8 @@ pub(crate) fn interp_run_vec3(
     }
 }
 
-pub(crate) fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
+/// The ray under the mouse at (mx, my): the camera's position and the unit direction.
+pub(crate) fn screen_ray(cam: &Camera3D, mx: f32, my: f32) -> (Vec3, Vec3) {
     // Mouse position relative to the framed game view.
     let v = frame::view_rect();
     let (sw, sh) = (v.w, v.h);
@@ -226,21 +228,41 @@ pub(crate) fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<T
     let up = right.cross(forward).normalize();
     let aspect = sw / sh;
     let tan_half_fov = (cam.fovy * 0.5).tan();
-    let ray_dir = (forward + right * (ndc_x * aspect * tan_half_fov) + up * (ndc_y * tan_half_fov))
+    let dir = (forward + right * (ndc_x * aspect * tan_half_fov) + up * (ndc_y * tan_half_fov))
         .normalize();
-    if ray_dir.y.abs() < 1e-5 {
-        return None;
-    }
-    let t = -cam.position.y / ray_dir.y;
-    if t <= 0.0 {
-        return None;
-    }
-    let hit = cam.position + ray_dir * t;
-    let tx = hit.x.floor() as i32;
-    let ty = hit.z.floor() as i32;
-    if tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT {
-        Some(TilePos::new(tx, ty))
-    } else {
-        None
-    }
+    (cam.position, dir)
+}
+
+/// The tile a ray from `origin` along `dir` first lands on, over the world's raised ground
+/// (`World::heights`), so a click on a hillside picks the tile under the mouse.
+pub(crate) fn ray_to_tile(world: &World, origin: Vec3, dir: Vec3) -> Option<TilePos> {
+    let hit = world
+        .heights
+        .ray_hit(origin.to_array(), dir.to_array(), PICK_REACH)?;
+    let (tx, ty) = (hit[0].floor() as i32, hit[2].floor() as i32);
+    (tx >= 0 && ty >= 0 && tx < MAP_WIDTH && ty < MAP_HEIGHT).then(|| TilePos::new(tx, ty))
+}
+
+/// How far along the mouse ray a click may land, in tiles.
+const PICK_REACH: f32 = 400.0;
+
+/// The tile under the mouse at (mx, my), or None off the map or above the horizon.
+pub(crate) fn screen_ray_to_ground(
+    cam: &Camera3D,
+    world: &World,
+    mx: f32,
+    my: f32,
+) -> Option<TilePos> {
+    let (origin, dir) = screen_ray(cam, mx, my);
+    ray_to_tile(world, origin, dir)
+}
+
+/// `p` raised by the height of the ground under it.
+pub(crate) fn on_ground(world: &World, p: Vec3) -> Vec3 {
+    vec3(p.x, p.y + world.height_at(p.x, p.z), p.z)
+}
+
+/// The centre of a tile, on the ground.
+pub(crate) fn tile_ground(world: &World, pos: TilePos) -> Vec3 {
+    on_ground(world, tile_to_world_vec3(pos))
 }

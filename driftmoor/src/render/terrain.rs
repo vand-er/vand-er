@@ -1,15 +1,16 @@
-//! The ground: one mesh coloured by terrain and blended at the corners, fading into fog
-//! at the edge, with walls, rocks, fences and wheat raised.
+//! The ground: one mesh over the corner heights (`World::heights`), coloured by terrain and
+//! blended at the corners, each triangle shaded by its slope, fading into fog at the edge,
+//! with walls, rocks, fences and wheat raised.
 
-use crate::render::lit::{Faces, LitBatch};
+use crate::render::lit::{self, Faces, LitBatch};
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
 use crate::world::{Terrain, World};
 use macroquad::prelude::*;
 
 /// Draws the ground within `view_r` of `around` (a circle, in the player's own area) as one
-/// mesh whose corners blend the colours of the tiles that meet there, then the raised
-/// tiles (walls, rocks, fences, wheat). The last few tiles fade into `fog`, so the drawn
-/// world has no hard edge.
+/// mesh over the corner heights, whose corners blend the colours of the tiles that meet
+/// there, then the raised tiles (walls, rocks, fences, wheat). The last few tiles fade into
+/// `fog`, so the drawn world has no hard edge.
 /// https://oldschool.runescape.wiki/w/Graphics_settings (draw distance)
 pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Color) {
     let min_x = (around.x - view_r).max(0);
@@ -34,14 +35,16 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
             let terrain = world.get_terrain(pos);
             if let Some(base) = ground_color(terrain) {
                 let mut corners = [Color::default(); 4];
+                let mut fades = [0.0; 4];
                 for (k, (cx, cy)) in [(tx, ty), (tx + 1, ty), (tx + 1, ty + 1), (tx, ty + 1)]
                     .into_iter()
                     .enumerate()
                 {
-                    let c = corner_color(world, terrain, base, cx, cy);
-                    corners[k] = mix(c, fog, fade(cx as f32, cy as f32));
+                    corners[k] = corner_color(world, terrain, base, cx, cy);
+                    fades[k] = fade(cx as f32, cy as f32);
                 }
-                ground.quad(tx as f32, ty as f32, corners);
+                let heights = world.heights.tile_corners(tx, ty);
+                ground.quad(tx as f32, ty as f32, heights, corners, fades, fog);
             }
             lit.fog_amount = fade(tx as f32 + 0.5, ty as f32 + 0.5);
             draw_tile(world, pos, &mut lit);
@@ -121,7 +124,32 @@ fn ground_color(terrain: Terrain) -> Option<Color> {
     }
 }
 
-/// Ground quads gathered into meshes of up to 800 quads each.
+/// The two triangles of a tile, as corner indices (0 NW, 1 NE, 2 SE, 3 SW). The tile is
+/// folded along the diagonal whose ends are closer in height, so a ridge or a valley that
+/// runs across the tile keeps its crease instead of being cut by the fold.
+pub(crate) fn tile_triangles(h: [f32; 4]) -> [[usize; 3]; 2] {
+    if (h[0] - h[2]).abs() <= (h[1] - h[3]).abs() {
+        [[0, 1, 2], [0, 2, 3]]
+    } else {
+        [[0, 1, 3], [1, 2, 3]]
+    }
+}
+
+/// The light on a ground triangle through `a`, `b`, `c`: flat ground keeps its colour,
+/// slopes turned to the light brighten a little and slopes turned away darken. The ground
+/// takes the light more strongly than models (`lit::brightness`), so gentle hills still
+/// read; each triangle gets one tone, a faceted look.
+pub(crate) fn slope_light(a: Vec3, b: Vec3, c: Vec3) -> f32 {
+    let n = (c - a).cross(b - a).normalize_or_zero();
+    let n = if n.y < 0.0 { -n } else { n };
+    let light = lit::LIGHT.normalize();
+    (1.0 + (n.dot(light) - Vec3::Y.dot(light)) * SLOPE_CONTRAST).clamp(0.55, 1.12)
+}
+
+/// How strongly the ground's slope changes its tone.
+const SLOPE_CONTRAST: f32 = 1.2;
+
+/// Ground triangles gathered into meshes of up to 800 tiles each.
 #[derive(Default)]
 struct GroundMesh {
     v: Vec<Vertex>,
@@ -129,21 +157,27 @@ struct GroundMesh {
 }
 
 impl GroundMesh {
-    fn quad(&mut self, x: f32, z: f32, c: [Color; 4]) {
-        // Macroquad clamps a draw call to 5,000 indices: 800 quads use 4,800.
+    /// Tile (x, z) with corner heights `h`, corner colours `c` and corner fog amounts
+    /// `fades`, all in the order NW, NE, SE, SW.
+    fn quad(&mut self, x: f32, z: f32, h: [f32; 4], c: [Color; 4], fades: [f32; 4], fog: Color) {
+        // Macroquad clamps a draw call to 5,000 indices: 800 tiles use 4,800.
         if self.i.len() + 6 > 4800 {
             self.flush();
         }
-        let base = self.v.len() as u16;
-        for (k, (dx, dz)) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
-            .into_iter()
-            .enumerate()
-        {
-            self.v
-                .push(Vertex::new(x + dx, 0.0, z + dz, 0.0, 0.0, c[k]));
+        let at = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+            .map(|(dx, dz)| vec3(x + dx, 0.0, z + dz));
+        let p: [Vec3; 4] = std::array::from_fn(|k| at[k] + vec3(0.0, h[k], 0.0));
+        for tri in tile_triangles(h) {
+            let k = slope_light(p[tri[0]], p[tri[1]], p[tri[2]]);
+            for corner in tri {
+                let col = c[corner];
+                let lit = Color::new(col.r * k, col.g * k, col.b * k, 1.0);
+                let col = mix(lit, fog, fades[corner]);
+                let q = p[corner];
+                self.i.push(self.v.len() as u16);
+                self.v.push(Vertex::new(q.x, q.y, q.z, 0.0, 0.0, col));
+            }
         }
-        self.i
-            .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
     }
 
     fn flush(&mut self) {
@@ -202,25 +236,46 @@ fn block_height(world: &World, pos: TilePos) -> Option<f32> {
     }
 }
 
-/// The faces of a block of height `h` on `pos` that can be seen: not its underside, and not
-/// a side pressed against a block at least as tall. A straight run of wall reads as one
-/// solid mass, shaded by the light instead of outlined.
-fn open_faces(world: &World, pos: TilePos, h: f32) -> Faces {
+/// The bottom and top of the solid block on a tile (see `block_height`): it starts at the
+/// tile's lowest corner, so no gap shows under it on a slope, and rises `h` above the
+/// ground at its centre.
+fn block_span(world: &World, pos: TilePos) -> Option<(f32, f32)> {
+    let h = block_height(world, pos)?;
+    let corners = world.heights.tile_corners(pos.x, pos.y);
+    let low = corners.iter().copied().fold(f32::MAX, f32::min);
+    let mid = world.height_at(pos.x as f32 + 0.5, pos.y as f32 + 0.5);
+    Some((low, mid + h))
+}
+
+/// The faces of the block spanning `span` on `pos` that can be seen: not its underside,
+/// and not a side pressed against a block that covers it from bottom to top. A straight run
+/// of wall reads as one solid mass, shaded by the light instead of outlined.
+fn open_faces(world: &World, pos: TilePos, span: (f32, f32)) -> Faces {
     let mut faces = Faces::ALL.without(Faces::BOTTOM);
     for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
         let next = TilePos::new(pos.x + dx, pos.y + dy);
-        if block_height(world, next).is_some_and(|nh| nh >= h) {
+        if block_span(world, next).is_some_and(|(lo, hi)| lo <= span.0 && hi >= span.1) {
             faces = faces.without(Faces::side(dx, dy));
         }
     }
     faces
 }
 
-/// A solid block of height `h` on the tile, with its covered faces left out.
-fn solid(lit: &mut LitBatch, world: &World, pos: TilePos, h: f32, col: Color) {
-    let center = vec3(pos.x as f32 + 0.5, h / 2.0, pos.y as f32 + 0.5);
-    let faces = open_faces(world, pos, h);
-    lit.cube_faces_in(&Mat4::IDENTITY, center, vec3(1.0, h, 1.0), col, faces);
+/// The solid block on the tile, `width` wide, with its covered faces left out.
+fn solid(lit: &mut LitBatch, world: &World, pos: TilePos, width: f32, col: Color) {
+    let Some(span) = block_span(world, pos) else {
+        return;
+    };
+    let (lo, hi) = span;
+    let center = vec3(pos.x as f32 + 0.5, (lo + hi) / 2.0, pos.y as f32 + 0.5);
+    let faces = open_faces(world, pos, span);
+    lit.cube_faces_in(
+        &Mat4::IDENTITY,
+        center,
+        vec3(width, hi - lo, width),
+        col,
+        faces,
+    );
 }
 
 /// The raised part of a tile (walls, rocks, fences, wheat), lit and fogged by `lit`. Flat
@@ -228,16 +283,12 @@ fn solid(lit: &mut LitBatch, world: &World, pos: TilePos, h: f32, col: Color) {
 fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
     let terrain = world.get_terrain(pos);
     let col = terrain_color(terrain, 0.0);
-    let center = vec3(pos.x as f32 + 0.5, 0.0, pos.y as f32 + 0.5);
+    let center = crate::render::camera::tile_ground(world, pos);
     match terrain {
-        Terrain::CaveWall | Terrain::CastleWall => {
-            if let Some(h) = block_height(world, pos) {
-                solid(lit, world, pos, h, col);
-            }
-        }
+        Terrain::CaveWall | Terrain::CastleWall => solid(lit, world, pos, 1.0, col),
         Terrain::HouseWall => {
             // A plaster wall under a red tiled eave.
-            solid(lit, world, pos, 1.9, col);
+            solid(lit, world, pos, 1.0, col);
             let eave = Color::new(0.5, 0.18, 0.12, 1.0);
             let mut faces = Faces::ALL;
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
@@ -253,48 +304,45 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
                 faces,
             );
         }
-        Terrain::Rock => {
-            if let Some(h) = block_height(world, pos) {
-                // Rock outcrops stand a little apart, so each reads as its own boulder.
-                let faces = open_faces(world, pos, h);
-                lit.cube_faces_in(
-                    &Mat4::IDENTITY,
-                    center + vec3(0.0, h / 2.0, 0.0),
-                    vec3(0.96, h, 0.96),
-                    col,
-                    faces,
-                );
-            }
-        }
+        // Rock outcrops stand a little apart, so each reads as its own boulder.
+        Terrain::Rock => solid(lit, world, pos, 0.96, col),
         Terrain::Fence => draw_fence(world, pos, center, col, lit),
-        Terrain::Wheat => lit.block(center, vec3(0.85, 0.6, 0.85), col),
+        Terrain::Wheat => {
+            // Sunk to the tile's lowest corner, so the downhill side meets the ground.
+            let low = world.heights.tile_corners(pos.x, pos.y);
+            let low = low.iter().copied().fold(f32::MAX, f32::min);
+            let h = 0.6 + (center.y - low);
+            lit.block(vec3(center.x, low, center.z), vec3(0.85, h, 0.85), col);
+        }
         _ => {}
     }
 }
 
-/// A post, with rails to the next fence tile east and south.
+/// A post on the ground at `center`, with rails to the next fence tile east and south
+/// that follow the slope between the two posts.
 fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut LitBatch) {
-    lit.block(center, vec3(0.14, 1.0, 0.14), col);
+    // Sunk a little, so a post on a slope does not stand on its uphill edge.
+    lit.block(center - vec3(0.0, 0.1, 0.0), vec3(0.14, 1.1, 0.14), col);
     for (dx, dy) in [(1, 0), (0, 1)] {
-        if world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::Fence {
-            let off = vec3(dx as f32 * 0.5, 0.0, dy as f32 * 0.5);
-            let size = if dx != 0 {
-                vec3(1.0, 0.09, 0.08)
-            } else {
-                vec3(0.08, 0.09, 1.0)
-            };
-            lit.cube(center + off + vec3(0.0, 0.75, 0.0), size, col);
-            lit.cube(center + off + vec3(0.0, 0.4, 0.0), size, col);
+        let next = TilePos::new(pos.x + dx, pos.y + dy);
+        if world.get_terrain(next) == Terrain::Fence {
+            let to = crate::render::camera::tile_ground(world, next);
+            for y in [0.75, 0.4] {
+                let up = vec3(0.0, y, 0.0);
+                lit.rod_in(&Mat4::IDENTITY, center + up, to + up, 0.085, col);
+            }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{block_height, fog_amount, open_faces};
+    use super::{block_height, block_span, fog_amount, open_faces, slope_light, tile_triangles};
     use crate::render::lit::Faces;
-    use crate::types::{MAP_WIDTH, TilePos};
+    use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
     use crate::world::{Terrain, World};
+    use driftmoor_core::heightfield::Heightfield;
+    use macroquad::prelude::vec3;
 
     #[test]
     fn the_drawn_edge_fades_into_fog() {
@@ -307,6 +355,7 @@ mod tests {
     #[test]
     fn a_straight_wall_hides_the_faces_between_its_blocks() {
         let mut world = World::new();
+        world.heights = std::sync::Arc::new(Heightfield::flat(MAP_WIDTH, MAP_HEIGHT));
         let at = |x: i32| TilePos::new(300 + x, 300);
         let mut set = |p: TilePos, t: Terrain| world.tiles[(p.y * MAP_WIDTH + p.x) as usize] = t;
         for x in -1..6 {
@@ -318,7 +367,9 @@ mod tests {
             set(at(x), Terrain::CastleWall);
         }
         set(at(3), Terrain::Rock);
-        let mid = open_faces(&world, at(1), 2.2);
+        let span = |x: i32| block_span(&world, at(x)).unwrap();
+        assert_eq!(span(1), (0.0, 2.2));
+        let mid = open_faces(&world, at(1), span(1));
         assert!(
             !mid.has(Faces::POS_X) && !mid.has(Faces::NEG_X),
             "no seams along the run"
@@ -326,13 +377,62 @@ mod tests {
         assert!(mid.has(Faces::POS_Z) && mid.has(Faces::NEG_Z) && mid.has(Faces::TOP));
         assert!(!mid.has(Faces::BOTTOM));
         assert!(
-            open_faces(&world, at(0), 2.2).has(Faces::NEG_X),
+            open_faces(&world, at(0), span(0)).has(Faces::NEG_X),
             "the end of the wall is closed"
         );
         // A taller block beside a short one hides the short one's side, not the other way.
         let rock = block_height(&world, at(3)).unwrap();
         assert!(rock < 2.2);
-        assert!(open_faces(&world, at(2), 2.2).has(Faces::POS_X));
-        assert!(!open_faces(&world, at(3), rock).has(Faces::NEG_X));
+        assert!(open_faces(&world, at(2), span(2)).has(Faces::POS_X));
+        assert!(!open_faces(&world, at(3), span(3)).has(Faces::NEG_X));
+    }
+
+    #[test]
+    fn slopes_are_shaded_and_flat_ground_is_not() {
+        let flat = slope_light(
+            vec3(0.0, 0.0, 0.0),
+            vec3(1.0, 0.0, 0.0),
+            vec3(1.0, 0.0, 1.0),
+        );
+        assert!((flat - 1.0).abs() < 1e-5);
+        // A slope that faces away from the light (it comes from +y, +x, -z) is darker.
+        // This one rises towards +x, so it faces -x.
+        let away = slope_light(
+            vec3(0.0, 0.0, 0.0),
+            vec3(1.0, 0.6, 0.0),
+            vec3(1.0, 0.6, 1.0),
+        );
+        assert!(away < 0.9, "{away}");
+        let toward = slope_light(
+            vec3(0.0, 0.6, 0.0),
+            vec3(1.0, 0.0, 0.0),
+            vec3(1.0, 0.0, 1.0),
+        );
+        assert!(toward > 1.0, "{toward}");
+        // Winding does not matter: the normal always points up.
+        let back = slope_light(
+            vec3(1.0, 0.6, 1.0),
+            vec3(1.0, 0.6, 0.0),
+            vec3(0.0, 0.0, 0.0),
+        );
+        assert!((away - back).abs() < 1e-5);
+    }
+
+    #[test]
+    fn tiles_fold_along_the_flatter_diagonal() {
+        // A ridge from NW to SE: fold along it.
+        assert_eq!(tile_triangles([1.0, 0.0, 1.0, 0.2]), [[0, 1, 2], [0, 2, 3]]);
+        // A ridge from NE to SW.
+        assert_eq!(tile_triangles([0.0, 1.0, 0.2, 1.0]), [[0, 1, 3], [1, 2, 3]]);
+        // Each corner of the tile is used.
+        for tris in [
+            tile_triangles([0.0; 4]),
+            tile_triangles([0.0, 1.0, 0.0, 1.0]),
+        ] {
+            let mut used: Vec<usize> = tris.concat();
+            used.sort();
+            used.dedup();
+            assert_eq!(used, vec![0, 1, 2, 3]);
+        }
     }
 }

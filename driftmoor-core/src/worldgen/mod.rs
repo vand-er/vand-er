@@ -1023,6 +1023,7 @@ impl Builder {
             })
             .collect();
         Built {
+            heights: crate::heightfield::Heightfield::flat(MAP_WIDTH, MAP_HEIGHT),
             tiles: self.tiles,
             objects: self.objects,
             next_obj: self.next_obj,
@@ -1044,6 +1045,8 @@ impl Default for Builder {
 
 pub struct Built {
     pub tiles: Vec<Terrain>,
+    /// Corner heights built from the finished tiles (never saved).
+    pub heights: crate::heightfield::Heightfield,
     pub objects: Vec<WorldObject>,
     pub next_obj: usize,
     pub spawns: Vec<(NpcKind, TilePos)>,
