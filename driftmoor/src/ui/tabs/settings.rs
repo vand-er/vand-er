@@ -71,12 +71,21 @@ pub(super) fn draw(v: &HudView, input: &Input, action: &mut Option<Command>, run
             *action = Some(cmd);
         }
     }
+    let r = Rect::new(px, y + 72.0 + 2.0 * 34.0, pw, 30.0);
+    let label = if v.settings.shift_drop {
+        "Shift-click drop: on"
+    } else {
+        "Shift-click drop: off"
+    };
+    if text_button_small(label, r, input) {
+        *action = Some(Command::ToggleShiftDrop);
+    }
     let help = [
         "Arrow keys / wheel: camera",
         "Enter: chat   H: leaderboard",
         "M: music   F5/F9: save/load",
     ];
     for (i, l) in help.iter().enumerate() {
-        text(l, px, y + 156.0 + i as f32 * 17.0, 14.0, INK);
+        text(l, px, y + 190.0 + i as f32 * 17.0, 14.0, INK);
     }
 }

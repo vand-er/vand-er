@@ -72,6 +72,7 @@ impl GameState {
                     | Command::ToggleMuteMusic
                     | Command::ToggleAutoRetaliate
                     | Command::CycleNpcAttackOption
+                    | Command::ToggleShiftDrop
                     | Command::CyclePlayerAttackOption
                     | Command::SetChatFilter(_)
             )

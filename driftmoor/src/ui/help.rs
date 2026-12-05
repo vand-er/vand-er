@@ -106,6 +106,7 @@ const CONTROLS: &[(&str, &str)] = &[
     ("+/-, PgUp/PgDn", "Zoom with the keyboard"),
     ("Quests tab", "Click a quest to open its journal"),
     ("R", "Toggle run"),
+    ("Shift-click item", "Drop it"),
     ("W", "World map"),
     ("F (on the map)", "Whole map at once / zoom back"),
     ("H", "Leaderboard"),

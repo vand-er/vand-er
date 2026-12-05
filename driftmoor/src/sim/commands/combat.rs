@@ -10,6 +10,7 @@ impl GameState {
         if self.active_prayers.contains(&p) {
             self.active_prayers.remove(&p);
         } else if self.prayer_points > 0.0 {
+            self.active_prayers.retain(|q| q.group() != p.group());
             self.active_prayers.insert(p);
             self.action.play(Act::Pray, None, 3);
         } else {

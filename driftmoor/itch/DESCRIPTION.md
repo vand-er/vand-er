@@ -107,6 +107,7 @@ in the Blightlands.
 | Arrow keys | Turn and tilt the camera |
 | R / run orb | Toggle running (needs 1% energy) |
 | Ctrl + click | Run (or walk, with run on) just that once |
+| Shift + click an item | Drop it (can be turned off in Settings) |
 | W / globe by the minimap | World map |
 | Enter | Public chat (the bots answer some questions) |
 | H | Leaderboard |

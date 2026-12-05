@@ -57,6 +57,7 @@ pub enum Command {
     ToggleAutoRetaliate,
     /// Step the monster Attack option to its next choice.
     CycleNpcAttackOption,
+    ToggleShiftDrop,
     /// Step the player Attack option to its next choice.
     CyclePlayerAttackOption,
     /// Which messages the chat box shows.

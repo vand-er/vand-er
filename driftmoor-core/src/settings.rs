@@ -82,6 +82,8 @@ pub struct Settings {
     pub npc_attack: AttackOption,
     /// Where "Attack" goes on other players.
     pub player_attack: AttackOption,
+    /// Shift + left-click drops an inventory item.
+    pub shift_drop: bool,
 }
 
 impl Default for Settings {
@@ -92,6 +94,7 @@ impl Default for Settings {
             auto_retaliate: true,
             npc_attack: AttackOption::default(),
             player_attack: AttackOption::default(),
+            shift_drop: true,
         }
     }
 }

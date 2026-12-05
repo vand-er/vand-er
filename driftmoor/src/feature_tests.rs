@@ -3977,6 +3977,50 @@ fn original_wording() -> Outcome {
     Ok(())
 }
 
+fn prayer_groups_exclusive() -> Outcome {
+    let mut s = Sim::new();
+    for sk in [Skill::Prayer, Skill::Defence] {
+        s.set_level(sk, 99);
+    }
+    s.g.prayer_points = 99.0;
+    s.act(Command::TogglePrayer(Prayer::HardyHide));
+    s.act(Command::TogglePrayer(Prayer::KeenMind));
+    s.act(Command::TogglePrayer(Prayer::StoneHide));
+    let on = &s.g.active_prayers;
+    check!(
+        on.contains(&Prayer::StoneHide) && !on.contains(&Prayer::HardyHide),
+        "two Defence prayers on together: {on:?}"
+    );
+    check!(
+        on.contains(&Prayer::KeenMind),
+        "an Attack prayer was turned off"
+    );
+    s.act(Command::TogglePrayer(Prayer::WardMelee));
+    s.act(Command::TogglePrayer(Prayer::WardMagic));
+    let on = &s.g.active_prayers;
+    check!(
+        on.contains(&Prayer::WardMagic) && !on.contains(&Prayer::WardMelee),
+        "two Wards on together: {on:?}"
+    );
+    Ok(())
+}
+
+fn shift_drop_setting() -> Outcome {
+    let mut s = Sim::new();
+    check!(
+        s.g.settings.shift_drop,
+        "shift-click drop should be on by default"
+    );
+    s.act(Command::ToggleShiftDrop);
+    check!(!s.g.settings.shift_drop, "the toggle didn't turn it off");
+    s.give(ItemId::Logs, 1);
+    let slot = s.slot(ItemId::Logs)?;
+    s.act(Command::DropInventorySlot(slot));
+    s.tick(1);
+    check!(s.count(ItemId::Logs) == 0, "drop didn't drop");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6580,6 +6624,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
     ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
     ("Content", "Messages and hints use original wording", original_wording),
+    ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
+    ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),

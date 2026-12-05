@@ -42,7 +42,13 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             // More than one thing to make: let the player choose.
             quantity::open_menu(ui, input, fletch);
         } else if left_clicked {
-            *action = Some(primary(ui, v, trading, idx, stack.id));
+            let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
+            let window = trading || ui.shop_open || ui.market_open || ui.bank_open;
+            *action = Some(if shift && v.settings.shift_drop && !window {
+                Command::DropInventorySlot(idx)
+            } else {
+                primary(ui, v, trading, idx, stack.id)
+            });
         } else if right_clicked && !menu_open {
             open_item_menu(ui, v, trading, idx, stack.id, input);
         }

@@ -177,6 +177,18 @@ pub enum Prayer {
 }
 
 impl Prayer {
+    /// Prayers in the same group can't be on together: turning one on turns the others off
+    /// (Defence, Strength, Attack, and the three Wards).
+    /// https://oldschool.runescape.wiki/w/Prayer
+    pub fn group(self) -> u8 {
+        match self {
+            Prayer::HardyHide | Prayer::StoneHide => 0,
+            Prayer::SurgeOfMight | Prayer::TitansMight => 1,
+            Prayer::KeenMind | Prayer::QuickenedMind => 2,
+            Prayer::WardMagic | Prayer::WardMissiles | Prayer::WardMelee => 3,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Prayer::HardyHide => "Hardy Hide",
