@@ -321,9 +321,9 @@ fn fishing() -> Outcome {
     )
 }
 
-/// Ticks from the click to the first success at level 99, where every roll succeeds. The tool
-/// sets the interval for mining; trees and nets have a fixed one (OSRS wiki: Woodcutting,
-/// Pickaxe, Game tick/Action lengths).
+/// Ticks from the click to the first success at level 99. Each case must be certain at 99 (a
+/// bronze axe on a tree is not, so trees use starmetal). The tool sets the interval for mining;
+/// trees and nets have a fixed one (OSRS wiki: Woodcutting, Pickaxe, Game tick/Action lengths).
 fn first_success_tick(
     kind: ObjectKind,
     product: ItemId,
@@ -350,7 +350,6 @@ fn first_success_tick(
 
 fn gathering_roll_intervals() -> Outcome {
     let cases = [
-        (ObjectKind::Tree, ItemId::Logs, Skill::Woodcutting, None, 4),
         (
             ObjectKind::Tree,
             ItemId::Logs,
