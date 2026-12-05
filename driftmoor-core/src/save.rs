@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 6;
+pub const SAVE_VERSION: u32 = 7;
 
 fn default_true() -> bool {
     true
@@ -65,6 +65,9 @@ pub struct SaveData {
     /// Added in version 6: herb patches with something growing in them.
     #[serde(default)]
     pub herb_patches: Vec<crate::rules::farming::HerbPatch>,
+    /// Added in version 7: ticks before Minigame Teleport can be cast again.
+    #[serde(default)]
+    pub minigame_teleport_cooldown: u32,
 }
 
 /// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
@@ -99,6 +102,11 @@ const STEPS: &[Step] = &[
     // Version 6 added `herb_patches`.
     Step {
         to: 6,
+        apply: |_| {},
+    },
+    // Version 7 added `minigame_teleport_cooldown`.
+    Step {
+        to: 7,
         apply: |_| {},
     },
 ];

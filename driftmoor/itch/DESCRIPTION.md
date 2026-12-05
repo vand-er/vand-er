@@ -49,7 +49,7 @@ in the Blightlands.
   **Burrowmaw**, **Ursok the Ancient**, the **Frostwyrm** and the **Spirit Colossus**.
 - **12 ways to cross the map.** Ships, charter ships, spirit trees, fairy rings, gnome
   gliders, canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
-  a wizards' portal, plus **7 city teleport spells** and a free Home Teleport (on a 30-minute recharge).
+  a wizards' portal, plus **7 city teleport spells**, a free Home Teleport (on a 30-minute recharge) and a free Minigame Teleport to Banner Clash or the Ember Pits (20 minutes).
 - **Every action is animated.** **38 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
@@ -179,7 +179,7 @@ and hear is generated in code.*
 - 43 towns and cities, 30+ named dungeons, 100+ shops and 132 bank booths.
 - 92 kinds of creature and 25+ bosses, from rats to Vyrnax the dragon.
 - 12 transport networks: ships, charter ships, spirit trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, obelisks, levers and a wizards' portal.
-- 12 spells: Home Teleport, 4 combat spells and 7 city teleports.
+- 13 spells: Home Teleport, Minigame Teleport, 4 combat spells and 7 city teleports.
 - 9 prayers, from Hardy Hide to the three protective Wards.
 - Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip), Earthsplitter (Warlord greatsword) and Rend (Starmetal scimitar).
 - Ember Pits: 5 waves of fire monsters that end with Magmaw.
@@ -250,7 +250,7 @@ and hear is generated in code.*
 | Quest step text | `src/ui/help.rs` (per-quest next-step lines) |
 | 9 prayers | `src/types.rs` `enum Prayer` |
 | 4 melee styles | `src/types.rs` `enum CombatStyle` |
-| 12 spells (Home + 4 combat + 7 teleports) | `src/ui/tabs/magic.rs` spellbook; `driftmoor-core/src/spells.rs` `TELEPORTS` (7) |
+| 13 spells (Home + Minigame + 4 combat + 7 teleports) | `src/ui/tabs/magic.rs` spellbook; `driftmoor-core/src/spells.rs` `TELEPORTS` (7) |
 | Frost Storm freezes, Crimson Drain heals | `src/special_combat.rs`; `src/combat.rs` |
 | 4 special attacks and their names | `src/special_combat.rs` |
 | 103 item types | `src/types.rs` `enum ItemId`; `src/item_models.rs` `all_items()` |

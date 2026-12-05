@@ -7,6 +7,7 @@ use crate::legacy::legacy;
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rules::{accuracy, hit_delay, multi, teleport};
 use crate::sim::hits::HitTarget;
+use crate::sim::teleport::Channel;
 use crate::special_combat;
 use crate::spells::{CombatSpell, SPELL_RANGE, TELEPORTS};
 use crate::types::{ItemId, Skill, TilePos};
@@ -94,7 +95,7 @@ impl GameState {
             })
             .find(|p| self.world.is_tile_walkable(*p))
             .unwrap_or(legacy(32, 107));
-        self.start_teleport(dest, teleport::CITY_TICKS, false);
+        self.start_teleport(dest, teleport::CITY_TICKS, Channel::City);
         self.grant_xp(Skill::Magic, spell.xp);
         self.log_game(format!("You cast {}.", spell.name));
     }

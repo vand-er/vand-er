@@ -34,6 +34,15 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             None,
             Command::CastHomeTeleport,
         ),
+        (
+            "Minigame Teleport",
+            "Free".to_string(),
+            Color::new(0.55, 0.8, 1.0, 1.0),
+            0,
+            None,
+            // Opens the list of minigames (see below).
+            Command::CastMinigameTeleport(0),
+        ),
         combat(CombatSpell::GustBolt, "1 Air, 1 Mind", INK),
         combat(
             CombatSpell::FlameBolt,
@@ -63,7 +72,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
     }));
     // Spells in a grid of buttons; hover for the level and rune cost. Spells above the
     // player's Magic level are dimmed.
-    let (cw, ch) = (pw / 3.0, 74.0);
+    // Rows shrink to keep every spell inside the panel.
+    let rows = all.len().div_ceil(3) as f32;
+    let room = PANEL_Y + PANEL_H - (py + 26.0) - 6.0;
+    let (cw, ch) = (pw / 3.0, (room / rows - 4.0).min(74.0));
     for (i, (name, cost, col, level, spell, act)) in all.into_iter().enumerate() {
         let x = px + (i % 3) as f32 * cw;
         let y = py + 26.0 + (i / 3) as f32 * (ch + 4.0);
@@ -77,7 +89,8 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         };
         let words: Vec<&str> = name.split_whitespace().collect();
         for (k, w) in words.iter().enumerate() {
-            centered(w, x + cw / 2.0 - 2.0, y + 24.0 + k as f32 * 16.0, 15.0, col);
+            let top = y + ch / 2.0 - 8.0 * words.len() as f32 + 12.0;
+            centered(w, x + cw / 2.0 - 2.0, top + k as f32 * 16.0, 15.0, col);
         }
         if r.contains(mouse) {
             ui.hover_text = if spell.is_some() {
@@ -85,10 +98,29 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             } else {
                 format!("Cast {} ({})", name, cost)
             };
-            if left_clicked {
+            let picks_place = matches!(act, Command::CastMinigameTeleport(_));
+            if picks_place && (left_clicked || (input.right_clicked && !input.menu_open)) {
+                minigame_menu(ui, input);
+            } else if left_clicked {
                 // Clicking the armed spell again puts it away.
                 *action = Some(if armed { Command::ArmSpell(None) } else { act });
             }
         }
     }
+}
+
+/// Minigame Teleport's list of places, as a menu at the mouse.
+fn minigame_menu(ui: &mut UiState, input: &Input) {
+    let options = driftmoor_core::rules::teleport::MINIGAMES
+        .iter()
+        .enumerate()
+        .map(|(i, (name, _))| MenuOption {
+            label: "Teleport to ".to_string(),
+            target_name: name.to_string(),
+            target_color: Color::new(0.55, 0.8, 1.0, 1.0),
+            target_level: None,
+            action: Command::CastMinigameTeleport(i),
+        })
+        .collect();
+    super::quantity::open_menu(ui, input, options);
 }

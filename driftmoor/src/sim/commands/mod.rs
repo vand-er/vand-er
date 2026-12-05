@@ -100,6 +100,7 @@ impl GameState {
             // Magic.
             Command::CastTeleport(i) => self.cast_teleport(i),
             Command::CastHomeTeleport => self.cast_home_teleport(),
+            Command::CastMinigameTeleport(i) => self.cast_minigame_teleport(i),
             Command::ArmSpell(spell) => self.arm_spell(spell),
             Command::CastOn(spell, npc_id) => self.cast_on(spell, npc_id),
             // Session, travel and the rest.

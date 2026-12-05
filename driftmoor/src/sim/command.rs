@@ -64,6 +64,8 @@ pub enum Command {
     TogglePrayer(Prayer),
     SetCombatStyle(CombatStyle),
     CastHomeTeleport,
+    /// Minigame Teleport to the `n`th of `rules::teleport::MINIGAMES`.
+    CastMinigameTeleport(usize),
     ToggleSpecialAttack,
     /// Click on the Hitpoints orb: drink a carried antipoison if poisoned.
     CurePoison,

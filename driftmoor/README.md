@@ -156,6 +156,8 @@ switch and Music and Effects volume bars (0-10, saved per character).
   higher your Woodcutting, the more stops it goes. City teleport spells (law runes) are in
   the spellbook and land a moment after the cast. Home Teleport is free but
   takes about 15 seconds, breaks if you're hit or move, and then needs 30 minutes to recharge.
+  Minigame Teleport works the same way to Banner Clash or the Ember Pits (pick one from its
+  menu), on its own 20-minute recharge.
 - **Minimap**: turns with the camera (the compass shows north), with walls and fences as white
   lines, gates and doors as red ones, and a red flag where you are walking.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.

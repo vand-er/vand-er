@@ -1,7 +1,9 @@
 //! How long teleports take. City teleports land a few ticks after the cast. Home Teleport is
 //! a long channel that a hit or a step cancels, can't start in combat, and has a 30-minute
-//! cooldown. No teleport works past Blightlands level 20.
+//! cooldown. Minigame Teleport channels the same way to a minigame of the player's choice,
+//! with its own 20-minute cooldown. No teleport works past Blightlands level 20.
 //! https://oldschool.runescape.wiki/w/Lumbridge_Home_Teleport
+//! https://oldschool.runescape.wiki/w/Minigame_Teleport
 //! https://oldschool.runescape.wiki/w/Varrock_Teleport
 
 /// Ticks from casting a city teleport to arriving.
@@ -10,6 +12,21 @@ pub const CITY_TICKS: u32 = 3;
 pub const HOME_TICKS: u32 = 24;
 /// Ticks before Home Teleport can be cast again (30 minutes).
 pub const HOME_COOLDOWN: u32 = 3000;
+/// Ticks before Minigame Teleport can be cast again (20 minutes).
+pub const MINIGAME_COOLDOWN: u32 = 2000;
+
+/// Where Minigame Teleport can go: the Banner Clash lobby and beside the Ember Pits' mouth.
+pub const MINIGAMES: [(&str, crate::types::TilePos); 2] = [
+    ("Banner Clash", crate::banner_clash::LOBBY_POS),
+    (
+        "Ember Pits",
+        crate::types::TilePos {
+            x: crate::pvm::EMBER_PIT_ENTRANCE.x,
+            y: crate::pvm::EMBER_PIT_ENTRANCE.y + 1,
+        },
+    ),
+];
+
 /// The deepest Blightlands level a teleport works from.
 pub const MAX_BLIGHT_LEVEL: u32 = 20;
 

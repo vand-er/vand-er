@@ -5600,6 +5600,48 @@ fn inventory_items_take_colour_tags() -> Outcome {
     Ok(())
 }
 
+fn minigame_teleport_has_its_own_cooldown() -> Outcome {
+    use crate::rules::teleport::{HOME_TICKS, MINIGAME_COOLDOWN, MINIGAMES};
+    let mut s = Sim::new();
+    for (name, dest) in MINIGAMES {
+        check!(s.g.world.is_tile_walkable(dest), "{name} teleport lands on a blocked tile");
+    }
+    let start = s.g.player_pos;
+    let (name, pits) = MINIGAMES[1];
+    s.act(Command::CastMinigameTeleport(1));
+    check!(s.log_has(&format!("You begin to teleport to {name}.")), "no cast message");
+    s.tick(HOME_TICKS - 1);
+    check!(s.g.player_pos == start, "minigame teleport landed early");
+    check!(s.until(2, |g| g.player_pos == pits), "didn't land at the Ember Pits");
+    check!(
+        s.g.minigame_teleport_cooldown + 2 >= MINIGAME_COOLDOWN,
+        "no 20-minute cooldown after landing"
+    );
+    // The cooldown is its own: Minigame Teleport waits, Home Teleport still works.
+    s.act(Command::CastMinigameTeleport(0));
+    check!(
+        s.g.teleporting.is_none() && s.log_has("wait another 20 minutes"),
+        "minigame teleport worked again straight away"
+    );
+    s.act(Command::CastHomeTeleport);
+    check!(s.g.teleporting.is_some(), "Home Teleport shared the minigame cooldown");
+    s.g.teleporting = None;
+    // A step cancels it, like Home Teleport, and it survives a save.
+    s.g.minigame_teleport_cooldown = 0;
+    s.tp(start);
+    s.act(Command::CastMinigameTeleport(0));
+    s.tick(2);
+    let step = tile_in_line(&s, start, 2)?;
+    s.act(Command::WalkHere(step));
+    s.tick(HOME_TICKS);
+    check!(s.log_has("teleport was interrupted"), "walking didn't cancel it");
+    s.g.minigame_teleport_cooldown = 1234;
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.minigame_teleport_cooldown == 1234, "the cooldown wasn't saved");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8245,6 +8287,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Chat", "Direct chat: Enter sends a typed line without opening the chat first", direct_chat_sends_without_opening),
     ("Interface", "Shift-menu markers: tiles with colour and label, objects, monsters by pattern", markers_tag_tiles_objects_and_monsters),
     ("Interface", "Inventory tags: Shift + right-click outlines an item in a colour", inventory_items_take_colour_tags),
+    ("Movement", "Minigame Teleport: a free channel to Banner Clash or the Ember Pits, 20-minute cooldown", minigame_teleport_has_its_own_cooldown),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
