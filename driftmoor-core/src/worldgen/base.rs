@@ -615,6 +615,10 @@ pub fn decorate(b: &mut Builder) {
                 Terrain::BlightAsh | Terrain::Sand if h < 3 => {
                     b.block(p, Terrain::Rock);
                 }
+                // Dead trees stand here and there on the ash (drawn bare, chopped as trees).
+                Terrain::BlightAsh if h < 9 => {
+                    b.scenery(p, ObjectKind::Tree);
+                }
                 _ => {}
             }
         }

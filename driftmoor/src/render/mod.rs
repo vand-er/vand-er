@@ -4,6 +4,7 @@
 pub mod actors;
 pub mod arenas;
 pub mod camera;
+pub mod deadland;
 pub mod effects;
 pub mod ground;
 pub mod lit;
@@ -21,4 +22,5 @@ pub mod terrain;
 pub mod text;
 pub mod trees;
 pub mod vessels;
+pub mod walls;
 pub mod water_features;

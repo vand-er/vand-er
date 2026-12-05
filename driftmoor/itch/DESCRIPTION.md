@@ -20,7 +20,7 @@ Driftmoor is a single-player fantasy MMO. The world runs on **600 ms game ticks*
 way the old click-to-move MMOs did. Left-click to walk, chop, mine, fish or fight, and
 right-click anything to see every option. You start in the castle town of **Millbrook**
 with every skill at level 1, a small starter kit and an empty bank. From there the
-continent is open: walled cities, a desert past the toll gate, haunted marshes over the
+continent is open: walled cities with house doors to open, a desert past the toll gate, haunted marshes over the
 holy river, elven forests, fjords, a jungle island, a dwarven city under the mountains,
 and the **Blightlands**, where bots will hunt you.
 
@@ -118,6 +118,10 @@ in the Blightlands.
 - **Overflow protection**: items that don't fit in your inventory drop at your feet
   instead of vanishing.
 - **F1 help**: every control and a short getting-started guide, available at any time.
+- **12 music tracks that unlock as you explore.** Each kingdom has its own tune (a waltz
+  for the mill towns, bells for Whitehold, drums in the jungle), plus the moor, the caves,
+  the Blightlands and the boss arenas. Walk somewhere new and its track unlocks and fades in;
+  the music tab lists them with a counter and plays any you've heard.
 - **Procedural music and sound effects.**
 
 ### Controls

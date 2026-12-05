@@ -405,6 +405,10 @@ pub const MOUNTAIN: Color = rgba8(118, 110, 98, 255);
 pub const CLIFF: Color = rgba8(92, 84, 75, 255);
 /// The bare boulders that stand out on a mountainside.
 pub const CRAG_STONE: Color = rgba8(124, 117, 106, 255);
+/// Stones lying loose on the Blightlands' ash: darker and colder than mountain stone.
+pub const ASH_STONE: Color = rgba8(96, 92, 90, 255);
+/// Dead, dry tufts of grass poking out of the ash.
+pub const DEAD_TUFT: Color = rgba8(120, 102, 70, 255);
 /// The cold blue-grey slabs of a ring of standing stones on a snowy summit.
 pub const STANDING_STONE: Color = rgba8(102, 106, 114, 255);
 
@@ -422,6 +426,8 @@ pub const EMBER_PIT_GLOW: Color = rgba8(255, 110, 30, 255);
 pub const EMBER_PIT_RIM: Color = rgba8(60, 35, 30, 255);
 /// A keep's door.
 pub const KEEP_DOOR: Color = rgba8(95, 75, 55, 255);
+/// A plank door in a house or hall doorway.
+pub const HOUSE_DOOR: Color = rgba8(112, 74, 42, 255);
 /// The barred toll gate.
 pub const TOLL_GATE: Color = rgba8(150, 112, 70, 255);
 /// The red-painted top rail of the toll gate.
@@ -596,7 +602,10 @@ pub const SAND: Color = Color::new(0.76, 0.70, 0.46, 1.0);
 pub const BRIDGE: Color = Color::new(0.42, 0.27, 0.15, 1.0);
 pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
 pub const BLIGHT_ASH: Color = Color::new(0.22, 0.20, 0.19, 1.0);
-pub const BLIGHT_DITCH: Color = Color::new(0.68, 0.24, 0.10, 1.0);
+/// The floor of the Blightlands ditch: dark, damp dug earth.
+pub const BLIGHT_DITCH: Color = Color::new(0.21, 0.15, 0.11, 1.0);
+/// The ditch's dug walls, a little lighter and redder than its floor.
+pub const DITCH_BANK: Color = Color::new(0.33, 0.22, 0.15, 1.0);
 pub const DARK_GRASS: Color = Color::new(0.16, 0.33, 0.13, 1.0);
 pub const SWAMP: Color = Color::new(0.26, 0.31, 0.19, 1.0);
 pub const WHEAT: Color = Color::new(0.78, 0.66, 0.30, 1.0);
@@ -997,6 +1006,7 @@ mod tests {
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
+        ("HOUSE_DOOR", HOUSE_DOOR, 0.65),
         ("TOLL_GATE", TOLL_GATE, 0.65),
         ("BOX_TRAP", BOX_TRAP, 0.65),
         ("BOX_TRAP_LID", BOX_TRAP_LID, 0.65),
@@ -1025,6 +1035,10 @@ mod tests {
         ("WATER_SHALLOW", WATER_SHALLOW, 0.65),
         ("CASTLE_WALL", CASTLE_WALL, 0.65),
         ("BLIGHT_ASH", BLIGHT_ASH, 0.65),
+        ("BLIGHT_DITCH", BLIGHT_DITCH, 0.65),
+        ("DITCH_BANK", DITCH_BANK, 0.65),
+        ("ASH_STONE", ASH_STONE, 0.65),
+        ("DEAD_TUFT", DEAD_TUFT, 0.65),
         ("DARK_GRASS", DARK_GRASS, 0.65),
         ("SWAMP", SWAMP, 0.65),
         ("WHEAT", WHEAT, 0.65),
@@ -1170,6 +1184,7 @@ mod tests {
         ("render/arenas.rs", include_str!("arenas.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
+        ("render/walls.rs", include_str!("walls.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
         ("render/effects.rs", include_str!("effects.rs")),
         ("render/markers.rs", include_str!("markers.rs")),
@@ -1179,6 +1194,7 @@ mod tests {
             include_str!("water_features.rs"),
         ),
         ("render/rocks.rs", include_str!("rocks.rs")),
+        ("render/deadland.rs", include_str!("deadland.rs")),
         ("render/lit.rs", include_str!("lit.rs")),
         (
             "assets/creature_models.rs",

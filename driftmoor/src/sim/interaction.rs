@@ -40,10 +40,10 @@ impl GameState {
             // The Keep Door can be opened from anywhere inside the throne room.
             let leaving_keep =
                 obj.kind == ObjectKind::KeepDoor && keep::in_throne_room(self.player_pos);
-            if self.player_pos.chebyshev_distance(obj.pos) <= 1 || leaving_keep {
+            if self.world.can_use_object(self.player_pos, &obj) || leaving_keep {
                 self.handle_object_interaction(obj_id);
             } else if self.player_path.is_empty() {
-                self.player_path = self.world.player_path(self.player_pos, obj.pos, true);
+                self.player_path = self.world.player_path_to_object(self.player_pos, &obj);
                 if self.player_path.is_empty() {
                     self.pending_interaction = None;
                     self.log_game("I can't reach that!");
@@ -411,7 +411,7 @@ impl GameState {
         if let Some(pos_idx) = self.world.ground_items.iter().position(|g| g.id == gid) {
             let gpos = self.world.ground_items[pos_idx].pos;
             let beside = !self.world.is_tile_walkable(gpos);
-            if gpos == self.player_pos || (beside && self.player_pos.is_adjacent(gpos)) {
+            if gpos == self.player_pos || (beside && self.world.touches(self.player_pos, gpos)) {
                 let item = self.world.ground_items[pos_idx].stack;
                 if self.inventory.add_stack(item) {
                     self.world.ground_items.remove(pos_idx);

@@ -56,9 +56,12 @@ pub fn stamp(b: &mut Builder) {
             }
         }
     }
+    // The original small map was the heart of the moor: its towns share that kingdom's music.
+    b.realm = Some(super::Realm::Misthalin);
     for (pos, name) in names {
         if let Some(site) = site_of(pos.x, pos.y) {
             b.region(name, TilePos::new(pos.x + site.dx, pos.y + site.dy));
         }
     }
+    b.realm = None;
 }

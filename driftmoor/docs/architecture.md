@@ -63,6 +63,7 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
     lit.rs                      LIGHT and LitBatch: one light, lit boxes/spheres/cylinders/cones
                                 batched into meshes; walls, scenery, creatures and characters
     seed.rs, rocks.rs, trees.rs stable per-tile variation; mining-rock and tree models
+    deadland.rs                 bones, stones and dead tufts littering the Blightlands' ash
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
     camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
@@ -167,6 +168,20 @@ marsh meets grass. In `render::terrain`, open ground that blends takes its corne
 weighted 3 to 1, computed once per corner per frame. Grass a tile or two from snow is
 already frosted, and sand and ash fade in over a few tiles.
 
+The Blightlands ditch (#194) is a dug trench, not a stripe. In `worldgen::heights`, the corners
+of each open `BlightDitch` tile drop to a floor `DITCH_DEPTH` (0.45..0.65) down that wanders
+along its length; the tiles either side are its walls (`heights::in_ditch`), and along
+stretches of the north side (`wide_wall`) the wall reaches out a second tile so the edge
+wanders. The lip keeps a third of its height and crumbles a little, and the rings beyond ease
+down to it (`DITCH_EASE`), so every step stays walkable. Where a road meets the ditch
+(`heights::ditch_crossing`) it is filled in: a level causeway drawn as the road. The row is
+still the one `BLIGHT_DITCH_Y` the rules use; only its shape changed. `render::terrain` draws
+the floor in `pal::BLIGHT_DITCH` (dark earth) and the walls in `pal::DITCH_BANK` with a crisp
+edge (`ditch_trench`); lone rocks on the ash are boulders (`ash_outcrop`). Worldgen stands dead
+trees (plain `Tree` objects, drawn dead by `trees::tree_look`) on about 0.6% of the ash, and
+`render::deadland::ash_litter` scatters bones, stones and dry tufts on about 1 ash tile in 6
+(and `ditch_stones` on the trench floor), from the tile's seed, low enough to walk over.
+
 Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
 its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies
 deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the banks slope in and
@@ -189,7 +204,8 @@ Regions have their own look (#104). `worldgen::style::style_at(pos)` names a til
 `Style` (Heartland, WhiteKingdom, Westland, Fjord, Desert, Haunted, Elven, Jungle, Blight,
 Underground) from the kingdoms' atlas lines; core stores no colours. `render::palette::style_look`
 turns a style into a `StyleLook`: house wall and roof colours, a `RoofKind` (tiled, slate,
-thatch, turf, flat) that shapes the eave on a house wall's top today and is there for whole
+thatch, turf, flat) that shapes the eave on a house wall's top today (tile walls in
+`terrain::draw_house_wall`, timber edge walls in `walls::draw_wall`) and is there for whole
 roofs, and a ground tint. `render::ground::StyleField` samples the tint once per 8x8 block
 and interpolates between block centres, so it fades in over a few tiles; the ground mesh and
 the minimap both use it (one field per frame).
@@ -201,6 +217,23 @@ a corner gives that half of the tile to the grass, and grass with path on two su
 gives its half to the path, so a 45-degree road runs as one straight edge. A cut tile is
 drawn as four triangles round its middle, which lies on the fold, so its surface (and
 `height_at`) is unchanged. Shores are straight through the water's level (above).
+
+### Walls and doors on tile edges
+
+`driftmoor_core::walls` keeps 16 bits per tile in `World::walls`: walls on its N/E/S/W
+edges, closed doors on those edges, and the walls' `Material` (stone, timber, fence; drawing
+only). Both tiles beside an edge carry the bit. `World::can_step` checks it (a diagonal
+needs both ways round the corner open, which is how wall corners stop corner cutting), and
+so do the player's BFS, the bots' and NPCs' A*, `npc_step`, `has_line_of_sight`
+(`sight_crosses`), `melee_reach`, `touches` and `can_use_object`. `Builder::building`
+(houses, halls, banks, pens) floors the whole rectangle and puts walls on its outer edges,
+with an `ObjectKind::Door(side, state)` in each doorway: `Closed` for houses, `Fixed` (open
+for good) for stone halls and banks. `World::toggle_door` opens and closes one and
+`rebuild_blocked` copies door states into the bits; an opened door swings shut after
+`DOOR_RESET_TICKS`. The route guide (`long_route`) and the reachability test pass closed
+doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`,
+`HouseWall`, `Fence`) remain for town walls, towers, legacy towns and inner walls.
+`render::walls` draws edge walls as thin slabs and hangs the doors.
 
 ### Two doors in and out
 

@@ -48,8 +48,14 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
             let terrain = world.get_terrain(pos);
             let under_water = matches!(terrain, Terrain::Water | Terrain::Bridge)
                 && world.heights.water_level(tx, ty).is_some();
+            let trench = ditch_trench(world, pos);
             let ground_col = if under_water {
                 Some(pal::WATER_BED)
+            } else if let Some(col) = trench {
+                Some(col)
+            } else if terrain == Terrain::BlightDitch {
+                // Filled in where a road crosses it: the road runs on over the causeway.
+                ground_color(Terrain::DirtPath)
             } else if terrain == Terrain::Rock && standing_stone(world, pos) {
                 // A standing stone stands in the snow round it.
                 ground_color(Terrain::Snow)
@@ -72,10 +78,12 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                     styles.tinted(c, cx, cy)
                 };
                 let grid = [(tx, ty), (tx + 1, ty), (tx + 1, ty + 1), (tx, ty + 1)];
-                let corners = grid.map(|(cx, cy)| corner_of(base, blends(terrain), cx, cy));
+                // Dug earth keeps a crisp edge where the trench meets the ground.
+                let blend = blends(terrain) && trench.is_none();
+                let corners = grid.map(|(cx, cy)| corner_of(base, blend, cx, cy));
                 let fades = grid.map(|(cx, cy)| fade(cx as f32, cy as f32));
                 // A bend in a path is cut on the diagonal, half to each ground.
-                let cut = if under_water {
+                let cut = if under_water || trench.is_some() {
                     None
                 } else {
                     ground::cut_corner(|dx, dy| world.get_terrain(TilePos::new(tx + dx, ty + dy)))
@@ -96,6 +104,7 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
             }
             lit.fog_amount = fade(tx as f32 + 0.5, ty as f32 + 0.5);
             draw_tile(world, pos, &mut lit);
+            crate::render::walls::draw_edge_walls(world, pos, &mut lit);
         }
     }
     ground.flush();
@@ -192,6 +201,25 @@ fn corner_tint(avg: Option<Vec3>, base: Color, cx: i32, cy: i32) -> Color {
     let avg = avg.unwrap_or(vec3(base.r, base.g, base.b)) * ground::ground_noise(cx, cy);
     // palette: computed (the blended corner)
     Color::new(avg.x, avg.y, avg.z, 1.0)
+}
+
+/// The dug earth of the Blightlands ditch on `pos`, if the tile is part of its trench:
+/// the dark floor on the ditch itself, the lighter walls on the open ground either side
+/// that slopes down into it (`heights::in_ditch`). None elsewhere, and on a crossing.
+fn ditch_trench(world: &World, pos: TilePos) -> Option<Color> {
+    let terrain = world.get_terrain(pos);
+    if terrain != Terrain::BlightDitch && !blends(terrain) {
+        return None;
+    }
+    let at = |x: i32, y: i32| world.get_terrain(TilePos::new(x, y));
+    if !heights::in_ditch(at, pos.x, pos.y) {
+        return None;
+    }
+    Some(if terrain == Terrain::BlightDitch {
+        pal::BLIGHT_DITCH
+    } else {
+        pal::DITCH_BANK
+    })
 }
 
 /// The ground under a tile, or None where a wall stands on it.
@@ -413,12 +441,30 @@ fn block_height(world: &World, pos: TilePos) -> Option<f32> {
             });
             open.then(|| 1.8 + (tx * 5 + ty * 3).rem_euclid(4) as f32 * 0.2)
         }
-        Terrain::CastleWall => Some(2.2),
+        Terrain::CastleWall if castle_corner(world, pos) => Some(CASTLE_TOWER),
+        Terrain::CastleWall => Some(CASTLE_WALL),
         Terrain::HouseWall => Some(1.9),
-        Terrain::Rock if mountain(world, pos) || foot_of_mountain(world, pos) => None,
+        Terrain::Rock
+            if mountain(world, pos) || foot_of_mountain(world, pos) || ash_outcrop(world, pos) =>
+        {
+            None
+        }
         Terrain::Rock => Some(0.9 + (tx * 7 + ty * 13).rem_euclid(5) as f32 * 0.22),
         _ => None,
     }
+}
+
+/// How tall a run of castle wall stands, and the corners and tower rings above it.
+const CASTLE_WALL: f32 = 2.2;
+const CASTLE_TOWER: f32 = 3.4;
+
+/// Whether the castle wall on `pos` turns a corner (wall beside it both along x and along
+/// y): the corners of a keep and the rings of round towers, which rise above the walls.
+fn castle_corner(world: &World, pos: TilePos) -> bool {
+    let wall = |dx: i32, dy: i32| {
+        world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::CastleWall
+    };
+    (wall(1, 0) || wall(-1, 0)) && (wall(0, 1) || wall(0, -1))
 }
 
 /// Whether the rock on `pos` is part of a mountain, drawn as raised ground, rather than a
@@ -486,7 +532,16 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
     let col = terrain_color(terrain);
     let center = crate::render::camera::tile_ground(world, pos);
     match terrain {
-        Terrain::CaveWall | Terrain::CastleWall => solid(lit, world, pos, 1.0, col),
+        Terrain::CaveWall => solid(lit, world, pos, 1.0, col),
+        Terrain::CastleWall => {
+            solid(lit, world, pos, 1.0, col);
+            // Battlements: a merlon on every other tile, so the top reads as notched.
+            if let Some((_, top)) = block_span(world, pos)
+                && (pos.x + pos.y).rem_euclid(2) == 0
+            {
+                lit.block(vec3(center.x, top, center.z), vec3(0.62, 0.36, 0.62), col);
+            }
+        }
         Terrain::HouseWall => draw_house_wall(world, pos, center, lit),
         // A mountain is the ground itself; about one rock tile in ten carries a boulder.
         Terrain::Rock if mountain(world, pos) => {
@@ -502,6 +557,20 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
             crate::render::rocks::boulder(lit, center, scale, pal::CLIFF);
         }
         Terrain::Rock if standing_stone(world, pos) => draw_standing_stone(world, pos, lit),
+        // A lone rock on the Blightlands' ash: a weathered boulder, not a block.
+        Terrain::Rock if ash_outcrop(world, pos) => {
+            let scale = crate::render::seed::Seeded::tile(pos.x ^ 0x2c1f, pos.y).range(1.1, 1.45);
+            crate::render::rocks::boulder(lit, center, scale, pal::ASH_STONE);
+        }
+        // Old bones, stones and dead tufts on the ash, where nothing else stands.
+        Terrain::BlightAsh if world.is_tile_walkable(pos) && ditch_trench(world, pos).is_none() => {
+            let ground = |x: f32, z: f32| world.height_at(x, z);
+            crate::render::deadland::ash_litter(lit, pos.x, pos.y, ground);
+        }
+        Terrain::BlightDitch if ditch_trench(world, pos).is_some() => {
+            let ground = |x: f32, z: f32| world.height_at(x, z);
+            crate::render::deadland::ditch_stones(lit, pos.x, pos.y, ground);
+        }
         // Rock outcrops stand a little apart, so each reads as its own boulder.
         Terrain::Rock => solid(lit, world, pos, 0.96, col),
         Terrain::Bridge => draw_deck(world, pos, col, lit),
@@ -543,6 +612,18 @@ fn draw_house_wall(world: &World, pos: TilePos, center: Vec3, lit: &mut LitBatch
         look.roof,
         faces,
     );
+}
+
+/// Whether the rock on `pos` is a lone outcrop on the Blightlands' ash: no rock beside it
+/// and ash round it.
+fn ash_outcrop(world: &World, pos: TilePos) -> bool {
+    let at = |dx: i32, dy: i32| world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy));
+    let sides = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    at(0, 0) == Terrain::Rock
+        && sides.iter().all(|&(dx, dy)| at(dx, dy) != Terrain::Rock)
+        && sides
+            .iter()
+            .any(|&(dx, dy)| at(dx, dy) == Terrain::BlightAsh)
 }
 
 /// Whether the rock on `pos` is a standing stone: a lone rock (no rock round it) on snow,
@@ -629,9 +710,9 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 #[cfg(test)]
 mod tests {
     use super::{
-        biome_corner, block_height, block_span, draw_standing_stone, fog_amount, ground_color,
-        is_cliff, mountain, open_faces, ripple, slope_light, standing_stone, tile_triangles,
-        water_tone,
+        ash_outcrop, biome_corner, block_height, block_span, ditch_trench, draw_standing_stone,
+        draw_tile, fog_amount, ground_color, heights, is_cliff, mountain, open_faces, pal, ripple,
+        slope_light, standing_stone, tile_triangles, water_tone,
     };
     use crate::render::lit::{Faces, LitBatch};
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
@@ -680,6 +761,31 @@ mod tests {
         assert!(rock < 2.2);
         assert!(open_faces(&world, at(2), span(2)).has(Faces::POS_X));
         assert!(!open_faces(&world, at(3), span(3)).has(Faces::NEG_X));
+    }
+
+    #[test]
+    fn castle_corners_and_towers_rise_above_the_walls() {
+        let mut world = World::new();
+        world.heights = std::sync::Arc::new(Heightfield::flat(MAP_WIDTH, MAP_HEIGHT));
+        let mut set = |x: i32, y: i32, t: Terrain| {
+            world.tiles[(y * MAP_WIDTH + x) as usize] = t;
+        };
+        for x in 298..310 {
+            for y in 298..310 {
+                set(x, y, Terrain::Grass);
+            }
+        }
+        // An L of wall: a run east from the corner at (300, 300), and one south.
+        for k in 0..5 {
+            set(300 + k, 300, Terrain::CastleWall);
+            set(300, 300 + k, Terrain::CastleWall);
+        }
+        let h = |x: i32, y: i32| block_height(&world, TilePos::new(x, y)).unwrap();
+        assert!(
+            h(300, 300) > h(302, 300) + 1.0,
+            "the corner is no taller than the run"
+        );
+        assert_eq!(h(302, 300), h(300, 302), "runs are one height");
     }
 
     #[test]
@@ -817,6 +923,56 @@ mod tests {
             }
         }
         assert!(checked > 20, "{checked} corners by the snow");
+    }
+
+    #[test]
+    fn the_ditch_is_dug_earth_with_path_causeways_and_the_ash_beyond_is_littered() {
+        let world = World::new();
+        let y = crate::world::BLIGHT_DITCH_Y;
+        let at = |x: i32, y: i32| world.get_terrain(TilePos::new(x, y));
+        // The trench: a dark floor between lighter dug walls, nothing like lava.
+        let x = 800;
+        assert_eq!(
+            ditch_trench(&world, TilePos::new(x, y)),
+            Some(pal::BLIGHT_DITCH)
+        );
+        assert_eq!(
+            ditch_trench(&world, TilePos::new(x, y + 1)),
+            Some(pal::DITCH_BANK)
+        );
+        assert_eq!(
+            ditch_trench(&world, TilePos::new(x, y - 1)),
+            Some(pal::DITCH_BANK)
+        );
+        assert_eq!(ditch_trench(&world, TilePos::new(x, y - 4)), None);
+        assert!(pal::BLIGHT_DITCH.r < 0.3 && pal::BLIGHT_DITCH.g > pal::BLIGHT_DITCH.b);
+        // Where a road crosses, the ditch is a level causeway drawn as the road.
+        let crossing = (crate::world::BLIGHT_WEST..=crate::world::BLIGHT_EAST)
+            .find(|&x| heights::ditch_crossing(at, x, y))
+            .expect("a road crosses the ditch");
+        assert_eq!(ditch_trench(&world, TilePos::new(crossing, y)), None);
+        assert_eq!(world.heights.tile_corners(crossing, y), [0.0; 4]);
+        // Beyond it, dead trees stand on the ash and lone rocks are boulders, not blocks.
+        let ash = |p: &TilePos| world.get_terrain(*p) == Terrain::BlightAsh;
+        let north = (y - 120..y - 4).flat_map(|y| (700..900).map(move |x| TilePos::new(x, y)));
+        let dead = world
+            .objects
+            .iter()
+            .filter(|o| o.kind == crate::world::ObjectKind::Tree && ash(&o.pos))
+            .filter(|o| {
+                crate::render::trees::tree_look(&world, o.kind, o.pos)
+                    == Some(crate::render::trees::TreeLook::Dead)
+            })
+            .count();
+        assert!(dead > 100, "{dead} dead trees on the ash");
+        let outcrops: Vec<TilePos> = north.filter(|&p| ash_outcrop(&world, p)).collect();
+        assert!(!outcrops.is_empty());
+        for p in outcrops {
+            assert_eq!(block_height(&world, p), None);
+            let mut b = LitBatch::new();
+            draw_tile(&world, p, &mut b);
+            assert!(b.faces() > 20, "a lumpy boulder at {p:?}");
+        }
     }
 
     #[test]

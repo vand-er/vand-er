@@ -135,6 +135,11 @@ const STEPS: &[&str] = &[
     "shot:800,378,24,0.78,border-blight",
     "shot:930,530,24,0.78,border-desert",
     "shot:982,300,24,0.78,border-blight-east",
+    // The Blightlands ditch (#194): its dug trench, a road's causeway over it, and the
+    // bones, stones, dead tufts and dead trees on the ash beyond.
+    "shot:790,378,7,0.78,ditch-close",
+    "shot:886,378,10,2.4,ditch-crossing",
+    "shot:800,340,20,0.78,blight-litter",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",
@@ -400,7 +405,17 @@ impl Tour {
                 g.ui.active_tab = SidebarTab::Leaderboard;
                 g.ui.leaderboard_open = true;
             }
-            "music" => g.ui.active_tab = SidebarTab::Music,
+            "music" => {
+                // A few places visited: some tracks green, the rest still red.
+                for t in [3, 5, 10] {
+                    g.music.unlock(t);
+                }
+                g.music_area = Some(driftmoor_core::music::track_at(&g.world, g.player_pos));
+                if let Some(t) = g.music_area {
+                    g.music.unlock(t);
+                }
+                g.ui.active_tab = SidebarTab::Music;
+            }
             "settings" => {
                 g.ui.active_tab = SidebarTab::Settings;
                 g.ui.settings_page = 0;

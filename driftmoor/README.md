@@ -188,7 +188,11 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
   bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. Where three or
   more roads meet there's a signpost (nearly 90 of them), with a board for each road; Read
-  it to see where each one goes. See [WORLD.md](WORLD.md) for the gazetteer.
+  it to see where each one goes. House and hall walls stand on the edges of tiles, so you
+  can walk right up to them inside, and nothing walks, shoots or casts through them (nor
+  cuts the corner past one). Houses have doors: a closed one blocks the way until you
+  click it open (you can close it again; left open, it swings shut after five minutes),
+  and bank doors stand open for good. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
@@ -251,6 +255,11 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Your own look**: two builds, seven skin tones, seven hair styles (from bald to a long
   braid) in nine colours, five beards, and ten tunic, eight trouser and five boot colours.
   Picked when you make a character and kept with the save; the tailor changes it any time.
+- **Music by place**: 12 original synth tracks, one for each kingdom plus the open moor, the
+  caves, the Blightlands and the boss arenas. A track unlocks the first time you walk into its
+  area ("You have unlocked a new music track") and the music fades over as you cross into the
+  next place. The music tab lists them all, red until heard, with an unlocked count; click an
+  unlocked one to play it anywhere (Manual), or Area to follow your feet again. Unlocks are saved.
 - **Procedural music and sound effects**, and per-character JSON saves.
 
 Items that don't fit in your inventory drop at your feet instead of vanishing.

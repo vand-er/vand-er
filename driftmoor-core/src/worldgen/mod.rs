@@ -27,6 +27,7 @@ use crate::economy::GeneralStore;
 use crate::types::{
     ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH, SURFACE_H, TilePos, in_map, tile_index,
 };
+use crate::walls::{DoorState, Material, Side};
 use crate::world::{ObjectKind, Terrain, TransportKind, WorldObject};
 
 /// Atlas coordinates to tiles. The atlas runs west to east 2160..3910 and south to
@@ -123,6 +124,23 @@ pub struct RegionName {
     pub pos: TilePos,
     pub reach: i32,
     pub name: &'static str,
+    /// The kingdom pass that named it (None for station names), which picks its music.
+    pub realm: Option<Realm>,
+}
+
+/// The kingdom a named place belongs to. Each has its own music track (`crate::music`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Realm {
+    Misthalin,
+    Asgarnia,
+    Kandarin,
+    Fremennik,
+    Wilderness,
+    Desert,
+    Morytania,
+    Karamja,
+    Tirannwn,
+    Underworld,
 }
 
 impl RegionName {
@@ -165,11 +183,15 @@ pub struct Builder {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// The kingdom whose places are being named (see `RegionName::realm`).
+    pub realm: Option<Realm>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// Lone peaks that raise the ground under them (`heights::Peak`).
     pub peaks: Vec<heights::Peak>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
+    /// Walls on tile edges (see `walls`).
+    pub walls: Vec<u16>,
 }
 
 /// Cheap deterministic noise.
@@ -208,9 +230,11 @@ impl Builder {
             regions: Vec::new(),
             labels: Vec::new(),
             signposts: Vec::new(),
+            realm: None,
             shortcuts: Vec::new(),
             peaks: Vec::new(),
             protected: vec![false; n],
+            walls: crate::walls::empty_grid(),
         }
     }
 
@@ -523,7 +547,46 @@ impl Builder {
             }
         }
     }
-    /// A building: walls of `wall`, a floor of `floor`, and doorways.
+    /// A wall of `material` on the `side` edge of `p` (and the matching edge beyond).
+    pub fn wall_edge(&mut self, p: TilePos, side: Side, material: Material) {
+        crate::walls::set_wall(&mut self.walls, p, side, material);
+    }
+
+    /// Does a wall stand on any edge of `p`?
+    pub fn has_walls(&self, p: TilePos) -> bool {
+        in_map(p.x, p.y) && self.walls[tile_index(p.x, p.y)] & crate::walls::WALLS != 0
+    }
+
+    /// Is there a wall on the edge between cardinal neighbours `a` and `b`?
+    pub fn wall_between(&self, a: TilePos, b: TilePos) -> bool {
+        crate::walls::shut(&self.walls, a, b, crate::walls::WALLS)
+    }
+
+    /// Knock out the wall on the `side` edge of `p` (a ruin's hole).
+    pub fn clear_wall_edge(&mut self, p: TilePos, side: Side) {
+        crate::walls::set_edge(&mut self.walls, p, side, false, Side::bit);
+    }
+
+    /// Can a building claim this tile (natural ground or a floor, nothing on it, not kept
+    /// open, not part of a moved original town)?
+    fn buildable(&self, p: TilePos) -> bool {
+        self.get(p).is_some_and(|t| {
+            is_soft(t)
+                || matches!(
+                    t,
+                    Terrain::StoneFloor | Terrain::DirtPath | Terrain::WoodFloor | Terrain::Wheat
+                )
+        }) && !self.occupied(p)
+            && !self.is_protected(p)
+            && !self.is_reserved(p)
+    }
+
+    /// A building: a floor of `floor` over the whole rectangle, walls of `wall` on its
+    /// outer edges and a door in each doorway (timber houses get closed doors, stone halls
+    /// doors that stand open, fenced pens plain gaps). Every tile inside the walls can be
+    /// stood on. A border tile that can't be built on (a road, a
+    /// kept-open spot) is left as it is, without walls: a gap. See `walls`.
+    /// https://oldschool.runescape.wiki/w/Pathfinding
     pub fn building(
         &mut self,
         a: TilePos,
@@ -532,30 +595,62 @@ impl Builder {
         floor: Terrain,
         doors: &[TilePos],
     ) {
+        let (material, door) = match wall {
+            Terrain::HouseWall => (Material::Timber, Some(DoorState::Closed)),
+            Terrain::Fence => (Material::Fence, None),
+            _ => (Material::Stone, Some(DoorState::Fixed)),
+        };
         let (x0, x1, y0, y1) = (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y));
-        for y in y0 + 1..y1 {
-            for x in x0 + 1..x1 {
+        let mut border = Vec::new();
+        for y in y0..=y1 {
+            for x in x0..=x1 {
                 let p = TilePos::new(x, y);
-                if let Some(t) = self.get(p) {
-                    if is_soft(t)
-                        || matches!(
-                            t,
-                            Terrain::StoneFloor
-                                | Terrain::DirtPath
-                                | Terrain::WoodFloor
-                                | Terrain::Wheat
-                        )
-                    {
+                let on_border = x == x0 || x == x1 || y == y0 || y == y1;
+                if !on_border {
+                    if self.get(p).is_some_and(|t| {
+                        is_soft(t)
+                            || matches!(
+                                t,
+                                Terrain::StoneFloor
+                                    | Terrain::DirtPath
+                                    | Terrain::WoodFloor
+                                    | Terrain::Wheat
+                            )
+                    }) {
                         self.set(p, floor);
                     }
+                } else if doors.contains(&p) {
+                    if self.get(p).is_some_and(|t| t.is_walkable() || is_soft(t)) {
+                        self.set(p, floor);
+                    }
+                    border.push(p);
+                } else if self.buildable(p) {
+                    self.set(p, floor);
+                    border.push(p);
                 }
             }
         }
-        let doors = doors.to_vec();
-        self.ring(a, b, wall, &|p| doors.contains(&p));
-        for d in doors {
-            if self.get(d).is_some_and(|t| t.is_walkable() || is_soft(t)) {
-                self.set(d, floor);
+        for p in border {
+            let outer = [
+                (p.y == y0, Side::N),
+                (p.x == x1, Side::E),
+                (p.y == y1, Side::S),
+                (p.x == x0, Side::W),
+            ];
+            let is_door = doors.contains(&p);
+            // A doorway opens through one outer edge (the first, at a corner).
+            let way_out = outer.iter().find(|o| o.0).map(|o| o.1);
+            for (on, side) in outer {
+                if !on {
+                    continue;
+                }
+                if is_door && Some(side) == way_out {
+                    if let Some(state) = door {
+                        self.object(p, ObjectKind::Door(side, state));
+                    }
+                } else {
+                    self.wall_edge(p, side, material);
+                }
             }
         }
     }
@@ -655,7 +750,10 @@ impl Builder {
     /// A fountain whose basin covers `w` by `h` tiles from `nw`, on paving, with a ring of
     /// paving around it. At most 2 deep one way, so every basin tile can be reached.
     pub fn fountain(&mut self, nw: TilePos, w: u8, h: u8) {
-        debug_assert!(w.min(h) <= 2, "a fountain's middle tiles must stay reachable");
+        debug_assert!(
+            w.min(h) <= 2,
+            "a fountain's middle tiles must stay reachable"
+        );
         for y in -1..=h as i32 {
             for x in -1..=w as i32 {
                 let p = TilePos::new(nw.x + x, nw.y + y);
@@ -668,7 +766,10 @@ impl Builder {
         for dy in 0..h {
             for dx in 0..w {
                 let p = TilePos::new(nw.x + dx as i32, nw.y + dy as i32);
-                self.object(p, ObjectKind::Fountain(crate::world::Basin { w, h, dx, dy }));
+                self.object(
+                    p,
+                    ObjectKind::Fountain(crate::world::Basin { w, h, dx, dy }),
+                );
             }
         }
     }
@@ -682,7 +783,7 @@ impl Builder {
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let n = TilePos::new(p.x + dx, p.y + dy);
-                if self.occupied(n) || self.is_protected(n) {
+                if self.occupied(n) || self.is_protected(n) || self.has_walls(n) {
                     return None;
                 }
                 if let Some(nt) = self.get(n) {
@@ -848,6 +949,7 @@ impl Builder {
             pos: p,
             reach,
             name,
+            realm: self.realm,
         });
     }
     /// A name on the world map (also used as a region name).
@@ -1015,7 +1117,7 @@ impl Builder {
             next += 1;
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let n = TilePos::new(at.x + dx, at.y + dy);
-                if self.walkable(n) && !seen.contains(&n) {
+                if self.walkable(n) && !self.wall_between(at, n) && !seen.contains(&n) {
                     seen.push(n);
                 }
             }
@@ -1066,6 +1168,7 @@ impl Builder {
             regions: self.regions,
             labels: self.labels,
             signposts: self.signposts,
+            walls: self.walls,
             shortcuts: self.shortcuts,
         }
     }
@@ -1090,6 +1193,8 @@ pub struct Built {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// Walls on tile edges (see `walls`).
+    pub walls: Vec<u16>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
 }
 

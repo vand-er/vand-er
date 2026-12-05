@@ -476,6 +476,10 @@ pub struct HudView<'a> {
     pub bank_tabs: &'a driftmoor_core::bank_tabs::BankTabs,
     /// Fairy rings visited, for the dial window's travel log.
     pub fairy_log: &'a [String],
+    /// Music tracks unlocked, the one playing, and whether it was picked from the list.
+    pub music: &'a driftmoor_core::music::MusicLog,
+    pub music_track: Option<driftmoor_core::music::TrackId>,
+    pub music_manual: bool,
     pub shop: &'a GeneralStore,
     pub market: &'a TradingPost,
     pub active_trade: Option<&'a crate::trade::TradeSession>,
