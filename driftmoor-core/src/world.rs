@@ -334,6 +334,11 @@ pub const LEGACY_H: i32 = 160;
 
 static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
 
+/// How far (on each axis) the player's route search reaches from the player: 128x128.
+const PLAYER_SEARCH: i32 = 64;
+/// How far from an unreachable goal the player may end up instead: a 21x21 square.
+const NEAREST_REACH: i32 = 10;
+
 impl World {
     /// The world, generated once and cloned for each new game.
     pub fn new() -> Self {
@@ -1038,15 +1043,38 @@ impl World {
     }
     /// A* over 8 directions (no corner cutting). Gives up after exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
-        self.find_path_until(start, goal, |p| {
-            p == goal || (adjacent_ok && p.is_adjacent(goal))
-        })
+        self.find_path_until(
+            start,
+            goal,
+            |p| p == goal || (adjacent_ok && p.is_adjacent(goal)),
+            None,
+        )
+    }
+
+    /// The player's route to a clicked tile (or beside it, with `adjacent_ok`). The search
+    /// stays within a 128x128 square around the player, and when the goal can't be reached
+    /// the route goes to the reachable tile within 10 tiles of it that is closest in a
+    /// straight line (the shorter walk breaks ties). Empty when the player is already
+    /// there, or there is nowhere better to stand.
+    /// https://oldschool.runescape.wiki/w/Pathfinding
+    pub fn player_path(
+        &self,
+        start: TilePos,
+        goal: TilePos,
+        adjacent_ok: bool,
+    ) -> VecDeque<TilePos> {
+        self.find_path_until(
+            start,
+            goal,
+            |p| p == goal || (adjacent_ok && p.is_adjacent(goal)),
+            Some(PLAYER_SEARCH),
+        )
     }
 
     /// A route to a tile directly beside `target` (not diagonal), where melee can reach it.
     /// https://oldschool.runescape.wiki/w/Attack_range
     pub fn find_path_to_melee(&self, start: TilePos, target: TilePos) -> VecDeque<TilePos> {
-        self.find_path_until(start, target, |p| p.is_cardinal_to(target))
+        self.find_path_until(start, target, |p| p.is_cardinal_to(target), None)
     }
 
     /// Whether a single step from `from` to the neighbouring `to` is allowed: the tile is
@@ -1101,11 +1129,15 @@ impl World {
             .filter(move |&t| t != from)
     }
 
+    /// A* from `start` until `done`. With `bound`, the search stays within that many tiles
+    /// of `start` on each axis, and an unreachable goal gives a route to the nearest
+    /// reachable tile instead (see `player_path`).
     fn find_path_until(
         &self,
         start: TilePos,
         goal: TilePos,
         done: impl Fn(TilePos) -> bool,
+        bound: Option<i32>,
     ) -> VecDeque<TilePos> {
         use std::cmp::Reverse;
         use std::collections::BinaryHeap;
@@ -1148,7 +1180,13 @@ impl World {
             }
             for (dx, dy) in DIRS {
                 let next = TilePos::new(curr.x + dx, curr.y + dy);
-                if next != goal && !self.is_tile_walkable(next) {
+                if bound
+                    .is_some_and(|b| (next.x - start.x).abs() > b || (next.y - start.y).abs() > b)
+                {
+                    continue;
+                }
+                // Without a bound (bots, NPC routes) the goal itself may be stepped onto.
+                if (bound.is_some() || next != goal) && !self.is_tile_walkable(next) {
                     continue;
                 }
                 if dx != 0 && dy != 0 {
@@ -1164,6 +1202,20 @@ impl World {
                     open.push(Reverse((ng + h(next), ng, next.x, next.y)));
                 }
             }
+        }
+        if found_end.is_none() && bound.is_some() {
+            // The closest reachable tile within 10 tiles of the goal, by straight-line
+            // distance and then by the walk.
+            found_end = came_from
+                .iter()
+                .filter(|(p, _)| {
+                    (p.x - goal.x).abs() <= NEAREST_REACH && (p.y - goal.y).abs() <= NEAREST_REACH
+                })
+                .min_by_key(|(p, (_, g))| {
+                    let (dx, dy) = (p.x - goal.x, p.y - goal.y);
+                    (dx * dx + dy * dy, *g, p.x, p.y)
+                })
+                .map(|(p, _)| *p);
         }
         let mut path = VecDeque::new();
         if let Some(mut curr) = found_end {

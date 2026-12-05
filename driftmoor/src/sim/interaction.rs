@@ -42,9 +42,10 @@ impl GameState {
             if self.player_pos.chebyshev_distance(obj.pos) <= 1 || leaving_keep {
                 self.handle_object_interaction(obj_id);
             } else if self.player_path.is_empty() {
-                self.player_path = self.world.find_path(self.player_pos, obj.pos, true);
+                self.player_path = self.world.player_path(self.player_pos, obj.pos, true);
                 if self.player_path.is_empty() {
                     self.pending_interaction = None;
+                    self.log_game("I can't reach that!");
                 }
             }
         } else {
@@ -337,7 +338,8 @@ impl GameState {
     fn take_ground_item(&mut self, gid: usize) {
         if let Some(pos_idx) = self.world.ground_items.iter().position(|g| g.id == gid) {
             let gpos = self.world.ground_items[pos_idx].pos;
-            if gpos == self.player_pos {
+            let beside = !self.world.is_tile_walkable(gpos);
+            if gpos == self.player_pos || (beside && self.player_pos.is_adjacent(gpos)) {
                 let item = self.world.ground_items[pos_idx].stack;
                 if self.inventory.add(item.id, item.amount) {
                     self.world.ground_items.remove(pos_idx);
@@ -347,9 +349,10 @@ impl GameState {
                 }
                 self.pending_interaction = None;
             } else if self.player_path.is_empty() {
-                self.player_path = self.world.find_path(self.player_pos, gpos, false);
+                self.player_path = self.world.player_path(self.player_pos, gpos, beside);
                 if self.player_path.is_empty() {
                     self.pending_interaction = None;
+                    self.log_game("I can't reach that!");
                 }
             }
         } else {

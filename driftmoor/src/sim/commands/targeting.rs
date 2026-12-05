@@ -18,7 +18,7 @@ impl GameState {
         self.player_path = if self.creative {
             creative::straight_path(self.player_pos, tile)
         } else {
-            self.world.find_path(self.player_pos, tile, false)
+            self.world.player_path(self.player_pos, tile, false)
         };
     }
 
@@ -28,7 +28,7 @@ impl GameState {
             self.gather_clock = None;
             // A new click always replaces any earlier walk.
             self.player_path = if self.player_pos.chebyshev_distance(obj.pos) > 1 {
-                self.world.find_path(self.player_pos, obj.pos, true)
+                self.world.player_path(self.player_pos, obj.pos, true)
             } else {
                 VecDeque::new()
             };
@@ -67,7 +67,7 @@ impl GameState {
         if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
             self.pending_interaction = Some(PendingInteraction::TalkNpc(npc_id));
             if self.player_pos.chebyshev_distance(npc.pos) > 2 {
-                self.player_path = self.world.find_path(self.player_pos, npc.pos, true);
+                self.player_path = self.world.player_path(self.player_pos, npc.pos, true);
             } else {
                 self.player_path.clear();
             }
@@ -84,7 +84,9 @@ impl GameState {
         {
             self.pending_interaction = Some(PendingInteraction::TakeGroundItem(gid));
             self.player_path = if self.player_pos != g.pos {
-                self.world.find_path(self.player_pos, g.pos, false)
+                // An item on a table (or other unwalkable tile) is taken from beside it.
+                let beside = !self.world.is_tile_walkable(g.pos);
+                self.world.player_path(self.player_pos, g.pos, beside)
             } else {
                 VecDeque::new()
             };

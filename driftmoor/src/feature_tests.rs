@@ -3488,6 +3488,57 @@ fn trees_block_line_of_sight() -> Outcome {
     Ok(())
 }
 
+/// Clicking out on a lake walks to the closest reachable tile on the shore instead of doing
+/// nothing (#173, #14, #73).
+fn unreachable_click_walks_to_the_shore() -> Outcome {
+    use crate::world::Terrain;
+    let mut s = Sim::new();
+    let w = |s: &Sim, p: TilePos| s.g.world.is_tile_walkable(p);
+    let water =
+        |s: &Sim, x: i32, y: i32| s.g.world.get_terrain(TilePos::new(x, y)) == Terrain::Water;
+    // Deep water: 5 tiles of it every way, with dry land within the 21x21 square.
+    let start = s.g.player_pos;
+    let mut lake = None;
+    'search: for r in 5..200 {
+        for y in start.y - r..=start.y + r {
+            for x in start.x - r..=start.x + r {
+                if (y - start.y).abs() != r && (x - start.x).abs() != r {
+                    continue;
+                }
+                let deep = (-5..=5).all(|dy| (-5..=5).all(|dx| water(&s, x + dx, y + dy)));
+                let shore = (-10..=10)
+                    .flat_map(|dy| (-10..=10).map(move |dx| TilePos::new(x + dx, y + dy)))
+                    .find(|&p| w(&s, p));
+                if let (true, Some(shore)) = (deep, shore) {
+                    lake = Some((TilePos::new(x, y), shore));
+                    break 'search;
+                }
+            }
+        }
+    }
+    let (goal, shore) = lake.ok_or("no lake")?;
+    s.tp(shore);
+    let best = (-10..=10)
+        .flat_map(|dy| (-10..=10).map(move |dx| TilePos::new(goal.x + dx, goal.y + dy)))
+        .filter(|&p| {
+            w(&s, p) && (p == shore || s.g.world.find_path(shore, p, false).back() == Some(&p))
+        })
+        .map(|p| (p.x - goal.x).pow(2) + (p.y - goal.y).pow(2))
+        .min()
+        .ok_or("no reachable tile")?;
+    s.act(Command::WalkHere(goal));
+    s.until(60, |g| g.player_path.is_empty());
+    let p = s.g.player_pos;
+    check!(w(&s, p), "the player ended up in the water at {:?}", p);
+    check!(
+        (p.x - goal.x).pow(2) + (p.y - goal.y).pow(2) == best,
+        "the player stopped at {:?}, not the closest reachable tile to {:?}",
+        p,
+        goal
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6090,6 +6141,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),
     ("Session", "The chat log keeps its newest 500 lines", chat_log_is_capped),
     ("Combat", "Trees block line of sight, the same both ways", trees_block_line_of_sight),
+    ("Movement", "Clicking an unreachable tile walks to the nearest reachable one", unreachable_click_walks_to_the_shore),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

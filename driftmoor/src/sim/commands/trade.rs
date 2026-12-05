@@ -24,7 +24,7 @@ impl GameState {
         } else {
             // Walk over; the trade opens once in range.
             self.pending_interaction = Some(PendingInteraction::TradeBot(bot_id));
-            self.player_path = self.world.find_path(self.player_pos, bot.pos, true);
+            self.player_path = self.world.player_path(self.player_pos, bot.pos, true);
         }
     }
 
