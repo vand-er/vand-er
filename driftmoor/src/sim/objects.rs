@@ -243,6 +243,17 @@ impl GameState {
         self.pending_interaction = None;
     }
 
+    /// The axe (Woodcutting) or pickaxe (Mining) the player swings: the best one they carry
+    /// and can use, as the chop and mine rules pick it. https://oldschool.runescape.wiki/w/Axe
+    pub(crate) fn tool_in_use(&self, skill: Skill) -> Option<ItemId> {
+        let (bronze, starmetal) = match skill {
+            Skill::Woodcutting => (ItemId::BronzeAxe, ItemId::StarmetalAxe),
+            Skill::Mining => (ItemId::BronzePickaxe, ItemId::StarmetalPickaxe),
+            _ => return None,
+        };
+        self.best_tool(skill, bronze, starmetal).ok()
+    }
+
     /// The best tool of a pair the player carries and has the level for. Errs with why none
     /// will do. https://oldschool.runescape.wiki/w/Axe
     fn best_tool(&self, skill: Skill, bronze: ItemId, starmetal: ItemId) -> Result<ItemId, String> {

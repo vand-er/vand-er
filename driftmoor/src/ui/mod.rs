@@ -193,7 +193,7 @@ pub struct UiState {
     pub selected_use: Option<(usize, crate::types::ItemId)>,
     /// The Make-X menu's products, while it is open over the chatbox.
     pub make_menu: Option<Vec<crate::sim::making::MakeChoice>>,
-    /// The chat box shows "Congratulations" for this skill and level until a click.
+    /// The chat box shows the level-up dialog for this skill and level until a click.
     pub level_up_popup: Option<(Skill, u32)>,
     /// The inventory slot pressed and where: a release there is a click, a drag swaps.
     pub inv_press: Option<(usize, Vec2)>,

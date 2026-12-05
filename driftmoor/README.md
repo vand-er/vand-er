@@ -82,6 +82,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
 | Trading Post Buy... | Type part of any item's name (Enter takes the first match), then set the quantity (+1/+10/+100/+1k/All, or click the number to type one, `25k` works) and the price each (Guide, -5%, +5%, or type one) and Confirm. The whole cost is set aside; offers above the guide price fill faster and give back the difference, a little under it fill slowly, further under never |
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
+| Trading Post offer (right-click) | Collect, Modify offer (change the quantity still wanted and the price; the offer keeps what has already gone through) or Abort offer. Repeat last places your last buy offer again |
 | Bank X amount | Right-click an item > Withdraw-X or Deposit-X and type an amount (`25k` and `2m` work), then Enter; the amount becomes your last X, offered on every item after. The X quantity button makes left-clicks move it (right-click it to set a new one) |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |

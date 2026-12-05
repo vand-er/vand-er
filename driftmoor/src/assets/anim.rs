@@ -279,6 +279,31 @@ pub struct Look {
     pub variant: u8,
     /// Worn armour, cape and jewellery.
     pub gear: super::armour::Gear,
+    /// The head colours of the axe and pickaxe swung when chopping and mining: the
+    /// tool's own colour (bronze, starmetal), or None for a plain iron head.
+    pub tools: ToolHeads,
+}
+
+/// The head colours of a character's gathering tools (see `Look::tools`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ToolHeads {
+    pub axe: Option<Color>,
+    pub pickaxe: Option<Color>,
+}
+
+impl ToolHeads {
+    /// Heads tinted by whichever axe and pickaxe are among `items`.
+    pub fn of(items: impl IntoIterator<Item = ItemId>) -> Self {
+        let mut t = Self::default();
+        for id in items {
+            match weapon_shape(id) {
+                WeaponShape::Axe => t.axe = Some(crate::render::palette::item_color(id)),
+                WeaponShape::Pickaxe => t.pickaxe = Some(crate::render::palette::item_color(id)),
+                _ => {}
+            }
+        }
+        t
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1213,6 +1238,32 @@ fn darker(c: Color, k: f32) -> Color {
     Color::new(c.r * k, c.g * k, c.b * k, c.a)
 }
 
+fn lighter(c: Color, k: f32) -> Color {
+    Color::new((c.r * k).min(1.0), (c.g * k).min(1.0), (c.b * k).min(1.0), c.a)
+}
+
+/// A hand net: a pole, then a hoop of short rod segments with twine strung across it
+/// both ways. In the frame `m` the hand is at the origin and the pole runs along -y.
+fn draw_net(b: &mut Batch, m: &Mat4) {
+    const TWINE: Color = Color::new(0.82, 0.78, 0.66, 1.0);
+    const SEGMENTS: usize = 12;
+    let (centre, rx, ry) = (vec3(0.0, -0.98, 0.0), 0.18, 0.2);
+    b.rod_in(m, vec3(0.0, 0.05, 0.0), centre + vec3(0.0, ry, 0.0), 0.04, WOOD);
+    let rim = |a: f32| centre + vec3(rx * a.cos(), ry * a.sin(), 0.0);
+    for i in 0..SEGMENTS {
+        let a0 = i as f32 / SEGMENTS as f32 * TAU;
+        let a1 = (i + 1) as f32 / SEGMENTS as f32 * TAU;
+        b.rod_in(m, rim(a0), rim(a1), 0.025, WOOD);
+    }
+    // Cross-hatching: strands across the hoop, clipped to its ellipse.
+    for k in [-0.6f32, -0.2, 0.2, 0.6] {
+        let half = (1.0 - k * k).sqrt();
+        let (x, y) = (k * rx, k * ry);
+        b.rod_in(m, centre + vec3(x, -ry * half, 0.0), centre + vec3(x, ry * half, 0.0), 0.008, TWINE);
+        b.rod_in(m, centre + vec3(-rx * half, y, 0.0), centre + vec3(rx * half, y, 0.0), 0.008, TWINE);
+    }
+}
+
 /// Characters are lit like the rest of the world: one shared light and batch.
 pub(super) type Batch = crate::render::lit::LitBatch;
 
@@ -1232,20 +1283,20 @@ fn draw_held(b: &mut Batch, m: &Mat4, held: Held, look: &Look) -> Vec3 {
             Some((shape, col)) => draw_weapon(b, m, shape, col),
         },
         Held::Axe => {
+            let head = look.tools.axe.unwrap_or(IRON);
             b.rod_in(m, tip(-0.1), tip(0.62), 0.05, WOOD);
-            b.cube_in(m, tip(0.55), vec3(0.16, 0.12, 0.04), IRON);
-            b.cube_in(m, tip(0.55) + vec3(-0.1, 0.0, 0.0), vec3(0.05, 0.2, 0.04), darker(IRON, 1.2));
+            b.cube_in(m, tip(0.55), vec3(0.16, 0.12, 0.04), head);
+            b.cube_in(m, tip(0.55) + vec3(-0.1, 0.0, 0.0), vec3(0.05, 0.2, 0.04), lighter(head, 1.2));
             tip(0.6)
         }
         Held::Pickaxe => {
+            let head = look.tools.pickaxe.unwrap_or(IRON);
             b.rod_in(m, tip(-0.1), tip(0.62), 0.05, WOOD);
-            b.rod_in(m, tip(0.6) + vec3(-0.3, 0.06, 0.0), tip(0.6) + vec3(0.3, 0.06, 0.0), 0.06, IRON);
+            b.rod_in(m, tip(0.6) + vec3(-0.3, 0.06, 0.0), tip(0.6) + vec3(0.3, 0.06, 0.0), 0.06, head);
             tip(0.62) + vec3(-0.3, 0.06, 0.0)
         }
         Held::Net => {
-            b.rod_in(m, tip(-0.05), tip(0.8), 0.04, WOOD);
-            b.cube_in(m, tip(0.98), vec3(0.32, 0.36, 0.03), Color::new(0.85, 0.85, 0.8, 0.8));
-            b.cube_in(m, tip(0.98), vec3(0.36, 0.04, 0.04), WOOD);
+            draw_net(b, m);
             tip(1.0)
         }
         Held::Pan => {

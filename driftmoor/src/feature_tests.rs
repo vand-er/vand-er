@@ -6757,6 +6757,34 @@ fn bank_x_amounts() -> Outcome {
     Ok(())
 }
 
+/// Fishing spots are moving water beside a walkable shore, fished from the land.
+/// https://oldschool.runescape.wiki/w/Fishing_spot
+fn fishing_spots_sit_on_water() -> Outcome {
+    let s = Sim::new();
+    let w = &s.g.world;
+    let spots: Vec<TilePos> = w
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::FishingSpotNet)
+        .map(|o| o.pos)
+        .collect();
+    check!(spots.len() >= 20, "only {} fishing spots", spots.len());
+    for p in spots {
+        check!(
+            w.get_terrain(p) == crate::world::Terrain::Water,
+            "the spot at {p:?} sits on {:?}",
+            w.get_terrain(p)
+        );
+        check!(
+            [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|&(dx, dy)| w.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy))),
+            "no shore to fish the spot at {p:?} from"
+        );
+    }
+    Ok(())
+}
+
 /// A monster's health bar shows only in combat, not whenever its HP is below max (#53).
 fn npc_hp_bar_only_in_combat() -> Outcome {
     let mut s = Sim::new();
@@ -6824,6 +6852,117 @@ fn client_layout_switches_and_is_saved() -> Outcome {
     check!(
         s.g.settings.display.layout == ClientLayout::Fixed,
         "choosing Fixed didn't put the fixed frame back"
+    );
+    Ok(())
+}
+
+/// Modify offer changes an open Trading Post offer's quantity and price without aborting it:
+/// a buy gets its unfilled coins back and sets the new cost aside, a sell returns the items it
+/// no longer offers, and Collect on an unfilled offer leaves it alone (OSRS: Modify Offer,
+/// Poll 84, Jun 2025) (#59).
+fn trading_post_modify_offer() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Coins, 100_000);
+    let coins = s.count(ItemId::Coins);
+    let bones = ItemId::BigBones;
+    let low = guide(bones) / 2;
+    s.act(Command::MarketPlaceBuy(bones, 10, low));
+    s.tick(100);
+    // Clicking an unfilled offer collects nothing and keeps it.
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.g.market.offers.first().map(|o| (o.quantity_filled, o.quantity_total)) == Some((0, 10)),
+        "a click on a fresh offer changed it: {:?}",
+        s.g.market.offers.first()
+    );
+    // Modify opens the setup screen on the offer, with what is left and its price.
+    s.act(Command::MarketOpenModify(0));
+    let d = s.g.ui.market_buy.draft.ok_or("Modify opened no offer")?;
+    check!(
+        s.g.ui.market_buy.open && (d.item, d.quantity, d.price) == (bones, 10, low),
+        "Modify set up {d:?}"
+    );
+    // Fewer at a price over the guide: the old coins come back, the new cost is set aside.
+    let high = guide(bones) * 2;
+    s.act(Command::MarketModifySlot(0, 4, high));
+    check!(
+        s.count(ItemId::Coins) == coins - 4 * high,
+        "modify left {} coins, not {}",
+        s.count(ItemId::Coins),
+        coins - 4 * high
+    );
+    check!(
+        s.g.market.offers.len() == 1 && s.g.market.offers[0].price_each == high,
+        "the offer wasn't modified in place: {:?}",
+        s.g.market.offers
+    );
+    check!(
+        s.until(300, |g| g.market.offers[0].quantity_filled == 4),
+        "the modified offer never filled"
+    );
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(bones) == 4 && s.count(ItemId::Coins) == coins - 4 * guide(bones),
+        "collected {} bones and {} coins",
+        s.count(bones),
+        s.count(ItemId::Coins)
+    );
+    check!(s.g.market.offers.is_empty(), "the finished offer stayed");
+    // A modify the coins can't pay for changes nothing.
+    let before = s.count(ItemId::Coins);
+    s.act(Command::MarketPlaceBuy(bones, 1, low));
+    s.act(Command::MarketModifySlot(0, 1_000, 1_000));
+    check!(
+        s.count(ItemId::Coins) == before - low && s.g.market.offers[0].quantity_total == 1,
+        "an unaffordable modify went through"
+    );
+    s.act(Command::MarketAbortSlot(0));
+    // A sell offer: offering fewer gives the rest back.
+    s.act(Command::MarketPlaceSell(bones));
+    check!(s.count(bones) == 0, "the sell offer didn't take the bones");
+    s.act(Command::MarketModifySlot(0, 1, guide(bones) * 10));
+    check!(
+        s.count(bones) == 3 && s.g.market.offers[0].quantity_total == 1,
+        "modifying the sell offer returned {} bones",
+        s.count(bones)
+    );
+    Ok(())
+}
+
+/// The axe and pickaxe drawn in the hands are the ones the chop and mine rules use: the
+/// best one carried that the player has the level for. https://oldschool.runescape.wiki/w/Axe
+fn held_tool_matches_the_one_used() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting).is_none(),
+        "an axe in use with none carried"
+    );
+    s.give(ItemId::BronzeAxe, 1);
+    s.give(ItemId::StarmetalAxe, 1);
+    s.give(ItemId::StarmetalPickaxe, 1);
+    s.set_level(Skill::Woodcutting, 1);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::BronzeAxe),
+        "a starmetal axe used below its level"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining).is_none(),
+        "a starmetal pickaxe used below its level"
+    );
+    s.set_level(Skill::Woodcutting, 41);
+    s.set_level(Skill::Mining, 41);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::StarmetalAxe),
+        "the better axe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining) == Some(ItemId::StarmetalPickaxe),
+        "the starmetal pickaxe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Fishing).is_none(),
+        "fishing has no axe or pickaxe"
     );
     Ok(())
 }
@@ -9536,6 +9675,11 @@ const SCENARIOS: &[Scenario] = &[
     ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
     ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
     ("Content", "Messages and hints use original wording", original_wording),
+    (
+        "Skilling",
+        "The axe and pickaxe in hand are the ones in use",
+        held_tool_matches_the_one_used,
+    ),
     ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
     ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
@@ -9543,6 +9687,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Follow a bot until another click", follow_a_bot),
     ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
     ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
+    ("Skills", "Fishing spots sit on water beside a walkable shore", fishing_spots_sit_on_water),
     ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
@@ -9556,6 +9701,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
     ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
     ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
+    ("Economy", "Modify an open Trading Post offer's quantity and price", trading_post_modify_offer),
     ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
     ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
     ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
