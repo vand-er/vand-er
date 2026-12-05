@@ -5,3 +5,5 @@ pub mod camera;
 pub mod effects;
 pub mod objects;
 pub mod palette;
+pub mod scene;
+pub mod terrain;

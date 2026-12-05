@@ -1,12 +1,22 @@
 //! Characters and creatures: creature models, NPC weapons, hitsplats and names.
 
+use crate::GameState;
 use crate::assets;
+use crate::assets::anim::{Act, Animator};
 use crate::combat::NpcKind;
 use crate::creatures;
+use crate::render;
 use crate::render::camera::world_to_screen;
+use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
+use crate::render::effects::draw_firework;
+use crate::render::scene::Scene;
+use crate::tools::demo::Demo;
 use crate::types::HitSplat;
+use crate::types::{EquipSlot, Skill, TICK_DURATION};
 use crate::ui::in_game_view;
+use crate::world::ObjectKind;
 use macroquad::prelude::*;
+use std::collections::HashMap;
 
 /// The weapon a humanoid NPC carries (None = fights with its fists).
 pub(crate) fn npc_weapon(kind: NpcKind) -> Option<(assets::anim::WeaponShape, Color)> {
@@ -282,11 +292,299 @@ pub(crate) fn draw_hitsplats_and_name(
         };
         draw_circle(sx, hy, 11.0, col);
         draw_text(
-            &format!("{}", splat.damage),
+            format!("{}", splat.damage),
             sx - 4.0,
             hy + 4.0,
             15.0,
             WHITE,
         );
     }
+}
+
+/// Animation state for everyone on screen, kept between frames.
+pub(crate) struct Animators {
+    pub(crate) player: Animator,
+    pub(crate) npcs: HashMap<usize, Animator>,
+    pub(crate) bots: HashMap<usize, Animator>,
+}
+
+impl Animators {
+    pub(crate) fn new() -> Self {
+        Animators {
+            player: Animator::new(0.0, 0),
+            npcs: HashMap::new(),
+            bots: HashMap::new(),
+        }
+    }
+}
+
+/// How much bigger than a person an NPC is drawn.
+fn npc_scale(kind: NpcKind) -> f32 {
+    match kind {
+        NpcKind::Magmaw => 2.10,
+        NpcKind::WarlordGrukk => 1.85,
+        NpcKind::Vyrnax => 1.65,
+        NpcKind::LesserDemon => 1.35,
+        NpcKind::Creature(cr) => cr.def().scale,
+        _ => 1.0,
+    }
+}
+
+/// The attack swing that suits a weapon's shape.
+fn swing_for(shape: assets::anim::WeaponShape) -> assets::anim::Swing {
+    use assets::anim::{Swing, WeaponShape};
+    match shape {
+        WeaponShape::Spear | WeaponShape::Dagger => Swing::Stab,
+        WeaponShape::Flail | WeaponShape::Greataxe | WeaponShape::Club => Swing::Crush,
+        _ => Swing::Slash,
+    }
+}
+
+/// NPCs within view: creature models, or humanoids with a pose and weapon.
+pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animator>, s: &Scene) {
+    let (dt, tick_alpha, player_world, player_act, view_r) =
+        (s.dt, s.tick_alpha, s.player_world, s.player_act, s.view_r);
+    let now = get_time() as f32;
+    for npc in &state.npcs {
+        if npc.pos.chebyshev_distance(state.player_pos) > view_r {
+            continue;
+        }
+        let alive = npc.is_alive();
+        let is_new = !npc_anims.contains_key(&npc.id);
+        let na = npc_anims
+            .entry(npc.id)
+            .or_insert_with(|| assets::anim::Animator::new(0.6 + (npc.id % 7) as f32, npc.id));
+        // Seconds since it died (the corpse falls and fades, then vanishes).
+        let death = if alive {
+            na.dead_for = None;
+            None
+        } else {
+            let d = na
+                .dead_for
+                .map_or(if is_new { 99.0 } else { 0.0 }, |d| d + dt);
+            na.dead_for = Some(d);
+            Some(d).filter(|d| *d < 2.0)
+        };
+        if !alive && death.is_none() {
+            continue;
+        }
+        let stats = npc.kind.stats();
+        let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+        let talking_to =
+            matches!(player_act, Act::Talk | Act::Bank) && state.action.target == Some(npc.pos);
+        let face = (alive && (npc.target_player || talking_to)).then_some(player_world);
+        na.update(dt, 0, np, face, &npc.hitsplats, state.tick_count);
+        // The swing plays during the tick after the NPC's attack lands.
+        let attack = (alive && npc.target_player && npc.attack_cooldown > 0)
+            .then_some({
+                (stats.attack_speed as f32 - npc.attack_cooldown as f32 + tick_alpha)
+                    * TICK_DURATION
+            })
+            .filter(|s| (0.0..0.9).contains(s));
+        let scale = npc_scale(npc.kind);
+        let motion =
+            assets::anim::CreatureMotion::compute(na, now, attack.map(|a| a / 0.9), death, npc.id);
+        let (body_color, head_color) = render::palette::npc_colors(npc.kind);
+        if !draw_creature_3d(
+            npc.kind,
+            motion.matrix(np, na.yaw),
+            motion.tint(body_color),
+            motion.tint(head_color),
+            scale,
+        ) {
+            let weapon = npc_weapon(npc.kind);
+            let look = assets::anim::Look {
+                shirt: body_color,
+                legs: DARKGRAY,
+                skin: head_color,
+                hair: Color::from_rgba(60, 45, 30, 255),
+                weapon,
+                shield: None,
+                scale,
+            };
+            let swing = weapon.map_or(assets::anim::Swing::Punch, |(shape, _)| swing_for(shape));
+            let talk = if talking_to { Act::Talk } else { Act::None };
+            let pose = assets::anim::npc_pose(
+                na,
+                talk,
+                attack.map(|a| (swing, a)),
+                death,
+                weapon.is_some(),
+                dt,
+            );
+            assets::anim::draw_humanoid(np, na.yaw, &look, &pose);
+        }
+    }
+}
+
+/// The bots, posed for whatever they are busy with.
+pub(crate) fn draw_bots(
+    state: &GameState,
+    bot_anims: &mut HashMap<usize, Animator>,
+    s: &Scene,
+    demo: Option<&Demo>,
+) {
+    let (dt, tick_alpha, cam) = (s.dt, s.tick_alpha, &s.cam);
+    for bot in &state.bots {
+        let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
+        let ba = bot_anims
+            .entry(bot.id)
+            .or_insert_with(|| assets::anim::Animator::new(1.0, bot.id));
+        // What the bot is busy with: an adjacent skilling spot or monster.
+        let still = bot.prev_pos == bot.pos && bot.path.is_empty();
+        let obj = bot
+            .target_obj_id
+            .and_then(|id| state.world.objects.iter().find(|o| o.id == id))
+            .filter(|o| still && o.pos.chebyshev_distance(bot.pos) <= 1);
+        let foe = bot
+            .target_npc_id
+            .and_then(|id| state.npcs.iter().find(|n| n.id == id && n.is_alive()))
+            .filter(|n| still && n.pos.chebyshev_distance(bot.pos) <= 1);
+        let act = match obj.map(|o| o.kind) {
+            Some(ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree) => Act::Chop,
+            Some(
+                ObjectKind::CopperRock
+                | ObjectKind::TinRock
+                | ObjectKind::IronRock
+                | ObjectKind::CoalRock,
+            ) => Act::Mine,
+            Some(ObjectKind::FishingSpotNet) => Act::Fish,
+            _ => Act::None,
+        };
+        let face = obj
+            .map(|o| tile_to_world_vec3(o.pos))
+            .or(foe.map(|n| tile_to_world_vec3(n.pos)))
+            .or_else(|| demo.and_then(|d| d.bot_look(bot.id, bp, cam)));
+        let seq = obj.map_or(0, |o| o.id as u32 + 1);
+        ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
+        let attack = foe.map(|_| {
+            let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
+            (assets::anim::Swing::Slash, s.min(0.9))
+        });
+        let look = assets::anim::Look {
+            shirt: render::palette::rgb(bot.shirt_color),
+            legs: render::palette::rgb(bot.legs_color),
+            skin: Color::from_rgba(225, 185, 150, 255),
+            hair: Color::from_rgba(70 + (bot.id % 5) as u8 * 30, 50, 30, 255),
+            weapon: Some((
+                assets::anim::WeaponShape::Sword,
+                render::palette::rgb(bot.weapon_color),
+            )),
+            shield: bot
+                .has_shield
+                .then_some(render::palette::rgb(bot.weapon_color)),
+            scale: 1.0,
+        };
+        let pose = assets::anim::npc_pose(ba, act, attack, None, true, dt);
+        let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
+        if act != Act::None {
+            assets::anim::draw_fx(act, ba.t, &rig, face);
+        }
+        if bot.level_up_firework_ticks > 0 {
+            draw_firework(bp);
+        }
+    }
+}
+
+/// The player, in their worn weapon and shield.
+pub(crate) fn draw_player(state: &GameState, player_anim: &mut Animator, s: &Scene) {
+    let (dt, player_world, player_act, showing_death) =
+        (s.dt, s.player_world, s.player_act, s.showing_death);
+    let weapon_id = state.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
+    let look = assets::anim::Look {
+        shirt: Color::from_rgba(45, 95, 50, 255),
+        legs: Color::from_rgba(75, 55, 40, 255),
+        skin: Color::from_rgba(230, 190, 155, 255),
+        hair: Color::from_rgba(95, 62, 32, 255),
+        weapon: weapon_id.map(|id| {
+            (
+                assets::anim::weapon_shape(id),
+                render::palette::item_color(id),
+            )
+        }),
+        shield: state
+            .equipment
+            .worn
+            .get(&EquipSlot::Shield)
+            .map(|s| render::palette::item_color(s.id)),
+        scale: 1.0,
+    };
+    let pose_act = if player_act == Act::Death && !showing_death {
+        Act::None
+    } else {
+        player_act
+    };
+    let pose = assets::anim::pose(pose_act, player_anim.t, player_anim, look.weapon.is_some());
+    let pose = player_anim.settle(pose_act, pose, dt);
+    let mut draw_at = player_world;
+    if pose_act == Act::Firemake && state.action.target == Some(state.player_pos) {
+        // Kneel just behind the new fire rather than in it.
+        draw_at -= player_anim.forward() * 0.6;
+    }
+    let rig = assets::anim::draw_humanoid(draw_at, player_anim.yaw, &look, &pose);
+    assets::anim::draw_fx(
+        pose_act,
+        player_anim.t,
+        &rig,
+        state.action.target.map(tile_to_world_vec3),
+    );
+    if state.player_firework_ticks > 0 {
+        draw_firework(player_world);
+    }
+}
+
+/// Names, overhead text, hitsplats and health bars over everyone in view (drawn in screen space).
+pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
+    let (cam, tick_alpha, view_r, player_world) = (&s.cam, s.tick_alpha, s.view_r, s.player_world);
+    for npc in &state.npcs {
+        if !npc.is_alive() || npc.pos.chebyshev_distance(state.player_pos) > view_r {
+            continue;
+        }
+        let stats = npc.kind.stats();
+        let np = interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha);
+        let hp_r = if npc.current_hp < stats.max_hp || npc.target_player {
+            Some(npc.current_hp as f32 / stats.max_hp as f32)
+        } else {
+            None
+        };
+        draw_hitsplats_and_name(
+            cam,
+            np,
+            None,
+            npc.overhead_text.as_ref().map(|(s, _)| s.as_str()),
+            &npc.hitsplats,
+            hp_r,
+        );
+    }
+    for bot in &state.bots {
+        let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
+        let tag = format!("{} (lvl-{})", bot.name, bot.skills.combat_level());
+        let hp_r = if bot.current_hp < bot.max_hp {
+            Some(bot.current_hp as f32 / bot.max_hp as f32)
+        } else {
+            None
+        };
+        draw_hitsplats_and_name(
+            cam,
+            bp,
+            Some((&tag, Color::from_rgba(235, 235, 235, 220))),
+            bot.overhead_text.as_ref().map(|(s, _)| s.as_str()),
+            &bot.hitsplats,
+            hp_r,
+        );
+    }
+    let max_hp = state.skills.get_level(Skill::Hitpoints);
+    let player_hp_bar = if state.player_hp < max_hp {
+        Some(state.player_hp as f32 / max_hp as f32)
+    } else {
+        None
+    };
+    draw_hitsplats_and_name(
+        cam,
+        player_world,
+        None,
+        state.player_overhead.as_ref().map(|(s, _)| s.as_str()),
+        &state.player_hitsplats,
+        player_hp_bar,
+    );
 }

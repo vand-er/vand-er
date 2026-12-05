@@ -4,7 +4,8 @@
 //! labels over the world with `G`. See `CREATIVE.md`.
 
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos, in_map};
-use crate::{GameState, frame, screen_ray_to_ground, world_to_screen};
+use crate::render::camera::{screen_ray_to_ground, world_to_screen};
+use crate::{GameState, frame};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
@@ -28,13 +29,12 @@ pub fn straight_path(from: TilePos, to: TilePos) -> VecDeque<TilePos> {
 pub fn chat_command(g: &mut GameState, text: &str) -> bool {
     let Some(rest) = text.strip_prefix("::tele") else { return false };
     let nums: Vec<i32> = rest.split([',', ' ']).filter_map(|t| t.trim().parse().ok()).collect();
-    if let [x, y] = nums[..] {
-        if in_map(x, y) {
+    if let [x, y] = nums[..]
+        && in_map(x, y) {
             g.teleport_player(TilePos::new(x, y));
             g.log_game(format!("Teleported to {x},{y}."));
             return true;
         }
-    }
     g.log_game("Usage: ::tele x,y");
     true
 }

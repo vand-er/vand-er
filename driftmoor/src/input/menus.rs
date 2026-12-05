@@ -1,0 +1,198 @@
+//! Hovering and clicking in the 3D view: the left-click default and the right-click menu.
+
+use crate::combat::Npc;
+use crate::render::camera::{
+    interp_tile_vec3, screen_pick, screen_ray_to_ground, tile_to_world_vec3,
+};
+use crate::sim::command::Command;
+use crate::types::TilePos;
+use crate::ui::{MenuOption, RightClickMenu, in_game_view};
+use crate::{GameState, frame, help};
+use macroquad::prelude::*;
+
+/// What the mouse is over in the 3D view.
+struct Hover<'a> {
+    cam: &'a Camera3D,
+    tile: TilePos,
+    mouse: Vec2,
+    tick_alpha: f32,
+}
+
+impl Hover<'_> {
+    /// Is a figure moving from `prev` to `pos` under the mouse?
+    fn picks(&self, prev: TilePos, pos: TilePos) -> bool {
+        pos == self.tile
+            || screen_pick(
+                self.cam,
+                interp_tile_vec3(prev, pos, self.tick_alpha),
+                1.7,
+                self.mouse,
+            )
+    }
+}
+
+/// Menu options are built from these four parts.
+fn opt(
+    label: impl Into<String>,
+    target: impl Into<String>,
+    color: Color,
+    action: Command,
+) -> MenuOption {
+    MenuOption {
+        label: label.into(),
+        target_name: target.into(),
+        target_color: color,
+        action,
+    }
+}
+
+/// Builds the options for whatever is under the mouse and acts on a click.
+pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32) {
+    let (mx, my) = mouse_position();
+    let window_open = state.ui.bank_open
+        || state.ui.shop_open
+        || state.ui.market_open
+        || state.ui.leaderboard_open
+        || state.ui.world_map.is_some()
+        || state.ui.quest_journal.is_some()
+        || state.active_trade.is_some();
+    if !in_game_view(mx, my) || window_open || state.help.blocks_mouse(vec2(mx, my)) {
+        return;
+    }
+    let Some(tile) = screen_ray_to_ground(cam, mx, my) else {
+        return;
+    };
+    let hover = Hover {
+        cam,
+        tile,
+        mouse: vec2(mx, my),
+        tick_alpha,
+    };
+    let options = menu_options(state, &hover);
+    state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_name);
+    if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
+        let primary = options[0].action.clone();
+        state.apply_command(primary);
+    } else if is_mouse_button_pressed(MouseButton::Right) {
+        let menu_h = 24.0 + 22.0 * options.len().max(8) as f32;
+        state.ui.context_menu = Some(RightClickMenu {
+            x: mx.min(frame::VIEW_X + frame::VIEW_W - 252.0),
+            y: my
+                .min(frame::VIEW_Y + frame::VIEW_H - menu_h)
+                .max(frame::VIEW_Y),
+            options,
+        });
+    }
+}
+
+/// Every option for the hovered spot, the default first; examines go last, after "Walk here".
+fn menu_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
+    let mut options: Vec<MenuOption> = Vec::new();
+    let mut examines: Vec<MenuOption> = Vec::new();
+    for g in state
+        .world
+        .ground_items
+        .iter()
+        .filter(|g| g.pos == hover.tile)
+    {
+        let name = g.stack.id.def().name;
+        options.push(opt(
+            "Take ",
+            name,
+            Color::from_rgba(255, 144, 64, 255),
+            Command::TakeGroundItem(g.id),
+        ));
+    }
+    npc_options(state, hover, &mut options, &mut examines);
+    bot_options(state, hover, &mut options);
+    object_options(state, hover, &mut options, &mut examines);
+    options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
+    options.extend(examines);
+    options
+}
+
+fn npc_options(
+    state: &GameState,
+    hover: &Hover,
+    options: &mut Vec<MenuOption>,
+    examines: &mut Vec<MenuOption>,
+) {
+    let hit = |n: &&Npc| n.is_alive() && hover.picks(n.prev_pos, n.pos);
+    for npc in state.npcs.iter().filter(hit) {
+        let stats = npc.kind.stats();
+        examines.push(opt(
+            "Examine ",
+            stats.name,
+            YELLOW,
+            Command::Examine(help::npc_examine(npc.kind)),
+        ));
+        options.push(if stats.attackable {
+            let name = format!("{} (level-{})", stats.name, stats.combat_level);
+            opt("Attack ", name, YELLOW, Command::AttackNpc(npc.id))
+        } else {
+            opt("Talk-to ", stats.name, YELLOW, Command::TalkNpc(npc.id))
+        });
+    }
+}
+
+fn bot_options(state: &GameState, hover: &Hover, options: &mut Vec<MenuOption>) {
+    let can_fight = state.world.is_blightlands(state.player_pos) || state.cw.active;
+    for bot in state.bots.iter().filter(|b| hover.picks(b.prev_pos, b.pos)) {
+        let name = format!("{} (level-{})", bot.name, bot.skills.combat_level());
+        if can_fight {
+            options.push(opt(
+                "Attack ",
+                name.clone(),
+                RED,
+                Command::AttackBot(bot.id),
+            ));
+        }
+        options.push(opt(
+            "Trade with ",
+            name,
+            WHITE,
+            Command::TradeWithBot(bot.id),
+        ));
+    }
+}
+
+fn object_options(
+    state: &GameState,
+    hover: &Hover,
+    options: &mut Vec<MenuOption>,
+    examines: &mut Vec<MenuOption>,
+) {
+    let picked = state.world.object_at(hover.tile).or_else(|| {
+        state.world.objects.iter().find(|o| {
+            o.pos.chebyshev_distance(hover.tile) <= 3
+                && o.kind.blocks_movement()
+                && screen_pick(hover.cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
+        })
+    });
+    let Some(obj) = picked else { return };
+    if obj.depleted_ticks == 0 {
+        // Say up front when the player's level is too low.
+        let short = help::object_requirement(obj.kind)
+            .filter(|&(skill, lvl)| state.skills.get_level(skill) < lvl)
+            .map(|(skill, lvl)| format!(" (needs {} {})", skill.name(), lvl))
+            .unwrap_or_default();
+        let color = if short.is_empty() {
+            SKYBLUE
+        } else {
+            Color::new(1.0, 0.45, 0.35, 1.0)
+        };
+        let label = format!("{} ", obj.kind.default_action());
+        options.push(opt(
+            label,
+            format!("{}{}", obj.kind.name(), short),
+            color,
+            Command::InteractObject(obj.id),
+        ));
+    }
+    examines.push(opt(
+        "Examine ",
+        obj.kind.name(),
+        SKYBLUE,
+        Command::Examine(help::object_examine(obj.kind)),
+    ));
+}

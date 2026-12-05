@@ -1,6 +1,10 @@
 //! World objects with their own models: ladders, ships, spirit trees and other transports.
 
-use crate::world::TransportKind;
+use crate::banner_clash::{self, BannerClashMatch, CwTeam};
+use crate::clash_hud;
+use crate::render::camera::tile_to_world_vec3;
+use crate::types::TilePos;
+use crate::world::{ObjectKind, TransportKind, World};
 use macroquad::prelude::*;
 
 /// Ladders, ships, spirit trees and the rest of the travel objects.
@@ -189,5 +193,152 @@ pub(crate) fn draw_transport(kind: TransportKind, p: Vec3) {
                 Color::from_rgba(120, 80, 220, 200),
             );
         }
+    }
+}
+
+/// Every world object within `view_r` of `around`, or a stump where one is depleted.
+pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32) {
+    for obj in &world.objects {
+        if (obj.pos.x - around.x).abs() > view_r || (obj.pos.y - around.y).abs() > view_r {
+            continue;
+        }
+        let p = tile_to_world_vec3(obj.pos);
+        if obj.depleted_ticks > 0 {
+            draw_cylinder(p + vec3(0.0, 0.15, 0.0), 0.28, 0.32, 0.30, None, BROWN);
+        } else {
+            draw_object(obj.kind, p);
+        }
+    }
+}
+
+/// A box centred `y` above the tile at `p`.
+fn boxy(p: Vec3, y: f32, size: Vec3, col: Color) {
+    draw_cube(p + vec3(0.0, y, 0.0), size, None, col);
+}
+
+fn rock(p: Vec3, col: Color) {
+    draw_sphere(p + vec3(0.0, 0.35, 0.0), 0.45, None, col);
+}
+
+fn draw_object(kind: ObjectKind, p: Vec3) {
+    let rgb = |r, g, b| Color::from_rgba(r, g, b, 255);
+    match kind {
+        ObjectKind::Tree => {
+            draw_cylinder(p + vec3(0.0, 0.6, 0.0), 0.18, 0.22, 1.2, None, BROWN);
+            draw_sphere(p + vec3(0.0, 1.65, 0.0), 0.78, None, DARKGREEN);
+        }
+        ObjectKind::OakTree => {
+            draw_cylinder(p + vec3(0.0, 0.7, 0.0), 0.26, 0.32, 1.4, None, BROWN);
+            draw_sphere(p + vec3(0.0, 1.95, 0.0), 1.05, None, rgb(32, 110, 32));
+        }
+        ObjectKind::WillowTree => {
+            draw_cylinder(p + vec3(0.0, 0.65, 0.0), 0.24, 0.30, 1.3, None, BROWN);
+            draw_sphere(p + vec3(0.0, 1.75, 0.0), 0.95, None, rgb(65, 130, 48));
+        }
+        ObjectKind::CopperRock => rock(p, rgb(185, 105, 55)),
+        ObjectKind::TinRock => rock(p, rgb(175, 180, 185)),
+        ObjectKind::IronRock => rock(p, rgb(90, 58, 50)),
+        ObjectKind::CoalRock => {
+            rock(p, rgb(70, 68, 66));
+            draw_sphere(p + vec3(0.12, 0.55, 0.1), 0.14, None, rgb(25, 25, 28));
+            draw_sphere(p + vec3(-0.15, 0.45, -0.1), 0.12, None, rgb(25, 25, 28));
+        }
+        ObjectKind::Transport(kind) => draw_transport(kind, p),
+        ObjectKind::FishingSpotNet => {
+            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.42, 0.42, 0.06, None, SKYBLUE);
+        }
+        ObjectKind::CookingRange | ObjectKind::Furnace => {
+            boxy(p, 0.55, vec3(0.85, 1.1, 0.85), DARKGRAY);
+            draw_cube(
+                p + vec3(0.0, 0.45, 0.44),
+                vec3(0.45, 0.45, 0.05),
+                None,
+                ORANGE,
+            );
+        }
+        ObjectKind::BankBooth => boxy(p, 0.65, vec3(0.95, 1.3, 0.65), rgb(130, 90, 45)),
+        ObjectKind::MarketBooth => {
+            boxy(p, 0.70, vec3(0.95, 1.4, 0.75), rgb(45, 85, 145));
+            boxy(p, 1.45, vec3(0.75, 0.12, 0.55), GOLD);
+        }
+        ObjectKind::CryptChest => {
+            boxy(p, 0.45, vec3(0.90, 0.90, 0.65), rgb(115, 85, 145));
+            boxy(p, 0.92, vec3(0.75, 0.08, 0.50), GOLD);
+        }
+        ObjectKind::EmberPitEntrance => {
+            draw_cylinder(
+                p + vec3(0.0, 0.02, 0.0),
+                0.5,
+                0.5,
+                0.05,
+                None,
+                rgb(255, 110, 30),
+            );
+            boxy(p, 0.3, vec3(0.9, 0.6, 0.9), rgb(60, 35, 30));
+        }
+        ObjectKind::KeepDoor => boxy(p, 0.95, vec3(0.95, 1.9, 0.25), rgb(95, 75, 55)),
+        ObjectKind::Altar => {
+            boxy(p, 0.55, vec3(0.95, 1.1, 0.65), LIGHTGRAY);
+            boxy(p, 1.12, vec3(0.75, 0.05, 0.45), GOLD);
+        }
+        ObjectKind::GateClosed => boxy(p, 0.65, vec3(0.95, 1.3, 0.16), BROWN),
+        ObjectKind::GateOpen => {
+            draw_cube(
+                p + vec3(-0.42, 0.65, 0.42),
+                vec3(0.16, 1.3, 0.90),
+                None,
+                BROWN,
+            );
+        }
+        ObjectKind::Fire => {
+            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.0, 0.30, 0.65, None, ORANGE);
+            draw_cylinder(p + vec3(0.0, 0.05, 0.0), 0.0, 0.18, 0.9, None, YELLOW);
+        }
+        ObjectKind::AirRunebindingAltar => {
+            draw_cylinder(p + vec3(0.0, 0.55, 0.0), 0.52, 0.58, 1.1, None, LIGHTGRAY);
+            draw_sphere(p + vec3(0.0, 1.25, 0.0), 0.25, None, SKYBLUE);
+        }
+        ObjectKind::SilkStall => boxy(p, 0.55, vec3(0.95, 1.1, 0.75), rgb(145, 55, 145)),
+        ObjectKind::AgilityLogBalance => boxy(p, 0.14, vec3(0.35, 0.24, 0.98), BROWN),
+        ObjectKind::FarmingHerbPatch => boxy(p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
+        ObjectKind::Anvil => boxy(p, 0.40, vec3(0.70, 0.80, 0.40), rgb(55, 55, 62)),
+    }
+}
+
+/// Banner Clash standards: one at each base, or on the back of the player carrying it home.
+pub(crate) fn draw_standards(
+    cw: &BannerClashMatch,
+    player_world: Vec3,
+    player_pos: TilePos,
+    view_r: i32,
+) {
+    for (team, base, col) in [
+        (
+            CwTeam::Azure,
+            banner_clash::AZURE_BASE_POS,
+            clash_hud::AZURE_COLOR,
+        ),
+        (
+            CwTeam::Crimson,
+            banner_clash::CRIMSON_BASE_POS,
+            clash_hud::CRIMSON_COLOR,
+        ),
+    ] {
+        let carried = cw.active && cw.player_has_enemy_flag && cw.player_team != team;
+        let at = if carried {
+            player_world + vec3(0.0, 0.5, 0.0)
+        } else if base.chebyshev_distance(player_pos) <= view_r {
+            tile_to_world_vec3(base)
+        } else {
+            continue;
+        };
+        draw_cube(
+            at + vec3(0.0, 1.2, 0.0),
+            vec3(0.08, 2.4, 0.08),
+            None,
+            Color::from_rgba(90, 62, 35, 255),
+        );
+        draw_cube(at + vec3(0.32, 1.95, 0.0), vec3(0.6, 0.75, 0.04), None, col);
+        draw_cube(at + vec3(0.0, 2.43, 0.0), vec3(0.14, 0.1, 0.14), None, GOLD);
     }
 }

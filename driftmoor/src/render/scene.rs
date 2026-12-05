@@ -1,0 +1,132 @@
+//! One frame of the 3D view: where the player is drawn, the camera, and the world drawn
+//! around them in order (terrain, objects, ground items, NPCs, bots, the player, projectiles).
+
+use crate::assets::anim::{Act, Animator};
+use crate::assets::item_models::ItemModels;
+use crate::render::actors::{Animators, draw_bots, draw_npcs, draw_player};
+use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
+use crate::render::effects::draw_path_marker;
+use crate::render::objects::{draw_objects, draw_standards};
+use crate::render::terrain::draw_terrain;
+use crate::tools::demo::Demo;
+use crate::{GameState, frame, render};
+use macroquad::prelude::*;
+
+/// What every drawing step of this frame shares.
+pub(crate) struct Scene {
+    pub(crate) cam: Camera3D,
+    /// The player's drawn position (between tiles while walking).
+    pub(crate) player_world: Vec3,
+    pub(crate) player_act: Act,
+    /// The death animation is showing (the player has not respawned yet).
+    pub(crate) showing_death: bool,
+    /// How far around the player the world is drawn, in tiles.
+    pub(crate) view_r: i32,
+    /// How far through the current tick this frame is, 0..1.
+    pub(crate) tick_alpha: f32,
+    pub(crate) dt: f32,
+}
+
+impl Scene {
+    pub(crate) fn new(
+        state: &GameState,
+        player_anim: &mut Animator,
+        demo: Option<&Demo>,
+        dt: f32,
+        tick_alpha: f32,
+    ) -> Self {
+        let mut player_world =
+            interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
+        let player_act = state.action.act;
+        // Visual-only placement: walk across the log balance, lie where you fell.
+        if player_act == Act::Agility
+            && let Some(from) = state.action.from {
+                let k = (player_anim.t / 2.0).clamp(0.0, 1.0);
+                player_world =
+                    tile_to_world_vec3(from).lerp(tile_to_world_vec3(state.player_pos), k);
+            }
+        let showing_death = player_act == Act::Death && state.player_prev_pos == state.player_pos;
+        if showing_death
+            && let Some(at) = state.action.target {
+                player_world = tile_to_world_vec3(at);
+            }
+        let player_face = state
+            .action
+            .target
+            .filter(|_| !matches!(player_act, Act::None | Act::Death | Act::Firemake))
+            .map(tile_to_world_vec3)
+            .or_else(|| demo.and_then(|d| d.player_look(player_world, state.cam_yaw)));
+        player_anim.update(
+            dt,
+            state.action.seq,
+            player_world,
+            player_face,
+            &state.player_hitsplats,
+            state.tick_count,
+        );
+        let cam_offset = vec3(
+            state.cam_yaw.cos() * state.cam_pitch.cos() * state.cam_dist,
+            state.cam_pitch.sin() * state.cam_dist,
+            state.cam_yaw.sin() * state.cam_pitch.cos() * state.cam_dist,
+        );
+        let view = frame::view_rect();
+        let cam = Camera3D {
+            position: player_world + cam_offset,
+            target: player_world + vec3(0.0, 0.8, 0.0),
+            up: Vec3::Y,
+            fovy: demo.map_or(0.78, |d| d.fovy()),
+            aspect: Some(view.w / view.h),
+            // GL viewports are measured from the bottom-left corner.
+            viewport: Some((
+                view.x as i32,
+                (frame::FRAME_H - view.y - view.h) as i32,
+                view.w as i32,
+                view.h as i32,
+            )),
+            ..Default::default()
+        };
+        // A bare demo frame is wider and sees further.
+        let view_r = if frame::full_view() { 40 } else { 26 };
+        Scene {
+            cam,
+            player_world,
+            player_act,
+            showing_death,
+            view_r,
+            tick_alpha,
+            dt,
+        }
+    }
+}
+
+/// Draws the 3D world for this frame.
+pub(crate) fn draw_world(
+    state: &GameState,
+    models: &mut ItemModels,
+    anims: &mut Animators,
+    s: &Scene,
+    demo: Option<&Demo>,
+) {
+    let (cam, view_r) = (&s.cam, s.view_r);
+    // Daylight sky above ground; darkness in the dungeons.
+    if state.player_pos.y >= crate::worldgen::DUNGEON_Y {
+        clear_background(Color::from_rgba(8, 7, 6, 255));
+    } else {
+        clear_background(Color::from_rgba(112, 150, 196, 255));
+    }
+    set_camera(cam);
+    draw_terrain(&state.world, state.player_pos, view_r);
+    draw_path_marker(&state.player_path);
+    draw_objects(&state.world, state.player_pos, view_r);
+    draw_standards(&state.cw, s.player_world, state.player_pos, view_r);
+    for g in &state.world.ground_items {
+        let gp = tile_to_world_vec3(g.pos);
+        models.draw_ground(g.stack.id, gp, g.id);
+    }
+    draw_npcs(state, &mut anims.npcs, s);
+    draw_bots(state, &mut anims.bots, s, demo);
+    draw_player(state, &mut anims.player, s);
+    for proj in &state.projectiles {
+        render::effects::draw_projectile(proj);
+    }
+}

@@ -2,7 +2,10 @@
 //! starts, ends and how far along it is.
 
 use crate::projectiles::{Projectile, ProjectileKind};
+use crate::render::camera::tile_to_world_vec3;
+use crate::types::TilePos;
 use macroquad::prelude::*;
+use std::collections::VecDeque;
 
 pub fn draw_projectile(p: &Projectile) {
     let a = vec3(p.start_pos.x as f32 + 0.5, 1.05, p.start_pos.y as f32 + 0.5);
@@ -59,5 +62,13 @@ pub(crate) fn draw_firework(pos: Vec3) {
                 ang.sin() * 0.55,
             );
         draw_sphere(p, 0.10, None, if i % 2 == 0 { YELLOW } else { RED });
+    }
+}
+
+/// The yellow square on the tile the player is walking to.
+pub(crate) fn draw_path_marker(path: &VecDeque<TilePos>) {
+    if let Some(&dest) = path.back() {
+        let dpos = tile_to_world_vec3(dest);
+        draw_cube_wires(dpos + vec3(0.0, 0.05, 0.0), vec3(0.9, 0.1, 0.9), YELLOW);
     }
 }
