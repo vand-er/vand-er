@@ -124,6 +124,8 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
             crate::render::rocks::ore_rock(&mut b, p, None);
         } else if let (true, Some((r, ring))) = (obj.depleted_ticks > 0, stump_of(obj.kind)) {
             draw_stump(&mut b, p, r, ring);
+        } else if let ObjectKind::Door(side, state) = obj.kind {
+            crate::render::walls::draw_door(&mut b, world, obj.pos, side, state);
         } else if matches!(obj.kind, ObjectKind::GateClosed | ObjectKind::GateOpen) {
             let (east_west, stubs) = gate_line(world, obj.pos);
             draw_gate(&mut b, p, east_west, obj.kind == ObjectKind::GateOpen, stubs);
@@ -238,6 +240,8 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
         // `draw_objects` lines gates up with their fence; alone, one runs east-west.
         ObjectKind::GateClosed => draw_gate(b, p, true, false, [false; 2]),
         ObjectKind::GateOpen => draw_gate(b, p, true, true, [false; 2]),
+        // Doors need the world to find their doorway: see `draw_objects`.
+        ObjectKind::Door(..) => {}
         ObjectKind::Waystone(_) => {
             // A tall grey standing stone with a pale blue rune band.
             boxy(b, p, 0.75, vec3(0.42, 1.5, 0.3), pal::WAYSTONE);
@@ -648,8 +652,12 @@ mod tests {
         let mut kinds: Vec<ObjectKind> = Vec::new();
         for o in &world.objects {
             // Fires flicker by the clock, which needs a window; wells, fountains and
-            // stalls build their own lit meshes (render::water_features, market_stalls).
-            let own = matches!(o.kind, ObjectKind::Fire | ObjectKind::Well | ObjectKind::Fountain(_))
+            // stalls build their own lit meshes (render::water_features, market_stalls);
+            // doors are hung in their doorway by render::walls.
+            let own = matches!(
+                o.kind,
+                ObjectKind::Fire | ObjectKind::Well | ObjectKind::Fountain(_) | ObjectKind::Door(..)
+            )
                 || crate::render::market_stalls::wares_of(o.kind).is_some();
             if !own && !kinds.contains(&o.kind) {
                 kinds.push(o.kind);

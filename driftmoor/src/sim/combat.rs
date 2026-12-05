@@ -71,11 +71,10 @@ impl GameState {
     /// Attack range); ranged reaches 7 tiles with line of sight.
     pub(crate) fn in_attack_reach(&self, target: TilePos) -> bool {
         if !self.is_using_ranged() {
-            return self.player_pos.is_cardinal_to(target);
+            return self.world.melee_reach(self.player_pos, target);
         }
         let dist = self.player_pos.chebyshev_distance(target);
-        dist <= self.ranged_reach()
-            && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+        dist <= self.ranged_reach() && self.world.has_line_of_sight(self.player_pos, target)
     }
 
     /// Follows a target that may be moving: builds a path with `build` when there is none, or

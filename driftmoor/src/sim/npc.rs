@@ -99,7 +99,9 @@ impl GameState {
                 let fp = npc.footprint();
                 let near = fp.nearest(player_pos);
                 let in_reach = match style {
-                    AttackStyle::Melee => fp.in_melee_reach(player_pos),
+                    AttackStyle::Melee => {
+                        fp.in_melee_reach(player_pos) && self.world.melee_reach(near, player_pos)
+                    }
                     AttackStyle::Ranged | AttackStyle::Magic => {
                         let d = near.chebyshev_distance(player_pos) as u32;
                         (1..=NPC_DISTANCE_REACH).contains(&d)

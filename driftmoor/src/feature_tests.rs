@@ -15,6 +15,7 @@ use crate::quests::QuestStatus;
 use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use crate::sim::command::Command;
 use driftmoor_core::settings::{ChatFilter, Settings};
+use driftmoor_core::walls::{DoorState, Side};
 use driftmoor_core::spells::CombatSpell;
 use crate::world::{ObjectKind, TrapState};
 use driftmoor_core::rules::smithing::Job;
@@ -6546,6 +6547,8 @@ fn route_guide_leads_to_the_goal() -> Outcome {
         .filter(|l| l.pos.y < crate::types::SURFACE_H)
         .map(|l| l.pos)
         .filter(|p| start.manhattan_distance(*p) > 150)
+        // Not inside a building, whose door would have to be opened on the way.
+        .filter(|p| !matches!(s.g.world.get_terrain(*p), crate::world::Terrain::WoodFloor | crate::world::Terrain::StoneFloor))
         .find(|p| s.g.world.is_tile_walkable(*p))
         .ok_or("no far walkable label")?;
     s.act(Command::SetRoute(Some(far)));
@@ -7299,6 +7302,130 @@ fn spellbook_shows_what_you_can_cast() -> Outcome {
     check!(!s.g.settings.spell_filter, "a new character has the filter on");
     s.g.start_session("Caster".to_string(), Some(data));
     check!(s.g.settings.spell_filter, "the filter wasn't kept with the save");
+    Ok(())
+}
+
+/// The nearest door of a house (closed) or a bank (fixed open): (id, doorway tile, side).
+fn find_door(s: &Sim, state: DoorState) -> Result<(usize, TilePos, Side), String> {
+    let me = s.g.player_pos;
+    s.g.world
+        .objects
+        .iter()
+        .filter_map(|o| match o.kind {
+            ObjectKind::Door(side, st) if st == state => Some((o.id, o.pos, side)),
+            _ => None,
+        })
+        .min_by_key(|(_, p, _)| p.chebyshev_distance(me))
+        .ok_or_else(|| format!("no {state:?} door in the world"))
+}
+
+/// Walls stand on tile edges: the tiles along a house's walls are floor you can stand on,
+/// and nothing walks, sees or hits across the wall.
+/// https://oldschool.runescape.wiki/w/Pathfinding
+fn edge_walls_block_but_keep_their_tiles() -> Outcome {
+    let s = Sim::new();
+    let (_, door, side) = find_door(&s, DoorState::Closed)?;
+    let w = &s.g.world;
+    // The border tile beside the doorway, along the wall, and the tile outside it.
+    let along = match side {
+        Side::N | Side::S => TilePos::new(door.x + 1, door.y),
+        Side::E | Side::W => TilePos::new(door.x, door.y + 1),
+    };
+    let outside = side.beyond(along);
+    check!(w.is_tile_walkable(along), "the tile inside the wall at {along:?} is not floor");
+    check!(w.is_tile_walkable(outside), "the tile outside the wall at {outside:?} is blocked");
+    check!(w.wall_between(along, outside), "no wall between {along:?} and {outside:?}");
+    check!(!w.can_step(outside, along), "walked through the wall");
+    check!(!w.can_step(along, outside), "walked out through the wall");
+    check!(!w.has_line_of_sight(outside, along), "saw through the wall");
+    check!(!w.melee_reach(outside, along), "reached through the wall");
+    // No cutting the corner of the doorway either: from outside the door, diagonally in.
+    let door_out = side.beyond(door);
+    check!(!w.can_step(door_out, along), "cut the corner of the wall");
+    // Inside, the tiles along the wall join up as one room.
+    let inner = side.opposite().beyond(along);
+    check!(w.can_step(along, inner), "the border tile is cut off from the room");
+    // And the player's route in goes round to the door, never through the wall.
+    let path = w.find_path(outside, inner, false);
+    check!(path.is_empty(), "a route in with the door shut: {path:?}");
+    let path = w.long_route(outside, inner);
+    check!(path.contains(&door), "the route guide doesn't go in by the door: {path:?}");
+    Ok(())
+}
+
+/// Doors: a closed door blocks the doorway until the player opens it; the player can
+/// close it again, it swings shut by itself after 300 seconds, and a bank's door can't be
+/// closed. https://oldschool.runescape.wiki/w/Door
+fn doors_open_close_and_block() -> Outcome {
+    let mut s = Sim::new();
+    let (id, door, side) = find_door(&s, DoorState::Closed)?;
+    let outside = side.beyond(door);
+    s.tp(outside);
+    // Shut, the pathfinder won't go through it.
+    s.act(Command::WalkHere(door));
+    s.tick(5);
+    check!(s.g.player_pos != door, "walked through a closed door");
+    let state = |s: &Sim| {
+        s.g.world.objects.iter().find(|o| o.id == id).map(|o| o.kind)
+    };
+    // Open it (Open is its first option), then walk in.
+    check!(
+        state(&s).is_some_and(|k| k.default_action() == "Open"),
+        "a closed door's option is not Open"
+    );
+    s.tp(outside);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Open)),
+        "the door didn't open: {:?}",
+        state(&s)
+    );
+    s.act(Command::WalkHere(door));
+    check!(s.until(5, |g| g.player_pos == door), "couldn't walk through the open door");
+    // Close it behind you, from inside: now you can't walk out.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Closed)),
+        "the door didn't close"
+    );
+    s.act(Command::WalkHere(outside));
+    s.tick(5);
+    check!(s.g.player_pos != outside, "walked out through the closed door");
+    // Opened and left alone, it swings shut after 500 ticks.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Open)),
+        "the door didn't open again"
+    );
+    s.tick(driftmoor_core::walls::DOOR_RESET_TICKS - 10);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Open)),
+        "the door closed early"
+    );
+    s.tick(20);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Closed)),
+        "the door never swung shut"
+    );
+    check!(!s.g.world.can_step(door, outside), "a swung-shut door doesn't block");
+    // A bank's door stands open for good.
+    let (bank_id, bank_door, bank_side) = find_door(&s, DoorState::Fixed)?;
+    s.tp(bank_side.beyond(bank_door));
+    s.act(Command::InteractObject(bank_id));
+    s.tick(2);
+    check!(
+        s.g.world.objects.iter().any(|o| o.id == bank_id
+            && o.kind == ObjectKind::Door(bank_side, DoorState::Fixed)),
+        "the bank door moved"
+    );
+    check!(s.log_has("can't be closed"), "no word that the bank door won't close");
+    check!(
+        s.g.world.can_step(bank_side.beyond(bank_door), bank_door),
+        "the bank's doorway is blocked"
+    );
     Ok(())
 }
 
@@ -10050,6 +10177,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low", alerts_chime_once),
     ("Interface", "A carried clue's dig spot is marked on the minimap and world map", clue_target_is_marked),
     ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
+    ("World", "Walls stand on tile edges: their tiles stay floor, nothing walks, sees or hits across", edge_walls_block_but_keep_their_tiles),
+    ("World", "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open", doors_open_close_and_block),
     ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),

@@ -9,6 +9,7 @@
 use crate::combat::NpcKind;
 use crate::creatures::Cr;
 use crate::types::{ItemId as I, TilePos};
+use crate::walls::Side;
 use crate::world::{ObjectKind as O, Terrain, TransportKind as K};
 use crate::worldgen::{Builder, LabelKind as L, at, dungeon_area, hash};
 
@@ -56,11 +57,18 @@ fn ruin(b: &mut Builder, a: TilePos, c: TilePos, floor: Terrain) {
             let edge = x == a.x || x == c.x || y == a.y || y == c.y;
             let corner = (x == a.x || x == c.x) && (y == a.y || y == c.y);
             let p = t(x, y);
-            if edge
-                && !corner
-                && hash(x * 3 + 1, y * 5 + 2) % 3 == 0
-                && b.get(p) == Some(Terrain::HouseWall)
-            {
+            if edge && !corner && hash(x * 3 + 1, y * 5 + 2) % 3 == 0 && b.get(p) == Some(floor) {
+                let outer = [
+                    (y == a.y, Side::N),
+                    (x == c.x, Side::E),
+                    (y == c.y, Side::S),
+                    (x == a.x, Side::W),
+                ];
+                for (on, side) in outer {
+                    if on {
+                        b.clear_wall_edge(p, side);
+                    }
+                }
                 b.set(p, Terrain::DarkGrass);
             }
         }

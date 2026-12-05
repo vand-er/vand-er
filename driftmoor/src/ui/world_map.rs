@@ -77,7 +77,8 @@ impl WorldMapView {
     }
 }
 
-/// Build the world map picture: one pixel per surface tile, objects as darker dots.
+/// Build the world map picture: one pixel per surface tile, objects as darker dots. A
+/// tile with a wall on an edge takes the wall's colour, and doors are red.
 pub fn build_world_map(world: &World) -> Texture2D {
     let (w, h) = (
         crate::types::MAP_WIDTH as u16,
@@ -86,7 +87,19 @@ pub fn build_world_map(world: &World) -> Texture2D {
     let mut img = Image::gen_image_color(w, h, BLACK);
     for y in 0..h as i32 {
         for x in 0..w as i32 {
-            let (r, g, b) = world.get_terrain(TilePos::new(x, y)).map_rgb();
+            let p = TilePos::new(x, y);
+            let edges = world.edges_at(p);
+            let (r, g, b) = if edges & driftmoor_core::walls::WALLS != 0 {
+                use driftmoor_core::walls::Material;
+                let wall = match Material::of(edges) {
+                    Material::Timber => crate::world::Terrain::HouseWall,
+                    Material::Stone => crate::world::Terrain::CastleWall,
+                    Material::Fence => crate::world::Terrain::Fence,
+                };
+                wall.map_rgb()
+            } else {
+                world.get_terrain(p).map_rgb()
+            };
             img.set_pixel(x as u32, y as u32, Color::from_rgba(r, g, b, 255));
         }
     }
@@ -98,6 +111,7 @@ pub fn build_world_map(world: &World) -> Texture2D {
                 crate::world::ObjectKind::Well | crate::world::ObjectKind::Fountain(_) => {
                     Color::from_rgba(60, 110, 200, 255)
                 }
+                crate::world::ObjectKind::Door(..) => Color::from_rgba(230, 40, 25, 255),
                 _ => Color::from_rgba(25, 60, 25, 255),
             };
             img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);

@@ -136,6 +136,7 @@ impl GameState {
                 self.log_game("You recharge your Prayer points.");
             }
             ObjectKind::GateClosed | ObjectKind::GateOpen => self.swing_gate(obj),
+            ObjectKind::Door(..) => self.use_door(obj),
             ObjectKind::TollGate => self.pay_toll(obj.pos),
             ObjectKind::Waystone(i) => {
                 self.action.play(Act::Talk, Some(obj.pos), 2);
@@ -762,7 +763,24 @@ impl GameState {
         }
     }
 
+    /// Opens or closes a door. Bank doors stand open for good.
+    /// https://oldschool.runescape.wiki/w/Door
+    fn use_door(&mut self, obj: &WorldObject) {
+        match self.world.toggle_door(obj.id) {
+            Some(_) => self.action.play(Act::Push, Some(obj.pos), 2),
+            None => self.log_game("This door can't be closed."),
+        }
+    }
+
+    /// Opens or closes a gate; it won't close on someone standing in it.
     fn swing_gate(&mut self, obj: &WorldObject) {
+        let occupied = self.player_pos == obj.pos
+            || self.npcs.iter().any(|n| n.pos == obj.pos)
+            || self.bots.iter().any(|b| b.pos == obj.pos);
+        if obj.kind == ObjectKind::GateOpen && occupied {
+            self.log_game("Someone is in the way.");
+            return;
+        }
         self.action.play(Act::Push, Some(obj.pos), 2);
         if let Some(wobj) = self.world.object_at_mut(obj.id) {
             wobj.kind = match obj.kind {
