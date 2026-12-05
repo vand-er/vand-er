@@ -1025,13 +1025,14 @@ impl World {
         }
     }
     pub fn spawn_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
-        // Only stackable items share a pile; each non-stackable item lies on its own.
-        if !stack.id.def().stackable {
+        // Only stackable items (and notes) share a pile; each other item lies on its own.
+        if !stack.stacks() {
             for _ in 0..stack.amount {
                 self.push_ground_item(
                     ItemStack {
                         id: stack.id,
                         amount: 1,
+                        noted: false,
                     },
                     pos,
                 );
@@ -1041,7 +1042,7 @@ impl World {
         if let Some(existing) = self
             .ground_items
             .iter_mut()
-            .find(|g| g.pos == pos && g.stack.id == stack.id)
+            .find(|g| g.pos == pos && g.stack.id == stack.id && g.stack.noted == stack.noted)
         {
             existing.stack.amount += stack.amount;
             existing.despawn_ticks = GROUND_ITEM_TICKS;
@@ -1172,6 +1173,7 @@ impl World {
                     ItemStack {
                         id: ItemId::WoodAsh,
                         amount: 1,
+                        noted: false,
                     },
                     pos,
                 );
@@ -1267,9 +1269,15 @@ impl World {
     /// A* over 8 directions (no corner cutting), for bots and NPCs. Gives up after
     /// exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
-        self.find_path_until(start, goal, |p| {
+        self.find_path_until(start, goal, 60_000, |p| {
             p == goal || (adjacent_ok && p.is_adjacent(goal))
         })
+    }
+
+    /// A walking route across the continent to `goal` (or beside it) for the map's route
+    /// guide: the same A* with a far larger search. Empty when there is none.
+    pub fn long_route(&self, start: TilePos, goal: TilePos) -> VecDeque<TilePos> {
+        self.find_path_until(start, goal, 3_000_000, |p| p == goal || p.is_adjacent(goal))
     }
 
     /// The player's route to a clicked tile (or beside it, with `adjacent_ok`). The search
@@ -1483,6 +1491,7 @@ impl World {
         &self,
         start: TilePos,
         goal: TilePos,
+        limit: usize,
         done: impl Fn(TilePos) -> bool,
     ) -> VecDeque<TilePos> {
         use std::cmp::Reverse;
@@ -1517,7 +1526,7 @@ impl World {
                 continue;
             }
             visited_count += 1;
-            if visited_count > 60_000 {
+            if visited_count > limit {
                 break;
             }
             if done(curr) {

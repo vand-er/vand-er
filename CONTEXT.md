@@ -16,5 +16,6 @@ names, art and text are original.
 - **Bot**: a simulated player. Follows the same rules as the player.
 - **Blightlands**: Driftmoor's PvP wilderness; "blight level" is its depth.
 - **Ward prayers**: Driftmoor's protection prayers (melee, missiles, magic).
+- **Bank note** (or note): a stackable slip standing for unstackable items (`ItemStack::noted`). It can be dropped, traded or sold but not used; a deposit or a bank booth swaps it back.
 - **Survey finding**: one verified change from the Dec 2026 survey; each is a GitHub issue under an area epic.
 - **Settings**: the single store of player options, including plugin-style features.

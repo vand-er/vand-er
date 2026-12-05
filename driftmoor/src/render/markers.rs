@@ -16,6 +16,8 @@ pub(crate) const TILE_COLOURS: [Color; driftmoor_core::markers::TILE_COLOURS as 
 ];
 pub(crate) const OBJECT_COLOUR: Color = Color::new(1.0, 0.67, 0.16, 1.0);
 pub(crate) const NPC_COLOUR: Color = Color::new(0.24, 0.9, 1.0, 1.0);
+/// The route guide's dots.
+const ROUTE_COLOUR: Color = Color::new(1.0, 0.85, 0.25, 1.0);
 /// The quest guidance colour: the outline and arrow over a quest step's target.
 pub(crate) const QUEST_COLOUR: Color = Color::new(0.85, 0.5, 1.0, 1.0);
 
@@ -68,6 +70,11 @@ pub(crate) fn draw_markers(state: &GameState, view_r: i32, tick_alpha: f32) {
             OBJECT_COLOUR,
         );
         ground_square(c, 0.48, OBJECT_COLOUR);
+    }
+    // The route guide: a dot on each tile of the way ahead.
+    for &p in state.route.iter().take(60).filter(|&&p| near(p)) {
+        let c = tile_to_world_vec3(p) + vec3(0.0, 0.05, 0.0);
+        draw_cube(c, vec3(0.16, 0.02, 0.16), None, ROUTE_COLOUR);
     }
     if let Some(n) = quest_npc(state, view_r) {
         let half = n.kind.size() as f32 / 2.0 - 0.03;

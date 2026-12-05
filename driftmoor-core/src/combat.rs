@@ -750,20 +750,24 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Wool,
                     amount: 1,
+                    noted: false,
                 });
             }
             NpcKind::NightStalker => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 300,
+                    noted: false,
                 });
             }
             NpcKind::EmberImp | NpcKind::CinderHound | NpcKind::MagmaGolem => {}
@@ -771,26 +775,31 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::BigBones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 20000,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 20 {
                     drops.push(ItemStack {
                         id: ItemId::WarlordChestplate,
                         amount: 1,
+                        noted: false,
                     });
                 } else if r < 40 {
                     drops.push(ItemStack {
                         id: ItemId::WarlordTassets,
                         amount: 1,
+                        noted: false,
                     });
                 } else if r < 55 {
                     drops.push(ItemStack {
                         id: ItemId::WarlordGreatsword,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -798,50 +807,60 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::EmberCape,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 16000,
+                    noted: false,
                 });
             }
             NpcKind::Vyrnax => {
                 drops.push(ItemStack {
                     id: ItemId::DragonBones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 5000,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::StarmetalPlatebodyG,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::ClueScroll,
                     amount: 1,
+                    noted: false,
                 });
             }
             NpcKind::Man | NpcKind::Woman => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 45 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(3, 25),
+                        noted: false,
                     });
                 } else if r < 65 {
                     drops.push(ItemStack {
                         id: ItemId::EarthRune,
                         amount: 4,
+                        noted: false,
                     });
                 } else if r < 80 {
                     drops.push(ItemStack {
                         id: ItemId::MindRune,
                         amount: 6,
+                        noted: false,
                     });
                 }
             }
@@ -849,27 +868,32 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 40 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(1, 15),
+                        noted: false,
                     });
                 } else if r < 55 {
                     drops.push(ItemStack {
                         id: ItemId::GoblinMail,
                         amount: 1,
+                        noted: false,
                     });
                 } else if r < 70 {
                     drops.push(ItemStack {
                         id: ItemId::WaterRune,
                         amount: 6,
+                        noted: false,
                     });
                 } else if r < 82 {
                     drops.push(ItemStack {
                         id: ItemId::BronzeSword,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -877,35 +901,42 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Cowhide,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::RawBeef,
                     amount: 1,
+                    noted: false,
                 });
             }
             NpcKind::Chicken => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Feather,
                     amount: gen_range(5, 15),
+                    noted: false,
                 });
             }
             NpcKind::GiantFrog => {
                 drops.push(ItemStack {
                     id: ItemId::BigBones,
                     amount: 1,
+                    noted: false,
                 });
                 if gen_range(0, 100) < 50 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(15, 60),
+                        noted: false,
                     });
                 }
             }
@@ -913,22 +944,26 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 45 {
                     drops.push(ItemStack {
                         id: ItemId::AirRune,
                         amount: 10,
+                        noted: false,
                     });
                 } else if r < 75 {
                     drops.push(ItemStack {
                         id: ItemId::FireRune,
                         amount: 10,
+                        noted: false,
                     });
                 } else {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(10, 45),
+                        noted: false,
                     });
                 }
             }
@@ -936,16 +971,19 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 if gen_range(0, 100) < 55 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(8, 35),
+                        noted: false,
                     });
                 } else {
                     drops.push(ItemStack {
                         id: ItemId::IronScimitar,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -953,15 +991,18 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: gen_range(15, 50),
+                    noted: false,
                 });
                 if gen_range(0, 100) < 25 {
                     drops.push(ItemStack {
                         id: ItemId::SteelScimitar,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -969,20 +1010,24 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::BigBones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: gen_range(120, 460),
+                    noted: false,
                 });
                 if gen_range(0, 100) < 18 {
                     drops.push(ItemStack {
                         id: ItemId::StarmetalFullHelm,
                         amount: 1,
+                        noted: false,
                     });
                 } else if gen_range(0, 100) < 12 {
                     drops.push(ItemStack {
                         id: ItemId::StarmetalScimitar,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }

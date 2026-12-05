@@ -52,6 +52,10 @@ pub enum Command {
     WithdrawPlaceholder(usize),
     /// Turn "always leave placeholders" on or off.
     ToggleBankPlaceholders,
+    /// The world map's route guide: plan a walk to the tile, or (`None`) clear it.
+    SetRoute(Option<TilePos>),
+    /// The bank's Note/Item switch: withdraw as bank notes or as items.
+    ToggleBankNoted,
     /// Sets (or with `None` resets) the left-click option on a target, by name.
     SetLeftClick(String, Option<String>),
     /// Remove one placeholder, or (None) all of them.
@@ -74,7 +78,8 @@ pub enum Command {
     /// Sell up to this many of the item in an inventory slot.
     ShopSellSlot(usize, u32),
     CloseShop,
-    MarketPlaceBuy(ItemId, u32),
+    /// Put in a buy offer: the item, how many and the price each in coins.
+    MarketPlaceBuy(ItemId, u32, u32),
     MarketPlaceSell(ItemId),
     MarketCollectSlot(usize),
     /// Collect every offer: into the inventory, or (true) into the bank.

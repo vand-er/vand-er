@@ -436,10 +436,156 @@ pub enum ItemId {
     WoodAsh,
 }
 
+impl ItemId {
+    /// Every item in the game, once each (the icon atlas, item search and tests use it).
+    pub const ALL: [ItemId; 125] = {
+        use ItemId as I;
+        [
+            I::Wool,
+            I::Stake,
+            I::LoveLetter,
+            I::ReplyLetter,
+            I::StrangeTalisman,
+            I::ResearchNotes,
+            I::Antipoison,
+            I::GenieLamp,
+            I::Baguette,
+            I::Kebab,
+            I::Beer,
+            I::VenomfangDagger,
+            I::VoidlashWhip,
+            I::DeathRune,
+            I::BloodRune,
+            I::Knife,
+            I::Needle,
+            I::LeatherBody,
+            I::GrimySagewort,
+            I::CleanSagewort,
+            I::VialOfWater,
+            I::AttackPotion,
+            I::RawEssence,
+            I::BoxTrap,
+            I::Sparkhopper,
+            I::Hammer,
+            I::Plank,
+            I::Nails,
+            I::GlimmerStaff,
+            I::SagewortSeed,
+            I::ClashTicket,
+            I::DecorativePlatebody,
+            I::WarlordChestplate,
+            I::WarlordTassets,
+            I::WarlordGreatsword,
+            I::EmberCape,
+            I::MorvanesGreataxe,
+            I::MorvanesPlatebody,
+            I::UlrichsFlail,
+            I::KessasWarspear,
+            I::Coins,
+            I::BronzeSword,
+            I::IronScimitar,
+            I::SteelScimitar,
+            I::CobaltScimitar,
+            I::OrichalcumScimitar,
+            I::StarmetalScimitar,
+            I::WoodenShield,
+            I::IronKiteshield,
+            I::StarmetalKiteshield,
+            I::AntiDragonShield,
+            I::BronzePlatebody,
+            I::IronPlatebody,
+            I::StarmetalPlatebody,
+            I::StarmetalPlatebodyG,
+            I::BronzePlatelegs,
+            I::IronPlatelegs,
+            I::StarmetalPlatelegs,
+            I::StarmetalPlatelegsG,
+            I::BronzeFullHelm,
+            I::IronFullHelm,
+            I::StarmetalFullHelm,
+            I::StarmetalFullHelmG,
+            I::BronzeAxe,
+            I::StarmetalAxe,
+            I::BronzePickaxe,
+            I::StarmetalPickaxe,
+            I::SmallFishingNet,
+            I::Tinderbox,
+            I::Spade,
+            I::ClueScroll,
+            I::RewardCasket,
+            I::Logs,
+            I::OakLogs,
+            I::WillowLogs,
+            I::CopperOre,
+            I::TinOre,
+            I::IronOre,
+            I::Coal,
+            I::RawShrimps,
+            I::Shrimps,
+            I::BurntShrimps,
+            I::RawBeef,
+            I::CookedMeat,
+            I::BurntMeat,
+            I::Bones,
+            I::BigBones,
+            I::DragonBones,
+            I::Cowhide,
+            I::Feather,
+            I::GoblinMail,
+            I::AirRune,
+            I::MindRune,
+            I::WaterRune,
+            I::EarthRune,
+            I::FireRune,
+            I::LawRune,
+            I::NatureRune,
+            I::ChaosRune,
+            I::CosmicRune,
+            I::BodyRune,
+            I::Shortbow,
+            I::BronzeArrow,
+            I::ArrowShaft,
+            I::HeadlessArrow,
+            I::BronzeArrowtips,
+            I::Bowstring,
+            I::UnstrungShortbow,
+            I::FineSilk,
+            I::SeedDibber,
+            I::BronzeBar,
+            I::IronBar,
+            I::SteelBar,
+            I::AttackPotion2,
+            I::AttackPotion1,
+            I::Vial,
+            I::SagewortPotionUnf,
+            I::MarshBeetle,
+            I::RawAnchovies,
+            I::Anchovies,
+            I::BurntAnchovies,
+            I::PotOfFlour,
+            I::BucketOfMilk,
+            I::Egg,
+            I::WoodAsh,
+        ]
+    };
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemStack {
     pub id: ItemId,
     pub amount: u32,
+    /// A bank note for `id`: it stacks in the pack but can't be eaten, worn or used until a
+    /// bank (a deposit, or using it on a booth) swaps it back.
+    /// https://oldschool.runescape.wiki/w/Bank_note
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub noted: bool,
+}
+
+impl ItemStack {
+    /// True when more than one fits in a slot: stackable items, and any note.
+    pub fn stacks(&self) -> bool {
+        self.noted || self.id.def().stackable
+    }
 }
 
 /// What a hitsplat shows: a hit (red, blue for 0), healing, or poison (green).
@@ -672,5 +818,17 @@ mod prayer_tests {
         assert!(s.total_xp() > base);
         s.add_xp(Skill::Mining, 14_000_000);
         assert_eq!(s.level_progress(Skill::Mining), 1.0);
+    }
+
+    #[test]
+    fn every_item_is_listed_once() {
+        let mut seen: Vec<usize> = ItemId::ALL.iter().map(|&id| id as usize).collect();
+        seen.sort_unstable();
+        let last = ItemId::WoodAsh as usize;
+        assert_eq!(
+            seen,
+            (0..=last).collect::<Vec<_>>(),
+            "ItemId::ALL misses or repeats an item"
+        );
     }
 }

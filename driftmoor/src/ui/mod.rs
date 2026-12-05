@@ -12,7 +12,7 @@ mod journal;
 mod lamp;
 mod make_menu;
 pub(crate) mod map_icons;
-mod market;
+pub mod market;
 mod menu;
 mod minimap;
 mod orbs;
@@ -27,6 +27,7 @@ pub mod world_map;
 pub mod xp_drops;
 pub mod xp_globes;
 
+pub use market::MarketBuy;
 pub use world_map::{WorldMapView, build_world_map};
 
 use crate::assets::item_models::ItemModels;
@@ -139,6 +140,8 @@ pub struct UiState {
     pub bank_loadout: Option<usize>,
     /// Typing a bank search: only items whose name holds this text show.
     pub bank_search: Option<String>,
+    /// The Trading Post's buy screen: the item search and the offer being set up.
+    pub market_buy: MarketBuy,
     /// The friends list: rows scrolled past, and sorted by location instead of name.
     pub friends_scroll: usize,
     pub friends_by_location: bool,
@@ -223,10 +226,12 @@ impl UiState {
     /// True while a window or menu sits over the game view (bank, shop, Trading Post, a
     /// trade, the lamp, the world map, a quest page or a right-click menu). The quest
     /// tracker, area banner and XP drops stay hidden then, so they never cover a close button.
-    /// Keys are going into a text box (chat or the bank search), not to hotkeys.
+    /// Keys are going into a text box (chat, the bank search or the Trading Post's search
+    /// and number boxes), not to hotkeys.
     pub fn typing(&self) -> bool {
         self.typing_chat
             || self.bank_search.is_some()
+            || self.market_buy.typing()
             || (self.world_map.as_ref()).is_some_and(|m| m.search.is_some())
     }
 
@@ -265,6 +270,7 @@ impl Default for UiState {
             bank_tab: 0,
             bank_loadout: None,
             bank_search: None,
+            market_buy: MarketBuy::default(),
             friends_scroll: 0,
             friends_by_location: false,
             world_menu_at: None,
@@ -358,8 +364,16 @@ fn amount_label(n: u32) -> (String, Color) {
 
 /// An item slot: icon plus stack count.
 fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
-    models.draw_stack_icon(stack, x, y, size);
-    if stack.amount > 1 || stack.id.def().stackable {
+    if stack.noted {
+        // A bank note: a paper slip with the item drawn small on it.
+        let (px, py, pw, ph) = (x + size * 0.14, y + size * 0.2, size * 0.72, size * 0.68);
+        draw_rectangle(px, py, pw, ph, Color::new(0.92, 0.88, 0.74, 1.0));
+        draw_rectangle_lines(px, py, pw, ph, 1.5, Color::new(0.48, 0.4, 0.28, 1.0));
+        models.draw_stack_icon(stack, x + size * 0.22, y + size * 0.26, size * 0.56);
+    } else {
+        models.draw_stack_icon(stack, x, y, size);
+    }
+    if stack.amount > 1 || stack.stacks() {
         let (txt, col) = amount_label(stack.amount);
         draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
         draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);
@@ -465,6 +479,8 @@ pub struct HudView<'a> {
     pub clue_target: Option<TilePos>,
     /// Where the tracked quest step's target stands (Quest guidance).
     pub quest_target: Option<TilePos>,
+    /// The route guide's tiles still to walk.
+    pub route: &'a [TilePos],
 }
 
 /// The mouse this frame.
@@ -550,8 +566,8 @@ pub fn draw_hud_and_handle_ui(
             v.clue_target,
             v.quest_target,
             map_icons::quest_icons(v),
-            mouse,
-            left_clicked,
+            v.route,
+            &input,
         );
     }
     if let Some(q) = ui.quest_journal

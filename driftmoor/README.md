@@ -80,11 +80,13 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Compass | Click to face north; right-click to look north, east, south or west |
 | Mouse wheel over the minimap | Zoom the minimap (remembered) |
 | Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
+| Trading Post Buy... | Type part of any item's name (Enter takes the first match), then set the quantity (+1/+10/+100/+1k/All, or click the number to type one, `25k` works) and the price each (Guide, -5%, +5%, or type one) and Confirm. The whole cost is set aside; offers above the guide price fill faster and give back the difference, a little under it fill slowly, further under never |
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
 | Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank (pack slots that differ are outlined red); Withdraw takes out what is missing and wears the gear |
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
+| Bank Note/Item switch | On Note, unstackable items come out as one stack of bank notes. Notes can be dropped, traded or sold but not eaten, worn or used; deposit them, or use them on a bank booth, to get the items back |
 | Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |
@@ -177,10 +179,12 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels and
   icons for banks, shops, altars, anvils, furnaces, ranges, transport, dungeon entrances and
   quest starts (coloured by progress; the minimap shows them too). The Key shows or hides each
-  kind and flashes it on hover; the search box finds places, shops and stations.
-- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
+  kind and flashes it on hover; the search box finds places, shops and stations. Right-click the
+  map and pick Set route here to plan a walk there: dots mark the way on the ground, the minimap
+  and the map until you arrive (Clear route removes it).
+- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; a Note switch withdraws as bank notes; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
-  and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).
+  and restock over time, a Trading Post with sell offers and buy offers for any item by name, at the quantity and price you set, that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).
 - **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),
   The Night Watch, Wool for the Weaver, Star-Crossed Letters, The Sealed Letter and Goblin
   Truce. Finishing a quest restores your run energy and cures poison. Slayer tasks come from

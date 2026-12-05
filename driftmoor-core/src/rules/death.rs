@@ -17,7 +17,10 @@ pub struct Grave {
 
 /// Adds `stack` to `items`, joining a stack of the same item.
 pub fn merge_into(items: &mut Vec<ItemStack>, stack: ItemStack) {
-    match items.iter_mut().find(|s| s.id == stack.id) {
+    match items
+        .iter_mut()
+        .find(|s| s.id == stack.id && s.noted == stack.noted)
+    {
         Some(s) => s.amount += stack.amount,
         None => items.push(stack),
     }
@@ -94,7 +97,11 @@ mod tests {
     use crate::types::ItemId;
 
     fn stack(id: ItemId, amount: u32) -> ItemStack {
-        ItemStack { id, amount }
+        ItemStack {
+            id,
+            amount,
+            noted: false,
+        }
     }
 
     /// Value by position in a fixed price list, so the tests don't hang on item tables.

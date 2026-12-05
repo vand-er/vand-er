@@ -248,3 +248,56 @@ impl GameState {
         self.close_windows();
     }
 }
+
+impl GameState {
+    /// Plans the route guide's walk to `goal` (`None` clears it).
+    pub(crate) fn set_route(&mut self, goal: Option<TilePos>) {
+        let Some(goal) = goal else {
+            if !self.route.is_empty() {
+                self.log_game("Route cleared.".to_string());
+            }
+            self.route.clear();
+            return;
+        };
+        // A click on water or a wall aims for the nearest walkable tile.
+        let walkable = (0..=8).find_map(|r| {
+            (-r..=r)
+                .flat_map(|dy| (-r..=r).map(move |dx| TilePos::new(goal.x + dx, goal.y + dy)))
+                .find(|&p| self.world.is_tile_walkable(p))
+        });
+        let Some(goal) = walkable else {
+            self.log_game("You can't walk there.".to_string());
+            return;
+        };
+        let path = self.world.long_route(self.player_pos, goal);
+        if path.is_empty() {
+            self.route.clear();
+            self.log_game("There is no way to walk there from here.".to_string());
+            return;
+        }
+        self.route = path.into_iter().collect();
+        self.log_game(format!(
+            "Route set: about {} tiles. Follow the dots.",
+            self.route.len()
+        ));
+    }
+
+    /// Drops the route behind the player, and the whole route on arrival.
+    pub(crate) fn follow_route(&mut self) {
+        let Some(&goal) = self.route.last() else {
+            return;
+        };
+        let me = self.player_pos;
+        let d = |p: &TilePos| (p.x - me.x).abs().max((p.y - me.y).abs());
+        if d(&goal) <= 1 {
+            self.route.clear();
+            self.log_game("You have reached the end of your route.".to_string());
+            return;
+        }
+        // The furthest tile along that the player is beside counts as reached.
+        if let Some(i) = self.route.iter().rposition(|p| d(p) <= 1) {
+            self.route.drain(..=i);
+        }
+    }
+
+}

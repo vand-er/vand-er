@@ -64,6 +64,8 @@ const STEPS: &[&str] = &[
     "skill-guide",
     "shop",
     "trading-post",
+    "trading-post-search",
+    "trading-post-buy",
     "trade-window",
     "context-menu",
     "ground-items",
@@ -395,7 +397,7 @@ impl Tour {
                 .into_iter()
                 .enumerate()
                 {
-                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7 });
+                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7, noted: false });
                 }
                 g.bank[3].amount = 0;
                 // Weapons in tab 1, shields in tab 2.
@@ -409,7 +411,7 @@ impl Tour {
             "bank-search" => {
                 g.ui.bank_open = true;
                 for id in [ItemId::Logs, ItemId::Coins, ItemId::OakLogs, ItemId::Shrimps] {
-                    g.bank.push(ItemStack { id, amount: 20 });
+                    g.bank.push(ItemStack { id, amount: 20, noted: false });
                 }
                 g.ui.bank_search = Some("log".to_string());
             }
@@ -421,10 +423,26 @@ impl Tour {
             "shop" => g.ui.shop_open = true,
             "trading-post" => {
                 g.inventory.add_or_overflow(ItemId::Coins, 100_000);
-                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+                let price = crate::economy::TradingPost::market_guide_price(ItemId::Shrimps);
+                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
                 g.inventory.add_or_overflow(ItemId::Logs, 1);
                 g.apply_command(Command::MarketPlaceSell(ItemId::Logs));
                 g.ui.market_open = true;
+            }
+            "trading-post-search" => {
+                g.ui.market_open = true;
+                g.ui.market_buy.open = true;
+                g.ui.market_buy.search = Some("sc".to_string());
+            }
+            "trading-post-buy" => {
+                g.inventory.add_or_overflow(ItemId::Coins, 100_000);
+                g.ui.market_open = true;
+                g.ui.market_buy.open = true;
+                g.ui.market_buy.choose(ItemId::StarmetalScimitar);
+                if let Some(d) = g.ui.market_buy.draft.as_mut() {
+                    d.quantity = 3;
+                    d.step_price(true);
+                }
             }
             "trade-window" => {
                 let bot = g.bots[0].id;
@@ -483,7 +501,7 @@ impl Tour {
                 g.teleport_player(at);
                 for (n, id) in item_models::all_items().into_iter().enumerate() {
                     let p = TilePos::new(at.x - 5 + (n % 10) as i32, at.y - 6 + (n / 10) as i32);
-                    g.world.spawn_ground_item(ItemStack { id, amount: 1 }, p);
+                    g.world.spawn_ground_item(ItemStack { id, amount: 1, noted: false }, p);
                 }
             }
             "item-icons" => {}

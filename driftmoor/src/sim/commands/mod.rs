@@ -18,6 +18,10 @@ impl GameState {
         if self.ignored_while_dying(&command) {
             return;
         }
+        if self.uses_a_note(&command) {
+            self.log_game("A bank note can't be used like that; a bank swaps it back.");
+            return;
+        }
         match command {
             // Targeting: set what the player is walking to and why.
             Command::WalkHere(tile) => self.walk_here(tile),
@@ -79,9 +83,11 @@ impl GameState {
             Command::DepositInventorySlot(idx, n) => self.deposit_slot(idx, n),
             Command::WithdrawBankIndex(idx, n) => {
                 let keep = self.settings.bank_placeholders;
-                self.withdraw(idx, n, keep)
+                self.withdraw(idx, n, keep, self.settings.bank_withdraw_noted)
             }
-            Command::WithdrawPlaceholder(idx) => self.withdraw(idx, u32::MAX, true),
+            Command::WithdrawPlaceholder(idx) => {
+                self.withdraw(idx, u32::MAX, true, self.settings.bank_withdraw_noted)
+            }
             Command::SetBankTab(id, tab) => self.bank_tabs.set(id, tab),
             Command::SaveLoadout => self.save_loadout(),
             Command::DeleteLoadout(i) => {
@@ -100,8 +106,12 @@ impl GameState {
                     None => format!("Left-click on {target} is back to normal."),
                 });
             }
+            Command::SetRoute(goal) => self.set_route(goal),
             Command::ToggleBankPlaceholders => {
                 self.settings.bank_placeholders = !self.settings.bank_placeholders
+            }
+            Command::ToggleBankNoted => {
+                self.settings.bank_withdraw_noted = !self.settings.bank_withdraw_noted
             }
             Command::ReleasePlaceholders(idx) => self.release_placeholders(idx),
             Command::DepositAll => self.deposit_all(),
@@ -114,12 +124,15 @@ impl GameState {
             Command::ShopBuyIndex(idx, n) => self.shop_buy(idx, n),
             Command::ShopSellSlot(idx, n) => self.shop_sell(idx, n),
             Command::CloseShop => self.ui.shop_open = false,
-            Command::MarketPlaceBuy(item, qty) => self.market_buy(item, qty),
+            Command::MarketPlaceBuy(item, qty, price) => self.market_buy(item, qty, price),
             Command::MarketPlaceSell(item) => self.market_sell(item),
             Command::MarketCollectSlot(idx) => self.market_collect(idx),
             Command::MarketAbortSlot(idx) => self.market_abort(idx),
             Command::MarketCollectAll(to_bank) => self.market_collect_all(to_bank),
-            Command::CloseGe => self.ui.market_open = false,
+            Command::CloseGe => {
+                self.ui.market_open = false;
+                self.ui.market_buy.close();
+            }
             // Combat options.
             Command::TogglePrayer(p) => self.toggle_prayer(p),
             Command::ToggleQuickPrayers => self.toggle_quick_prayers(),

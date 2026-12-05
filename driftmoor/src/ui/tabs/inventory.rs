@@ -112,6 +112,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
                 _ => hover_label(ui, trading, stack.id, v.shop),
             },
         };
+        if stack.noted && ui.selected_use.is_none() && !window {
+            let name = stack.id.def().name;
+            ui.hover_text = format!("{name} (note): a bank swaps it back / right-click for more");
+        }
         let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
         if left_clicked && shift && v.settings.shift_drop && !window {
             *action = Some(Command::DropInventorySlot(idx));

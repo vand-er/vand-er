@@ -12,6 +12,10 @@ pub struct MarketOffer {
     pub quantity_total: u32,
     pub quantity_filled: u32,
     pub coins_or_items_ready: u32,
+    /// A buy offer priced above what it filled at: the difference, ready to collect with the
+    /// items (OSRS: the buyer gets gold back).
+    #[serde(default)]
+    pub coins_back: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,150 +53,187 @@ impl Default for GeneralStore {
                 ItemStack {
                     id: ItemId::BronzeAxe,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BronzePickaxe,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SmallFishingNet,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Tinderbox,
                     amount: 10,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BronzeSword,
                     amount: 4,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronScimitar,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SteelScimitar,
                     amount: 1,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::WoodenShield,
                     amount: 4,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronFullHelm,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronPlatebody,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::IronPlatelegs,
                     amount: 2,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Shortbow,
                     amount: 6,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BronzeArrow,
                     amount: 750,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::AirRune,
                     amount: 300,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::MindRune,
                     amount: 300,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::WaterRune,
                     amount: 200,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::EarthRune,
                     amount: 200,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::FireRune,
                     amount: 200,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Shrimps,
                     amount: 25,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Egg,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BucketOfMilk,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::PotOfFlour,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Knife,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Needle,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::GrimySagewort,
                     amount: 15,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::VialOfWater,
                     amount: 15,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::RawEssence,
                     amount: 50,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::BoxTrap,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Hammer,
                     amount: 5,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Plank,
                     amount: 25,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Nails,
                     amount: 500,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SagewortSeed,
                     amount: 15,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Spade,
                     amount: 10,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::SeedDibber,
                     amount: 10,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::ClueScroll,
                     amount: 3,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Feather,
                     amount: 500,
+                    noted: false,
                 },
                 ItemStack {
                     id: ItemId::Antipoison,
                     amount: 10,
+                    noted: false,
                 },
             ],
         )
@@ -206,7 +247,11 @@ impl GeneralStore {
             name.to_string(),
             stock
                 .iter()
-                .map(|&(id, amount)| ItemStack { id, amount })
+                .map(|&(id, amount)| ItemStack {
+                    id,
+                    amount,
+                    noted: false,
+                })
                 .collect(),
         )
     }
@@ -258,6 +303,7 @@ impl GeneralStore {
                 self.stock.push(ItemStack {
                     id: b.id,
                     amount: 0,
+                    noted: false,
                 });
             }
         }
@@ -355,6 +401,7 @@ impl GeneralStore {
                 self.stock.push(ItemStack {
                     id: stack.id,
                     amount: 1,
+                    noted: false,
                 });
             }
             sold += 1;
@@ -405,17 +452,27 @@ impl TradingPost {
         }
     }
 
+    /// Puts in a buy offer for `qty` of any tradeable item at `price` coins each, setting the
+    /// whole cost aside from the inventory's coins.
     pub fn create_buy_offer(
         &mut self,
         item: ItemId,
         qty: u32,
+        price: u32,
         inv: &mut Inventory,
     ) -> Result<String, &'static str> {
         if self.offers.len() >= 6 {
             return Err("All 6 Trading Post slots are full.");
         }
-        let price = Self::market_guide_price(item);
-        let total_cost = price * qty;
+        if !crate::buy_offer::tradeable(item) {
+            return Err("That item can't be traded on the Trading Post.");
+        }
+        if qty == 0 || price == 0 {
+            return Err("Choose how many to buy and a price of at least 1 coin.");
+        }
+        let total_cost = qty
+            .checked_mul(price)
+            .ok_or("That offer costs more coins than you can hold.")?;
         if inv.count(ItemId::Coins) < total_cost {
             return Err("You don't have enough coins for this Trading Post offer.");
         }
@@ -429,6 +486,7 @@ impl TradingPost {
             quantity_total: qty,
             quantity_filled: 0,
             coins_or_items_ready: 0,
+            coins_back: 0,
         });
         Ok(format!(
             "Placed Trading Post Buy offer: {}x {} @ {} gp ea.",
@@ -461,6 +519,7 @@ impl TradingPost {
             quantity_total: qty,
             quantity_filled: 0,
             coins_or_items_ready: 0,
+            coins_back: 0,
         });
         Ok(format!(
             "Placed Trading Post Sell offer: {}x {} @ {} gp ea.",
@@ -471,14 +530,22 @@ impl TradingPost {
     }
 
     /// Simulated MMO bots gradually buy & sell items into active player Trading Post offers each tick.
+    /// The other side trades at the guide price: a better offer fills sooner, a worse one
+    /// slowly or never (`fill_odds`). A buy above the guide price pays the guide price and
+    /// gets the difference back (OSRS: the buyer gets gold back).
     pub fn tick_market(&mut self) {
         for offer in &mut self.offers {
-            if offer.quantity_filled < offer.quantity_total && gen_range(0, 5) == 0 {
+            let guide = Self::market_guide_price(offer.item);
+            let Some(odds) = fill_odds(offer.is_buy, offer.price_each, guide) else {
+                continue;
+            };
+            if offer.quantity_filled < offer.quantity_total && gen_range(0, odds) == 0 {
                 let remaining = offer.quantity_total - offer.quantity_filled;
                 let fill = gen_range(1, remaining.min(4) + 1);
                 offer.quantity_filled += fill;
                 if offer.is_buy {
                     offer.coins_or_items_ready += fill;
+                    offer.coins_back += fill * offer.price_each.saturating_sub(guide);
                 } else {
                     offer.coins_or_items_ready += fill * offer.price_each;
                 }
@@ -554,11 +621,26 @@ impl TradingPost {
         let mut out: Vec<ItemStack> = Vec::new();
         for o in &mut self.offers {
             let ready = std::mem::take(&mut o.coins_or_items_ready);
+            let back = std::mem::take(&mut o.coins_back);
+            if back > 0 {
+                match out.iter_mut().find(|s| s.id == ItemId::Coins) {
+                    Some(s) => s.amount += back,
+                    None => out.push(ItemStack {
+                        id: ItemId::Coins,
+                        amount: back,
+                        noted: false,
+                    }),
+                }
+            }
             if ready > 0 {
                 let id = if o.is_buy { o.item } else { ItemId::Coins };
                 match out.iter_mut().find(|s| s.id == id) {
                     Some(s) => s.amount += ready,
-                    None => out.push(ItemStack { id, amount: ready }),
+                    None => out.push(ItemStack {
+                        id,
+                        amount: ready,
+                        noted: false,
+                    }),
                 }
             }
         }
@@ -582,6 +664,10 @@ impl TradingPost {
             if collected == 0 {
                 return Err("You don't have enough inventory space.");
             }
+            let back = std::mem::take(&mut self.offers[idx].coins_back);
+            if back > 0 {
+                inv.add_or_overflow(ItemId::Coins, back);
+            }
             self.offers[idx].coins_or_items_ready -= collected;
             if self.offers[idx].quantity_filled >= self.offers[idx].quantity_total
                 && self.offers[idx].coins_or_items_ready == 0
@@ -604,6 +690,81 @@ impl TradingPost {
     }
 }
 
+/// One chance in how many, each tick, that the market's bots trade into an offer, or None
+/// when they never will. They trade at the guide price: an offer at it fills at the usual
+/// pace, one 5% or more on the better side fills fast, one up to 5% on the worse side fills
+/// slowly (somebody undercuts now and then), and anything worse waits forever.
+pub fn fill_odds(is_buy: bool, price: u32, guide: u32) -> Option<u32> {
+    // How far the offer is on the bots' good side, in hundredths of a coin.
+    let (price, guide) = (price as i64 * 100, guide.max(1) as i64 * 100);
+    let better = if is_buy { price - guide } else { guide - price };
+    let five = guide / 20;
+    if better >= five {
+        Some(2)
+    } else if better >= 0 {
+        Some(5)
+    } else if better >= -five {
+        Some(20)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod fill_tests {
+    use super::*;
+
+    #[test]
+    fn better_offers_fill_sooner_and_poor_ones_never() {
+        assert_eq!(fill_odds(true, 100, 100), Some(5));
+        assert_eq!(fill_odds(true, 105, 100), Some(2));
+        assert_eq!(fill_odds(true, 95, 100), Some(20));
+        assert_eq!(fill_odds(true, 94, 100), None);
+        // Selling is the mirror image.
+        assert_eq!(fill_odds(false, 95, 100), Some(2));
+        assert_eq!(fill_odds(false, 106, 100), None);
+    }
+
+    #[test]
+    fn an_overpriced_buy_gets_the_difference_back() {
+        let mut inv = Inventory::default();
+        inv.add_or_overflow(ItemId::Coins, 10_000);
+        let guide = TradingPost::market_guide_price(ItemId::Logs);
+        let mut post = TradingPost::default();
+        post.create_buy_offer(ItemId::Logs, 3, guide * 2, &mut inv)
+            .unwrap();
+        assert_eq!(inv.count(ItemId::Coins), 10_000 - 3 * guide * 2);
+        for _ in 0..200 {
+            post.tick_market();
+        }
+        post.collect_offer(0, &mut inv).unwrap();
+        assert_eq!(inv.count(ItemId::Logs), 3);
+        assert_eq!(inv.count(ItemId::Coins), 10_000 - 3 * guide);
+        assert!(post.offers.is_empty());
+    }
+
+    #[test]
+    fn a_buy_offer_refuses_untradeables_and_overflow() {
+        let mut inv = Inventory::default();
+        inv.add_or_overflow(ItemId::Coins, 1_000);
+        let mut post = TradingPost::default();
+        assert!(
+            post.create_buy_offer(ItemId::ClueScroll, 1, 1, &mut inv)
+                .is_err()
+        );
+        assert!(post.create_buy_offer(ItemId::Logs, 0, 1, &mut inv).is_err());
+        assert!(
+            post.create_buy_offer(ItemId::Logs, u32::MAX, 2, &mut inv)
+                .is_err()
+        );
+        assert!(
+            post.create_buy_offer(ItemId::Logs, 1, 1_001, &mut inv)
+                .is_err()
+        );
+        assert_eq!(inv.count(ItemId::Coins), 1_000);
+    }
+}
+
 #[cfg(test)]
 mod value_tests {
     use super::*;
@@ -614,10 +775,12 @@ mod value_tests {
             ItemStack {
                 id: ItemId::Coins,
                 amount: 1500,
+                noted: false,
             },
             ItemStack {
                 id: ItemId::WillowLogs,
                 amount: 10,
+                noted: false,
             },
         ];
         let logs = TradingPost::market_guide_price(ItemId::WillowLogs) as u64;

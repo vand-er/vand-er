@@ -21,6 +21,11 @@ use driftmoor_core::rules::smithing::Job;
 
 type Outcome = Result<(), String>;
 
+/// An item's Trading Post guide price.
+fn guide(item: ItemId) -> u32 {
+    driftmoor_core::economy::TradingPost::market_guide_price(item)
+}
+
 macro_rules! check {
     ($cond:expr, $($msg:tt)*) => {
         if !$cond {
@@ -171,7 +176,7 @@ impl Sim {
     }
 
     fn equip(&mut self, slot: EquipSlot, id: ItemId, amount: u32) {
-        self.g.equipment.worn.insert(slot, ItemStack { id, amount });
+        self.g.equipment.worn.insert(slot, ItemStack { id, amount, noted: false });
     }
 
     /// Makes the player sturdy enough that unrelated monsters can't end a scenario.
@@ -2137,6 +2142,7 @@ fn grave_reclaim() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Coins,
         amount: 5000,
+        noted: false,
     });
     for _ in 0..3 {
         s.give(ItemId::VoidlashWhip, 1);
@@ -3660,6 +3666,7 @@ fn quantities() -> Outcome {
     s.g.bank = vec![ItemStack {
         id: ItemId::Logs,
         amount: 30,
+        noted: false,
     }];
     let banked = |s: &Sim| {
         s.g.bank
@@ -4804,6 +4811,7 @@ fn deposit_worn_and_collect_all() -> Outcome {
             quantity_total: 10,
             quantity_filled: 10,
             coins_or_items_ready: 10,
+            coins_back: 0,
         },
         crate::economy::MarketOffer {
             slot: 1,
@@ -4813,6 +4821,7 @@ fn deposit_worn_and_collect_all() -> Outcome {
             quantity_total: 5,
             quantity_filled: 2,
             coins_or_items_ready: 8,
+            coins_back: 0,
         },
     ];
     let coins =
@@ -4868,10 +4877,12 @@ fn drag_swaps_inventory_slots() -> Outcome {
     s.g.inventory.slots[0] = Some(ItemStack {
         id: ItemId::Logs,
         amount: 1,
+        noted: false,
     });
     s.g.inventory.slots[5] = Some(ItemStack {
         id: ItemId::Shrimps,
         amount: 1,
+        noted: false,
     });
     s.act(Command::SwapInventorySlots(0, 5));
     check!(
@@ -5267,6 +5278,7 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
     let bones = ItemStack {
         id: ItemId::Bones,
         amount: 1,
+        noted: false,
     };
     s.g.world.spawn_ground_item(bones, at);
     let pile = |s: &Sim| {
@@ -5799,7 +5811,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank] {
-        s.g.bank.push(ItemStack { id, amount: 3 });
+        s.g.bank.push(ItemStack { id, amount: 3, noted: false });
     }
     let free = s.g.inventory.free_slots();
     check!(free >= 6, "the pack needs room ({free} free)");
@@ -5812,7 +5824,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     // The Placeholder option keeps the slot even with the switch off.
     s.act(Command::WithdrawPlaceholder(0));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0 } && s.count(ItemId::Needle) == 3,
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0, noted: false } && s.count(ItemId::Needle) == 3,
         "Placeholder should withdraw all and leave an empty line: {:?}",
         s.g.bank[0]
     );
@@ -5829,7 +5841,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let slot = s.slot(ItemId::Needle)?;
     s.act(Command::DepositInventorySlot(slot, u32::MAX));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3 },
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3, noted: false },
         "the deposit should fill the needle placeholder, not append: {:?}",
         s.g.bank
     );
@@ -5852,7 +5864,7 @@ fn bank_tabs_sort_the_bank() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank, ItemId::Hammer, ItemId::Knife] {
-        s.g.bank.push(ItemStack { id, amount: 2 });
+        s.g.bank.push(ItemStack { id, amount: 2, noted: false });
     }
     for id in [ItemId::Needle, ItemId::Hammer, ItemId::Knife] {
         s.act(Command::SetBankTab(id, 1));
@@ -6138,6 +6150,212 @@ fn map_icons_mark_services_and_quests() -> Outcome {
     Ok(())
 }
 
+fn route_guide_leads_to_the_goal() -> Outcome {
+    let mut s = Sim::new();
+    let start = s.g.player_pos;
+    // Somewhere a long walk away: a town label far from the start.
+    let far = (s.g.world.labels.iter())
+        .filter(|l| l.pos.y < crate::types::SURFACE_H)
+        .map(|l| l.pos)
+        .filter(|p| start.manhattan_distance(*p) > 150)
+        .find(|p| s.g.world.is_tile_walkable(*p))
+        .ok_or("no far walkable label")?;
+    s.act(Command::SetRoute(Some(far)));
+    check!(!s.g.route.is_empty(), "no route planned to {far:?}");
+    let first = s.g.route.len();
+    check!(first > 100, "a route of only {first} tiles");
+    check!(
+        s.g.route.last().is_some_and(|g| g.manhattan_distance(far) <= 2),
+        "the route does not end at the goal"
+    );
+    // Walking along it eats the route up, and arriving clears it.
+    for _ in 0..4000 {
+        if s.g.route.is_empty() {
+            break;
+        }
+        let next = s.g.route[s.g.route.len().min(20) - 1];
+        s.act(Command::WalkHere(next));
+        s.tick(6);
+    }
+    check!(s.g.route.is_empty(), "the route never finished: {} left", s.g.route.len());
+    check!(
+        s.g.player_pos.manhattan_distance(far) <= 3,
+        "the walk ended at {:?}, not {far:?}",
+        s.g.player_pos
+    );
+    check!(s.log_has("end of your route"), "no arrival message");
+    s.act(Command::SetRoute(Some(start)));
+    check!(!s.g.route.is_empty(), "no route back");
+    s.act(Command::SetRoute(None));
+    check!(s.g.route.is_empty(), "Clear route left dots");
+    Ok(())
+}
+
+/// The bank's Note switch: unstackable items come out as one stack of notes that can't be
+/// eaten, worn or used, and a deposit or a booth turns them back into items.
+/// https://oldschool.runescape.wiki/w/Bank_note
+fn bank_notes_withdraw_as_one_stack() -> Outcome {
+    use crate::types::EquipSlot;
+    let mut s = Sim::new();
+    let (booth, bpos) = s.obj(ObjectKind::BankBooth)?;
+    s.tp_next_to(bpos)?;
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.bank = vec![
+        ItemStack { id: ItemId::Shrimps, amount: 40, noted: false },
+        ItemStack { id: ItemId::BronzeSword, amount: 2, noted: false },
+        ItemStack { id: ItemId::Coins, amount: 100, noted: false },
+    ];
+    let line = |s: &Sim, id| s.g.bank.iter().position(|l| l.id == id).unwrap_or(usize::MAX);
+    s.g.ui.bank_open = true;
+    s.act(Command::ToggleBankNoted);
+    check!(s.g.settings.bank_withdraw_noted, "the Note switch didn't turn on");
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    let held: Vec<ItemStack> = s.g.inventory.slots.iter().flatten().copied().collect();
+    check!(
+        held == vec![ItemStack { id: ItemId::Shrimps, amount: 40, noted: true }],
+        "40 shrimps didn't come out as one stack of notes: {held:?}"
+    );
+    check!(s.count(ItemId::Shrimps) == 0, "notes count as shrimps");
+    // Each withdrawal joins the same note stack; coins have no note and come as coins.
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Coins), u32::MAX));
+    check!(
+        s.g.inventory.count_noted(ItemId::BronzeSword) == 2 && s.g.inventory.free_slots() == 25,
+        "two sword notes didn't share a slot: {:?}",
+        s.g.inventory.slots.iter().flatten().collect::<Vec<_>>()
+    );
+    check!(s.count(ItemId::Coins) == 100, "coins came out as notes");
+    // Notes can't be eaten, worn or used on another item.
+    s.g.player_hp = 3;
+    let shrimp = s.slot(ItemId::Shrimps)?;
+    let sword = s.slot(ItemId::BronzeSword)?;
+    s.act(Command::UseInventorySlot(shrimp));
+    check!(
+        s.g.player_hp == 3 && s.g.inventory.count_noted(ItemId::Shrimps) == 40,
+        "a shrimp note was eaten"
+    );
+    let wielded = s.g.equipment.worn.get(&EquipSlot::Weapon).copied();
+    s.act(Command::UseInventorySlot(sword));
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).copied() == wielded
+            && s.g.inventory.count_noted(ItemId::BronzeSword) == 2,
+        "a sword note was wielded"
+    );
+    s.act(Command::UseItemOn(shrimp, sword));
+    check!(s.g.inventory.count_noted(ItemId::BronzeSword) == 2, "a note was used on another");
+    // Depositing turns notes back into items in the bank.
+    s.act(Command::DepositInventorySlot(shrimp, u32::MAX));
+    check!(
+        s.g.bank.iter().any(|l| *l == ItemStack { id: ItemId::Shrimps, amount: 40, noted: false }),
+        "the deposited notes aren't 40 shrimps in the bank: {:?}",
+        s.g.bank
+    );
+    // Using notes on a booth swaps them back too.
+    s.g.ui.bank_open = false;
+    s.act(Command::UseItemOnObject(sword, booth));
+    s.tick(3);
+    check!(
+        s.count(ItemId::BronzeSword) == 2 && s.g.inventory.count_noted(ItemId::BronzeSword) == 0,
+        "the booth didn't swap the sword notes back"
+    );
+    // The switch and any notes carried are kept with the character.
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.settings.bank_withdraw_noted, "the Note switch was lost on load");
+    check!(
+        s.g.inventory.count_noted(ItemId::Shrimps) == 40,
+        "the shrimp notes were lost on load"
+    );
+    // Back on Item, withdrawals are items again.
+    s.act(Command::DepositAll);
+    s.act(Command::ToggleBankNoted);
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), 3));
+    check!(
+        s.count(ItemId::Shrimps) == 3 && s.g.inventory.free_slots() == 25,
+        "Item mode didn't withdraw 3 shrimps"
+    );
+    Ok(())
+}
+
+/// The Trading Post buys anything by name: search finds an item the player has never
+/// held, the quantity and price are set on the buy screen, and the whole cost is set aside.
+/// The market's bots sell at the guide price, so a buy 5% over it fills and pays the
+/// difference back, and a lowball never fills (OSRS: Grand Exchange buy offers).
+fn trading_post_buys_anything_by_search() -> Outcome {
+    use crate::ui::market::MarketField;
+    let mut s = Sim::new();
+    let item = ItemId::StarmetalScimitar;
+    check!(s.count(item) == 0, "already had a scimitar");
+    s.give(ItemId::Coins, 100_000);
+    let start = s.count(ItemId::Coins);
+    s.g.ui.market_open = true;
+    let buy = &mut s.g.ui.market_buy;
+    buy.open = true;
+    buy.search = Some("starmetal sc".to_string());
+    // Enter takes the first match, at one for the guide price.
+    buy.enter();
+    let each = guide(item);
+    let d = buy.draft.ok_or("Enter didn't pick an item")?;
+    check!(
+        d.item == item && d.quantity == 1 && d.price == each,
+        "search set up {d:?}"
+    );
+    // Type a quantity, then +5% on the price.
+    buy.entry = Some((MarketField::Quantity, "3".to_string()));
+    buy.enter();
+    let d = buy.draft.as_mut().ok_or("draft lost")?;
+    d.step_price(true);
+    let d = *d;
+    check!(
+        d.quantity == 3 && d.price == each + each / 20,
+        "quantity/price not set: {d:?}"
+    );
+    s.act(Command::MarketPlaceBuy(d.item, d.quantity, d.price));
+    check!(
+        s.count(ItemId::Coins) == start - 3 * d.price,
+        "offer set aside {} coins, not {}",
+        start - s.count(ItemId::Coins),
+        3 * d.price
+    );
+    check!(
+        s.until(200, |g| g.market.offers[0].quantity_filled == 3),
+        "a buy over the guide price never filled"
+    );
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(item) == 3 && s.count(ItemId::Coins) == start - 3 * each,
+        "collected {} scimitars and {} coins; the overpay should come back",
+        s.count(item),
+        s.count(ItemId::Coins)
+    );
+    // A lowball (half the guide price) sits unfilled; aborting refunds all of it.
+    let coins = s.count(ItemId::Coins);
+    let low = guide(ItemId::BigBones) / 2;
+    s.act(Command::MarketPlaceBuy(ItemId::BigBones, 10, low));
+    check!(
+        s.count(ItemId::Coins) == coins - 10 * low,
+        "lowball not placed"
+    );
+    s.tick(300);
+    check!(
+        s.g.market.offers.first().map(|o| o.quantity_filled) == Some(0),
+        "a buy at half the guide price filled"
+    );
+    s.act(Command::MarketAbortSlot(0));
+    check!(
+        s.count(ItemId::Coins) == coins,
+        "abort didn't refund the lowball"
+    );
+    // Coins and quest items aren't for sale.
+    check!(
+        driftmoor_core::buy_offer::search("coins", 5).is_empty(),
+        "search offers coins"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6172,6 +6390,7 @@ fn banking() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Coins,
         amount: 5000,
+        noted: false,
     });
     let coins_in_bank =
         s.g.bank
@@ -6243,7 +6462,8 @@ fn general_store() -> Outcome {
 fn trading_post() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+    let price = guide(ItemId::Shrimps);
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
     check!(!s.g.market.offers.is_empty(), "buy offer not placed");
     check!(
         s.until(300, |g| g
@@ -6863,6 +7083,7 @@ fn save_and_load() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Wool,
         amount: 9,
+        noted: false,
     });
     s.act(Command::SaveGame);
     check!(
@@ -7375,10 +7596,10 @@ fn trading_post_six_slots() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 1_000_000);
     for _ in 0..6 {
-        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
+        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1, 4));
     }
     check!(s.g.market.offers.len() == 6, "couldn't fill 6 slots");
-    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
+    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1, 4));
     check!(
         s.g.market.offers.len() == 6 && s.log_has("slots are full"),
         "a 7th offer was accepted"
@@ -8089,7 +8310,8 @@ fn shop_stock_persists_and_unique() -> Outcome {
 fn market_collect_full_inventory_reports_failure() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+    let price = guide(ItemId::Shrimps);
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
     check!(
         s.until(300, |g| g
             .market
@@ -8396,6 +8618,7 @@ fn interact_while_walking() -> Outcome {
         ItemStack {
             id: ItemId::Bones,
             amount: 1,
+            noted: false,
         },
         here,
     );
@@ -8679,6 +8902,11 @@ const SCENARIOS: &[Scenario] = &[
     ),
     (
         "Core",
+        "The bank's Note switch withdraws one stack of notes; a bank swaps them back",
+        bank_notes_withdraw_as_one_stack,
+    ),
+    (
+        "Core",
         "Left-click swaps reorder menus and survive a reload",
         left_click_swaps_persist,
     ),
@@ -8691,6 +8919,11 @@ const SCENARIOS: &[Scenario] = &[
         "Interface",
         "Map icons mark services, transport and quest starts; the map search finds places",
         map_icons_mark_services_and_quests,
+    ),
+    (
+        "Interface",
+        "The world map's route guide plans a long walk and clears on arrival",
+        route_guide_leads_to_the_goal,
     ),
     (
         "Core",
@@ -8942,6 +9175,11 @@ const SCENARIOS: &[Scenario] = &[
         general_store,
     ),
     ("Economy", "Trading Post buy and sell offers", trading_post),
+    (
+        "Economy",
+        "Trading Post buys any item by search, at a set quantity and price",
+        trading_post_buys_anything_by_search,
+    ),
     (
         "Economy",
         "Trading with bots (fair price, decline refunds)",

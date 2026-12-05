@@ -31,7 +31,7 @@ fn parse(step: &str) -> (&str, Option<f32>) {
 fn wield(g: &mut GameState, id: Option<ItemId>) {
     match id {
         Some(id) => {
-            g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id, amount: 1 });
+            g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id, amount: 1, noted: false });
         }
         None => {
             g.equipment.worn.remove(&EquipSlot::Weapon);
@@ -83,7 +83,7 @@ pub fn setup(g: &mut GameState, step: &str) {
     g.action = anim::ActionState::default();
     g.player_hitsplats.clear();
     wield(g, Some(ItemId::BronzeSword));
-    g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::WoodenShield, amount: 1 });
+    g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::WoodenShield, amount: 1, noted: false });
     let hold = 250;
     let mut target = None;
     let act = match name {
