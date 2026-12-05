@@ -69,6 +69,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         || state.ui.leaderboard_open
         || state.ui.world_map.is_some()
         || state.ui.quest_journal.is_some()
+        || state.ui.skill_guide.is_some()
         || state.active_trade.is_some();
     if !in_game_view(mx, my) || window_open || state.help.blocks_mouse(vec2(mx, my)) {
         return;

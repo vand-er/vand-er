@@ -92,6 +92,7 @@ pub(crate) fn mouse_camera(state: &mut GameState, dt: f32) {
         && !state.ui.leaderboard_open
         && state.ui.world_map.is_none()
         && state.ui.quest_journal.is_none()
+        && state.ui.skill_guide.is_none()
         && state.active_trade.is_none()
         && state.ui.context_menu.is_none()
         && !state.help.blocks_mouse(mouse);

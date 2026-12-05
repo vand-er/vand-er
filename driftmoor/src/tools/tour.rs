@@ -9,7 +9,7 @@ use crate::GameState;
 use crate::combat::NpcKind;
 use crate::assets::item_models::{self, ItemModels};
 use crate::app::login::LoginScreen;
-use crate::types::{ItemId, ItemStack, SidebarTab, TilePos};
+use crate::types::{ItemId, ItemStack, SidebarTab, Skill, TilePos};
 use crate::sim::command::Command;
 use crate::ui::{ChatFilter, MenuOption, RightClickMenu};
 use macroquad::prelude::*;
@@ -61,6 +61,7 @@ const STEPS: &[&str] = &[
     "chat-trade-filter",
     "bank",
     "bank-search",
+    "skill-guide",
     "shop",
     "trading-post",
     "trade-window",
@@ -357,6 +358,11 @@ impl Tour {
                     g.bank.push(ItemStack { id, amount: 20 });
                 }
                 g.ui.bank_search = Some("log".to_string());
+            }
+            "skill-guide" => {
+                g.ui.active_tab = SidebarTab::Skills;
+                g.ui.skill_guide = Some(Skill::Magic);
+                g.ui.level_up_popup = Some((Skill::Woodcutting, 15));
             }
             "shop" => g.ui.shop_open = true,
             "trading-post" => {

@@ -19,3 +19,4 @@ pub mod prayer_drain;
 pub mod smithing;
 pub mod teleport;
 pub mod transport;
+pub mod unlocks;

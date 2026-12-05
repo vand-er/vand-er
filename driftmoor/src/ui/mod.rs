@@ -16,6 +16,7 @@ mod orbs;
 mod overlays;
 mod quantity;
 mod shop;
+mod skill_guide;
 mod tabs;
 mod trade;
 pub mod world_map;
@@ -154,6 +155,10 @@ pub struct UiState {
     pub quick_prayer_setup: bool,
     /// The lamp's skill picker is showing.
     pub lamp_open: bool,
+    /// The skill whose guide (what each level unlocks) is open.
+    pub skill_guide: Option<Skill>,
+    /// The chat box shows "Congratulations" for this skill and level until a click.
+    pub level_up_popup: Option<(Skill, u32)>,
 }
 
 /// The item tooltip: its name, then what it fetches on the Trading Post and its shop
@@ -199,6 +204,7 @@ impl UiState {
             || self.context_menu.is_some()
             || self.world_map.is_some()
             || self.quest_journal.is_some()
+            || self.skill_guide.is_some()
     }
 }
 
@@ -232,6 +238,8 @@ impl Default for UiState {
             quest_journal: None,
             quick_prayer_setup: false,
             lamp_open: false,
+            skill_guide: None,
+            level_up_popup: None,
         }
     }
 }
@@ -478,6 +486,17 @@ pub fn draw_hud_and_handle_ui(
     {
         ui.quest_journal = None;
     }
+    if let Some(skill) = ui.skill_guide
+        && skill_guide::draw(skill, v.skills, mouse, left_clicked)
+    {
+        ui.skill_guide = None;
+    }
+    if let Some((skill, lvl)) = ui.level_up_popup {
+        chat::draw_level_up(skill, lvl);
+        if left_clicked {
+            ui.level_up_popup = None;
+        }
+    }
     if ui.lamp_open {
         lamp::draw_lamp(&input, &mut action);
     }
@@ -544,6 +563,7 @@ mod tests {
             |u: &mut UiState| u.shop_open = true,
             |u: &mut UiState| u.market_open = true,
             |u: &mut UiState| u.quest_journal = Some(QuestId::ALL[0]),
+            |u: &mut UiState| u.skill_guide = Some(Skill::Magic),
             |u: &mut UiState| {
                 u.context_menu = Some(RightClickMenu {
                     x: 0.0,

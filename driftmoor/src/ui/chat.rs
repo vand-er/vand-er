@@ -245,3 +245,37 @@ fn wrap_message(msg: &ChatMessage, width: f32, stamp: bool) -> Vec<ChatLine> {
     out[0].head = head;
     out
 }
+
+/// The level-up message over the chat box, until the next click.
+/// https://oldschool.runescape.wiki/w/Level_up
+pub(super) fn draw_level_up(skill: Skill, lvl: u32) {
+    let (x, y, w, h) = (CHAT_X + 4.0, CHAT_Y + 4.0, CHAT_W - 8.0, CHAT_H - 8.0);
+    draw_rectangle(x, y, w, h, Color::new(0.87, 0.80, 0.62, 1.0));
+    let blue = Color::new(0.05, 0.10, 0.55, 1.0);
+    let ink = Color::new(0.10, 0.07, 0.03, 1.0);
+    let line = |t: &str, ty: f32, size: f32, c: Color| {
+        let tw = measure_text(t, None, size as u16, 1.0).width;
+        draw_text(t, (x + (w - tw) / 2.0).round(), (y + ty).round(), size, c);
+    };
+    let article = if skill.name().starts_with(['A', 'E', 'I', 'O', 'U']) {
+        "an"
+    } else {
+        "a"
+    };
+    line(
+        &format!(
+            "Congratulations, you just advanced {article} {} level.",
+            skill.name()
+        ),
+        h * 0.34,
+        20.0,
+        blue,
+    );
+    line(
+        &format!("Your {} level is now {lvl}.", skill.name()),
+        h * 0.56,
+        18.0,
+        ink,
+    );
+    line("Click here to continue", h * 0.84, 16.0, blue);
+}

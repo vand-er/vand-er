@@ -1,5 +1,5 @@
 //! The skills tab: every level with a progress bar, the total level in the last cell,
-//! and the XP to the next level in a tooltip.
+//! the XP to the next level in a tooltip, and a click opens the skill's guide.
 
 use super::*;
 
@@ -79,7 +79,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
         draw_rectangle(r.x + 2.0, r.y + r.h - 4.0, (r.w - 4.0) * p, 3.0, bar);
         if r.contains(mouse) {
             let xp = skills.get_xp(skill);
-            ui.hover_text = skill.name().to_string();
+            ui.hover_text = format!("View {} guide", skill.name());
+            if input.left_clicked {
+                ui.skill_guide = Some(skill);
+            }
             let tip = if lvl < 99 {
                 let next = SkillSet::xp_for_level(lvl + 1);
                 format!(

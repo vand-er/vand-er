@@ -523,6 +523,12 @@ impl GameState {
                     skill.name(),
                     lvl
                 ));
+                let unlocked =
+                    driftmoor_core::rules::unlocks::unlocked_between(skill, known, lvl);
+                if !unlocked.is_empty() {
+                    self.log_game(format!("New: {}.", unlocked.join("; ")));
+                }
+                self.ui.level_up_popup = Some((skill, lvl));
             }
             self.known_levels.insert(skill, lvl);
         }
@@ -533,6 +539,7 @@ impl GameState {
         self.ui.shop_open = false;
         self.ui.market_open = false;
         self.ui.quest_journal = None;
+        self.ui.skill_guide = None;
         self.ui.lamp_open = false;
         self.window_anchor = None;
     }

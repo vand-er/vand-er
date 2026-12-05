@@ -4794,6 +4794,26 @@ fn deposit_worn_and_collect_all() -> Outcome {
     Ok(())
 }
 
+fn level_ups_name_unlocks() -> Outcome {
+    let mut s = Sim::new();
+    let xp = SkillSet::xp_for_level(15) - s.g.skills.get_xp(Skill::Woodcutting);
+    s.g.skills.add_xp(Skill::Woodcutting, xp);
+    s.tick(1);
+    check!(s.log_has("Woodcutting level is now 15"), "no level-up line");
+    check!(s.log_has("Oak trees"), "the level-up didn't name Oak trees");
+    check!(
+        s.g.ui.level_up_popup == Some((Skill::Woodcutting, 15)),
+        "no level-up box over the chat"
+    );
+    s.g.ui.skill_guide = Some(Skill::Woodcutting);
+    s.g.close_windows();
+    check!(
+        s.g.ui.skill_guide.is_none(),
+        "closing windows left the guide open"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7417,6 +7437,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
     ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
     ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
+    ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
