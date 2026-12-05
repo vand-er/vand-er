@@ -71,6 +71,8 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Shift + click an item | Drop it (can be turned off in Settings) |
 | W / globe by the minimap | World map |
 | Enter | Type in public chat (bots answer some questions, e.g. "wc lvl?"). Lines starting with `!` get an answer from the game: `!lvl <skill>`, `!total`, `!qp`, `!kc <boss>`, `!price <item>` |
+| Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
+| Trading Post Collect all | Collect every offer into the inventory, or To bank |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
 | H | Leaderboard |

@@ -33,6 +33,19 @@ impl GameState {
         }
     }
 
+    /// Deposit worn items: everything equipped goes straight into the bank.
+    /// https://oldschool.runescape.wiki/w/Bank#Interface
+    pub(super) fn deposit_worn(&mut self) {
+        self.action.keep(Act::Bank, None, 3);
+        let worn = std::mem::take(&mut self.equipment.worn);
+        if worn.is_empty() {
+            self.log_game("You aren't wearing anything.");
+        }
+        for (_, stack) in worn {
+            self.add_to_bank(stack);
+        }
+    }
+
     /// Every item stacks in the bank, so a deposit joins any existing stack of that item.
     pub(crate) fn add_to_bank(&mut self, stack: ItemStack) {
         if let Some(existing) = self.bank.iter_mut().find(|b| b.id == stack.id) {

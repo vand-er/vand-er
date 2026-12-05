@@ -33,6 +33,8 @@ pub enum Command {
     /// Withdraw up to this many of a bank line (`u32::MAX` for all).
     WithdrawBankIndex(usize, u32),
     DepositAll,
+    /// Put everything worn into the bank.
+    DepositWorn,
     CloseBank,
     /// Buy up to this many of a shop line.
     ShopBuyIndex(usize, u32),
@@ -42,6 +44,8 @@ pub enum Command {
     MarketPlaceBuy(ItemId, u32),
     MarketPlaceSell(ItemId),
     MarketCollectSlot(usize),
+    /// Collect every offer: into the inventory, or (true) into the bank.
+    MarketCollectAll(bool),
     /// Abort a Trading Post offer: collect what's ready and get the rest back.
     MarketAbortSlot(usize),
     CloseGe,

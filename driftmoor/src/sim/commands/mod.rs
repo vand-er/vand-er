@@ -52,6 +52,7 @@ impl GameState {
             Command::DepositInventorySlot(idx, n) => self.deposit_slot(idx, n),
             Command::WithdrawBankIndex(idx, n) => self.withdraw(idx, n),
             Command::DepositAll => self.deposit_all(),
+            Command::DepositWorn => self.deposit_worn(),
             Command::CloseBank => {
                 self.ui.bank_open = false;
                 self.ui.bank_search = None;
@@ -64,6 +65,7 @@ impl GameState {
             Command::MarketPlaceSell(item) => self.market_sell(item),
             Command::MarketCollectSlot(idx) => self.market_collect(idx),
             Command::MarketAbortSlot(idx) => self.market_abort(idx),
+            Command::MarketCollectAll(to_bank) => self.market_collect_all(to_bank),
             Command::CloseGe => self.ui.market_open = false,
             // Combat options.
             Command::TogglePrayer(p) => self.toggle_prayer(p),

@@ -544,6 +544,25 @@ impl TradingPost {
     }
 
     /// Hands over an offer's ready items or coins, removing the offer once it is finished.
+    /// Takes everything ready from every offer, for the bank (OSRS: Collect to bank).
+    /// Finished offers leave their slots.
+    pub fn collect_all_ready(&mut self) -> Vec<ItemStack> {
+        let mut out: Vec<ItemStack> = Vec::new();
+        for o in &mut self.offers {
+            let ready = std::mem::take(&mut o.coins_or_items_ready);
+            if ready > 0 {
+                let id = if o.is_buy { o.item } else { ItemId::Coins };
+                match out.iter_mut().find(|s| s.id == id) {
+                    Some(s) => s.amount += ready,
+                    None => out.push(ItemStack { id, amount: ready }),
+                }
+            }
+        }
+        self.offers
+            .retain(|o| o.quantity_filled < o.quantity_total || o.coins_or_items_ready > 0);
+        out
+    }
+
     fn collect_ready(&mut self, idx: usize, inv: &mut Inventory) -> Result<String, &'static str> {
         let ready = self.offers[idx].coins_or_items_ready;
         if self.offers[idx].is_buy {

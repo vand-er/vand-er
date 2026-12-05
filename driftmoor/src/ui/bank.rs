@@ -74,23 +74,19 @@ pub(super) fn draw_bank(
         }
         item_cell(models, *stack, x + 3.0, y + 3.0, cell - 8.0);
     }
-    let dep = frame::button(
-        bx + 8.0,
-        by + bh - 28.0 - 40.0,
-        156.0,
-        32.0,
-        false,
-        Rect::new(bx + 8.0, by + bh - 68.0, 156.0, 32.0).contains(mouse),
-    );
-    centered(
-        "Deposit inventory",
-        dep.x + dep.w / 2.0,
-        dep.y + 21.0,
-        16.0,
-        INK,
-    );
-    if left_clicked && dep.contains(mouse) {
-        *action = Some(Command::DepositAll);
+    // Deposit the inventory, or everything worn: two buttons side by side.
+    let deposits = [
+        ("inventory", Command::DepositAll),
+        ("worn items", Command::DepositWorn),
+    ];
+    for (k, (what, cmd)) in deposits.into_iter().enumerate() {
+        let r = Rect::new(bx + 8.0 + k as f32 * 80.0, by + bh - 68.0, 76.0, 32.0);
+        frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
+        centered("Deposit", r.x + r.w / 2.0, r.y + 14.0, 13.0, INK);
+        centered(what, r.x + r.w / 2.0, r.y + 27.0, 13.0, INK);
+        if left_clicked && r.contains(mouse) {
+            *action = Some(cmd);
+        }
     }
     quantity::row(
         bx + 170.0,

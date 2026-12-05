@@ -36,6 +36,24 @@ pub(super) fn draw_market(
         15.0,
         HIGHLIGHT,
     );
+    // Collect every offer at once, into the inventory or the bank.
+    let buttons = [
+        ("Collect all", Command::MarketCollectAll(false)),
+        ("To bank", Command::MarketCollectAll(true)),
+    ];
+    for (k, (label, cmd)) in buttons.into_iter().enumerate() {
+        let r = Rect::new(
+            bx + bw - 190.0 + k as f32 * 92.0,
+            by + bh - 40.0,
+            88.0,
+            26.0,
+        );
+        frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
+        centered(label, r.x + r.w / 2.0, r.y + 18.0, 14.0, INK);
+        if left_clicked && r.contains(mouse) {
+            *action = Some(cmd);
+        }
+    }
     for i in 0..6 {
         let x = bx + 10.0 + (i % 3) as f32 * 180.0;
         let y = by + 154.0 + (i / 3) as f32 * 92.0;

@@ -4732,6 +4732,68 @@ fn loot_and_xp_trackers() -> Outcome {
     Ok(())
 }
 
+fn deposit_worn_and_collect_all() -> Outcome {
+    let mut s = Sim::new();
+    s.equip(EquipSlot::Weapon, ItemId::BronzeSword, 1);
+    s.equip(EquipSlot::Body, ItemId::LeatherBody, 1);
+    s.act(Command::DepositWorn);
+    check!(
+        s.g.equipment.worn.is_empty()
+            && s.g.bank.iter().any(|b| b.id == ItemId::BronzeSword)
+            && s.g.bank.iter().any(|b| b.id == ItemId::LeatherBody),
+        "worn items did not go to the bank (bank: {:?})",
+        s.g.bank
+    );
+
+    // Two offers with something ready: Collect all to the bank takes both.
+    s.g.market.offers = vec![
+        crate::economy::MarketOffer {
+            slot: 0,
+            item: ItemId::Shrimps,
+            is_buy: true,
+            price_each: 5,
+            quantity_total: 10,
+            quantity_filled: 10,
+            coins_or_items_ready: 10,
+        },
+        crate::economy::MarketOffer {
+            slot: 1,
+            item: ItemId::Logs,
+            is_buy: false,
+            price_each: 4,
+            quantity_total: 5,
+            quantity_filled: 2,
+            coins_or_items_ready: 8,
+        },
+    ];
+    let coins =
+        s.g.bank
+            .iter()
+            .find(|b| b.id == ItemId::Coins)
+            .map_or(0, |b| b.amount);
+    s.act(Command::MarketCollectAll(true));
+    let banked = |g: &GameState, id| g.bank.iter().find(|b| b.id == id).map_or(0, |b| b.amount);
+    check!(
+        banked(&s.g, ItemId::Shrimps) == 10 && banked(&s.g, ItemId::Coins) == coins + 8,
+        "collect to bank gave {:?}",
+        s.g.bank
+    );
+    check!(
+        s.g.market.offers.len() == 1 && s.g.market.offers[0].coins_or_items_ready == 0,
+        "the finished offer stayed or the open one lost its slot: {:?}",
+        s.g.market.offers
+    );
+    // Collect all to the inventory.
+    s.g.market.offers[0].coins_or_items_ready = 4;
+    let before = s.count(ItemId::Coins);
+    s.act(Command::MarketCollectAll(false));
+    check!(
+        s.count(ItemId::Coins) == before + 4,
+        "collect all to the inventory"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -7354,6 +7416,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
     ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
+    ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

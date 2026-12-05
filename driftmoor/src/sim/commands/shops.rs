@@ -37,6 +37,43 @@ impl GameState {
         self.report_deal(deal);
     }
 
+    /// Collect from every offer at once (OSRS: Collect, Feb 2015), into the inventory as
+    /// far as it fits, or all into the bank.
+    pub(super) fn market_collect_all(&mut self, to_bank: bool) {
+        self.action.keep(Act::Bank, None, 3);
+        if to_bank {
+            let stacks = self.market.collect_all_ready();
+            if stacks.is_empty() {
+                self.log_game("There is nothing to collect yet.");
+                return;
+            }
+            for s in stacks {
+                self.add_to_bank(s);
+            }
+            self.emit(Event::Sound(Sfx::Coins));
+            self.log_game("Collected everything to your bank.");
+            return;
+        }
+        let mut any = false;
+        for idx in (0..self.market.offers.len()).rev() {
+            if self.market.offers[idx].coins_or_items_ready == 0 {
+                continue;
+            }
+            match self.market.collect_offer(idx, &mut self.inventory) {
+                Ok(msg) => {
+                    any = true;
+                    self.log_game(msg);
+                }
+                Err(e) => self.log_game(e),
+            }
+        }
+        if any {
+            self.emit(Event::Sound(Sfx::Coins));
+        } else {
+            self.log_game("There is nothing to collect yet.");
+        }
+    }
+
     pub(super) fn market_abort(&mut self, idx: usize) {
         self.action.keep(Act::Bank, None, 3);
         let deal = self.market.abort_offer(idx, &mut self.inventory);
