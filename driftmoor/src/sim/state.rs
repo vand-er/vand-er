@@ -81,6 +81,10 @@ pub(crate) struct GameState {
     pub(crate) shop_index: usize,
     /// The transport stop the player last used (for the destination menu).
     pub(crate) travel_from: Option<usize>,
+    /// The last stop taken on each network, for Last-destination.
+    pub(crate) last_trip: std::collections::BTreeMap<&'static str, usize>,
+    /// Set by Last-destination: the next station used goes straight to the last stop.
+    pub(crate) travel_last: bool,
     pub(crate) market: TradingPost,
     pub(crate) active_prayers: ActivePrayers,
     pub(crate) combat_style: CombatStyle,
@@ -360,6 +364,8 @@ impl GameState {
                 .collect(),
             shop_index: 0,
             travel_from: None,
+            last_trip: Default::default(),
+            travel_last: false,
             market: TradingPost::default(),
             active_prayers: ActivePrayers::new(),
             combat_style: CombatStyle::Aggressive,

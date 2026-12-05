@@ -75,6 +75,10 @@ impl GameState {
             Command::CastOn(spell, npc_id) => self.cast_on(spell, npc_id),
             // Session, travel and the rest.
             Command::Travel(dest) => self.travel(dest),
+            Command::TravelLast(obj) => {
+                self.queue_object(obj);
+                self.travel_last = true;
+            }
             Command::Examine(text) => self.log_game(text),
             Command::ToggleLeaderboard => self.toggle_leaderboard(),
             Command::ToggleMuteMusic => self.toggle_music(),

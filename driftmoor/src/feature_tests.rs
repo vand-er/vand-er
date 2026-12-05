@@ -4369,6 +4369,107 @@ fn max_hits_get_a_trimmed_splat() -> Outcome {
     Ok(())
 }
 
+/// Stands at station `from` and takes the trip to station `to`.
+fn trip(s: &mut Sim, from: usize, to: usize) {
+    let st = s.g.world.stations[from].clone();
+    s.tp(st.arrive);
+    s.g.use_station(st.object_id);
+    s.g.ui.context_menu = None;
+    s.act(Command::Travel(to));
+}
+
+fn transport_fares() -> Outcome {
+    let mut s = Sim::new();
+    let net = |s: &Sim, n: &str| -> Vec<usize> {
+        (0..s.g.world.stations.len())
+            .filter(|&i| s.g.world.stations[i].network == n)
+            .collect()
+    };
+    // Charter ships charge by distance, in OSRS's 200-5,200 range.
+    let ch = net(&s, "Charter ships");
+    check!(ch.len() >= 2, "no charter ships");
+    let (a, b) = (ch[0], ch[ch.len() - 1]);
+    let coins = s.count(ItemId::Coins);
+    s.give(ItemId::Coins, 6000);
+    trip(&mut s, a, b);
+    let paid = coins + 6000 - s.count(ItemId::Coins);
+    check!(
+        (200..=5200).contains(&paid) && paid % 100 == 0,
+        "charter fare {paid} out of range"
+    );
+    check!(
+        s.g.player_pos == s.g.world.stations[b].arrive,
+        "didn't arrive by charter"
+    );
+    // Gliders are free.
+    let gl = net(&s, "Gnome gliders");
+    let coins = s.count(ItemId::Coins);
+    trip(&mut s, gl[0], gl[1]);
+    check!(s.count(ItemId::Coins) == coins, "the glider charged");
+    check!(
+        s.g.player_pos == s.g.world.stations[gl[1]].arrive,
+        "glider didn't fly"
+    );
+    // Balloons burn a log and need the Firemaking level.
+    let bl = net(&s, "Balloons");
+    let druid = *bl
+        .iter()
+        .find(|&&i| s.g.world.stations[i].name == "Druidmere")
+        .ok_or("no Druidmere balloon")?;
+    let from = *bl.iter().find(|&&i| i != druid).unwrap();
+    s.set_level(Skill::Firemaking, 1);
+    s.give(ItemId::Logs, 2);
+    trip(&mut s, from, druid);
+    check!(
+        s.log_has("Firemaking level of 20"),
+        "flew without the Firemaking level"
+    );
+    s.set_level(Skill::Firemaking, 20);
+    trip(&mut s, from, druid);
+    check!(
+        s.count(ItemId::Logs) == 1,
+        "the balloon didn't burn one log"
+    );
+    check!(
+        s.g.player_pos == s.g.world.stations[druid].arrive,
+        "balloon didn't fly"
+    );
+    // Canoes: an axe and the Woodcutting level for how far the canoe goes.
+    let cn = net(&s, "Canoes");
+    check!(cn.len() >= 4, "too few canoe landings");
+    s.g.inventory.remove_amount(ItemId::BronzeAxe, 1);
+    s.g.equipment.worn.remove(&EquipSlot::Weapon);
+    s.set_level(Skill::Woodcutting, 12);
+    trip(&mut s, cn[0], cn[1]);
+    check!(s.log_has("need an axe"), "shaped a canoe with no axe");
+    s.give(ItemId::BronzeAxe, 1);
+    trip(&mut s, cn[0], cn[3]);
+    check!(
+        s.log_has("Woodcutting level of 42"),
+        "a level-12 canoe went three stops"
+    );
+    let before = s.xp(Skill::Woodcutting);
+    trip(&mut s, cn[0], cn[1]);
+    check!(
+        s.g.player_pos == s.g.world.stations[cn[1]].arrive,
+        "canoe didn't go"
+    );
+    check!(
+        s.xp(Skill::Woodcutting) == before + 30,
+        "no XP for the hollow log"
+    );
+    // Last-destination goes straight back to the last stop taken on the network.
+    s.tp(s.g.world.stations[cn[2]].arrive);
+    let obj = s.g.world.stations[cn[2]].object_id;
+    s.act(Command::TravelLast(obj));
+    s.tick(3);
+    check!(
+        s.g.player_pos == s.g.world.stations[cn[1]].arrive,
+        "Last-destination didn't go to the last stop"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6983,6 +7084,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
+    ("Movement", "Charters charge by distance, gliders are free, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

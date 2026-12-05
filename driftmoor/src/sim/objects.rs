@@ -122,7 +122,7 @@ impl GameState {
     }
 
     /// Carried, or wielded as a weapon.
-    fn has_item(&self, id: ItemId) -> bool {
+    pub(crate) fn has_item(&self, id: ItemId) -> bool {
         self.inventory.contains(id)
             || self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(id)
     }

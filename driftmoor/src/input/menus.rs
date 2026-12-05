@@ -285,6 +285,22 @@ fn object_options(
             Command::InteractObject(obj.id),
         ));
         forge_options(state, obj, options);
+        // A station offers to go straight back to the last stop taken on its network.
+        let last = state
+            .world
+            .stations
+            .iter()
+            .find(|st| st.object_id == obj.id)
+            .and_then(|st| state.last_trip.get(st.network))
+            .and_then(|&d| state.world.stations.get(d));
+        if let Some(dest) = last {
+            options.push(opt(
+                "Last-destination ",
+                dest.name,
+                SKYBLUE,
+                Command::TravelLast(obj.id),
+            ));
+        }
     }
     examines.push(opt(
         "Examine ",

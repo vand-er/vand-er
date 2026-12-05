@@ -73,6 +73,8 @@ pub enum Command {
     Logout,
     /// Take a transport network to the given stop (index into `World::stations`).
     Travel(usize),
+    /// Walk to a station and go straight to the last stop taken on its network.
+    TravelLast(usize),
     /// Cast a city teleport (index into `spells::TELEPORTS`).
     CastTeleport(usize),
     /// Print an examine text in the chat.

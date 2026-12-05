@@ -114,8 +114,11 @@ gold-trimmed hitsplat; that can be turned off in Settings too.
   dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
-  entrances (right-click a station to pick a destination), and city teleport spells
-  (law runes) in the spellbook, which land a moment after the cast. Home Teleport is free but
+  entrances (click a station to pick a destination; right-click it for Last-destination).
+  Charter fares go by distance, gliders are free, a balloon flight burns one log and needs
+  the Firemaking level for its stop, and a canoe is shaped on the spot with an axe: the
+  higher your Woodcutting, the more stops it goes. City teleport spells (law runes) are in
+  the spellbook and land a moment after the cast. Home Teleport is free but
   takes about 15 seconds, breaks if you're hit or move, and then needs 30 minutes to recharge.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
 - **Economy**: bank (scroll with the wheel; withdraw and deposit 1, 5, 10 or All, or

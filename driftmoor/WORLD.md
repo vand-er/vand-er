@@ -108,5 +108,6 @@ rectangle of the underground band (`worldgen::dungeon_area`).
 
 Transport networks are built in `src/worldgen/transport.rs`: ships, charter ships, spirit
 trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, the
-Blightlands obelisks and the levers. Kingdom passes add their own ladders, staircases and
+Blightlands obelisks and the levers. Fares are in `driftmoor-core/src/rules/transport.rs`.
+Kingdom passes add their own ladders, staircases and
 cave entrances with `Builder::link`.
