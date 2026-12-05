@@ -13,6 +13,7 @@ pub(super) fn draw_market(
     let Input {
         mouse,
         left_clicked,
+        right_clicked,
         ..
     } = *input;
     let (bw, bh) = (560.0, 380.0);
@@ -29,7 +30,7 @@ pub(super) fn draw_market(
     );
     draw_quick_buys(models, bx, by, input, action);
     text(
-        "Your offers (click to collect) - 6 slots",
+        "Your offers (click to collect, right-click to abort) - 6 slots",
         bx + 10.0,
         by + 144.0,
         15.0,
@@ -44,9 +45,14 @@ pub(super) fn draw_market(
         if let Some(offer) = market.offers.get(i) {
             draw_offer(models, offer, x, y);
             if r.contains(mouse) {
-                ui.hover_text = format!("Collect from {} offer", offer.item.def().name);
+                ui.hover_text = format!(
+                    "Collect from {} offer / right-click: Abort",
+                    offer.item.def().name
+                );
                 if left_clicked {
                     *action = Some(Command::MarketCollectSlot(i));
+                } else if right_clicked {
+                    *action = Some(Command::MarketAbortSlot(i));
                 }
             }
         } else {
@@ -144,7 +150,10 @@ fn draw_quick_buys(
         models.draw_icon(*item, x + 4.0, y + 3.0, 36.0);
         text(label, x + 46.0, y + 18.0, 16.0, INK);
         text(
-            &format!("{} gp each", item.def().value.max(1)),
+            &format!(
+                "{} gp each",
+                driftmoor_core::economy::TradingPost::market_guide_price(*item)
+            ),
             x + 46.0,
             y + 35.0,
             13.0,

@@ -50,6 +50,7 @@ impl GameState {
             Command::MarketPlaceBuy(item, qty) => self.market_buy(item, qty),
             Command::MarketPlaceSell(item) => self.market_sell(item),
             Command::MarketCollectSlot(idx) => self.market_collect(idx),
+            Command::MarketAbortSlot(idx) => self.market_abort(idx),
             Command::CloseGe => self.ui.market_open = false,
             // Combat options.
             Command::TogglePrayer(p) => self.toggle_prayer(p),

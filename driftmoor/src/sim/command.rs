@@ -31,6 +31,8 @@ pub enum Command {
     MarketPlaceBuy(ItemId, u32),
     MarketPlaceSell(ItemId),
     MarketCollectSlot(usize),
+    /// Abort a Trading Post offer: collect what's ready and get the rest back.
+    MarketAbortSlot(usize),
     CloseGe,
     TogglePrayer(Prayer),
     SetCombatStyle(CombatStyle),

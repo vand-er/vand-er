@@ -430,8 +430,8 @@ impl TradingPost {
         }
     }
 
-    /// Collects what an offer has made so far. An offer with nothing ready that
-    /// hasn't completed is aborted instead: its unfilled part is refunded.
+    /// Collects what an offer has made so far. Nothing ready leaves the offer as it is;
+    /// aborting is its own action (`abort_offer`), as on the OSRS Grand Exchange.
     pub fn collect_offer(
         &mut self,
         idx: usize,
@@ -442,12 +442,40 @@ impl TradingPost {
         }
         let ready = self.offers[idx].coins_or_items_ready;
         if ready == 0 {
-            let offer = self.offers.remove(idx);
-            let unfilled = offer.quantity_total - offer.quantity_filled;
-            if unfilled == 0 {
-                return Err("There is nothing to collect.");
+            let offer = &self.offers[idx];
+            if offer.quantity_filled >= offer.quantity_total {
+                self.offers.remove(idx);
             }
-            return Ok(if offer.is_buy {
+            return Err("There is nothing to collect yet.");
+        }
+        self.collect_ready(idx, inv)
+    }
+
+    /// Aborts an offer: collects anything ready, then refunds the unfilled part.
+    pub fn abort_offer(&mut self, idx: usize, inv: &mut Inventory) -> Result<String, &'static str> {
+        if idx >= self.offers.len() {
+            return Err("There is no offer in that slot.");
+        }
+        let mut msg = String::new();
+        if self.offers[idx].coins_or_items_ready > 0 {
+            let offers = self.offers.len();
+            msg = self.collect_ready(idx, inv)?;
+            if self.offers.len() < offers {
+                // That finished it.
+                return Ok(msg);
+            }
+            if self.offers[idx].coins_or_items_ready > 0 {
+                return Err("You don't have enough inventory space.");
+            }
+            msg.push(' ');
+        }
+        let offer = self.offers.remove(idx);
+        let unfilled = offer.quantity_total - offer.quantity_filled;
+        if unfilled == 0 {
+            return Ok(msg.trim_end().to_string());
+        }
+        Ok(msg
+            + &if offer.is_buy {
                 inv.add_or_overflow(ItemId::Coins, unfilled * offer.price_each);
                 format!(
                     "Aborted Trading Post offer: refunded {} coins.",
@@ -460,8 +488,12 @@ impl TradingPost {
                     unfilled,
                     offer.item.def().name
                 )
-            });
-        }
+            })
+    }
+
+    /// Hands over an offer's ready items or coins, removing the offer once it is finished.
+    fn collect_ready(&mut self, idx: usize, inv: &mut Inventory) -> Result<String, &'static str> {
+        let ready = self.offers[idx].coins_or_items_ready;
         if self.offers[idx].is_buy {
             let item = self.offers[idx].item;
             let mut collected = 0;

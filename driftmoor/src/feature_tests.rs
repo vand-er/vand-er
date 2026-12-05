@@ -5022,8 +5022,17 @@ fn market_sell_can_be_cancelled() -> Outcome {
     s.give(ItemId::EmberCape, 1);
     s.act(Command::MarketPlaceSell(ItemId::EmberCape));
     check!(s.count(ItemId::EmberCape) == 0, "sell didn't take the cape");
-    // Collecting an offer that has not filled at all should abort it and return the item.
+    // Collecting an offer with nothing ready leaves it be; aborting returns the item.
     s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(ItemId::EmberCape) == 0 && s.g.market.offers.len() == 1,
+        "a plain collect aborted the offer"
+    );
+    check!(
+        s.log_has("nothing to collect yet"),
+        "no message for an empty collect"
+    );
+    s.act(Command::MarketAbortSlot(0));
     check!(
         s.count(ItemId::EmberCape) == 1,
         "no way to get an unfilled sell offer's item back (offers: {:?})",
