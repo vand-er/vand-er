@@ -52,7 +52,7 @@ pub(crate) fn tree_look(world: &World, kind: ObjectKind, pos: TilePos) -> Option
             let snowy = snowy(world, pos);
             Some(if harsh {
                 TreeLook::Dead
-            } else if snowy && pick() < 3 {
+            } else if snowy && (pick() < 3 || above_tree_line(world, pos)) {
                 TreeLook::Dead
             } else if snowy {
                 TreeLook::Pine
@@ -66,6 +66,15 @@ pub(crate) fn tree_look(world: &World, kind: ObjectKind, pos: TilePos) -> Option
         }
         _ => None,
     }
+}
+
+/// How high (in tiles above the lowlands) snowy ground has to lie before only bare trees
+/// grow on it: the upper slopes of a snowy peak.
+pub(crate) const TREE_LINE: f32 = 2.5;
+
+/// Whether `pos` lies above the tree line.
+fn above_tree_line(world: &World, pos: TilePos) -> bool {
+    world.height_at(pos.x as f32 + 0.5, pos.y as f32 + 0.5) >= TREE_LINE
 }
 
 /// Whether the tree at `pos` stands on or beside snow: its crown carries snow.
@@ -122,7 +131,7 @@ pub(crate) fn draw_tree(b: &mut LitBatch, look: TreeLook, snow: bool, p: Vec3) {
         TreeLook::Normal => normal(b, &mut s, snow),
         TreeLook::Oak => oak(b, &mut s, snow),
         TreeLook::Willow => willow(b, &mut s, snow),
-        TreeLook::Dead => dead(b, &mut s),
+        TreeLook::Dead => dead(b, &mut s, snow),
         TreeLook::Pine => pine(b, &mut s),
     }
     b.frame = saved;
@@ -246,7 +255,7 @@ fn willow(b: &mut LitBatch, s: &mut Seeded, snow: bool) {
     }
 }
 
-fn dead(b: &mut LitBatch, s: &mut Seeded) {
+fn dead(b: &mut LitBatch, s: &mut Seeded, snow: bool) {
     shadow(b, 0.6);
     let wood = pal::DEAD_WOOD;
     let lean = s.range(-0.08, 0.08);
@@ -266,6 +275,21 @@ fn dead(b: &mut LitBatch, s: &mut Seeded) {
         let a2 = a + s.range(-0.9, 0.9);
         let tip = bend + vec3(a2.cos() * 0.3, s.range(0.25, 0.4), a2.sin() * 0.3);
         branch(b, bend, tip, 0.065, tone(wood, 0.92));
+        if snow {
+            // A ridge of snow lying along the top of the branch.
+            let up = vec3(0.0, 0.07, 0.0);
+            branch(
+                b,
+                from.lerp(bend, 0.3) + up,
+                bend + up,
+                0.075,
+                pal::SNOW_CAP,
+            );
+        }
+    }
+    if snow {
+        // And a cap on the broken top of the trunk.
+        b.cylinder_sides(vec3(0.0, 2.6, 0.0), 0.11, 0.04, 0.12, pal::SNOW_CAP, 6);
     }
     b.frame = saved;
 }
@@ -404,7 +428,12 @@ mod tests {
         let white = |tris: &[([Vec3; 3], Color)]| tris.iter().any(|(_, c)| c.b > 0.8 && c.r > 0.75);
         assert!(white(&build(TreeLook::Pine, 8, 8).1));
         // Leafy trees in snow carry it on their crowns; elsewhere they do not.
-        for look in [TreeLook::Normal, TreeLook::Oak, TreeLook::Willow] {
+        for look in [
+            TreeLook::Normal,
+            TreeLook::Oak,
+            TreeLook::Willow,
+            TreeLook::Dead,
+        ] {
             let p = vec3(8.5, 0.0, 8.5);
             let mut b = LitBatch::new();
             draw_tree(&mut b, look, true, p);
@@ -476,6 +505,9 @@ mod tests {
             "{pines} of {} snow trees are pines",
             snow.len()
         );
+        // Above the tree line on a snowy peak only bare trees grow.
+        let high = looks(|w, p| snowy(w, p) && above_tree_line(w, p));
+        assert!(high.iter().all(|l| *l == TreeLook::Dead));
         let blight = looks(|w, p| w.is_blightlands(p));
         assert!(blight.iter().all(|l| *l == TreeLook::Dead));
         let haunted = looks(|w, p| {

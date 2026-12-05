@@ -138,6 +138,10 @@ pub enum ObjectKind {
     Signpost(u16),
     /// A door in a wall: on its tile's `Side` edge, the doorway. See `walls`.
     Door(crate::walls::Side, crate::walls::DoorState),
+    /// One end of an agility shortcut (an index into `World::shortcuts`). See `shortcuts`.
+    Shortcut(crate::shortcuts::ShortcutKind, u16),
+    /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
+    ArenaProp(crate::arenas::Prop),
 }
 
 /// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
@@ -260,6 +264,8 @@ impl ObjectKind {
             ObjectKind::MarketStall(w) => w.stall_name(),
             ObjectKind::Signpost(_) => "Signpost",
             ObjectKind::Door(..) => "Door",
+            ObjectKind::Shortcut(k, _) => k.name(),
+            ObjectKind::ArenaProp(p) => p.name(),
         }
     }
 
@@ -298,6 +304,8 @@ impl ObjectKind {
             ObjectKind::Signpost(_) => "Read",
             ObjectKind::Door(_, crate::walls::DoorState::Closed) => "Open",
             ObjectKind::Door(..) => "Close",
+            ObjectKind::Shortcut(k, _) => k.action(),
+            ObjectKind::ArenaProp(p) => p.action(),
         }
     }
 
@@ -322,7 +330,7 @@ impl ObjectKind {
                 | ObjectKind::SilkStall
                 | ObjectKind::MarketStall(_)
                 | ObjectKind::Furnace
-        )
+        ) || matches!(self, ObjectKind::ArenaProp(p) if p.blocks_sight())
     }
 
     pub fn blocks_movement(self) -> bool {
@@ -332,6 +340,7 @@ impl ObjectKind {
                 | ObjectKind::GateOpen
                 | ObjectKind::Fire
                 | ObjectKind::AgilityLogBalance
+                | ObjectKind::Shortcut(..)
                 | ObjectKind::FarmingHerbPatch
                 | ObjectKind::Grave
                 | ObjectKind::BoxTrap(_)
@@ -343,7 +352,7 @@ impl ObjectKind {
                         | TransportKind::Portal
                         | TransportKind::Carpet
                 )
-        )
+        ) && !matches!(self, ObjectKind::ArenaProp(p) if !p.blocks_movement())
     }
 }
 
@@ -457,6 +466,8 @@ pub struct World {
     pub shops: Vec<crate::worldgen::ShopDef>,
     /// Signposts at road junctions (`ObjectKind::Signpost` indexes this).
     pub signposts: Vec<crate::signposts::Signpost>,
+    /// Agility shortcuts (`ObjectKind::Shortcut` indexes this).
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// The ship moored at each gangplank that has water to float one (see `moorings`).
     pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
 }
@@ -530,6 +541,7 @@ impl World {
                     npc_spawns: built.spawns,
                     shops: built.shops,
                     signposts: built.signposts,
+                    shortcuts: built.shortcuts,
                     moorings: Vec::new(),
                 };
                 world.moorings = crate::moorings::moor_all(&world);
@@ -1008,6 +1020,11 @@ impl World {
     /// tile corners. A tile's centre is (pos.x + 0.5, pos.y + 0.5).
     pub fn height_at(&self, x: f32, z: f32) -> f32 {
         self.heights.height_at(x, z)
+    }
+    /// The height of what stands at (x, z) stands on: the ground, the water over it or a
+    /// bridge deck (`Heightfield::surface_at`). Actors, objects and markers use this.
+    pub fn surface_at(&self, x: f32, z: f32) -> f32 {
+        self.heights.surface_at(x, z)
     }
 
     pub fn get_terrain(&self, pos: TilePos) -> Terrain {

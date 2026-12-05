@@ -151,12 +151,19 @@ impl GameState {
                 self.action.play(Act::Talk, Some(obj.pos), 2);
                 self.log_game(wares.browse_line());
             }
+            ObjectKind::Shortcut(_, i) => self.use_shortcut(i, obj.pos),
             ObjectKind::Signpost(i) => {
                 self.action.play(Act::Talk, Some(obj.pos), 2);
                 let reading = self.world.signposts.get(i as usize).map(|s| s.reading());
                 self.log_game(reading.unwrap_or_else(|| "The arms are blank.".to_string()));
             }
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
+            ObjectKind::ArenaProp(prop) => {
+                if !prop.action().is_empty() {
+                    self.action.play(Act::Talk, Some(obj.pos), 2);
+                    self.log_game(prop.search_line());
+                }
+            }
             ObjectKind::Tree
             | ObjectKind::OakTree
             | ObjectKind::WillowTree

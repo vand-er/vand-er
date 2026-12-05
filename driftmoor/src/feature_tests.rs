@@ -5703,6 +5703,93 @@ fn ships_moor_at_the_gangplanks() -> Outcome {
     Ok(())
 }
 
+/// Boss arenas are enclosed and themed: walls all round with only their gates open, every
+/// bit of floor reachable from the boss, bosses and Ember Pits waves on the floor, nothing
+/// else shut in with them, and the props searchable or plain scenery.
+/// https://oldschool.runescape.wiki/w/TzHaar_Fight_Cave (a closed space, one way in)
+fn boss_arenas_are_enclosed() -> Outcome {
+    use driftmoor_core::arenas::{ARENAS, Prop, arena_at};
+    let mut s = Sim::new();
+    let world = s.g.world.clone();
+    let open = |p: TilePos| world.is_tile_walkable(p);
+    for a in ARENAS {
+        let tiles: Vec<TilePos> = (a.min.y..=a.max.y)
+            .flat_map(|y| (a.min.x..=a.max.x).map(move |x| TilePos::new(x, y)))
+            .filter(|&p| a.contains(p))
+            .collect();
+        // The only ways out are the gates.
+        for &p in tiles.iter().filter(|&&p| open(p)) {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(p.x + dx, p.y + dy);
+                check!(a.contains(n) || !open(n) || a.in_gate(p), "{}: a way out at {p:?} -> {n:?}", a.name);
+            }
+            check!(a.in_floor(p) || a.in_gate(p), "{}: open wall tile {p:?}", a.name);
+        }
+        // From the first kept spot, the whole floor and every gate can be reached.
+        let start = a.keep_clear[0];
+        let mut seen = vec![start];
+        let mut i = 0;
+        while i < seen.len() {
+            let p = seen[i];
+            i += 1;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(p.x + dx, p.y + dy);
+                if a.contains(n) && open(n) && !seen.contains(&n) {
+                    seen.push(n);
+                }
+            }
+        }
+        for &p in tiles.iter().filter(|&&p| open(p)) {
+            check!(seen.contains(&p), "{}: {p:?} is cut off from the middle", a.name);
+        }
+        for &k in a.keep_clear {
+            check!(open(k), "{}: kept spot {k:?} is blocked", a.name);
+        }
+        let gate_reached = tiles.iter().any(|&p| a.in_gate(p) && seen.contains(&p));
+        check!(gate_reached, "{}: no gate reachable from inside", a.name);
+        // Dressed with its props, and lava (or none) as written.
+        for &(prop, p) in a.props {
+            check!(world.object_at(p).map(|o| o.kind) == Some(ObjectKind::ArenaProp(prop)), "{}: no {prop:?} at {p:?}", a.name);
+        }
+        let lava = tiles.iter().filter(|&&p| world.get_terrain(p) == crate::world::Terrain::Lava).count();
+        check!((lava > 0) == (a.lava > 0), "{}: {lava} lava tiles", a.name);
+    }
+    // The bosses stand on their arena floors, and nothing else is shut in with them.
+    let bosses = [NpcKind::Vyrnax, NpcKind::Morvane, NpcKind::Ulrich, NpcKind::Kessa, NpcKind::Brannoc, NpcKind::Sylas, NpcKind::Ezrin];
+    for n in &s.g.npcs {
+        let Some(a) = arena_at(n.spawn_pos) else { continue };
+        check!(bosses.contains(&n.kind), "a {:?} is shut in {}", n.kind, a.name);
+        check!(a.in_floor(n.spawn_pos), "{:?} spawns in the wall of {}", n.kind, a.name);
+    }
+    for kind in bosses {
+        let n = s.g.npcs.iter().find(|n| n.kind == kind);
+        check!(n.is_some_and(|n| arena_at(n.spawn_pos).is_some()), "{kind:?} has no arena");
+    }
+    // The crypt chest stands at the head of the hall and can be reached.
+    let (_, chest) = s.obj(ObjectKind::CryptChest)?;
+    check!(arena_at(chest).is_some_and(|a| a.name == "the Crypts"), "the chest is outside the Crypts");
+    // Every Ember Pits wave stands on the crater floor, not bunched on the middle.
+    s.tp_next_to(crate::pvm::EMBER_PIT_ENTRANCE)?;
+    s.act(Command::InteractObject(world.object_at(crate::pvm::EMBER_PIT_ENTRANCE).map(|o| o.id).ok_or("no pit entrance")?));
+    check!(s.until(60, |g| g.pvm.ember_pit_wave > 0), "the Ember Pits never started");
+    let pit = arena_at(crate::pvm::EMBER_PIT_ARENA).ok_or("no Ember Pits arena")?;
+    let wave: Vec<TilePos> = s.g.npcs.iter().filter(|n| s.g.pvm.ember_wave_npcs.contains(&n.id)).map(|n| n.pos).collect();
+    check!(wave.len() >= 2 && wave.iter().all(|&p| pit.in_floor(p)), "wave at {wave:?}");
+    check!(wave[0] != wave[1], "the wave is bunched up at {:?}", wave[0]);
+    s.g.end_ember_pits();
+    // Searching a sarcophagus says something; a pillar offers only Examine.
+    let (id, pos) = (s.g.world.objects.iter())
+        .find(|o| o.kind == ObjectKind::ArenaProp(Prop::Sarcophagus))
+        .map(|o| (o.id, o.pos))
+        .ok_or("no sarcophagus")?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    s.tick(3);
+    check!(s.log_has(Prop::Sarcophagus.search_line()), "searching the sarcophagus said nothing");
+    check!(ObjectKind::ArenaProp(Prop::Pillar).default_action().is_empty(), "a pillar has a click action");
+    Ok(())
+}
+
 /// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
 /// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
 fn wells_and_fountains_fill_containers() -> Outcome {
@@ -7426,6 +7513,99 @@ fn doors_open_close_and_block() -> Outcome {
         s.g.world.can_step(bank_side.beyond(bank_door), bank_door),
         "the bank's doorway is blocked"
     );
+    Ok(())
+}
+
+/// Agility shortcuts over, round and through the rock. Below the level the player is told
+/// the level they need and stays put; at it they cross to the far end in a few ticks
+/// (a walk clicked mid-way waits), get the XP, and can cross back. A climb goes over
+/// ground higher than either end.
+/// https://oldschool.runescape.wiki/w/Shortcuts
+fn agility_shortcuts() -> Outcome {
+    use driftmoor_core::shortcuts::{CROSSING_TICKS, SPOTS, ShortcutKind};
+    let mut s = Sim::new();
+    let placed = s.g.world.shortcuts.clone();
+    check!(
+        placed.len() == SPOTS.len(),
+        "{} of {} shortcuts placed",
+        placed.len(),
+        SPOTS.len()
+    );
+    for kind in [ShortcutKind::Climb, ShortcutKind::Ledge, ShortcutKind::Squeeze] {
+        let (i, sc) = placed
+            .iter()
+            .enumerate()
+            .find(|(_, sc)| sc.kind == kind)
+            .ok_or(format!("no {kind:?} shortcut"))?;
+        let end_obj = |s: &Sim, at: TilePos| {
+            s.g.world
+                .objects
+                .iter()
+                .find(|o| o.pos == at && o.kind == ObjectKind::Shortcut(kind, i as u16))
+                .map(|o| o.id)
+                .ok_or(format!("no {kind:?} object at {at:?}"))
+        };
+        let [a, b] = sc.ends;
+        // Every climb goes up or down a rock face, or over a ridge.
+        for c in placed.iter().filter(|c| c.kind == ShortcutKind::Climb) {
+            let h = |p: TilePos| s.g.world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+            let [ca, cb] = c.ends;
+            let top = c.gap().map(h).fold(f32::MIN, f32::max);
+            check!(
+                (h(ca) - h(cb)).abs() >= 0.5 || top > h(ca).max(h(cb)) + 0.3,
+                "the climb at {ca:?} crosses no height (ends {} and {}, top {top})",
+                h(ca),
+                h(cb)
+            );
+        }
+        // Too low: told the level, no move, no XP.
+        s.set_level(Skill::Agility, sc.level - 1);
+        s.tp(a);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        s.tick(3);
+        check!(
+            s.log_has(&format!("You need an Agility level of {}", sc.level)),
+            "no level message for the {kind:?}"
+        );
+        check!(
+            s.g.player_pos == a && s.xp(Skill::Agility) == xp0,
+            "crossed the {kind:?} below its level"
+        );
+        // At the level: across in one go, held there while crossing.
+        s.set_level(Skill::Agility, sc.level);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        check!(
+            s.until(3, |g| g.player_pos == b),
+            "the {kind:?} didn't take the player from {a:?} to {b:?} (at {:?})",
+            s.g.player_pos
+        );
+        check!(
+            s.g.agility_ticks > 0 && s.g.action.from.is_some(),
+            "the {kind:?} crossing wasn't shown as a crossing"
+        );
+        s.act(Command::WalkHere(a));
+        for _ in 1..CROSSING_TICKS {
+            s.tick(1);
+            if s.g.agility_ticks > 0 {
+                check!(s.g.player_pos == b, "walked off mid-way across the {kind:?}");
+            }
+        }
+        check!(
+            s.xp(Skill::Agility) > xp0,
+            "no Agility XP for the {kind:?}"
+        );
+        // And back the other way.
+        s.tick(3);
+        s.tp(b);
+        s.act(Command::InteractObject(end_obj(&s, b)?));
+        check!(
+            s.until(3, |g| g.player_pos == a),
+            "couldn't cross the {kind:?} back to {a:?}"
+        );
+        s.tick(CROSSING_TICKS as u32);
+    }
     Ok(())
 }
 
@@ -10192,6 +10372,7 @@ const SCENARIOS: &[Scenario] = &[
     ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
     ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
     ("World", "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots", ships_moor_at_the_gangplanks),
+    ("Combat", "Boss arenas are enclosed: walls with one way in, bosses and waves on the floor, props to search", boss_arenas_are_enclosed),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
@@ -10542,6 +10723,11 @@ const SCENARIOS: &[Scenario] = &[
         "Regression",
         "Agility log moves the player and is rate-limited",
         agility_log_bounded,
+    ),
+    (
+        "Agility",
+        "Shortcuts: level gate, crossing over the rock, and back",
+        agility_shortcuts,
     ),
     (
         "Regression",

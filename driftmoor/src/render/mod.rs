@@ -2,6 +2,7 @@
 //! plus the one text drawer every screen uses.
 
 pub mod actors;
+pub mod arenas;
 pub mod camera;
 pub mod effects;
 pub mod lit;
@@ -13,6 +14,7 @@ pub mod prop_mesh;
 pub mod rocks;
 pub mod scene;
 pub mod seed;
+pub mod shortcuts;
 pub mod signposts;
 pub mod terrain;
 pub mod text;

@@ -65,7 +65,10 @@ impl GameState {
     pub(super) fn move_player(&mut self) {
         // Ctrl on the click runs (or walks) this one trip against the setting.
         let run = self.running != self.run_invert;
-        let steps = if run && self.run_energy > 0 && !self.player_path.is_empty() {
+        // Nobody walks off mid-way across an agility obstacle; the walk waits.
+        let steps = if self.agility_ticks > 0 {
+            0
+        } else if run && self.run_energy > 0 && !self.player_path.is_empty() {
             2
         } else {
             1

@@ -37,7 +37,7 @@ pub(crate) fn tile_colour(index: u8) -> Color {
 /// A square outline on the ground, `half` tiles out from `centre` (only its x and z
 /// count), with a dark edge. Each side follows the slope of the ground under it.
 fn ground_square(world: &World, centre: Vec3, half: f32, col: Color) {
-    let lift = |x: f32, z: f32| vec3(x, world.height_at(x, z) + 0.03, z);
+    let lift = |x: f32, z: f32| vec3(x, world.surface_at(x, z) + 0.03, z);
     for (h, col) in [(half + 0.03, pal::UI_MARKER_EDGE), (half, col)] {
         let corners = [(-h, -h), (h, -h), (h, h), (-h, h)];
         // Short pieces, so a side over several tiles bends with the ground.

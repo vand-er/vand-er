@@ -41,7 +41,8 @@ in the Blightlands.
   separate underground band of dungeons. **43 towns and cities**, **30+ named dungeons**,
   **100+ shops** and **132 bank booths**.
 - **No asset files at all.** Every model, icon, texture, tune and sound effect is drawn
-  or synthesized in code. The music is procedural.
+  or synthesized in code. The music is procedural. Inventory icons are rendered from the
+  same models the items have when they lie on the ground.
 - **23 skills, each trained to 99.** Combat, gathering, production and support skills,
   including Runebinding, Construction, Hunter, Farming and Slayer.
 - **92 kinds of creature and 25+ bosses**, from rats to the dragon **Vyrnax**, the
@@ -53,7 +54,7 @@ in the Blightlands.
   The ships are moored at the piers with a ramp down to the quay, sails half reefed, a
   crate or two on deck, and no two harbours with the same paintwork. Gliders sit on wooden
   launch platforms.
-- **Every action is animated.** **38 distinct action animations** for you, the NPCs and
+- **Every action is animated.** **42 distinct action animations** for you, the NPCs and
   the bots: walking, running, chopping, mining, fishing, cooking, smithing, fletching,
   climbing, praying, casting, eating, digging, dying and more. Monsters attack and die on
   screen too. Goblins, skeletons and giants have their own bodies: a skeleton is a ribcage
@@ -90,11 +91,15 @@ in the Blightlands.
   your empty vials at a town fountain; the village well only takes a bucket.
 - **Thieving**: lift silk from the market stalls when the guards aren't looking. The
   squares are a mix of stalls (bread, fruit, fish, pots, spice, furs) you can browse.
+- **Agility shortcuts**: clamber up footholds over a ridge, edge along a ledge round a crag or
+  squeeze through a crack in a cave wall, each with its own Agility level, a little XP and
+  its own animation. They cut out a long walk round.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
-  - **Ember Pits**: 5 waves of fire monsters ending with Magmaw.
-  - **The Crypts**: defeat the six brothers, then loot their chest.
+  - **Ember Pits**: 5 waves of fire monsters ending with Magmaw, inside a lava-rimmed crater.
+  - **The Crypts**: defeat the six brothers in their walled burial hall (one sarcophagus
+    each), then loot their chest.
   - **Warlord's Keep**: build up 10 killcount to open the door to Warlord Grukk.
   - **Banner Clash**: a 3-minute capture-the-flag match, Azure vs Crimson, played for tickets
     and decorative armour.
@@ -214,8 +219,9 @@ and hear is generated in code.*
 - 13 spells: Home Teleport, Minigame Teleport, 4 combat spells and 7 city teleports.
 - 9 prayers, from Hardy Hide to the three protective Wards.
 - Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip), Earthsplitter (Warlord greatsword) and Rend (Starmetal scimitar).
-- Ember Pits: 5 waves of fire monsters that end with Magmaw.
-- The Crypts: six brothers to defeat, then a chest to loot.
+- Ember Pits: 5 waves of fire monsters that end with Magmaw, in a crater ringed with rock and lava.
+- The Crypts: six brothers to defeat in a dark burial hall, then a chest to loot.
+- Vyrnax's lair: a ring of crags with lava along the walls, one way in.
 - Warlord's Keep: earn 10 killcount to face Warlord Grukk.
 - Banner Clash: 3-minute capture-the-flag, Azure vs Crimson, played for tickets and decorative armour.
 - 7 quests worth 18 quest points, each with a journal of its steps.
@@ -224,8 +230,8 @@ and hear is generated in code.*
 - 3 random events, including a genie with an XP lamp.
 - A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
-- 38 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
-- No asset files: every model, icon, sound and tune is made in code.
+- 42 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
+- No asset files: every model, icon, sound and tune is made in code. Item icons are rendered from the items' own ground models.
 - Per-character profiles, so several people can each start from zero.
 - Autosaves every minute, on logout and when you close the window.
 
@@ -298,7 +304,7 @@ and hear is generated in code.*
 | Trading Post offers fill over time; buy any item by search at your price; bot trade haggling | `driftmoor-core/src/economy.rs` `tick_market`, `fill_odds`; `driftmoor-core/src/buy_offer.rs`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
 | 43 towns/cities, 30+ dungeons, 100+ shops (109), 132 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 132 Bank booth objects |
-| 38 animated actions | `src/anim.rs` `enum Act` (39 variants including `None`) |
+| 42 animated actions | `src/anim.rs` `enum Act` (43 variants including `None`) |
 | Autosave every 60 s | `src/main.rs` `AUTOSAVE_SECS = 60.0`; `README.md` |
 | Profile folders | `README.md`; `src/save.rs` |
 | No asset files, procedural audio | `README.md`; `src/audio/mod.rs` |

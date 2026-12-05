@@ -168,7 +168,7 @@ pub(crate) fn draw_firework(pos: Vec3) {
 pub(crate) fn draw_tile_outline(world: &World, tile: TilePos, col: Color) {
     let c = tile_to_world_vec3(tile);
     // The ground is straight along each side of a tile, so the corners are enough.
-    let lift = |x: f32, z: f32| vec3(x, world.height_at(x, z) + 0.02, z);
+    let lift = |x: f32, z: f32| vec3(x, world.surface_at(x, z) + 0.02, z);
     for (h, col) in [(0.48, pal::FX_PATH_MARKER_EDGE), (0.45, col)] {
         let corners = [
             lift(c.x - h, c.z - h),

@@ -404,6 +404,8 @@ pub const MOUNTAIN: Color = rgba8(118, 110, 98, 255);
 pub const CLIFF: Color = rgba8(92, 84, 75, 255);
 /// The bare boulders that stand out on a mountainside.
 pub const CRAG_STONE: Color = rgba8(124, 117, 106, 255);
+/// The cold blue-grey slabs of a ring of standing stones on a snowy summit.
+pub const STANDING_STONE: Color = rgba8(102, 106, 114, 255);
 
 // Buildings, furniture and transport.
 
@@ -497,6 +499,10 @@ pub const GRASS: Color = Color::new(0.24, 0.44, 0.17, 1.0);
 pub const DIRT_PATH: Color = Color::new(0.48, 0.39, 0.27, 1.0);
 pub const STONE_FLOOR: Color = Color::new(0.45, 0.45, 0.47, 1.0);
 pub const WATER: Color = Color::new(0.14, 0.34, 0.62, 1.0);
+/// The bed under open water, seen dimly through it.
+pub const WATER_BED: Color = Color::new(0.17, 0.22, 0.22, 1.0);
+/// Water over the banks where they slope in: a paler band of shallows along every shore.
+pub const WATER_SHALLOW: Color = Color::new(0.30, 0.50, 0.62, 1.0);
 pub const SAND: Color = Color::new(0.76, 0.70, 0.46, 1.0);
 pub const BRIDGE: Color = Color::new(0.42, 0.27, 0.15, 1.0);
 pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
@@ -740,6 +746,27 @@ pub const CARGO_CRATE: Color = rgba8(150, 112, 66, 255);
 pub const CARGO_BARREL: Color = rgba8(118, 80, 48, 255);
 /// The stern lantern's glass.
 pub const LANTERN_GLASS: Color = rgba8(240, 200, 110, 255);
+// Boss arenas (render/arenas.rs): their skies, and the props that dress them.
+/// The sky over Vyrnax's lair: ember-brown.
+pub const ARENA_SKY_VOLCANIC: Color = rgba8(70, 40, 32, 255);
+/// The Crypts: near-dark.
+pub const ARENA_SKY_TOMB: Color = rgba8(18, 16, 20, 255);
+/// The Ember Pits: smoky orange-brown.
+pub const ARENA_SKY_CRATER: Color = rgba8(92, 52, 36, 255);
+pub const SARCOPHAGUS_STONE: Color = rgba8(142, 136, 122, 255);
+pub const SARCOPHAGUS_LID: Color = rgba8(158, 152, 136, 255);
+pub const SARCOPHAGUS_DARK: Color = rgba8(88, 84, 78, 255);
+pub const PILLAR_STONE: Color = rgba8(120, 116, 108, 255);
+pub const PILLAR_STONE_DARK: Color = rgba8(92, 88, 82, 255);
+/// The coals in a brazier's basket.
+pub const BRAZIER_COALS: Color = rgba8(200, 88, 40, 255);
+pub const SPIRE_ROCK: Color = rgba8(52, 44, 42, 255);
+pub const SPIRE_ROCK_LIGHT: Color = rgba8(70, 60, 56, 255);
+/// A glowing crack low on a rock spire.
+pub const SPIRE_SEAM: Color = rgba8(220, 110, 52, 255);
+pub const BONE: Color = rgba8(214, 204, 180, 255);
+pub const BONE_DARK: Color = rgba8(176, 164, 140, 255);
+pub const BONE_SOCKET: Color = rgba8(40, 34, 30, 255);
 /// The painted wing tips, nose and fin of a glider.
 pub const GLIDER_TRIM: Color = rgba8(172, 78, 64, 255);
 /// A glider's wing ribs and spars.
@@ -807,6 +834,7 @@ mod tests {
         ("MOUNTAIN", MOUNTAIN, 0.65),
         ("CLIFF", CLIFF, 0.65),
         ("CRAG_STONE", CRAG_STONE, 0.65),
+        ("STANDING_STONE", STANDING_STONE, 0.65),
         ("COPPER_VEIN", COPPER_VEIN, 0.75),
         ("TIN_VEIN", TIN_VEIN, 0.65),
         ("IRON_VEIN", IRON_VEIN, 0.65),
@@ -861,6 +889,21 @@ mod tests {
         ("CARGO_BARREL", CARGO_BARREL, 0.65),
         ("LANTERN_GLASS", LANTERN_GLASS, 0.75),
         ("GLIDER_TRIM", GLIDER_TRIM, 0.65),
+        ("ARENA_SKY_VOLCANIC", ARENA_SKY_VOLCANIC, 0.65),
+        ("ARENA_SKY_TOMB", ARENA_SKY_TOMB, 0.65),
+        ("ARENA_SKY_CRATER", ARENA_SKY_CRATER, 0.65),
+        ("SARCOPHAGUS_STONE", SARCOPHAGUS_STONE, 0.65),
+        ("SARCOPHAGUS_LID", SARCOPHAGUS_LID, 0.65),
+        ("SARCOPHAGUS_DARK", SARCOPHAGUS_DARK, 0.65),
+        ("PILLAR_STONE", PILLAR_STONE, 0.65),
+        ("PILLAR_STONE_DARK", PILLAR_STONE_DARK, 0.65),
+        ("BRAZIER_COALS", BRAZIER_COALS, 0.8),
+        ("SPIRE_ROCK", SPIRE_ROCK, 0.65),
+        ("SPIRE_ROCK_LIGHT", SPIRE_ROCK_LIGHT, 0.65),
+        ("SPIRE_SEAM", SPIRE_SEAM, 0.8),
+        ("BONE", BONE, 0.65),
+        ("BONE_DARK", BONE_DARK, 0.65),
+        ("BONE_SOCKET", BONE_SOCKET, 0.65),
         ("GLIDER_RIB", GLIDER_RIB, 0.65),
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
@@ -890,6 +933,8 @@ mod tests {
         ("STONE_FLOOR", STONE_FLOOR, 0.65),
         ("SAND", SAND, 0.65),
         ("BRIDGE", BRIDGE, 0.65),
+        ("WATER_BED", WATER_BED, 0.65),
+        ("WATER_SHALLOW", WATER_SHALLOW, 0.65),
         ("CASTLE_WALL", CASTLE_WALL, 0.65),
         ("BLIGHT_ASH", BLIGHT_ASH, 0.65),
         ("DARK_GRASS", DARK_GRASS, 0.65),
@@ -1000,6 +1045,7 @@ mod tests {
         ("render/market_stalls.rs", include_str!("market_stalls.rs")),
         ("render/signposts.rs", include_str!("signposts.rs")),
         ("render/vessels.rs", include_str!("vessels.rs")),
+        ("render/arenas.rs", include_str!("arenas.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/walls.rs", include_str!("walls.rs")),
@@ -1079,7 +1125,7 @@ mod tests {
         const MARKER: &str = "// palette: computed";
         const COMPUTED: &[(&str, usize)] = &[
             ("render/objects.rs", 1),
-            ("render/terrain.rs", 3),
+            ("render/terrain.rs", 4),
             ("render/actors.rs", 2),
             ("render/water_features.rs", 1),
             ("render/rocks.rs", 2),

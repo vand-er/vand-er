@@ -520,13 +520,16 @@ fn object_options(
         } else {
             Color::new(1.0, 0.45, 0.35, 1.0)
         };
-        let label = format!("{} ", obj.kind.default_action());
-        options.push(opt(
-            label,
-            format!("{}{}", obj.kind.name(), short),
-            color,
-            Command::InteractObject(obj.id),
-        ));
+        // Plain scenery (an arena's pillars) has nothing to do but examine.
+        if !obj.kind.default_action().is_empty() {
+            let label = format!("{} ", obj.kind.default_action());
+            options.push(opt(
+                label,
+                format!("{}{}", obj.kind.name(), short),
+                color,
+                Command::InteractObject(obj.id),
+            ));
+        }
         forge_options(state, obj, options);
         if obj.kind == crate::world::ObjectKind::BuildingPlot && obj.depleted_ticks == 0 {
             build_options(state, obj, options);

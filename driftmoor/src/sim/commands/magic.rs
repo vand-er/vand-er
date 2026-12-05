@@ -5,7 +5,7 @@ use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
 use crate::legacy::legacy;
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::rules::{accuracy, hit_delay, multi, teleport};
+use crate::rules::{accuracy, hit_delay, max_hit, multi, teleport};
 use crate::sim::hits::HitTarget;
 use crate::sim::teleport::Channel;
 use crate::special_combat;
@@ -214,7 +214,10 @@ impl GameState {
         ));
         let defence = accuracy::npc_defence_roll(stats.defence, stats.defence_bonus);
         if accuracy::roll_hit(self.magic_attack_roll(), defence) {
-            let max_hit = bolt.spell.max_hit();
+            let max_hit = max_hit::magic(
+                bolt.spell.max_hit(),
+                self.equipment.total_bonuses().magic_damage,
+            );
             let dmg = crate::rng::gen_range(0, max_hit + 1);
             let max = crate::combat::is_trimmed_max_hit(dmg, max_hit);
             let target = if max {
