@@ -50,6 +50,8 @@ pub enum Command {
     ToggleBankPlaceholders,
     /// Remove one placeholder, or (None) all of them.
     ReleasePlaceholders(Option<usize>),
+    /// Put an item in a bank tab (0 takes it out of its tab).
+    SetBankTab(ItemId, u8),
     DepositAll,
     /// Put everything worn into the bank.
     DepositWorn,

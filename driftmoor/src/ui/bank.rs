@@ -12,6 +12,7 @@ pub(super) fn draw_bank(
     let HudView {
         models,
         bank,
+        bank_tabs,
         settings,
         ..
     } = *v;
@@ -22,7 +23,7 @@ pub(super) fn draw_bank(
         menu_open,
         ..
     } = *input;
-    let (bw, bh) = (516.0, 404.0);
+    let (bw, bh) = (516.0, 430.0);
     // The title carries the bank's worth at Trading Post prices (RuneLite's Bank plugin).
     let title = format!(
         "The Bank of Driftmoor (Value: {} gp)",
@@ -34,18 +35,48 @@ pub(super) fn draw_bank(
     }
     let cell = 54.0;
     let cols = 9;
-    // While searching, only matching lines show (keeping their bank index).
+    // The tab strip: All, then each tab that holds something (its first item's icon).
+    let used = bank_tabs.used(bank);
+    if ui.bank_tab != 0 && !used.contains(&ui.bank_tab) {
+        ui.bank_tab = 0;
+    }
+    for (k, tab) in std::iter::once(0).chain(used.iter().copied()).enumerate() {
+        let r = Rect::new(bx + 8.0 + k as f32 * 48.0, by + 4.0, 44.0, 30.0);
+        let hover = r.contains(mouse);
+        frame::button(r.x, r.y, r.w, r.h, ui.bank_tab == tab, hover);
+        if tab == 0 {
+            centered("All", r.x + r.w / 2.0, r.y + 20.0, 15.0, INK);
+        } else {
+            if let Some(&first) = bank_tabs.view(bank, tab).first() {
+                models.draw_icon(bank[first].id, r.x + 9.0, r.y + 1.0, 28.0);
+            }
+            text(&tab.to_string(), r.x + 3.0, r.y + 13.0, 13.0, HIGHLIGHT);
+        }
+        if hover {
+            ui.hover_text = if tab == 0 {
+                "View all items".to_string()
+            } else {
+                format!("View tab {tab}")
+            };
+            if left_clicked {
+                ui.bank_tab = tab;
+                ui.bank_scroll = 0;
+            }
+        }
+    }
+    // While searching, only matching lines show (keeping their bank index), from every tab.
     let shown: Vec<usize> = match &ui.bank_search {
         Some(q) => search(bank, q),
-        None => (0..bank.len()).collect(),
+        None => bank_tabs.view(bank, ui.bank_tab),
     };
-    let visible_rows = ((bh - 28.0 - 92.0) / cell).floor() as usize;
+    let grid_y = by + 40.0;
+    let visible_rows = ((bh - 28.0 - 92.0 - 34.0) / cell).floor() as usize;
     let total_rows = shown.len().div_ceil(cols);
     let max_scroll = total_rows.saturating_sub(visible_rows);
     // A scrollbar down the right of the grid: drag or click the track to move.
     let track = Rect::new(
         bx + bw - 18.0,
-        by + 6.0,
+        grid_y,
         12.0,
         visible_rows as f32 * cell - 2.0,
     );
@@ -90,7 +121,7 @@ pub(super) fn draw_bank(
     {
         let stack = &bank[i];
         let x = bx + 8.0 + ((slot - first) % cols) as f32 * cell;
-        let y = by + 6.0 + ((slot - first) / cols) as f32 * cell;
+        let y = grid_y + ((slot - first) / cols) as f32 * cell;
         let r = Rect::new(x, y, cell - 2.0, cell - 2.0);
         let placeholder = stack.amount == 0;
         if r.contains(mouse) {
@@ -112,18 +143,21 @@ pub(super) fn draw_bank(
                         Command::WithdrawBankIndex(i, n)
                     })
                 };
-                let (label, cmd) = if placeholder {
-                    ("Release", Command::ReleasePlaceholders(Some(i)))
+                let mut extra = vec![if placeholder {
+                    ("Release".to_string(), Command::ReleasePlaceholders(Some(i)))
                 } else {
-                    ("Placeholder", Command::WithdrawPlaceholder(i))
-                };
-                options.push(MenuOption {
-                    label: label.to_string(),
-                    target_name: name.to_string(),
-                    target_color: Color::new(1.0, 0.56, 0.25, 1.0),
-                    target_level: None,
-                    action: cmd,
-                });
+                    ("Placeholder".to_string(), Command::WithdrawPlaceholder(i))
+                }];
+                extra.extend(tab_options(bank_tabs, bank, stack.id));
+                for (label, cmd) in extra {
+                    options.push(MenuOption {
+                        label,
+                        target_name: name.to_string(),
+                        target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+                        target_level: None,
+                        action: cmd,
+                    });
+                }
                 quantity::open_menu(ui, input, options);
             }
         }
@@ -242,6 +276,29 @@ pub(super) fn draw_bank(
             HIGHLIGHT,
         );
     }
+}
+
+/// "Move to tab N" for the other tabs in use, "New tab" while one is free, and "Take out
+/// of tab" for a tabbed item.
+fn tab_options(
+    tabs: &driftmoor_core::bank_tabs::BankTabs,
+    bank: &[ItemStack],
+    id: ItemId,
+) -> Vec<(String, Command)> {
+    let own = tabs.tab_of(id);
+    let mut out: Vec<(String, Command)> = tabs
+        .used(bank)
+        .into_iter()
+        .filter(|&t| t != own)
+        .map(|t| (format!("Move to tab {t}"), Command::SetBankTab(id, t)))
+        .collect();
+    if let Some(t) = tabs.next_free(bank) {
+        out.push(("Move to new tab".to_string(), Command::SetBankTab(id, t)));
+    }
+    if own > 0 {
+        out.push(("Take out of tab".to_string(), Command::SetBankTab(id, 0)));
+    }
+    out
 }
 
 /// Bank lines whose item name holds `query`, ignoring case, by bank index.

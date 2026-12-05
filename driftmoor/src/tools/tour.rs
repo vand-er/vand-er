@@ -398,6 +398,13 @@ impl Tour {
                     g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7 });
                 }
                 g.bank[3].amount = 0;
+                // Weapons in tab 1, shields in tab 2.
+                for id in [ItemId::BronzeSword, ItemId::IronScimitar, ItemId::SteelScimitar] {
+                    g.bank_tabs.set(id, 1);
+                }
+                for id in [ItemId::WoodenShield, ItemId::IronKiteshield] {
+                    g.bank_tabs.set(id, 2);
+                }
             }
             "bank-search" => {
                 g.ui.bank_open = true;

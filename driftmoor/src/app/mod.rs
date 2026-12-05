@@ -286,6 +286,7 @@ impl App {
                 inventory: &state.inventory,
                 equipment: &state.equipment,
                 bank: &state.bank,
+                bank_tabs: &state.bank_tabs,
                 shop: &state.shop,
                 market: &state.market,
                 active_trade: state.active_trade.as_ref(),

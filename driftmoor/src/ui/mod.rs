@@ -130,6 +130,8 @@ pub struct UiState {
     /// True while the leaderboard tab is showing (H toggles it).
     pub leaderboard_open: bool,
     pub bank_scroll: usize,
+    /// The bank tab shown (0 is All).
+    pub bank_tab: u8,
     /// Typing a bank search: only items whose name holds this text show.
     pub bank_search: Option<String>,
     /// The friends list: rows scrolled past, and sorted by location instead of name.
@@ -245,6 +247,7 @@ impl Default for UiState {
             hover_text: "Walk here".to_string(),
             leaderboard_open: false,
             bank_scroll: 0,
+            bank_tab: 0,
             bank_search: None,
             friends_scroll: 0,
             friends_by_location: false,
@@ -400,6 +403,7 @@ pub struct HudView<'a> {
     pub inventory: &'a Inventory,
     pub equipment: &'a Equipment,
     pub bank: &'a [ItemStack],
+    pub bank_tabs: &'a driftmoor_core::bank_tabs::BankTabs,
     pub shop: &'a GeneralStore,
     pub market: &'a TradingPost,
     pub active_trade: Option<&'a crate::trade::TradeSession>,

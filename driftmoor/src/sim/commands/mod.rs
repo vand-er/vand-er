@@ -73,6 +73,7 @@ impl GameState {
                 self.withdraw(idx, n, keep)
             }
             Command::WithdrawPlaceholder(idx) => self.withdraw(idx, u32::MAX, true),
+            Command::SetBankTab(id, tab) => self.bank_tabs.set(id, tab),
             Command::ToggleBankPlaceholders => {
                 self.settings.bank_placeholders = !self.settings.bank_placeholders
             }

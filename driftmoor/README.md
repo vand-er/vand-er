@@ -81,6 +81,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
+| Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
 | Chat tabs | Click Game again to cycle On / Filtered (hides skilling spam) / Off; Times shows `[h:mm]` play-time stamps |
 | H or F7 | Leaderboard |
@@ -165,7 +166,7 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Minimap**: turns with the camera (the compass shows north), with walls and fences as white
   lines, gates and doors as red ones, and a red flag where you are walking.
 - **World map**: the globe orb by the minimap opens a draggable, zoomable map with labels.
-- **Economy**: bank (scroll with the wheel or the scrollbar; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
+- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price).
 - **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),

@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 7;
+pub const SAVE_VERSION: u32 = 8;
 
 fn default_true() -> bool {
     true
@@ -68,6 +68,9 @@ pub struct SaveData {
     /// Added in version 7: ticks before Minigame Teleport can be cast again.
     #[serde(default)]
     pub minigame_teleport_cooldown: u32,
+    /// Added in version 8: which bank tab each item is sorted into.
+    #[serde(default)]
+    pub bank_tabs: crate::bank_tabs::BankTabs,
 }
 
 /// One step up: a save older than `to` is changed by `apply` and becomes version `to`.
@@ -107,6 +110,11 @@ const STEPS: &[Step] = &[
     // Version 7 added `minigame_teleport_cooldown`.
     Step {
         to: 7,
+        apply: |_| {},
+    },
+    // Version 8 added `bank_tabs`.
+    Step {
+        to: 8,
         apply: |_| {},
     },
 ];

@@ -5817,6 +5817,47 @@ fn bank_placeholders_keep_slots() -> Outcome {
     Ok(())
 }
 
+fn bank_tabs_sort_the_bank() -> Outcome {
+    let mut s = Sim::new();
+    s.g.bank.clear();
+    for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank, ItemId::Hammer, ItemId::Knife] {
+        s.g.bank.push(ItemStack { id, amount: 2 });
+    }
+    for id in [ItemId::Needle, ItemId::Hammer, ItemId::Knife] {
+        s.act(Command::SetBankTab(id, 1));
+    }
+    let names = |s: &Sim, tab: u8| -> Vec<ItemId> {
+        s.g.bank_tabs
+            .view(&s.g.bank, tab)
+            .into_iter()
+            .map(|i| s.g.bank[i].id)
+            .collect()
+    };
+    check!(
+        names(&s, 1) == vec![ItemId::Needle, ItemId::Hammer, ItemId::Knife],
+        "tab 1 shows {:?}",
+        names(&s, 1)
+    );
+    check!(
+        names(&s, 0)[..2] == [ItemId::Wool, ItemId::Plank],
+        "All should list untabbed items first: {:?}",
+        names(&s, 0)
+    );
+    // A withdrawn item keeps its tab, so depositing it puts it back there.
+    let idx = s.g.bank.iter().position(|l| l.id == ItemId::Hammer).ok_or("no hammer")?;
+    s.act(Command::WithdrawBankIndex(idx, u32::MAX));
+    let slot = s.slot(ItemId::Hammer)?;
+    s.act(Command::DepositInventorySlot(slot, u32::MAX));
+    check!(names(&s, 1).contains(&ItemId::Hammer), "the hammer lost its tab");
+    // Tabs are saved with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(names(&s, 1).len() == 3, "tabs were lost on load");
+    s.act(Command::SetBankTab(ItemId::Knife, 0));
+    check!(names(&s, 1).len() == 2, "taking the knife out of its tab failed");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8303,6 +8344,11 @@ const SCENARIOS: &[Scenario] = &[
         "Core",
         "Bank placeholders keep an emptied item's slot",
         bank_placeholders_keep_slots,
+    ),
+    (
+        "Core",
+        "Bank tabs show only their own items and survive a save",
+        bank_tabs_sort_the_bank,
     ),
     (
         "Core",

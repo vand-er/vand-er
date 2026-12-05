@@ -43,6 +43,7 @@ impl GameState {
             death_storage: self.death_storage.clone(),
             home_teleport_cooldown: self.home_teleport_cooldown,
             minigame_teleport_cooldown: self.minigame_teleport_cooldown,
+            bank_tabs: self.bank_tabs.clone(),
             herb_patches: self.herb_patches.clone(),
         }
     }
@@ -141,6 +142,7 @@ impl GameState {
         self.death_storage = data.death_storage;
         self.home_teleport_cooldown = data.home_teleport_cooldown;
         self.minigame_teleport_cooldown = data.minigame_teleport_cooldown;
+        self.bank_tabs = data.bank_tabs;
         self.herb_patches = data.herb_patches;
         self.teleporting = None;
         // Nothing from the moment before the load carries over: no hits or spells in flight,
