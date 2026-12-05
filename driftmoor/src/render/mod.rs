@@ -4,6 +4,7 @@
 pub mod actors;
 pub mod arenas;
 pub mod camera;
+pub mod deadland;
 pub mod effects;
 pub mod lit;
 pub mod markers;

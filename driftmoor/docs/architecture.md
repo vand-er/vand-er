@@ -63,6 +63,7 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
     lit.rs                      LIGHT and LitBatch: one light, lit boxes/spheres/cylinders/cones
                                 batched into meshes; walls, scenery, creatures and characters
     seed.rs, rocks.rs, trees.rs stable per-tile variation; mining-rock and tree models
+    deadland.rs                 bones, stones and dead tufts littering the Blightlands' ash
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
     camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
@@ -166,6 +167,20 @@ marsh meets grass. In `render::terrain`, open ground that blends takes its corne
 `biome_corner`: the blending ground within `BLEND_R` (2) tiles, the four touching tiles
 weighted 3 to 1, computed once per corner per frame. Grass a tile or two from snow is
 already frosted, and sand and ash fade in over a few tiles.
+
+The Blightlands ditch (#194) is a dug trench, not a stripe. In `worldgen::heights`, the corners
+of each open `BlightDitch` tile drop to a floor `DITCH_DEPTH` (0.45..0.65) down that wanders
+along its length; the tiles either side are its walls (`heights::in_ditch`), and along
+stretches of the north side (`wide_wall`) the wall reaches out a second tile so the edge
+wanders. The lip keeps a third of its height and crumbles a little, and the rings beyond ease
+down to it (`DITCH_EASE`), so every step stays walkable. Where a road meets the ditch
+(`heights::ditch_crossing`) it is filled in: a level causeway drawn as the road. The row is
+still the one `BLIGHT_DITCH_Y` the rules use; only its shape changed. `render::terrain` draws
+the floor in `pal::BLIGHT_DITCH` (dark earth) and the walls in `pal::DITCH_BANK` with a crisp
+edge (`ditch_trench`); lone rocks on the ash are boulders (`ash_outcrop`). Worldgen stands dead
+trees (plain `Tree` objects, drawn dead by `trees::tree_look`) on about 0.6% of the ash, and
+`render::deadland::ash_litter` scatters bones, stones and dry tufts on about 1 ash tile in 6
+(and `ditch_stones` on the trench floor), from the tile's seed, low enough to walk over.
 
 Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
 its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies

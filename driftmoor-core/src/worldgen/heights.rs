@@ -48,6 +48,16 @@ const BANK_DROP: [f32; 5] = [0.0, 0.0, 0.35, 0.5, 0.7];
 const POOL_DROP: f32 = 0.4;
 /// Salt for the height noise, so it does not repeat the decoration noise.
 const SALT: i32 = 0x48_45;
+/// How deep the Blightlands ditch is dug below the ground beside it: its floor wanders
+/// between these depths along its length.
+pub const DITCH_DEPTH: (f32, f32) = (0.45, 0.65);
+/// How much of its height the ground along the ditch's lip keeps, so the bank above the
+/// trench is never a step too tall to walk down.
+const DITCH_LIP_KEEP: f32 = 0.35;
+/// How far the lip of the ditch crumbles in, at most.
+const DITCH_LIP_CRUMBLE: f32 = 0.18;
+/// How much of its height the ground keeps in each ring of tiles beyond the lip.
+const DITCH_EASE: [f32; 3] = [0.55, 0.75, 0.9];
 
 /// Ground that is always level: open water, floors, walls, bridges and molten rock. The
 /// land around it ramps up from it.
@@ -65,6 +75,98 @@ fn level(t: Terrain) -> bool {
             | Terrain::CaveFloor
             | Terrain::CaveWall
     )
+}
+
+/// Ground that carries a road: where one meets the ditch, the ditch is filled in.
+fn road(t: Terrain) -> bool {
+    matches!(
+        t,
+        Terrain::DirtPath | Terrain::StoneFloor | Terrain::WoodFloor | Terrain::Bridge
+    )
+}
+
+/// Whether tile (x, y) is the Blightlands ditch where a road crosses it: the trench is
+/// filled in there with a level causeway of earth, so the road runs on over it.
+pub fn ditch_crossing(terrain: impl Fn(i32, i32) -> Terrain, x: i32, y: i32) -> bool {
+    terrain(x, y) == Terrain::BlightDitch && (road(terrain(x, y - 1)) || road(terrain(x, y + 1)))
+}
+
+/// Whether the ditch's north wall reaches two tiles out at column `x` instead of one: in
+/// runs a few tiles long, so the trench's edge on the Blightlands side wanders instead of
+/// following a ruled line.
+fn wide_wall(x: i32) -> bool {
+    value_noise(x as f32, 0.5, 4.0, SALT + 47) > 0.55
+}
+
+/// Whether tile (x, y) lies in the dug trench of the ditch: an open (not crossed) ditch
+/// tile, which is the trench's floor, or a tile beside one to the north or south, whose
+/// ground slopes down into it as the trench's wall. Along stretches of the north side
+/// (`wide_wall`) the wall is two tiles deep, so its edge wanders; a road is never part of
+/// a wall.
+pub fn in_ditch(terrain: impl Fn(i32, i32) -> Terrain, x: i32, y: i32) -> bool {
+    let open = |y: i32| terrain(x, y) == Terrain::BlightDitch && !ditch_crossing(&terrain, x, y);
+    open(y)
+        || open(y - 1)
+        || open(y + 1)
+        || (open(y + 2)
+            && wide_wall(x)
+            && !road(terrain(x, y))
+            && terrain(x, y + 1) != Terrain::BlightDitch)
+}
+
+/// How corner (cx, cy) is shaped by the ditch, as (the share of its height it keeps, how
+/// far it drops): the corners of an open ditch tile are dug to the trench's floor, which
+/// wanders in depth along its length; corners inside a two-tile wall drop halfway; the
+/// corners along the far side of its walls (the lip) settle low and, off the roads,
+/// crumble in a little, and the ring beyond eases down to them, so the walls are never too
+/// steep to walk; a crossing keeps its corners up. Elsewhere (1, 0).
+/// https://oldschool.runescape.wiki/w/Wilderness_Ditch
+fn ditch_shape(terrain: impl Fn(i32, i32) -> Terrain, cx: i32, cy: i32) -> (f32, f32) {
+    let ditch = |x: i32, y: i32| terrain(x, y) == Terrain::BlightDitch;
+    // Most corners are nowhere near the ditch.
+    if !(cy - 6..=cy + 6).any(|y| (cx - 5..=cx + 4).any(|x| ditch(x, y))) {
+        return (1.0, 0.0);
+    }
+    let tiles = [(cx - 1, cy - 1), (cx, cy - 1), (cx - 1, cy), (cx, cy)];
+    let open = |x: i32, y: i32| ditch(x, y) && !ditch_crossing(&terrain, x, y);
+    if tiles
+        .iter()
+        .any(|&(x, y)| ditch(x, y) && ditch_crossing(&terrain, x, y))
+    {
+        return (1.0, 0.0);
+    }
+    let (x, y) = (cx as f32, cy as f32);
+    let (lo, hi) = DITCH_DEPTH;
+    if tiles.iter().any(|&(x, y)| open(x, y)) {
+        let n = 0.75 * value_noise(x, y, 5.0, SALT + 41)
+            + 0.25 * ((hash(cx + SALT, cy * 7) & 0xff) as f32 / 255.0);
+        return (0.0, lo + (hi - lo) * n);
+    }
+    let wall = |&(x, y): &(i32, i32)| in_ditch(&terrain, x, y);
+    if tiles.iter().all(wall) {
+        return (DITCH_LIP_KEEP * 0.5, (lo + hi) * 0.25);
+    }
+    let beside =
+        |&(tx, ty): &(i32, i32)| (-1..=1).any(|dy| (-1..=1).any(|dx| open(tx + dx, ty + dy)));
+    if tiles.iter().any(|t| wall(t) || beside(t)) {
+        // A road keeps its edge; open ground crumbles.
+        let crumble = if tiles.iter().any(|&(x, y)| road(terrain(x, y))) {
+            0.0
+        } else {
+            value_noise(x, y, 3.0, SALT + 43)
+        };
+        return (DITCH_LIP_KEEP, DITCH_LIP_CRUMBLE * crumble * crumble);
+    }
+    // Further out the ground eases down towards the lip over a few rings of tiles.
+    let near_wall = |r: i32| {
+        tiles
+            .iter()
+            .any(|&(tx, ty)| (-r..=r).any(|dy| (-r..=r).any(|dx| wall(&(tx + dx, ty + dy)))))
+    };
+    match (1..=DITCH_EASE.len() as i32).find(|&r| near_wall(r)) {
+        Some(r) => (DITCH_EASE[r as usize - 1], 0.0),
+        None => (1.0, 0.0),
+    }
 }
 
 /// How much of a full hill a tile of this ground carries: beaches and marsh stay low.
@@ -451,8 +553,27 @@ pub fn build_shaped(
         let rock = mount[(cy * cw + cx) as usize];
         base + ramp(near, RAMP) * (soft - base) + ramp(near, MOUNT_RAMP) * rock
     });
-    Heightfield::from_fn(w, h, |cx, cy| ground.corner(cx, cy) - bank_drop(cx, cy))
-        .with_surfaces(water_level, deck)
+    let surface = |x: i32, y: i32| {
+        if surface_tile(x, y) {
+            tile(x, y)
+        } else {
+            Terrain::Rock
+        }
+    };
+    // Rows with ditch in them, so the corners far from it skip the ditch's shaping.
+    let ditch_row: Vec<bool> = (0..h)
+        .map(|y| (0..w).any(|x| tile(x, y) == Terrain::BlightDitch))
+        .collect();
+    let near_ditch = |cy: i32| (cy - 7..=cy + 7).any(|y| y >= 0 && y < h && ditch_row[y as usize]);
+    Heightfield::from_fn(w, h, |cx, cy| {
+        let (keep, drop) = if near_ditch(cy) {
+            ditch_shape(surface, cx, cy)
+        } else {
+            (1.0, 0.0)
+        };
+        ground.corner(cx, cy) * keep - drop - bank_drop(cx, cy)
+    })
+    .with_surfaces(water_level, deck)
 }
 
 #[cfg(test)]
@@ -783,6 +904,71 @@ mod tests {
         assert!(crags > 30, "{crags} crag tiles");
     }
 
+    /// A 60 x 20 meadow cut by a ditch along row 8, with a road crossing it at x 30..32.
+    fn ditch_map() -> (Vec<Terrain>, i32, i32) {
+        let (w, h) = (60, 20);
+        let mut t = vec![Terrain::Grass; (w * h) as usize];
+        for x in 5..55 {
+            t[(8 * w + x) as usize] = Terrain::BlightDitch;
+        }
+        for y in 0..h {
+            if y != 8 {
+                for x in 30..32 {
+                    t[(y * w + x) as usize] = Terrain::DirtPath;
+                }
+            }
+        }
+        (t, w, h)
+    }
+
+    #[test]
+    fn the_ditch_is_a_trench_with_a_level_causeway_where_the_road_crosses() {
+        let (tiles, w, h) = ditch_map();
+        let f = build_sized(&tiles, w, h, h + 1);
+        let terrain = |x: i32, y: i32| tiles[(y.clamp(0, h - 1) * w + x.clamp(0, w - 1)) as usize];
+        let (lo, hi) = DITCH_DEPTH;
+        let mut floor = Vec::new();
+        for x in 5..55 {
+            let c = f.tile_corners(x, 8);
+            if (30..32).contains(&x) {
+                assert!(ditch_crossing(terrain, x, 8));
+                assert_eq!(c, [0.0; 4], "the causeway at {x} is level");
+            } else if !(29..=32).contains(&x) {
+                assert!(!ditch_crossing(terrain, x, 8) && in_ditch(terrain, x, 8));
+                for v in c {
+                    assert!(v <= -lo + 1e-4 && v >= -hi - 1e-4, "floor at {x}: {c:?}");
+                }
+                floor.push(c[0]);
+            }
+        }
+        // The floor wanders in depth instead of running ruler-flat.
+        let (a, b) = floor
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        assert!(b - a > 0.05, "floor {a}..{b}");
+        // The trench's walls are the tiles either side; the ground beyond is untouched.
+        assert!(in_ditch(terrain, 10, 7) && in_ditch(terrain, 10, 9));
+        assert!(!in_ditch(terrain, 10, 10) && !in_ditch(terrain, 31, 7));
+        // On the north side the wall reaches out a second tile in stretches, so the
+        // trench's edge wanders.
+        let wide = (5..55).filter(|&x| in_ditch(terrain, x, 6)).count();
+        assert!(
+            (5..=35).contains(&wide),
+            "{wide} of 50 columns have a wide wall"
+        );
+        assert!((0..60).all(|x| !in_ditch(terrain, x, 5)));
+        // Every tile, trench and causeway included, can still be walked: no step is a cliff.
+        for y in 0..h {
+            for x in 0..w {
+                let c = f.tile_corners(x, y);
+                for k in 0..4 {
+                    let d = (c[k] - c[(k + 1) % 4]).abs();
+                    assert!(d < 0.8, "tile {x},{y} has a step of {d}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn the_real_world_has_hills_mountains_and_flat_water() {
         let world = crate::world::World::new();
@@ -832,6 +1018,20 @@ mod tests {
                 }
             }
         }
+        // The Blightlands ditch is a trench, filled in where the roads cross it.
+        let dy = crate::world::BLIGHT_DITCH_Y;
+        let terrain = |x: i32, y: i32| world.get_terrain(crate::types::TilePos::new(x, y));
+        let xs = crate::world::BLIGHT_WEST..=crate::world::BLIGHT_EAST;
+        let crossings = xs
+            .clone()
+            .filter(|&x| ditch_crossing(terrain, x, dy))
+            .count();
+        assert!(crossings >= 4, "{crossings} crossing tiles");
+        let sunk = xs
+            .clone()
+            .filter(|&x| f.height_at(x as f32 + 0.5, dy as f32 + 0.5) < -DITCH_DEPTH.0 + 0.01)
+            .count();
+        assert!(sunk + crossings + 8 >= xs.count(), "{sunk} sunk tiles");
         // A tile's centre is what actors and objects stand on.
         let p = (600.5, 620.5);
         assert_eq!(world.height_at(p.0, p.1), f.height_at(p.0, p.1));
