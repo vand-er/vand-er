@@ -1,11 +1,12 @@
-//! Roofs over buildings (`driftmoor_core::roofs`): steep thatch and slate gables over
-//! timber houses, flat stone roofs behind a parapet over halls and banks, and a spire on
-//! each small tower. The roof over the player is not drawn (or none, with "Hide roofs"
+//! Roofs over buildings (`driftmoor_core::roofs`): gables over timber houses, covered the
+//! way their region roofs houses (tiles, slate, steep thatch, low turf; flat in the
+//! desert), flat stone roofs behind a parapet over halls and banks, and a spire on each
+//! small tower. The roof over the player is not drawn (or none, with "Hide roofs"
 //! on), and neither is one that stands between the camera and the player.
 //! https://oldschool.runescape.wiki/w/Settings
 
 use crate::render::lit::LitBatch;
-use crate::render::palette::{self as pal, RoofColours};
+use crate::render::palette::{self as pal, RoofColours, RoofKind};
 use crate::render::sight::Sight;
 use crate::render::terrain::fog_amount;
 use crate::types::TilePos;
@@ -13,8 +14,6 @@ use crate::world::World;
 use driftmoor_core::roofs::{Roof, RoofStyle};
 use macroquad::prelude::*;
 
-/// How far a gable's eaves reach past the walls.
-const OVERHANG: f32 = 0.3;
 /// A timber wall's top (with its eave) and a stone wall's, above the ground: roofs sit on
 /// them (see `render::walls`).
 const TIMBER_TOP: f32 = 2.02;
@@ -43,19 +42,32 @@ fn eave_height(world: &World, roof: &Roof) -> f32 {
     .fold(f32::MIN, f32::max);
     ground
         + match roof.style {
-            RoofStyle::Thatch | RoofStyle::Slate => TIMBER_TOP,
+            RoofStyle::Gable => TIMBER_TOP,
             RoofStyle::Flat => STONE_TOP,
             RoofStyle::Spire => TOWER_TOP,
         }
 }
 
-/// How high a roof rises above its eaves (`width` across its span).
-fn rise(style: RoofStyle, width: f32) -> f32 {
-    match style {
-        RoofStyle::Thatch => (width * 0.6).min(3.2),
-        RoofStyle::Slate => (width * 0.45).min(2.6),
-        RoofStyle::Flat => 0.5,
-        RoofStyle::Spire => width * 0.8 + 0.8,
+/// How high a roof rises above its eaves (`width` across its span): thatch steepest, turf
+/// lowest.
+fn rise(style: RoofStyle, kind: RoofKind, width: f32) -> f32 {
+    match (style, kind) {
+        (RoofStyle::Spire, _) => width * 0.8 + 0.8,
+        (RoofStyle::Flat, _) | (_, RoofKind::Flat) => 0.5,
+        (_, RoofKind::Thatch) => (width * 0.6).min(3.2),
+        (_, RoofKind::Slate) => (width * 0.45).min(2.6),
+        (_, RoofKind::Tiled) => (width * 0.42).min(2.4),
+        (_, RoofKind::Turf) => (width * 0.3).min(1.8),
+    }
+}
+
+/// How far a gable's eaves reach past its walls.
+fn overhang(kind: RoofKind) -> f32 {
+    match kind {
+        RoofKind::Thatch => 0.3,
+        RoofKind::Turf => 0.25,
+        RoofKind::Slate | RoofKind::Tiled => 0.18,
+        RoofKind::Flat => 0.0,
     }
 }
 
@@ -84,39 +96,38 @@ pub(crate) fn draw_roofs(
         if dist > view_r as f32 {
             continue;
         }
+        let (kind, colours) =
+            pal::roof_look(roof.style, crate::render::ground::house_look(roof.min));
         let base = eave_height(world, roof);
         let width = (hi - lo).min_element();
-        let top = base + rise(roof.style, width);
+        let top = base + rise(roof.style, kind, width);
         if sight.blocked_by_box(lo, hi, top) {
             continue;
         }
         lit.fog_amount = fog_amount(dist, view_r as f32);
-        draw_roof(
-            &mut lit,
-            roof.style,
-            lo,
-            hi,
-            base,
-            &pal::roof_colours(roof.style),
-        );
+        draw_roof(&mut lit, roof.style, kind, lo, hi, base, &colours);
     }
     lit.flush();
 }
 
 /// One roof over the ground rectangle `lo..hi`, its eaves at height `y`.
-fn draw_roof(lit: &mut LitBatch, style: RoofStyle, lo: Vec2, hi: Vec2, y: f32, c: &RoofColours) {
+fn draw_roof(
+    lit: &mut LitBatch,
+    style: RoofStyle,
+    kind: RoofKind,
+    lo: Vec2,
+    hi: Vec2,
+    y: f32,
+    c: &RoofColours,
+) {
     let width = (hi - lo).min_element();
-    let rise = rise(style, width);
+    let rise = rise(style, kind, width);
     match style {
-        RoofStyle::Thatch | RoofStyle::Slate => {
-            let o = if style == RoofStyle::Thatch {
-                OVERHANG
-            } else {
-                OVERHANG * 0.6
-            };
-            gable(lit, lo - Vec2::splat(o), hi + Vec2::splat(o), y, rise, c);
+        RoofStyle::Gable if kind != RoofKind::Flat => {
+            let o = Vec2::splat(overhang(kind));
+            gable(lit, lo - o, hi + o, y, rise, overhang(kind), c);
         }
-        RoofStyle::Flat => flat(lit, lo, hi, y, c),
+        RoofStyle::Gable | RoofStyle::Flat => flat(lit, lo, hi, y, c),
         RoofStyle::Spire => {
             let mid = (lo + hi) * 0.5;
             let r = width * 0.5 + 0.35;
@@ -128,7 +139,7 @@ fn draw_roof(lit: &mut LitBatch, style: RoofStyle, lo: Vec2, hi: Vec2, y: f32, c
 
 /// A gabled roof over `lo..hi`: two slopes meeting at a ridge along the longer side,
 /// `rise` above the eaves, closed at the ends by plastered gables.
-fn gable(lit: &mut LitBatch, lo: Vec2, hi: Vec2, y: f32, rise: f32, c: &RoofColours) {
+fn gable(lit: &mut LitBatch, lo: Vec2, hi: Vec2, y: f32, rise: f32, over: f32, c: &RoofColours) {
     let size = hi - lo;
     let along_x = size.x >= size.y;
     // Corners in (along, across) terms, turned into world points.
@@ -192,7 +203,7 @@ fn gable(lit: &mut LitBatch, lo: Vec2, hi: Vec2, y: f32, rise: f32, c: &RoofColo
         );
     }
     // The gable ends, set back under the overhang to the walls' line.
-    let inset = OVERHANG * 0.8;
+    let inset = over * 0.8;
     for a in [a0 + inset, a1 - inset] {
         lit.face_out(
             &[
@@ -255,20 +266,14 @@ mod tests {
     #[test]
     fn a_house_roof_is_a_closed_gable_over_its_walls() {
         let mut lit = LitBatch::new();
-        let roof = Roof::new(
-            TilePos::new(10, 10),
-            TilePos::new(15, 13),
-            RoofStyle::Thatch,
-        );
+        let roof = Roof::new(TilePos::new(10, 10), TilePos::new(15, 13), RoofStyle::Gable);
         let (lo, hi) = footprint(&roof);
-        draw_roof(
-            &mut lit,
-            roof.style,
-            lo,
-            hi,
-            2.0,
-            &pal::roof_colours(roof.style),
-        );
+        let look = pal::StyleLook {
+            roof_kind: RoofKind::Thatch,
+            ..pal::style_look(driftmoor_core::worldgen::style::Style::Heartland)
+        };
+        let (kind, colours) = pal::roof_look(roof.style, look);
+        draw_roof(&mut lit, roof.style, kind, lo, hi, 2.0, &colours);
         let tris = lit.triangles();
         let ys = tris.iter().flat_map(|(t, _)| t.iter().map(|p| p.y));
         let top = ys.fold(f32::MIN, f32::max);

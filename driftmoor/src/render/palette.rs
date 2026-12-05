@@ -4,6 +4,7 @@
 use crate::combat::NpcKind;
 use crate::types::{ItemId, Rgb};
 use driftmoor_core::appearance as look;
+use driftmoor_core::worldgen::style::Style;
 use macroquad::color::colors;
 use macroquad::prelude::Color;
 
@@ -404,6 +405,10 @@ pub const MOUNTAIN: Color = rgba8(118, 110, 98, 255);
 pub const CLIFF: Color = rgba8(92, 84, 75, 255);
 /// The bare boulders that stand out on a mountainside.
 pub const CRAG_STONE: Color = rgba8(124, 117, 106, 255);
+/// Stones lying loose on the Blightlands' ash: darker and colder than mountain stone.
+pub const ASH_STONE: Color = rgba8(96, 92, 90, 255);
+/// Dead, dry tufts of grass poking out of the ash.
+pub const DEAD_TUFT: Color = rgba8(120, 102, 70, 255);
 /// The cold blue-grey slabs of a ring of standing stones on a snowy summit.
 pub const STANDING_STONE: Color = rgba8(102, 106, 114, 255);
 
@@ -460,12 +465,100 @@ pub const BALLOON_SILK: Color = rgba8(200, 60, 60, 255);
 /// The red tiled eave along the top of a house wall.
 pub const HOUSE_EAVE: Color = Color::new(0.5, 0.18, 0.12, 1.0);
 
-// Roofs. One set for the whole world for now; per-kingdom sets go in `roof_colours`.
+// Regional styles (#104): each kingdom's walls, roofs and ground tint.
 
-/// Straw thatch, and the darker bound straw along its ridge.
-pub const ROOF_THATCH: Color = Color::new(0.70, 0.58, 0.34, 1.0);
-pub const ROOF_THATCH_RIDGE: Color = Color::new(0.52, 0.41, 0.22, 1.0);
-/// Grey-blue slates, and the dark ridge tiles on top.
+/// How a region roofs its houses. Today it shapes the eave along a house wall's top; the
+/// roofs over whole buildings use it too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoofKind {
+    /// Fired clay tiles: a thin eave that juts out.
+    Tiled,
+    /// Split stone slates: like tiles, a touch thicker.
+    Slate,
+    /// Bundled reed or palm: a deep, shaggy eave.
+    Thatch,
+    /// Turf laid over logs: a thick, low eave.
+    Turf,
+    /// A flat roof: no overhang, the wall runs straight up into a parapet.
+    Flat,
+}
+
+/// A region's look (`driftmoor_core::worldgen::style::Style`): its house walls, roofs and
+/// how its open ground is tinted (multiplied into the ground's colour, per channel).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StyleLook {
+    pub wall: Color,
+    pub roof: Color,
+    pub roof_kind: RoofKind,
+    pub ground_tint: [f32; 3],
+}
+
+/// The look of each regional style. All original palettes.
+pub fn style_look(style: Style) -> StyleLook {
+    let look = |wall, roof, roof_kind, ground_tint| StyleLook {
+        wall,
+        roof,
+        roof_kind,
+        ground_tint,
+    };
+    match style {
+        Style::Heartland | Style::Underground => {
+            look(HOUSE_WALL, HOUSE_EAVE, RoofKind::Tiled, [1.0, 1.0, 1.0])
+        }
+        Style::WhiteKingdom => look(
+            rgba8(214, 212, 204, 255),
+            rgba8(74, 86, 108, 255),
+            RoofKind::Slate,
+            [0.98, 1.0, 1.02],
+        ),
+        Style::Westland => look(
+            rgba8(196, 172, 128, 255),
+            rgba8(150, 124, 70, 255),
+            RoofKind::Thatch,
+            [0.95, 1.04, 0.94],
+        ),
+        Style::Fjord => look(
+            rgba8(108, 80, 56, 255),
+            rgba8(82, 104, 60, 255),
+            RoofKind::Turf,
+            [0.94, 0.98, 1.06],
+        ),
+        Style::Desert => look(
+            rgba8(212, 178, 124, 255),
+            rgba8(190, 156, 106, 255),
+            RoofKind::Flat,
+            [1.08, 1.0, 0.86],
+        ),
+        Style::Haunted => look(
+            rgba8(122, 116, 108, 255),
+            rgba8(64, 56, 70, 255),
+            RoofKind::Slate,
+            [0.9, 0.88, 0.94],
+        ),
+        Style::Elven => look(
+            rgba8(200, 210, 200, 255),
+            rgba8(58, 112, 108, 255),
+            RoofKind::Tiled,
+            [0.96, 1.03, 1.0],
+        ),
+        Style::Jungle => look(
+            rgba8(156, 128, 80, 255),
+            rgba8(170, 146, 78, 255),
+            RoofKind::Thatch,
+            [0.94, 1.06, 0.9],
+        ),
+        Style::Blight => look(
+            rgba8(92, 84, 80, 255),
+            rgba8(46, 38, 36, 255),
+            RoofKind::Slate,
+            [1.0, 1.0, 1.0],
+        ),
+    }
+}
+
+// Roofs over whole buildings (`render::roofs`).
+
+/// Grey-blue slates, and the dark ridge tiles on top: a tower's spire.
 pub const ROOF_SLATE: Color = Color::new(0.36, 0.38, 0.43, 1.0);
 pub const ROOF_SLATE_RIDGE: Color = Color::new(0.25, 0.26, 0.30, 1.0);
 /// A flat stone roof's paving.
@@ -478,25 +571,41 @@ pub struct RoofColours {
     pub ends: Color,
 }
 
-/// The colours a roof of `style` is drawn in.
-pub fn roof_colours(style: driftmoor_core::roofs::RoofStyle) -> RoofColours {
+/// How a roof of `style` in a region that looks like `look` is built and coloured: a house
+/// takes its region's roofs and walls; halls, banks and towers are stone everywhere.
+pub fn roof_look(
+    style: driftmoor_core::roofs::RoofStyle,
+    look: StyleLook,
+) -> (RoofKind, RoofColours) {
     use driftmoor_core::roofs::RoofStyle;
     match style {
-        RoofStyle::Thatch => RoofColours {
-            cover: ROOF_THATCH,
-            ridge: ROOF_THATCH_RIDGE,
-            ends: HOUSE_WALL,
-        },
-        RoofStyle::Slate | RoofStyle::Spire => RoofColours {
-            cover: ROOF_SLATE,
-            ridge: ROOF_SLATE_RIDGE,
-            ends: HOUSE_WALL,
-        },
-        RoofStyle::Flat => RoofColours {
-            cover: ROOF_STONE,
-            ridge: CASTLE_WALL,
-            ends: CASTLE_WALL,
-        },
+        RoofStyle::Gable => {
+            let c = look.roof;
+            // palette: computed (the ridge a shade darker than the roof)
+            let ridge = Color::new(c.r * 0.75, c.g * 0.75, c.b * 0.75, 1.0);
+            let colours = RoofColours {
+                cover: c,
+                ridge,
+                ends: look.wall,
+            };
+            (look.roof_kind, colours)
+        }
+        RoofStyle::Spire => (
+            RoofKind::Slate,
+            RoofColours {
+                cover: ROOF_SLATE,
+                ridge: ROOF_SLATE_RIDGE,
+                ends: CASTLE_WALL,
+            },
+        ),
+        RoofStyle::Flat => (
+            RoofKind::Flat,
+            RoofColours {
+                cover: ROOF_STONE,
+                ridge: CASTLE_WALL,
+                ends: CASTLE_WALL,
+            },
+        ),
     }
 }
 
@@ -532,8 +641,7 @@ pub const WELL_WATER_DEEP: Color = rgba8(22, 34, 52, 255);
 /// A fountain's falling spray.
 pub const FOUNTAIN_SPRAY: Color = Color::new(0.72, 0.86, 1.0, 0.7);
 
-// Terrain: each tile kind's base colour. `render::terrain::terrain_color` adds the
-// checker pattern.
+// Terrain: each tile kind's base colour, looked up by `render::terrain::terrain_color`.
 
 pub const GRASS: Color = Color::new(0.24, 0.44, 0.17, 1.0);
 pub const DIRT_PATH: Color = Color::new(0.48, 0.39, 0.27, 1.0);
@@ -547,7 +655,10 @@ pub const SAND: Color = Color::new(0.76, 0.70, 0.46, 1.0);
 pub const BRIDGE: Color = Color::new(0.42, 0.27, 0.15, 1.0);
 pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
 pub const BLIGHT_ASH: Color = Color::new(0.22, 0.20, 0.19, 1.0);
-pub const BLIGHT_DITCH: Color = Color::new(0.68, 0.24, 0.10, 1.0);
+/// The floor of the Blightlands ditch: dark, damp dug earth.
+pub const BLIGHT_DITCH: Color = Color::new(0.21, 0.15, 0.11, 1.0);
+/// The ditch's dug walls, a little lighter and redder than its floor.
+pub const DITCH_BANK: Color = Color::new(0.33, 0.22, 0.15, 1.0);
 pub const DARK_GRASS: Color = Color::new(0.16, 0.33, 0.13, 1.0);
 pub const SWAMP: Color = Color::new(0.26, 0.31, 0.19, 1.0);
 pub const WHEAT: Color = Color::new(0.78, 0.66, 0.30, 1.0);
@@ -977,6 +1088,10 @@ mod tests {
         ("WATER_SHALLOW", WATER_SHALLOW, 0.65),
         ("CASTLE_WALL", CASTLE_WALL, 0.65),
         ("BLIGHT_ASH", BLIGHT_ASH, 0.65),
+        ("BLIGHT_DITCH", BLIGHT_DITCH, 0.65),
+        ("DITCH_BANK", DITCH_BANK, 0.65),
+        ("ASH_STONE", ASH_STONE, 0.65),
+        ("DEAD_TUFT", DEAD_TUFT, 0.65),
         ("DARK_GRASS", DARK_GRASS, 0.65),
         ("SWAMP", SWAMP, 0.65),
         ("WHEAT", WHEAT, 0.65),
@@ -984,8 +1099,6 @@ mod tests {
         ("WOOD_FLOOR", WOOD_FLOOR, 0.65),
         ("ROCK", ROCK, 0.65),
         ("HOUSE_WALL", HOUSE_WALL, 0.65),
-        ("ROOF_THATCH", ROOF_THATCH, 0.65),
-        ("ROOF_THATCH_RIDGE", ROOF_THATCH_RIDGE, 0.65),
         ("ROOF_SLATE", ROOF_SLATE, 0.65),
         ("ROOF_SLATE_RIDGE", ROOF_SLATE_RIDGE, 0.65),
         ("ROOF_STONE", ROOF_STONE, 0.65),
@@ -1036,6 +1149,40 @@ mod tests {
     }
 
     #[test]
+    fn every_region_builds_in_its_own_muted_colours() {
+        use driftmoor_core::worldgen::style::Style::*;
+        let styles = [
+            Heartland,
+            WhiteKingdom,
+            Westland,
+            Fjord,
+            Desert,
+            Haunted,
+            Elven,
+            Jungle,
+            Blight,
+        ];
+        for (i, &a) in styles.iter().enumerate() {
+            let la = style_look(a);
+            // Roofs may be a little richer (the red clay tiles are).
+            for (c, max_sat) in [(la.wall, 0.65), (la.roof, 0.8)] {
+                assert!(saturation(c) <= max_sat, "{a:?} {c:?}");
+                assert!(c.r.max(c.g).max(c.b) <= 0.95, "{a:?} {c:?}");
+            }
+            assert!(la.ground_tint.iter().all(|t| (0.85..=1.1).contains(t)));
+            for &b in &styles[i + 1..] {
+                let lb = style_look(b);
+                let d =
+                    |x: Color, y: Color| (x.r - y.r).abs() + (x.g - y.g).abs() + (x.b - y.b).abs();
+                assert!(
+                    d(la.wall, lb.wall) + d(la.roof, lb.roof) > 0.15,
+                    "{a:?} and {b:?} look alike"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn world_colours_are_muted_earth_tones() {
         for &(name, c, max_sat) in WORLD {
             let s = saturation(c);
@@ -1049,7 +1196,7 @@ mod tests {
     fn trees_and_fishing_spots_stand_out_from_the_ground() {
         use crate::render::terrain::terrain_color;
         use crate::world::Terrain;
-        let ground = |t| terrain_color(t, 0.0);
+        let ground = terrain_color;
         let differs = |name: &str, c: Color, t: Terrain| {
             let d = (luminance(c) - luminance(ground(t))).abs();
             assert!(d >= 0.04, "{name} is too close to {t:?} ({d:.3})");
@@ -1103,6 +1250,7 @@ mod tests {
             include_str!("water_features.rs"),
         ),
         ("render/rocks.rs", include_str!("rocks.rs")),
+        ("render/deadland.rs", include_str!("deadland.rs")),
         ("render/lit.rs", include_str!("lit.rs")),
         (
             "assets/creature_models.rs",

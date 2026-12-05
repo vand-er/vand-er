@@ -18,6 +18,7 @@ pub mod base;
 pub mod heights;
 pub mod legacy_stamp;
 pub mod regions;
+pub mod style;
 pub mod transport;
 
 use crate::combat::NpcKind;
@@ -635,7 +636,7 @@ impl Builder {
                 }
             }
         }
-        if let Some(style) = crate::roofs::style_for(material, TilePos::new(x0, y0)) {
+        if let Some(style) = crate::roofs::style_for(material) {
             self.roof(crate::roofs::Roof::new(a, b, style));
         }
         for p in border {

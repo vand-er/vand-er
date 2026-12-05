@@ -46,7 +46,7 @@ impl Terrain {
             Terrain::Bridge => (110, 72, 38),
             Terrain::CastleWall => (225, 225, 225),
             Terrain::BlightAsh => (72, 68, 66),
-            Terrain::BlightDitch => (210, 95, 30),
+            Terrain::BlightDitch => (108, 70, 46),
             Terrain::DarkGrass => (38, 86, 32),
             Terrain::Swamp => (66, 80, 48),
             Terrain::Wheat => (205, 172, 80),

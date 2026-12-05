@@ -5,13 +5,12 @@
 
 use crate::types::TilePos;
 
-/// How a roof is built. Its colours come from the renderer's palette.
+/// How a roof is built. Its colours (and a house roof's covering: tiles, slate, thatch,
+/// turf or flat, by region) come from the renderer's palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RoofStyle {
-    /// A steep gable of straw over a timber house.
-    Thatch,
-    /// A gable of grey slates over a timber house.
-    Slate,
+    /// A gable over a timber house, covered the way its region roofs houses.
+    Gable,
     /// A flat stone roof behind a low parapet, over a stone hall or bank.
     Flat,
     /// A cone over a small round tower.
@@ -63,15 +62,11 @@ impl Roof {
     }
 }
 
-/// The style of roof a building with walls of `material` gets (None for pens), picked
-/// from its corner so a town mixes thatch and slate.
-pub fn style_for(material: crate::walls::Material, corner: TilePos) -> Option<RoofStyle> {
+/// The style of roof a building with walls of `material` gets (None for pens).
+pub fn style_for(material: crate::walls::Material) -> Option<RoofStyle> {
     use crate::walls::Material;
     match material {
-        Material::Timber if crate::worldgen::hash(corner.x, corner.y) % 3 == 0 => {
-            Some(RoofStyle::Slate)
-        }
-        Material::Timber => Some(RoofStyle::Thatch),
+        Material::Timber => Some(RoofStyle::Gable),
         Material::Stone => Some(RoofStyle::Flat),
         Material::Fence => None,
     }
@@ -195,8 +190,7 @@ pub fn tile_houses(
         let roof = Roof::new(
             TilePos::new(x0 - 1, y0 - 1),
             TilePos::new(x1 + 1, y1 + 1),
-            style_for(crate::walls::Material::Timber, TilePos::new(x0, y0))
-                .unwrap_or(RoofStyle::Thatch),
+            RoofStyle::Gable,
         );
         let centre = TilePos::new((x0 + x1) / 2, (y0 + y1) / 2);
         if roofs
@@ -217,11 +211,7 @@ mod tests {
 
     #[test]
     fn a_roof_hides_while_you_stand_under_it_or_always_when_set() {
-        let roof = Roof::new(
-            TilePos::new(14, 10),
-            TilePos::new(10, 13),
-            RoofStyle::Thatch,
-        );
+        let roof = Roof::new(TilePos::new(14, 10), TilePos::new(10, 13), RoofStyle::Gable);
         assert!(roof.covers(TilePos::new(10, 10)) && roof.covers(TilePos::new(14, 13)));
         assert!(!roof.covers(TilePos::new(15, 12)) && !roof.covers(TilePos::new(12, 9)));
         assert!(roof.shown(TilePos::new(12, 15), false));

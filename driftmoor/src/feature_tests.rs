@@ -7690,12 +7690,7 @@ fn roofs_hide_over_the_player() -> Outcome {
     use driftmoor_core::settings::DisplayToggle;
     let mut s = Sim::new();
     let roofs = s.g.world.roofs.clone();
-    for style in [
-        RoofStyle::Thatch,
-        RoofStyle::Slate,
-        RoofStyle::Flat,
-        RoofStyle::Spire,
-    ] {
+    for style in [RoofStyle::Gable, RoofStyle::Flat, RoofStyle::Spire] {
         check!(
             roofs.iter().any(|r| r.style == style),
             "no {style:?} roof in the world"

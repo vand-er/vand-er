@@ -63,6 +63,7 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
     lit.rs                      LIGHT and LitBatch: one light, lit boxes/spheres/cylinders/cones
                                 batched into meshes; walls, scenery, creatures and characters
     seed.rs, rocks.rs, trees.rs stable per-tile variation; mining-rock and tree models
+    deadland.rs                 bones, stones and dead tufts littering the Blightlands' ash
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
     camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
@@ -167,6 +168,20 @@ marsh meets grass. In `render::terrain`, open ground that blends takes its corne
 weighted 3 to 1, computed once per corner per frame. Grass a tile or two from snow is
 already frosted, and sand and ash fade in over a few tiles.
 
+The Blightlands ditch (#194) is a dug trench, not a stripe. In `worldgen::heights`, the corners
+of each open `BlightDitch` tile drop to a floor `DITCH_DEPTH` (0.45..0.65) down that wanders
+along its length; the tiles either side are its walls (`heights::in_ditch`), and along
+stretches of the north side (`wide_wall`) the wall reaches out a second tile so the edge
+wanders. The lip keeps a third of its height and crumbles a little, and the rings beyond ease
+down to it (`DITCH_EASE`), so every step stays walkable. Where a road meets the ditch
+(`heights::ditch_crossing`) it is filled in: a level causeway drawn as the road. The row is
+still the one `BLIGHT_DITCH_Y` the rules use; only its shape changed. `render::terrain` draws
+the floor in `pal::BLIGHT_DITCH` (dark earth) and the walls in `pal::DITCH_BANK` with a crisp
+edge (`ditch_trench`); lone rocks on the ash are boulders (`ash_outcrop`). Worldgen stands dead
+trees (plain `Tree` objects, drawn dead by `trees::tree_look`) on about 0.6% of the ash, and
+`render::deadland::ash_litter` scatters bones, stones and dry tufts on about 1 ash tile in 6
+(and `ditch_stones` on the trench floor), from the tile's seed, low enough to walk over.
+
 Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
 its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies
 deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the banks slope in and
@@ -184,6 +199,24 @@ the water level (`GroundMesh::water`): its colour comes from the depth at each c
 and each triangle drifts slowly in brightness (`ripple`). It is opaque on purpose: nothing to
 sort, and the WebGL canvas stays opaque. Bridge decks over water are lit slabs
 (`draw_deck`), with no rails or ramps yet (#75/#196).
+
+Regions have their own look (#104). `worldgen::style::style_at(pos)` names a tile's
+`Style` (Heartland, WhiteKingdom, Westland, Fjord, Desert, Haunted, Elven, Jungle, Blight,
+Underground) from the kingdoms' atlas lines; core stores no colours. `render::palette::style_look`
+turns a style into a `StyleLook`: house wall and roof colours, a `RoofKind` (tiled, slate,
+thatch, turf, flat) that shapes the eave on a house wall's top today (tile walls in
+`terrain::draw_house_wall`, timber edge walls in `walls::draw_wall`) and is there for whole
+roofs, and a ground tint. `render::ground::StyleField` samples the tint once per 8x8 block
+and interpolates between block centres, so it fades in over a few tiles; the ground mesh and
+the minimap both use it (one field per frame).
+
+The ground has no checkerboard (#56). Each corner's colour is multiplied by
+`ground::ground_noise`, smooth value noise within 5% either way, and `ground::cut_corner`
+cuts a path's bends on the diagonal: a path tile with open ground on two sides that share
+a corner gives that half of the tile to the grass, and grass with path on two such sides
+gives its half to the path, so a 45-degree road runs as one straight edge. A cut tile is
+drawn as four triangles round its middle, which lies on the fold, so its surface (and
+`height_at`) is unchanged. Shores are straight through the water's level (above).
 
 ### Walls and doors on tile edges
 
@@ -204,15 +237,16 @@ doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`
 
 ### Roofs and the camera cutaway
 
-`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Thatch, Slate, Flat,
-Spire) per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
+`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire)
+per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
 one for every house, hall and bank (pens get none; a room inside a roofed hall shares its
 roof, `roofs::add`), `Builder::tower` caps rings of radius 3 or less with a spire, and
 `Builder::finish` finds the older tile-walled houses with `roofs::tile_houses` (a floor
 room ringed by `HouseWall`, stopping at doorways). `Roof::shown(player, hide_all)` is the
 rule: hidden while the player stands under it, or always with Settings > Display > Hide
 roofs (`Display::hide_roofs`), as OSRS's selective/always option. `render::roofs` draws
-them in the colours of `palette::roof_colours` (one place, for per-kingdom sets later).
+them as `palette::roof_look` says: a house's gable takes its region's `RoofKind` and colours
+(steep thatch, slate, tiles, low turf, flat in the desert); halls, banks and towers are stone.
 `render::sight::Sight` is the camera's line to the player's chest: an edge wall or wall
 block it crosses below the wall's top is drawn as a 0.35-tall stub (`STUB`), and a roof
 it passes through is left out. Roofs are drawing only: they never block movement or sight.
