@@ -83,10 +83,21 @@ pub(crate) fn draw_firework(pos: Vec3) {
     }
 }
 
-/// The yellow square on the tile the player is walking to.
+/// A flat outline on the ground round the tile the player is walking to (it never hides
+/// the feet of whoever stands there, unlike a box).
 pub(crate) fn draw_path_marker(path: &VecDeque<TilePos>) {
     if let Some(&dest) = path.back() {
-        let dpos = tile_to_world_vec3(dest);
-        draw_cube_wires(dpos + vec3(0.0, 0.05, 0.0), vec3(0.9, 0.1, 0.9), YELLOW);
+        let c = tile_to_world_vec3(dest) + vec3(0.0, 0.02, 0.0);
+        for (h, col) in [(0.48, Color::new(0.0, 0.0, 0.0, 0.6)), (0.45, YELLOW)] {
+            let corners = [
+                c + vec3(-h, 0.0, -h),
+                c + vec3(h, 0.0, -h),
+                c + vec3(h, 0.0, h),
+                c + vec3(-h, 0.0, h),
+            ];
+            for i in 0..4 {
+                draw_line_3d(corners[i], corners[(i + 1) % 4], col);
+            }
+        }
     }
 }

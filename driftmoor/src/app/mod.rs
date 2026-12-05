@@ -283,6 +283,7 @@ impl App {
                 loot: &state.pvm.loot,
                 xp_tracker: &state.xp_tracker,
                 tick: state.tick_count,
+                destination: state.player_path.back().copied(),
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };

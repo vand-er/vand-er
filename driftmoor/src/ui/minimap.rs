@@ -29,6 +29,15 @@ pub(super) fn draw_minimap(
     let (map_r, map_cx, map_cy) = (MAP_R, MAP_CX, MAP_CY);
     draw_disc(v);
     draw_rectangle(map_cx - 2.0, map_cy - 2.0, 4.0, 4.0, WHITE);
+    if let Some(dest) = v.destination {
+        let d = vec2(
+            (dest.x - player_pos.x) as f32,
+            (dest.y - player_pos.y) as f32,
+        ) * tile_px(v);
+        if d.length() < map_r - 4.0 {
+            draw_flag(map_cx + d.x, map_cy + d.y);
+        }
+    }
     frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
     world_map_orb(ui, player_pos, input);
     if (mouse - vec2(COMPASS.0, COMPASS.1)).length() < 20.0 {
@@ -150,4 +159,26 @@ fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {
             WorldMapView::toggle(&mut ui.world_map, player_pos);
         }
     }
+}
+
+/// The red flag on the minimap where the player is walking to: a pole with its foot on the
+/// tile and a pennant to the right.
+fn draw_flag(x: f32, y: f32) {
+    let (x, y) = (x.round(), y.round());
+    draw_line(x, y + 1.0, x, y - 11.0, 3.0, BLACK);
+    draw_line(x, y, x, y - 10.0, 1.0, Color::new(0.85, 0.85, 0.8, 1.0));
+    let red = Color::new(0.9, 0.12, 0.1, 1.0);
+    draw_triangle(
+        vec2(x + 1.0, y - 11.0),
+        vec2(x + 1.0, y - 5.0),
+        vec2(x + 8.0, y - 8.0),
+        red,
+    );
+    draw_triangle_lines(
+        vec2(x + 1.0, y - 11.0),
+        vec2(x + 1.0, y - 5.0),
+        vec2(x + 8.0, y - 8.0),
+        1.0,
+        BLACK,
+    );
 }

@@ -393,6 +393,8 @@ pub struct HudView<'a> {
     pub xp_tracker: &'a driftmoor_core::trackers::XpTracker,
     /// The game tick, for XP rates.
     pub tick: u64,
+    /// Where the player is walking to, for the minimap flag.
+    pub destination: Option<TilePos>,
 }
 
 /// The mouse this frame.

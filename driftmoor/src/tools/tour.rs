@@ -44,6 +44,7 @@ const STEPS: &[&str] = &[
     "quest-journal",
     "inventory",
     "ward-poison-maxhit",
+    "walk-flag",
     "combat",
     "skills",
     "quests",
@@ -273,7 +274,15 @@ impl Tour {
                 g.ui.quest_journal = None;
                 g.teleport_player(home);
             }
+            "walk-flag" => {
+                // A walk under way: the flag on the minimap and the outline on the ground.
+                let p = g.player_pos;
+                g.player_path = [TilePos::new(p.x + 3, p.y - 2), TilePos::new(p.x + 5, p.y - 4)]
+                    .into_iter()
+                    .collect();
+            }
             "combat" => {
+                g.player_path.clear();
                 g.active_prayers.clear();
                 g.spec.poison.cure();
                 g.player_hitsplats.clear();
