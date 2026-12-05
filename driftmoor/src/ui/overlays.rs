@@ -12,6 +12,16 @@ pub(super) fn draw_overlays(ui: &mut UiState, v: &HudView) {
     } = *v;
     text(&ui.hover_text, VIEW_X + 6.0, VIEW_Y + 20.0, 20.0, INK);
     text(region_name, VIEW_X + 6.0, VIEW_Y + 40.0, 16.0, HIGHLIGHT);
+    if driftmoor_core::rules::multi::is_multi(player_pos) {
+        // Any number of monsters can fight here: two overlapping shields mark it.
+        let (x, y) = (VIEW_X + VIEW_W - 140.0, VIEW_Y + VIEW_H - 86.0);
+        draw_rectangle(x, y, 130.0, 30.0, Color::new(0.05, 0.05, 0.1, 0.75));
+        for (dx, c) in [(0.0, Color::new(0.75, 0.6, 0.3, 1.0)), (8.0, INK)] {
+            draw_rectangle(x + 8.0 + dx, y + 6.0 + dx * 0.5, 12.0, 14.0, c);
+            draw_rectangle_lines(x + 8.0 + dx, y + 6.0 + dx * 0.5, 12.0, 14.0, 1.5, BLACK);
+        }
+        text("Multicombat", x + 36.0, y + 20.0, 16.0, INK);
+    }
     if world.is_blightlands(player_pos) {
         let lvl = world.blight_level(player_pos);
         let label = format!("Blightlands level {}", lvl);

@@ -7,7 +7,7 @@ use crate::banner_clash::CwTeam;
 use crate::combat::{Npc, NpcKind, calculate_melee_hit};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
-use crate::rules::hit_delay;
+use crate::rules::{hit_delay, multi};
 use crate::sim::hits::HitTarget;
 use crate::trade::TradeSession;
 use crate::types::{EquipSlot, ItemId, Skill};
@@ -73,6 +73,18 @@ impl GameState {
         if self.attack_cooldown > 0 {
             return;
         }
+        let me = PendingInteraction::AttackNpc(npc_id);
+        if !multi::may_attack(
+            self.player_pos,
+            self.fighting.as_ref(),
+            &me,
+            self.tick_count,
+        ) {
+            self.pending_interaction = None;
+            self.log_game("You're already fighting something else.");
+            return;
+        }
+        self.fighting = Some((me, self.tick_count));
         let stats = self.npcs[idx].kind.stats();
         if self.is_using_ranged() {
             let Some(dmg) = self.fire_arrow(npc_pos, stats.defence, stats.defence_bonus) else {

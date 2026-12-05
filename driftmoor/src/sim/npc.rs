@@ -2,7 +2,7 @@
 
 use crate::combat::{AttackStyle, NPC_DISTANCE_REACH, NpcKind, calculate_npc_hit};
 use crate::projectiles::{Projectile, ProjectileKind};
-use crate::rules::{aggression, hit_delay};
+use crate::rules::{aggression, hit_delay, multi};
 use crate::sim::hits::{HitTarget, PendingHit};
 use crate::types::{EquipSlot, HitSplat, ItemId, SplatKind, TilePos};
 use crate::{GameState, PendingInteraction};
@@ -94,8 +94,14 @@ impl GameState {
                             && self.world.has_line_of_sight(npc.pos, player_pos)
                     }
                 };
+                // Outside multicombat areas a monster waits its turn while the player is
+                // fighting something else.
+                let me = PendingInteraction::AttackNpc(npc.id);
+                let my_turn =
+                    multi::may_attack(player_pos, self.fighting.as_ref(), &me, self.tick_count);
                 if in_reach {
-                    if npc.attack_cooldown == 0 {
+                    if npc.attack_cooldown == 0 && my_turn {
+                        self.fighting = Some((me, self.tick_count));
                         npc.attack_cooldown = stats.attack_speed;
                         if npc.kind == NpcKind::Vyrnax && crate::rng::gen_range(0, 3) == 0 {
                             // Dragonfire lands after the magic hit delay (OSRS wiki: Hit delay).
@@ -205,6 +211,7 @@ impl GameState {
             if bot_dmg > 0 {
                 total_dmg_to_player += bot_dmg;
                 self.attacked_by = Some(PendingInteraction::AttackBot(bot.id));
+                self.fighting = Some((PendingInteraction::AttackBot(bot.id), self.tick_count));
                 self.player_hitsplats.push(HitSplat {
                     damage: bot_dmg,
                     ticks_remaining: 3,

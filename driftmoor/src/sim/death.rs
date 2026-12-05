@@ -37,6 +37,7 @@ impl GameState {
         self.player_path.clear();
         self.pending_interaction = None;
         self.attacked_by = None;
+        self.fighting = None;
         self.active_prayers.clear();
         self.close_windows();
         for npc in &mut self.npcs {
@@ -97,6 +98,7 @@ impl GameState {
         self.player_path.clear();
         self.pending_interaction = None;
         self.attacked_by = None;
+        self.fighting = None;
         self.player_hp = self.skills.get_level(Skill::Hitpoints);
         self.prayer_points = self.skills.get_level(Skill::Prayer) as f32;
         self.spec.spec_energy = 100;

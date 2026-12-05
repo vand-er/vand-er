@@ -7,4 +7,5 @@ pub mod death;
 pub mod depletion;
 pub mod gather_chance;
 pub mod hit_delay;
+pub mod multi;
 pub mod poison;

@@ -26,7 +26,7 @@ use crate::{assets, ui::help, random_events, skilling_expanded, special_combat, 
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum PendingInteraction {
     Object(usize),
     AttackNpc(usize),
@@ -84,6 +84,8 @@ pub(crate) struct GameState {
     /// Who attacked the player this tick (an `AttackNpc` or `AttackBot` target), for Auto
     /// Retaliate. Cleared every tick.
     pub(crate) attacked_by: Option<PendingInteraction>,
+    /// Who the player last fought, and on which tick (single-way combat, `rules::multi`).
+    pub(crate) fighting: Option<(PendingInteraction, u64)>,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
@@ -326,6 +328,7 @@ impl GameState {
             bury_delay: 0,
             gather_clock: None,
             attacked_by: None,
+            fighting: None,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
             dying_ticks: 0,

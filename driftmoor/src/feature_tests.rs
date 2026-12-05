@@ -2687,6 +2687,100 @@ fn random_event_visitors() -> Outcome {
     Ok(())
 }
 
+/// Outside multicombat areas only one monster fights the player at a time; in the Ember Pits
+/// they all can (OSRS wiki: Single-way combat).
+fn single_way_combat() -> Outcome {
+    use driftmoor_core::rules::multi;
+    // Who swings at the player over 30 ticks, with two goblins on either side.
+    fn attackers(s: &mut Sim, centre: TilePos) -> Result<Vec<usize>, String> {
+        let around: Vec<TilePos> = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .iter()
+            .map(|&(dx, dy)| TilePos::new(centre.x + dx, centre.y + dy))
+            .filter(|&t| s.g.world.is_tile_walkable(t))
+            .collect();
+        check!(around.len() >= 2, "no room for two goblins at {:?}", centre);
+        let ids: Vec<usize> =
+            s.g.npcs
+                .iter()
+                .filter(|n| n.kind == NpcKind::Goblin && n.is_alive())
+                .take(2)
+                .map(|n| n.id)
+                .collect();
+        check!(ids.len() == 2, "fewer than two goblins");
+        // Staggered, so each swing shows as the latest fight.
+        for (i, (&id, &at)) in ids.iter().zip(&around).enumerate() {
+            stage_npc(s, id, at, centre);
+            let n =
+                s.g.npcs
+                    .iter_mut()
+                    .find(|n| n.id == id)
+                    .ok_or("goblin gone")?;
+            n.target_player = true;
+            n.attack_cooldown = 2 * i as u8;
+        }
+        s.g.fighting = None;
+        let mut seen = Vec::new();
+        for _ in 0..30 {
+            s.tick(1);
+            if let Some((PendingInteraction::AttackNpc(id), _)) = &s.g.fighting
+                && !seen.contains(id)
+            {
+                seen.push(*id);
+            }
+        }
+        Ok(seen)
+    }
+    let mut s = Sim::new();
+    s.tank();
+    s.g.settings.auto_retaliate = false;
+    let (_, gob) = s.npc(NpcKind::Goblin)?;
+    let field = [(0, 0), (2, 0), (0, 2), (-2, 0), (0, -2), (3, 3)]
+        .iter()
+        .map(|&(dx, dy)| TilePos::new(gob.x + dx, gob.y + dy))
+        .find(|&t| {
+            !multi::is_multi(t)
+                && s.g.world.is_tile_walkable(t)
+                && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                    .iter()
+                    .filter(|&&(dx, dy)| {
+                        s.g.world.is_tile_walkable(TilePos::new(t.x + dx, t.y + dy))
+                    })
+                    .count()
+                    >= 2
+        })
+        .ok_or("no open tile near the goblins")?;
+    let seen = attackers(&mut s, field)?;
+    check!(
+        seen.len() == 1,
+        "{} goblins fought the player at once outside multi",
+        seen.len()
+    );
+    // The player can't pick a second fight either.
+    let other =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind == NpcKind::Goblin && n.is_alive() && n.id != seen[0])
+            .map(|n| n.id)
+            .ok_or("no second goblin")?;
+    s.act(Command::AttackNpc(other));
+    s.tick(3);
+    check!(
+        s.log_has("already fighting something else"),
+        "the player attacked a second monster in single-way combat"
+    );
+    // In the Ember Pits both swing.
+    let mut s = Sim::new();
+    s.tank();
+    s.g.settings.auto_retaliate = false;
+    let seen = attackers(&mut s, driftmoor_core::pvm::EMBER_PIT_ARENA)?;
+    check!(
+        seen.len() == 2,
+        "only {} goblin fought in the Ember Pits",
+        seen.len()
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -5266,6 +5360,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skilling", "Tools need their skill level", tools_need_their_level),
     ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
     ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),
+    ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),
