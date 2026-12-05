@@ -41,6 +41,7 @@ impl GameState {
                     npc.target_player = false;
                     npc.poison.cure();
                     npc.frozen_ticks = 0;
+                    npc.freeze_immune_ticks = 0;
                 }
                 continue;
             }
@@ -62,10 +63,7 @@ impl GameState {
             if npc.attack_cooldown > 0 {
                 npc.attack_cooldown -= 1;
             }
-            let frozen = npc.frozen_ticks > 0;
-            if frozen {
-                npc.frozen_ticks -= 1;
-            }
+            let frozen = npc.tick_freeze();
             let stats = npc.kind.stats();
             if stats.aggressive && !dying && npc.pos.chebyshev_distance(player_pos) <= 5 {
                 npc.target_player = true;

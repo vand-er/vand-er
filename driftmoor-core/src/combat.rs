@@ -60,6 +60,9 @@ pub enum AttackStyle {
     Magic,
 }
 
+/// Ticks a thawed NPC can't be frozen again (ice spells). https://oldschool.runescape.wiki/w/Freeze
+pub const FREEZE_IMMUNITY_TICKS: u8 = 5;
+
 /// How far an NPC's ranged or magic attack reaches.
 pub const NPC_DISTANCE_REACH: u32 = 7;
 
@@ -892,8 +895,10 @@ pub struct Npc {
     pub hitsplats: Vec<HitSplat>,
     pub overhead_text: Option<(String, u8)>,
     pub poison: crate::rules::poison::Poison,
-    /// Ticks left frozen in place (Frost Storm); a frozen NPC can't move.
+    /// Ticks left frozen in place (Frost Storm); a frozen NPC can't move but still fights.
     pub frozen_ticks: u8,
+    /// Ticks after a freeze ends before another can take hold.
+    pub freeze_immune_ticks: u8,
 }
 impl Npc {
     pub fn new(id: usize, kind: NpcKind, spawn_pos: TilePos) -> Self {
@@ -913,6 +918,7 @@ impl Npc {
             overhead_text: None,
             poison: Default::default(),
             frozen_ticks: 0,
+            freeze_immune_ticks: 0,
         }
     }
     /// Marks the NPC dead and starts its respawn timer. A dead NPC keeps no
@@ -924,6 +930,29 @@ impl Npc {
         self.target_bot_id = None;
         self.poison.cure();
         self.frozen_ticks = 0;
+        self.freeze_immune_ticks = 0;
+    }
+
+    /// Freezes for `ticks` unless already frozen or still immune from the last freeze.
+    /// https://oldschool.runescape.wiki/w/Freeze
+    pub fn freeze(&mut self, ticks: u8) {
+        if self.frozen_ticks == 0 && self.freeze_immune_ticks == 0 {
+            self.frozen_ticks = ticks;
+        }
+    }
+
+    /// One tick of a freeze. Returns whether the NPC is held in place this tick; the
+    /// immunity starts the tick the freeze ends.
+    pub fn tick_freeze(&mut self) -> bool {
+        if self.frozen_ticks > 0 {
+            self.frozen_ticks -= 1;
+            if self.frozen_ticks == 0 {
+                self.freeze_immune_ticks = FREEZE_IMMUNITY_TICKS;
+            }
+            return true;
+        }
+        self.freeze_immune_ticks = self.freeze_immune_ticks.saturating_sub(1);
+        false
     }
     pub fn is_alive(&self) -> bool {
         self.respawn_timer == 0 && self.current_hp > 0

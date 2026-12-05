@@ -8,6 +8,9 @@ use crate::types::{
 use crate::world::World;
 use serde::{Deserialize, Serialize};
 
+/// How long Frost Storm holds a monster in place.
+pub const FROST_STORM_FREEZE_TICKS: u8 = 32;
+
 /// Ticks between special attack restores (10% each).
 pub const SPEC_REGEN_TICKS: u8 = 50;
 
@@ -263,9 +266,9 @@ pub fn cast_ancient_spell(
             });
             npc.target_player = true;
             if is_ice_barrage && dmg > 0 {
-                // Freeze target in place for 8 ticks (4.8s)
-                npc.attack_cooldown = npc.attack_cooldown.max(8);
-                npc.frozen_ticks = npc.frozen_ticks.max(8);
+                // Held in place for 32 ticks, as the top ice spell; it can still fight back.
+                // https://oldschool.runescape.wiki/w/Ice_Barrage
+                npc.freeze(FROST_STORM_FREEZE_TICKS);
             }
             total_dmg += dmg;
         }

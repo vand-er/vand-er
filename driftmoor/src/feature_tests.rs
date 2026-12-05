@@ -2028,6 +2028,86 @@ fn loot_after_death_animation() -> Outcome {
     Ok(())
 }
 
+/// Frost Storm freezes for 32 ticks; a frozen monster can't move but still fights, and
+/// can't be frozen again for 5 ticks after it thaws (OSRS wiki: Freeze, Ice Barrage).
+fn frost_storm_freeze() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.set_level(Skill::Magic, 99);
+    s.give(ItemId::DeathRune, 200);
+    s.give(ItemId::BloodRune, 200);
+    s.give(ItemId::WaterRune, 300);
+    let (id, pos) = s.npc(NpcKind::Guard)?;
+    let from = tile_in_line(&s, pos, 3)?;
+    stage_npc(&mut s, id, pos, from);
+    // Only this guard in reach, so it is the spell's target.
+    for n in s.g.npcs.iter_mut() {
+        if n.id != id && n.pos.chebyshev_distance(pos) <= 12 {
+            n.die();
+            n.respawn_timer = u32::MAX / 2;
+        }
+    }
+    let guard = |g: &GameState| g.npcs.iter().find(|n| n.id == id).cloned();
+    let mut frozen = false;
+    for _ in 0..40 {
+        if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == id) {
+            n.current_hp = 1000;
+            n.target_player = true;
+        }
+        s.g.attack_cooldown = 0;
+        s.act(Command::CastFrostStorm);
+        if guard(&s.g).is_some_and(|n| n.frozen_ticks > 0) {
+            frozen = true;
+            break;
+        }
+        s.tick(1);
+    }
+    check!(frozen, "Frost Storm never froze the guard");
+    let n = guard(&s.g).ok_or("guard gone")?;
+    check!(
+        n.frozen_ticks == 32,
+        "frozen for {} ticks (want 32)",
+        n.frozen_ticks
+    );
+    let at = n.pos;
+    // Step beside it: frozen, it can't move but still swings.
+    let beside = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .into_iter()
+        .map(|(dx, dy)| TilePos::new(at.x + dx, at.y + dy))
+        .find(|t| s.g.world.is_tile_walkable(*t))
+        .ok_or("nowhere to stand beside the guard")?;
+    s.g.settings.auto_retaliate = false;
+    s.tp(beside);
+    s.g.player_hitsplats.clear();
+    let mut swung = false;
+    for _ in 0..12 {
+        s.tick(1);
+        swung |= !s.g.player_hitsplats.is_empty();
+    }
+    check!(swung, "a frozen guard stopped attacking");
+    s.tp(from);
+    for _ in 0..18 {
+        s.tick(1);
+        check!(
+            guard(&s.g).is_some_and(|n| n.pos == at),
+            "the guard moved while frozen"
+        );
+    }
+    check!(
+        s.until(4, |g| g
+            .npcs
+            .iter()
+            .any(|n| n.id == id && n.frozen_ticks == 0)),
+        "the freeze outlasted 32 ticks"
+    );
+    let n = guard(&s.g).ok_or("guard gone")?;
+    check!(
+        n.freeze_immune_ticks > 0,
+        "no freeze immunity after thawing"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -3549,24 +3629,12 @@ fn frost_storm_freezes_movement() -> Outcome {
         // Spells now have an attack delay; let it pass between attempts.
         s.g.attack_cooldown = 0;
         s.act(Command::CastFrostStorm);
-        if s.g
-            .npcs
-            .iter()
-            .find(|n| n.id == rid)
-            .unwrap()
-            .attack_cooldown
-            >= 8
-        {
+        if s.g.npcs.iter().find(|n| n.id == rid).unwrap().frozen_ticks > 0 {
             break;
         }
     }
     check!(
-        s.g.npcs
-            .iter()
-            .find(|n| n.id == rid)
-            .unwrap()
-            .attack_cooldown
-            >= 8,
+        s.g.npcs.iter().find(|n| n.id == rid).unwrap().frozen_ticks > 0,
         "never frozen"
     );
     let before = s.g.npcs.iter().find(|n| n.id == rid).unwrap().pos;
@@ -4502,6 +4570,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Ward against Magic blocks wizards", ward_against_magic_blocks_wizards),
     ("Combat", "Ward against Missiles blocks archers", ward_against_missiles_blocks_archers),
     ("Combat", "Loot drops after the death animation", loot_after_death_animation),
+    ("Combat", "Frost Storm freezes for 32 ticks", frost_storm_freeze),
     (
         "Combat",
         "Arrows land after the bow hit delay",
