@@ -109,6 +109,9 @@ const STEPS: &[&str] = &[
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",
     "shot:396,557,6,-1.2,market-fish",
+    // Signposts at road junctions: a four-way outside Ashford and a fork by Coalcart Mine.
+    "shot:807,451,3,-0.6,signpost",
+    "shot:365,405,5,NaN,signpost-fork",
     "blightlands",
     "ember-pits",
     "dragon-lair",

@@ -169,8 +169,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
   dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
-  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. See
-  [WORLD.md](WORLD.md) for the gazetteer.
+  bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. Where three or
+  more roads meet there's a signpost (nearly 90 of them), with a board for each road; Read
+  it to see where each one goes. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).

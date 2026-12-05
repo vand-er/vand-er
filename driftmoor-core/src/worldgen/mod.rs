@@ -162,6 +162,7 @@ pub struct Builder {
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
+    pub signposts: Vec<crate::signposts::Signpost>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
 }
@@ -201,6 +202,7 @@ impl Builder {
             item_spawns: Vec::new(),
             regions: Vec::new(),
             labels: Vec::new(),
+            signposts: Vec::new(),
             protected: vec![false; n],
         }
     }
@@ -962,6 +964,7 @@ impl Builder {
             item_spawns: self.item_spawns,
             regions: self.regions,
             labels: self.labels,
+            signposts: self.signposts,
         }
     }
 }
@@ -982,6 +985,7 @@ pub struct Built {
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
+    pub signposts: Vec<crate::signposts::Signpost>,
 }
 
 /// Build the whole world, once. `World::new` clones the result.
@@ -1004,12 +1008,38 @@ fn place_waystones(b: &mut Builder) {
     }
 }
 
+/// A signpost beside every road junction whose roads lead somewhere named (see
+/// `signposts`). Runs after the towns and roads are all down, before the scattered trees.
+fn place_signposts(b: &mut Builder) {
+    let tiles = b.tiles.clone();
+    let terrain = |p: TilePos| in_map(p.x, p.y).then(|| tiles[tile_index(p.x, p.y)]);
+    for c in crate::signposts::junctions(&terrain, MAP_WIDTH) {
+        let Some(arms) = crate::signposts::arms_at(c, &terrain, &b.regions) else {
+            continue;
+        };
+        let free =
+            |p: TilePos| terrain(p).is_some_and(is_soft) && !b.occupied(p) && !b.is_protected(p);
+        let Some(pos) = crate::signposts::post_spot(c, &terrain, free) else {
+            continue;
+        };
+        let index = b.signposts.len() as u16;
+        if b.object(pos, ObjectKind::Signpost(index)).is_some() {
+            b.signposts.push(crate::signposts::Signpost {
+                pos,
+                junction: c,
+                arms,
+            });
+        }
+    }
+}
+
 pub fn generate() -> Built {
     let mut b = Builder::new();
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
     regions::build_all(&mut b);
     transport::build(&mut b);
+    place_signposts(&mut b);
     base::decorate(&mut b);
     place_waystones(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);

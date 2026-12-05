@@ -109,6 +109,8 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
         if let Some(wares) = crate::render::market_stalls::wares_of(obj.kind) {
             let front = driftmoor_core::stalls::front(world, obj.pos);
             crate::render::market_stalls::draw_stall(wares, front, obj.depleted_ticks == 0, p);
+        } else if let ObjectKind::Signpost(i) = obj.kind {
+            crate::render::signposts::draw_signpost(&mut b, world.signposts.get(i as usize), p);
         } else if obj.depleted_ticks > 0 && obj.kind == ObjectKind::BuildingPlot {
             draw_built_piece(&mut b, p);
         } else if obj.depleted_ticks > 0 && ore_vein(obj.kind).is_some() {
@@ -254,6 +256,8 @@ fn draw_object(b: &mut LitBatch, kind: ObjectKind, p: Vec3) {
         }
         // Stalls are drawn by `draw_objects`, which knows which way they face.
         ObjectKind::SilkStall | ObjectKind::MarketStall(_) => {}
+        // Signposts need their arms from the world: `draw_objects` draws them.
+        ObjectKind::Signpost(_) => crate::render::signposts::draw_signpost(b, None, p),
         ObjectKind::AgilityLogBalance => boxy(b, p, 0.14, vec3(0.35, 0.24, 0.98), pal::WOOD),
         ObjectKind::FarmingHerbPatch => boxy(b, p, 0.06, vec3(0.92, 0.12, 0.92), rgb(75, 52, 32)),
         ObjectKind::BuildingPlot => draw_building_plot(b, p),
