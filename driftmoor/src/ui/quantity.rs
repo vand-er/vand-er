@@ -55,6 +55,7 @@ pub(super) fn options(
         label,
         target_name: name.to_string(),
         target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+        target_level: None,
         action: make(n),
     };
     let mut out: Vec<_> = choices
@@ -70,7 +71,7 @@ pub(super) fn options(
 /// Opens a right-click menu of `options` at the mouse.
 pub(super) fn open_menu(ui: &mut UiState, input: &Input, options: Vec<MenuOption>) {
     ui.context_menu = Some(RightClickMenu {
-        x: input.mx.min(FRAME_W - 252.0),
+        x: input.mx.min(FRAME_W - menu_width(&options) - 2.0),
         y: input.my.min(FRAME_H - 24.0 - 22.0 * options.len() as f32),
         options,
     });

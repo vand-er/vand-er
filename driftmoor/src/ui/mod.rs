@@ -45,7 +45,58 @@ pub struct MenuOption {
     pub label: String,
     pub target_name: String,
     pub target_color: Color,
+    /// The target's combat level and the player's: drawn after the name as
+    /// "(level-N)", coloured by the difference.
+    pub target_level: Option<(u32, u32)>,
     pub action: Command,
+}
+
+impl MenuOption {
+    /// The target with its level, as plain text (for the hover line).
+    pub fn target_text(&self) -> String {
+        match self.target_level {
+            Some((lvl, _)) => format!("{} (level-{lvl})", self.target_name),
+            None => self.target_name.clone(),
+        }
+    }
+
+    /// The width of "Verb Target (level-N)" at this text size.
+    pub fn measure(&self, size: u16) -> f32 {
+        let w = |t: &str| measure_text(t, None, size, 1.0).width;
+        let level = self
+            .target_level
+            .map_or(0.0, |(l, _)| 4.0 + w(&format!("(level-{l})")));
+        w(&self.label) + 4.0 + w(&self.target_name) + level
+    }
+}
+
+/// A menu's width: its widest option or its title, plus margins.
+pub fn menu_width(options: &[MenuOption]) -> f32 {
+    let title = measure_text("Choose option", None, 15, 1.0).width;
+    options.iter().map(|o| o.measure(15)).fold(title, f32::max) + 16.0
+}
+
+/// The colour of a combat level in menus, by how far it is from the player's: yellow
+/// when equal, through greens to bright green at 10 or more below, and through oranges
+/// to red at 10 or more above. https://oldschool.runescape.wiki/w/Combat_level
+pub fn level_color(theirs: u32, mine: u32) -> Color {
+    let hex: u32 = match theirs as i32 - mine as i32 {
+        10.. => 0xff0000,
+        7..=9 => 0xff3000,
+        4..=6 => 0xff7000,
+        1..=3 => 0xffb000,
+        0 => 0xffff00,
+        -3..=-1 => 0xc0ff00,
+        -6..=-4 => 0x80ff00,
+        -9..=-7 => 0x40ff00,
+        _ => 0x00ff00,
+    };
+    Color::from_rgba(
+        (hex >> 16) as u8,
+        (hex >> 8 & 0xff) as u8,
+        (hex & 0xff) as u8,
+        255,
+    )
 }
 
 pub struct RightClickMenu {
@@ -405,5 +456,24 @@ mod tests {
             open(&mut ui);
             assert!(ui.covers_view(false));
         }
+    }
+
+    #[test]
+    fn level_colours_follow_the_difference() {
+        let c = |t, m| {
+            let c = level_color(t, m);
+            ((c.r * 255.0).round() as u32) << 16
+                | ((c.g * 255.0).round() as u32) << 8
+                | (c.b * 255.0).round() as u32
+        };
+        assert_eq!(c(20, 20), 0xffff00);
+        assert_eq!(c(21, 20), 0xffb000);
+        assert_eq!(c(26, 20), 0xff7000);
+        assert_eq!(c(29, 20), 0xff3000);
+        assert_eq!(c(45, 20), 0xff0000);
+        assert_eq!(c(17, 20), 0xc0ff00);
+        assert_eq!(c(14, 20), 0x80ff00);
+        assert_eq!(c(11, 20), 0x40ff00);
+        assert_eq!(c(2, 20), 0x00ff00);
     }
 }

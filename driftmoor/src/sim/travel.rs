@@ -31,7 +31,7 @@ impl GameState {
             1 => self.apply_command(Command::Travel(dests[0])),
             _ => {
                 let cost = self.world.stations[si].cost;
-                let options = dests
+                let options: Vec<MenuOption> = dests
                     .iter()
                     .map(|&d| MenuOption {
                         label: "Travel to ".to_string(),
@@ -45,11 +45,12 @@ impl GameState {
                             self.world.stations[d].name.to_string()
                         },
                         target_color: Color::from_rgba(120, 220, 255, 255),
+                        target_level: None,
                         action: Command::Travel(d),
                     })
                     .collect();
                 self.ui.context_menu = Some(RightClickMenu {
-                    x: frame::VIEW_X + frame::VIEW_W / 2.0 - 125.0,
+                    x: frame::VIEW_X + frame::VIEW_W / 2.0 - crate::ui::menu_width(&options) / 2.0,
                     y: frame::VIEW_Y + 40.0,
                     options,
                 });

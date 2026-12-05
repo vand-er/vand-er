@@ -577,7 +577,7 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
     }
     for bot in &state.bots {
         let bp = interp_tile_vec3(bot.prev_pos, bot.pos, tick_alpha);
-        let tag = format!("{} (lvl-{})", bot.name, bot.skills.combat_level());
+        let tag = format!("{} (level-{})", bot.name, bot.skills.combat_level());
         let hp_r = if bot.current_hp < bot.max_hp {
             Some(bot.current_hp as f32 / bot.max_hp as f32)
         } else {

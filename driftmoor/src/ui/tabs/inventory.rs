@@ -238,6 +238,7 @@ fn item_option(label: &str, name: &str, action: Command) -> MenuOption {
         label: label.to_string(),
         target_name: name.to_string(),
         target_color: Color::new(1.0, 0.56, 0.25, 1.0),
+        target_level: None,
         action,
     }
 }

@@ -333,26 +333,30 @@ impl Tour {
                     options: vec![
                         MenuOption {
                             label: "Attack ".into(),
-                            target_name: "Goblin (level-2)".into(),
+                            target_name: "Goblin".into(),
                             target_color: YELLOW,
+                            target_level: Some((2, 3)),
                             action: Command::CastHomeTeleport,
                         },
                         MenuOption {
                             label: "Take ".into(),
                             target_name: "Bones".into(),
                             target_color: ORANGE,
+                            target_level: None,
                             action: Command::CastHomeTeleport,
                         },
                         MenuOption {
                             label: "Trade with ".into(),
-                            target_name: "MillbrookGuide (level-34)".into(),
+                            target_name: "MillbrookGuide".into(),
                             target_color: WHITE,
+                            target_level: Some((34, 3)),
                             action: Command::CastHomeTeleport,
                         },
                         MenuOption {
                             label: "Walk here".into(),
                             target_name: String::new(),
                             target_color: WHITE,
+                            target_level: None,
                             action: Command::CastHomeTeleport,
                         },
                     ],

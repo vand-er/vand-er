@@ -34,7 +34,7 @@ pub(super) fn draw_context_menu(ui: &mut UiState, input: &Input, action: &mut Op
         ..
     } = *input;
     if let Some(menu) = &ui.context_menu {
-        let mw = 250.0;
+        let mw = menu_width(&menu.options);
         let row_h = 22.0;
         let mh = 24.0 + menu.options.len() as f32 * row_h;
         draw_rectangle(menu.x, menu.y, mw, mh, Color::new(0.1, 0.08, 0.06, 0.95));
@@ -57,13 +57,19 @@ pub(super) fn draw_context_menu(ui: &mut UiState, input: &Input, action: &mut Op
             }
             text(&opt.label, menu.x + 6.0, ry + 16.0, 15.0, INK);
             let lw = measure_text(&opt.label, None, 15, 1.0).width;
-            text(
-                &opt.target_name,
-                menu.x + 10.0 + lw,
-                ry + 16.0,
-                15.0,
-                opt.target_color,
-            );
+            let tx = menu.x + 10.0 + lw;
+            text(&opt.target_name, tx, ry + 16.0, 15.0, opt.target_color);
+            if let Some((theirs, mine)) = opt.target_level {
+                let nw = measure_text(&opt.target_name, None, 15, 1.0).width;
+                let lvl = format!("(level-{theirs})");
+                text(
+                    &lvl,
+                    tx + nw + 4.0,
+                    ry + 16.0,
+                    15.0,
+                    level_color(theirs, mine),
+                );
+            }
         }
         // Moving well away from the menu closes it, like clicking elsewhere.
         let far = mx < menu.x - 30.0

@@ -36,6 +36,14 @@ impl Hover<'_> {
     }
 }
 
+impl MenuOption {
+    /// Shows the target's combat level after its name.
+    fn level(mut self, theirs: u32, mine: u32) -> Self {
+        self.target_level = Some((theirs, mine));
+        self
+    }
+}
+
 /// Menu options are built from these four parts.
 fn opt(
     label: impl Into<String>,
@@ -47,6 +55,7 @@ fn opt(
         label: label.into(),
         target_name: target.into(),
         target_color: color,
+        target_level: None,
         action,
     }
 }
@@ -74,7 +83,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         tick_alpha,
     };
     let options = menu_options(state, &hover);
-    state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_name);
+    state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_text());
     if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
         let primary = options[0].action.clone();
         // A click anywhere uses up an armed spell, cast or not.
@@ -86,8 +95,9 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         let fits = ((frame::VIEW_H - 24.0) / 22.0) as usize;
         options.truncate(fits.max(1));
         let menu_h = 24.0 + 22.0 * options.len() as f32;
+        let menu_w = crate::ui::menu_width(&options);
         state.ui.context_menu = Some(RightClickMenu {
-            x: mx.min(frame::VIEW_X + frame::VIEW_W - 252.0),
+            x: mx.min(frame::VIEW_X + frame::VIEW_W - menu_w - 2.0),
             y: my
                 .min(frame::VIEW_Y + frame::VIEW_H - menu_h)
                 .max(frame::VIEW_Y),
@@ -137,8 +147,13 @@ fn spell_options(state: &GameState, hover: &Hover, spell: CombatSpell) -> Vec<Me
         .filter(|n| n.is_alive() && n.kind.stats().attackable && hover.picks(n.prev_pos, n.pos))
         .map(|n| {
             let stats = n.kind.stats();
-            let name = format!("{} (level-{})", stats.name, stats.combat_level);
-            opt(label.clone(), name, YELLOW, Command::CastOn(spell, n.id))
+            opt(
+                label.clone(),
+                stats.name,
+                YELLOW,
+                Command::CastOn(spell, n.id),
+            )
+            .level(stats.combat_level, state.skills.combat_level())
         })
         .collect();
     options.push(opt("Walk here", "", WHITE, Command::WalkHere(hover.tile)));
@@ -178,13 +193,13 @@ fn npc_options(
             Command::Examine(help::npc_examine(npc.kind)),
         ));
         if stats.attackable {
-            let name = format!("{} (level-{})", stats.name, stats.combat_level);
             place_attack(
                 state
                     .settings
                     .npc_attack
                     .placement(stats.combat_level, my_level),
-                opt("Attack ", name, YELLOW, Command::AttackNpc(npc.id)),
+                opt("Attack ", stats.name, YELLOW, Command::AttackNpc(npc.id))
+                    .level(stats.combat_level, my_level),
                 options,
                 right_click,
             );
@@ -217,23 +232,21 @@ fn bot_options(
     let my_level = state.skills.combat_level();
     for bot in state.bots.iter().filter(|b| hover.picks(b.prev_pos, b.pos)) {
         let level = bot.skills.combat_level();
-        let name = format!("{} (level-{})", bot.name, level);
+        let name = bot.name;
         if can_fight {
             place_attack(
                 state.settings.player_attack.placement(level, my_level),
-                opt("Attack ", name.clone(), RED, Command::AttackBot(bot.id)),
+                opt("Attack ", name, WHITE, Command::AttackBot(bot.id)).level(level, my_level),
                 options,
                 right_click,
             );
         }
         // Left-click walks; trading and following are on the right-click menu.
-        right_click.push(opt(
-            "Trade with ",
-            name.clone(),
-            WHITE,
-            Command::TradeWithBot(bot.id),
-        ));
-        right_click.push(opt("Follow ", name, WHITE, Command::FollowBot(bot.id)));
+        right_click.push(
+            opt("Trade with ", name, WHITE, Command::TradeWithBot(bot.id)).level(level, my_level),
+        );
+        right_click
+            .push(opt("Follow ", name, WHITE, Command::FollowBot(bot.id)).level(level, my_level));
     }
 }
 
