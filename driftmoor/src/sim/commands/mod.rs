@@ -85,6 +85,8 @@ impl GameState {
                 let keep = self.settings.bank_placeholders;
                 self.withdraw(idx, n, keep, self.settings.bank_withdraw_noted)
             }
+            Command::BankAskX(target) => self.ui.bank_x = Some((target, String::new())),
+            Command::BankEnterX(target, n) => self.bank_enter_x(target, n),
             Command::WithdrawPlaceholder(idx) => {
                 self.withdraw(idx, u32::MAX, true, self.settings.bank_withdraw_noted)
             }
@@ -119,6 +121,7 @@ impl GameState {
             Command::CloseBank => {
                 self.ui.bank_open = false;
                 self.ui.bank_search = None;
+                self.ui.bank_x = None;
             }
             // Shop and Trading Post.
             Command::ShopBuyIndex(idx, n) => self.shop_buy(idx, n),

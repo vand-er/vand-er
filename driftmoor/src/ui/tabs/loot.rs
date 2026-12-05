@@ -43,7 +43,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             INK,
         );
         let value = format!("{} gp", commas(src.value()));
-        let w = measure_text(&value, None, 14, 1.0).width;
+        let w = measure(&value, 14.0);
         text(&value, px + pw - w - 4.0, y + 15.0, 14.0, gold);
         let items = src.by_value();
         let mut line = items
@@ -55,15 +55,8 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             line = "Nothing".to_string();
         }
         // Cut the line to the panel width.
-        let fits = |l: &str| measure_text(l, None, 13, 1.0).width <= pw - 8.0;
-        if !fits(&line) {
-            while !line.is_empty() && !fits(&format!("{line}...")) {
-                line.pop();
-            }
-            line = format!("{}...", line.trim_end_matches([',', ' ']));
-        }
         text(
-            &line,
+            &fit(&line, 13.0, pw - 8.0),
             px + 4.0,
             y + 31.0,
             13.0,

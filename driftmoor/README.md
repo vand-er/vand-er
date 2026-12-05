@@ -82,6 +82,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank deposit buttons | Deposit inventory, or Deposit worn items to bank everything you wear |
 | Trading Post Buy... | Type part of any item's name (Enter takes the first match), then set the quantity (+1/+10/+100/+1k/All, or click the number to type one, `25k` works) and the price each (Guide, -5%, +5%, or type one) and Confirm. The whole cost is set aside; offers above the guide price fill faster and give back the difference, a little under it fill slowly, further under never |
 | Trading Post Collect all | Collect every offer into the inventory, or To bank |
+| Bank X amount | Right-click an item > Withdraw-X or Deposit-X and type an amount (`25k` and `2m` work), then Enter; the amount becomes your last X, offered on every item after. The X quantity button makes left-clicks move it (right-click it to set a new one) |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
 | Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank (pack slots that differ are outlined red); Withdraw takes out what is missing and wears the gear |
@@ -182,8 +183,8 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   kind and flashes it on hover; the search box finds places, shops and stations. Right-click the
   map and pick Set route here to plan a walk there: dots mark the way on the ground, the minimap
   and the map until you arrive (Clear route removes it).
-- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; a Note switch withdraws as bank notes; withdraw and deposit 1, 5, 10 or All, or
-  All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
+- **Economy**: bank (scroll with the wheel or the scrollbar; up to nine tabs; placeholders keep emptied slots; a Note switch withdraws as bank notes; withdraw and deposit 1, 5, 10, X or All, or
+  X, your last X amount and All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with sell offers and buy offers for any item by name, at the quantity and price you set, that fill over time, and trades with bots (they want a fair price; take offered items back, see both sides' value, then confirm the deal on a second screen).
 - **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),
   The Night Watch, Wool for the Weaver, Star-Crossed Letters, The Sealed Letter and Goblin

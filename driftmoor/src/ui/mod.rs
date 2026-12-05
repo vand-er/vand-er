@@ -36,6 +36,9 @@ use crate::combat::Npc;
 use crate::economy::{GeneralStore, TradingPost};
 use crate::items::{Equipment, Inventory};
 use crate::quests::{QuestId, QuestLog, QuestStatus};
+use crate::render::text::{
+    centred_hard_shadow, centred_shadow, fit, hard_shadow_text, measure, shadow_text,
+};
 use crate::sim::command::Command;
 use crate::types::{
     ActivePrayers, ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer,
@@ -68,8 +71,8 @@ impl MenuOption {
     }
 
     /// The width of "Verb Target (level-N)" at this text size.
-    pub fn measure(&self, size: u16) -> f32 {
-        let w = |t: &str| measure_text(t, None, size, 1.0).width;
+    pub fn measure(&self, size: f32) -> f32 {
+        let w = |t: &str| measure(t, size);
         let level = self
             .target_level
             .map_or(0.0, |(l, _)| 4.0 + w(&format!("(level-{l})")));
@@ -79,8 +82,8 @@ impl MenuOption {
 
 /// A menu's width: its widest option or its title, plus margins.
 pub fn menu_width(options: &[MenuOption]) -> f32 {
-    let title = measure_text("Choose option", None, 15, 1.0).width;
-    options.iter().map(|o| o.measure(15)).fold(title, f32::max) + 16.0
+    let title = measure("Choose option", 15.0);
+    options.iter().map(|o| o.measure(15.0)).fold(title, f32::max) + 16.0
 }
 
 /// The colour of a combat level in menus, by how far it is from the player's: yellow
@@ -155,8 +158,11 @@ pub struct UiState {
     pub hover_option: Option<(MenuOption, usize)>,
     /// How many wrapped chat lines back from the newest the chat box shows.
     pub chat_scroll: usize,
-    /// How many items a left-click in the bank moves (`u32::MAX` for all).
+    /// How many items a left-click in the bank moves (`u32::MAX` for all, `BANK_LAST_X`
+    /// for the last typed X).
     pub bank_quantity: u32,
+    /// The bank's amount prompt, while open: what the amount is for, and what is typed.
+    pub bank_x: Option<(crate::sim::command::BankX, String)>,
     /// How many items a left-click in a shop buys.
     pub shop_quantity: u32,
     /// Inventory slot under the mouse, for the item tooltip.
@@ -222,7 +228,19 @@ pub(crate) fn price_tip(id: ItemId, amount: u32) -> String {
     )
 }
 
+/// `bank_quantity` when the X button is chosen: left-clicks move the last typed X.
+pub const BANK_LAST_X: u32 = 0;
+
 impl UiState {
+    /// How many items a left-click in the bank moves, with the X button standing for the
+    /// last typed amount.
+    pub fn bank_amount(&self, settings: &Settings) -> u32 {
+        match self.bank_quantity {
+            BANK_LAST_X => settings.bank_last_x.max(1),
+            n => n,
+        }
+    }
+
     /// True while a window or menu sits over the game view (bank, shop, Trading Post, a
     /// trade, the lamp, the world map, a quest page or a right-click menu). The quest
     /// tracker, area banner and XP drops stay hidden then, so they never cover a close button.
@@ -231,6 +249,7 @@ impl UiState {
     pub fn typing(&self) -> bool {
         self.typing_chat
             || self.bank_search.is_some()
+            || self.bank_x.is_some()
             || self.market_buy.typing()
             || (self.world_map.as_ref()).is_some_and(|m| m.search.is_some())
     }
@@ -278,6 +297,7 @@ impl Default for UiState {
             hover_option: None,
             chat_scroll: 0,
             bank_quantity: 1,
+            bank_x: None,
             shop_quantity: 1,
             hovered_item: None,
             reset_camera: false,
@@ -375,19 +395,18 @@ fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
     }
     if stack.amount > 1 || stack.stacks() {
         let (txt, col) = amount_label(stack.amount);
-        draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
-        draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);
+        hard_shadow_text(&txt, x + 1.0, y + 11.0, 15.0, col);
     }
 }
 
+/// Shadowed interface text, at a native font size on whole pixels (see render::text).
 fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
-    draw_text(t, x, y, size, col);
+    shadow_text(t, x, y, size, col);
 }
 
+/// Shadowed interface text centred on `cx`.
 fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
-    let w = measure_text(t, None, size as u16, 1.0).width;
-    text(t, cx - w / 2.0, y, size, col);
+    centred_shadow(t, cx, y, size, col);
 }
 
 /// A frame button with a label in the middle; true when it was left-clicked.

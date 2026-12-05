@@ -8,18 +8,14 @@ pub(super) fn draw_tooltip(ui: &mut UiState, input: &Input) {
     let Input { mx, my, .. } = *input;
     if let Some(tip) = &ui.hovered_item {
         let lines: Vec<&str> = tip.lines().collect();
-        let w = lines
-            .iter()
-            .map(|l| measure_text(l, None, 15, 1.0).width)
-            .fold(0.0, f32::max)
-            + 12.0;
+        let w = lines.iter().map(|l| measure(l, 15.0)).fold(0.0, f32::max) + 12.0;
         let h = 4.0 + 16.0 * lines.len() as f32;
         let x = (mx + 14.0).min(FRAME_W - w - 2.0);
         let y = (my - 6.0 - h).max(2.0);
         draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.05, 0.92));
         draw_rectangle_lines(x, y, w, h, 1.0, BRASS);
         for (i, l) in lines.iter().enumerate() {
-            draw_text(l, x + 6.0, y + 15.0 + 16.0 * i as f32, 15.0, HIGHLIGHT);
+            crate::render::text::text(l, x + 6.0, y + 15.0 + 16.0 * i as f32, 15.0, HIGHLIGHT);
         }
     }
 }
@@ -60,11 +56,11 @@ pub(super) fn draw_context_menu(ui: &mut UiState, input: &Input, action: &mut Op
                 }
             }
             text(&opt.label, menu.x + 6.0, ry + 16.0, 15.0, INK);
-            let lw = measure_text(&opt.label, None, 15, 1.0).width;
+            let lw = measure(&opt.label, 15.0);
             let tx = menu.x + 10.0 + lw;
             text(&opt.target_name, tx, ry + 16.0, 15.0, opt.target_color);
             if let Some((theirs, mine)) = opt.target_level {
-                let nw = measure_text(&opt.target_name, None, 15, 1.0).width;
+                let nw = measure(&opt.target_name, 15.0);
                 let lvl = format!("(level-{theirs})");
                 text(
                     &lvl,
