@@ -237,10 +237,10 @@ mod tests {
             Prayer::WardMelee,
         ];
         let first: ActivePrayers = all.iter().copied().collect();
-        let expected = Prayer::total_drain(&first).to_bits();
+        let expected = Prayer::total_drain(&first);
         for _ in 0..200 {
             let set: ActivePrayers = all.iter().rev().copied().collect();
-            assert_eq!(Prayer::total_drain(&set).to_bits(), expected);
+            assert_eq!(Prayer::total_drain(&set), expected);
         }
     }
 }

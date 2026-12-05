@@ -856,7 +856,7 @@ fn prayer() -> Outcome {
         "prayer didn't activate"
     );
     let points = s.g.prayer_points;
-    s.tick(20);
+    s.tick(70);
     check!(s.g.prayer_points < points, "prayer points didn't drain");
     let (altar, pos) = s.obj(ObjectKind::Altar)?;
     s.tp_next_to(pos)?;
@@ -3077,6 +3077,46 @@ fn chase_repaths_to_a_moving_target() -> Outcome {
     check!(
         s.until(30, |g| g.player_pos.is_cardinal_to(moved)),
         "never caught up with the cow"
+    );
+    Ok(())
+}
+
+/// Prayers drain through a counter: a Ward adds 12 a tick and a point goes each time the
+/// counter passes 60, plus 2 per point of prayer bonus (OSRS wiki: Prayer).
+fn prayer_drain_rates() -> Outcome {
+    // Ticks for 10 points to drain with Ward Melee on.
+    fn ten_points(s: &mut Sim) -> Result<u32, String> {
+        s.set_level(Skill::Prayer, 70);
+        s.g.active_prayers.clear();
+        s.g.prayer_drain = 0;
+        s.act(Command::TogglePrayer(Prayer::WardMelee));
+        let start = s.g.prayer_points;
+        for t in 1..=200 {
+            s.tick(1);
+            if s.g.prayer_points <= start - 10.0 {
+                return Ok(t);
+            }
+        }
+        Err("10 points never drained".into())
+    }
+    let mut s = Sim::new();
+    let bare = ten_points(&mut s)?;
+    check!(
+        bare == 51,
+        "10 points went in {} ticks with no prayer bonus, want 51",
+        bare
+    );
+    // A +8 prayer bonus raises the resistance to 76.
+    s.equip(EquipSlot::Weapon, ItemId::WarlordGreatsword, 1);
+    check!(
+        s.g.equipment.total_bonuses().prayer_bonus == 8,
+        "the greatsword's prayer bonus isn't 8"
+    );
+    let blessed = ten_points(&mut s)?;
+    check!(
+        blessed == 64,
+        "10 points went in {} ticks with +8 prayer bonus, want 64",
+        blessed
     );
     Ok(())
 }
@@ -5667,6 +5707,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
+    ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
     ("Economy", "Shops restock and destock", shops_restock),

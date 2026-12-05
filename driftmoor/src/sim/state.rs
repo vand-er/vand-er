@@ -95,6 +95,8 @@ pub(crate) struct GameState {
     pub(crate) path_goal: Option<(TilePos, TilePos)>,
     /// Logs being lit, and ticks to the next attempt.
     pub(crate) firemaking: Option<(ItemId, u8)>,
+    /// The prayer drain counter (`rules::prayer_drain`).
+    pub(crate) prayer_drain: u32,
     /// Ticks before Home Teleport can be cast again; saved.
     pub(crate) home_teleport_cooldown: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
@@ -343,6 +345,7 @@ impl GameState {
             teleporting: None,
             path_goal: None,
             firemaking: None,
+            prayer_drain: 0,
             home_teleport_cooldown: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,

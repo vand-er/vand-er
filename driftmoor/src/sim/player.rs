@@ -2,7 +2,7 @@
 
 use crate::GameState;
 use crate::event::{Event, Sfx};
-use crate::rules::energy;
+use crate::rules::{energy, prayer_drain};
 use crate::special_combat::SPEC_REGEN_TICKS;
 use crate::types::{HitSplat, Prayer, Skill, SplatKind};
 
@@ -41,8 +41,10 @@ impl GameState {
         self.eat_delay = self.eat_delay.saturating_sub(1);
         self.bury_delay = self.bury_delay.saturating_sub(1);
         if !self.active_prayers.is_empty() {
-            let drain = Prayer::total_drain(&self.active_prayers);
-            self.prayer_points = (self.prayer_points - drain).max(0.0);
+            let resistance = prayer_drain::resistance(self.equipment.total_bonuses().prayer_bonus);
+            let effect = Prayer::total_drain(&self.active_prayers);
+            let points = prayer_drain::tick(&mut self.prayer_drain, effect, resistance);
+            self.prayer_points = (self.prayer_points - points as f32).max(0.0);
             if self.prayer_points <= 0.0 {
                 self.active_prayers.clear();
                 self.log_game("You have run out of prayer points, you can recharge at an altar.");

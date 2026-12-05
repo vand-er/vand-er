@@ -205,17 +205,12 @@ impl Prayer {
         }
     }
 
-    /// Prayer points drained this tick by every active prayer together.
-    pub fn total_drain(active: &ActivePrayers) -> f32 {
-        active.iter().map(|p| p.drain_per_tick()).sum()
-    }
-
-    pub fn drain_per_tick(self) -> f32 {
-        match self {
-            Prayer::HardyHide | Prayer::SurgeOfMight | Prayer::KeenMind => 0.05,
-            Prayer::StoneHide | Prayer::TitansMight | Prayer::QuickenedMind => 0.10,
-            Prayer::WardMagic | Prayer::WardMissiles | Prayer::WardMelee => 0.20,
-        }
+    /// The drain effect of every active prayer together (see `rules::prayer_drain`).
+    pub fn total_drain(active: &ActivePrayers) -> u32 {
+        active
+            .iter()
+            .map(|&p| crate::rules::prayer_drain::drain_effect(p))
+            .sum()
     }
 }
 
