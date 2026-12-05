@@ -1,6 +1,7 @@
 //! The minimap, compass and world map orb.
 
 use super::*;
+use driftmoor_core::walls::Side;
 
 /// Pixels per tile on the minimap, from the saved zoom.
 fn tile_px(v: &HudView) -> f32 {
@@ -230,9 +231,41 @@ fn draw_disc(v: &HudView) {
             }
         }
     }
-    // Gates and doors: a red line across the tile, along the wall they sit in.
+    // Walls on tile edges: a white line along each, drawn by the tile south or east of it.
+    for dy in -scan..=scan {
+        for dx in -scan..=scan {
+            let (fx, fy) = (dx as f32, dy as f32);
+            let p = tile(dx, dy);
+            let edges = world.edges_at(p);
+            if edges & driftmoor_core::walls::WALLS == 0 || !shown(p) || !inside(fx, fy, 4.0) {
+                continue;
+            }
+            for side in [Side::N, Side::W] {
+                if edges & side.bit() != 0 {
+                    let (a, b) = edge_line(side, fx, fy);
+                    let (a, b) = (at(a.0, a.1), at(b.0, b.1));
+                    draw_line(a.x, a.y, b.x, b.y, 1.5, wall_white);
+                }
+            }
+        }
+    }
+    let door_red = Color::new(0.9, 0.15, 0.1, 1.0);
+    // Gates and doors: a red line across the tile, along the wall they sit in. A door in an
+    // edge wall is a red mark on its edge.
     for o in &world.objects {
         use driftmoor_core::world::ObjectKind;
+        if let ObjectKind::Door(side, _) = o.kind {
+            let (fx, fy) = (
+                (o.pos.x - player_pos.x) as f32,
+                (o.pos.y - player_pos.y) as f32,
+            );
+            if shown(o.pos) && inside(fx, fy, 4.0) {
+                let (a, b) = edge_line(side, fx, fy);
+                let (a, b) = (at(a.0, a.1), at(b.0, b.1));
+                draw_line(a.x, a.y, b.x, b.y, 2.0, door_red);
+            }
+            continue;
+        }
         if !matches!(
             o.kind,
             ObjectKind::GateClosed
@@ -259,7 +292,7 @@ fn draw_disc(v: &HudView) {
         } else {
             (at(fx, fy - 0.5), at(fx, fy + 0.5))
         };
-        draw_line(a.x, a.y, b.x, b.y, 2.0, Color::new(0.9, 0.15, 0.1, 1.0));
+        draw_line(a.x, a.y, b.x, b.y, 2.0, door_red);
     }
     let dot = |x: i32, y: i32, r: f32, col: Color| {
         let (dx, dy) = ((x - player_pos.x) as f32, (y - player_pos.y) as f32);
@@ -363,6 +396,17 @@ fn draw_flag(x: f32, y: f32) {
         1.0,
         BLACK,
     );
+}
+
+/// The ends of the `side` edge of the tile centred at (fx, fy), in tiles from the player.
+fn edge_line(side: Side, fx: f32, fy: f32) -> ((f32, f32), (f32, f32)) {
+    let (ox, oy) = side.delta();
+    let (cx, cy) = (fx + ox as f32 * 0.5, fy + oy as f32 * 0.5);
+    if oy != 0 {
+        ((cx - 0.5, cy), (cx + 0.5, cy))
+    } else {
+        ((cx, cy - 0.5), (cx, cy + 0.5))
+    }
 }
 
 #[cfg(test)]

@@ -76,7 +76,7 @@ impl GameState {
         let mut tiles_moved = 0;
         for _ in 0..steps {
             if let Some(next_tile) = self.player_path.pop_front() {
-                if self.creative || self.world.is_tile_walkable(next_tile) {
+                if self.creative || self.world.can_step(self.player_pos, next_tile) {
                     if tiles_moved == 1 {
                         self.player_mid_pos = Some(self.player_pos);
                     }

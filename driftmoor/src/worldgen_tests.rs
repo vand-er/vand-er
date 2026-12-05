@@ -63,7 +63,7 @@ pub(crate) mod reach {
                             }
                         }
                     }
-                    if (dx == 0 || dy == 0) && !seen[tile_index(n.x, n.y)] && w.is_tile_walkable(n) {
+                    if (dx == 0 || dy == 0) && !seen[tile_index(n.x, n.y)] && w.can_step_opening_doors(p, n) {
                         seen[tile_index(n.x, n.y)] = true;
                         q.push_back(n);
                     }

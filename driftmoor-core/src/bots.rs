@@ -515,7 +515,7 @@ impl SimBot {
         }
         // Move one step along active path
         if let Some(next_step) = self.path.pop_front() {
-            if world.is_tile_walkable(next_step) {
+            if world.can_step(self.pos, next_step) {
                 self.pos = next_step;
                 return false;
             } else {

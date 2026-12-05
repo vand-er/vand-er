@@ -94,6 +94,7 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
             }
             lit.fog_amount = fade(tx as f32 + 0.5, ty as f32 + 0.5);
             draw_tile(world, pos, &mut lit);
+            crate::render::walls::draw_edge_walls(world, pos, &mut lit);
         }
     }
     ground.flush();
@@ -409,7 +410,8 @@ fn block_height(world: &World, pos: TilePos) -> Option<f32> {
             });
             open.then(|| 1.8 + (tx * 5 + ty * 3).rem_euclid(4) as f32 * 0.2)
         }
-        Terrain::CastleWall => Some(2.2),
+        Terrain::CastleWall if castle_corner(world, pos) => Some(CASTLE_TOWER),
+        Terrain::CastleWall => Some(CASTLE_WALL),
         Terrain::HouseWall => Some(1.9),
         Terrain::Rock
             if mountain(world, pos) || foot_of_mountain(world, pos) || ash_outcrop(world, pos) =>
@@ -419,6 +421,19 @@ fn block_height(world: &World, pos: TilePos) -> Option<f32> {
         Terrain::Rock => Some(0.9 + (tx * 7 + ty * 13).rem_euclid(5) as f32 * 0.22),
         _ => None,
     }
+}
+
+/// How tall a run of castle wall stands, and the corners and tower rings above it.
+const CASTLE_WALL: f32 = 2.2;
+const CASTLE_TOWER: f32 = 3.4;
+
+/// Whether the castle wall on `pos` turns a corner (wall beside it both along x and along
+/// y): the corners of a keep and the rings of round towers, which rise above the walls.
+fn castle_corner(world: &World, pos: TilePos) -> bool {
+    let wall = |dx: i32, dy: i32| {
+        world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::CastleWall
+    };
+    (wall(1, 0) || wall(-1, 0)) && (wall(0, 1) || wall(0, -1))
 }
 
 /// Whether the rock on `pos` is part of a mountain, drawn as raised ground, rather than a
@@ -486,7 +501,16 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
     let col = terrain_color(terrain, 0.0);
     let center = crate::render::camera::tile_ground(world, pos);
     match terrain {
-        Terrain::CaveWall | Terrain::CastleWall => solid(lit, world, pos, 1.0, col),
+        Terrain::CaveWall => solid(lit, world, pos, 1.0, col),
+        Terrain::CastleWall => {
+            solid(lit, world, pos, 1.0, col);
+            // Battlements: a merlon on every other tile, so the top reads as notched.
+            if let Some((_, top)) = block_span(world, pos)
+                && (pos.x + pos.y).rem_euclid(2) == 0
+            {
+                lit.block(vec3(center.x, top, center.z), vec3(0.62, 0.36, 0.62), col);
+            }
+        }
         Terrain::HouseWall => {
             // A plaster wall under a red tiled eave.
             solid(lit, world, pos, 1.0, col);
@@ -695,6 +719,31 @@ mod tests {
         assert!(rock < 2.2);
         assert!(open_faces(&world, at(2), span(2)).has(Faces::POS_X));
         assert!(!open_faces(&world, at(3), span(3)).has(Faces::NEG_X));
+    }
+
+    #[test]
+    fn castle_corners_and_towers_rise_above_the_walls() {
+        let mut world = World::new();
+        world.heights = std::sync::Arc::new(Heightfield::flat(MAP_WIDTH, MAP_HEIGHT));
+        let mut set = |x: i32, y: i32, t: Terrain| {
+            world.tiles[(y * MAP_WIDTH + x) as usize] = t;
+        };
+        for x in 298..310 {
+            for y in 298..310 {
+                set(x, y, Terrain::Grass);
+            }
+        }
+        // An L of wall: a run east from the corner at (300, 300), and one south.
+        for k in 0..5 {
+            set(300 + k, 300, Terrain::CastleWall);
+            set(300, 300 + k, Terrain::CastleWall);
+        }
+        let h = |x: i32, y: i32| block_height(&world, TilePos::new(x, y)).unwrap();
+        assert!(
+            h(300, 300) > h(302, 300) + 1.0,
+            "the corner is no taller than the run"
+        );
+        assert_eq!(h(302, 300), h(300, 302), "runs are one height");
     }
 
     #[test]

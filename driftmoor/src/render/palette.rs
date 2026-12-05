@@ -425,6 +425,8 @@ pub const EMBER_PIT_GLOW: Color = rgba8(255, 110, 30, 255);
 pub const EMBER_PIT_RIM: Color = rgba8(60, 35, 30, 255);
 /// A keep's door.
 pub const KEEP_DOOR: Color = rgba8(95, 75, 55, 255);
+/// A plank door in a house or hall doorway.
+pub const HOUSE_DOOR: Color = rgba8(112, 74, 42, 255);
 /// The barred toll gate.
 pub const TOLL_GATE: Color = rgba8(150, 112, 70, 255);
 /// The red-painted top rail of the toll gate.
@@ -913,6 +915,7 @@ mod tests {
         ("CRYPT_CHEST", CRYPT_CHEST, 0.65),
         ("EMBER_PIT_RIM", EMBER_PIT_RIM, 0.65),
         ("KEEP_DOOR", KEEP_DOOR, 0.65),
+        ("HOUSE_DOOR", HOUSE_DOOR, 0.65),
         ("TOLL_GATE", TOLL_GATE, 0.65),
         ("BOX_TRAP", BOX_TRAP, 0.65),
         ("BOX_TRAP_LID", BOX_TRAP_LID, 0.65),
@@ -1056,6 +1059,7 @@ mod tests {
         ("render/arenas.rs", include_str!("arenas.rs")),
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
+        ("render/walls.rs", include_str!("walls.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
         ("render/effects.rs", include_str!("effects.rs")),
         ("render/markers.rs", include_str!("markers.rs")),

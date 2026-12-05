@@ -20,7 +20,7 @@ Driftmoor is a single-player fantasy MMO. The world runs on **600 ms game ticks*
 way the old click-to-move MMOs did. Left-click to walk, chop, mine, fish or fight, and
 right-click anything to see every option. You start in the castle town of **Millbrook**
 with every skill at level 1, a small starter kit and an empty bank. From there the
-continent is open: walled cities, a desert past the toll gate, haunted marshes over the
+continent is open: walled cities with house doors to open, a desert past the toll gate, haunted marshes over the
 holy river, elven forests, fjords, a jungle island, a dwarven city under the mountains,
 and the **Blightlands**, where bots will hunt you.
 

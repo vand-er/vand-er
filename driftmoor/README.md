@@ -188,7 +188,11 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   dozen bosses. Market squares have stalls under striped awnings, turned to face the street:
   bread, fruit, fish, pots, spice and furs to browse, and silk for thieves. Where three or
   more roads meet there's a signpost (nearly 90 of them), with a board for each road; Read
-  it to see where each one goes. See [WORLD.md](WORLD.md) for the gazetteer.
+  it to see where each one goes. House and hall walls stand on the edges of tiles, so you
+  can walk right up to them inside, and nothing walks, shoots or casts through them (nor
+  cuts the corner past one). Houses have doors: a closed one blocks the way until you
+  click it open (you can close it again; left open, it swings shut after five minutes),
+  and bank doors stand open for good. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).

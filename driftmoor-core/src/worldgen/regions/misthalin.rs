@@ -111,8 +111,19 @@ fn bank(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32) {
     doorstep(b, x0, y0, x1, y1, ((x0 + x1) / 2, y1));
 }
 
-/// A horizontal inner wall with gaps.
+/// A horizontal inner wall with gaps. It runs on to meet the building's outer walls
+/// (which stand on the edges of the tiles at its ends).
 fn wall_h(b: &mut Builder, y: i32, x0: i32, x1: i32, gaps: &[i32], w: T) {
+    let x0 = if b.has_walls(t(x0 - 1, y)) {
+        x0 - 1
+    } else {
+        x0
+    };
+    let x1 = if b.has_walls(t(x1 + 1, y)) {
+        x1 + 1
+    } else {
+        x1
+    };
     for x in x0..=x1 {
         if !gaps.contains(&x) {
             b.block(t(x, y), w);
@@ -120,8 +131,18 @@ fn wall_h(b: &mut Builder, y: i32, x0: i32, x1: i32, gaps: &[i32], w: T) {
     }
 }
 
-/// A vertical inner wall with gaps.
+/// A vertical inner wall with gaps, running on to meet the outer walls (see `wall_h`).
 fn wall_v(b: &mut Builder, x: i32, y0: i32, y1: i32, gaps: &[i32], w: T) {
+    let y0 = if b.has_walls(t(x, y0 - 1)) {
+        y0 - 1
+    } else {
+        y0
+    };
+    let y1 = if b.has_walls(t(x, y1 + 1)) {
+        y1 + 1
+    } else {
+        y1
+    };
     for y in y0..=y1 {
         if !gaps.contains(&y) {
             b.block(t(x, y), w);

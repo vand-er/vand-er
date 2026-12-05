@@ -200,6 +200,23 @@ and each triangle drifts slowly in brightness (`ripple`). It is opaque on purpos
 sort, and the WebGL canvas stays opaque. Bridge decks over water are lit slabs
 (`draw_deck`), with no rails or ramps yet (#75/#196).
 
+### Walls and doors on tile edges
+
+`driftmoor_core::walls` keeps 16 bits per tile in `World::walls`: walls on its N/E/S/W
+edges, closed doors on those edges, and the walls' `Material` (stone, timber, fence; drawing
+only). Both tiles beside an edge carry the bit. `World::can_step` checks it (a diagonal
+needs both ways round the corner open, which is how wall corners stop corner cutting), and
+so do the player's BFS, the bots' and NPCs' A*, `npc_step`, `has_line_of_sight`
+(`sight_crosses`), `melee_reach`, `touches` and `can_use_object`. `Builder::building`
+(houses, halls, banks, pens) floors the whole rectangle and puts walls on its outer edges,
+with an `ObjectKind::Door(side, state)` in each doorway: `Closed` for houses, `Fixed` (open
+for good) for stone halls and banks. `World::toggle_door` opens and closes one and
+`rebuild_blocked` copies door states into the bits; an opened door swings shut after
+`DOOR_RESET_TICKS`. The route guide (`long_route`) and the reachability test pass closed
+doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`,
+`HouseWall`, `Fence`) remain for town walls, towers, legacy towns and inner walls.
+`render::walls` draws edge walls as thin slabs and hangs the doors.
+
 ### Two doors in and out
 
 - **In:** every way a player or bot changes the world is a `Command`. UI clicks, key presses,

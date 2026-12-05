@@ -136,6 +136,8 @@ pub enum ObjectKind {
     MarketStall(Wares),
     /// A signpost at a road junction (an index into `World::signposts`). See `signposts`.
     Signpost(u16),
+    /// A door in a wall: on its tile's `Side` edge, the doorway. See `walls`.
+    Door(crate::walls::Side, crate::walls::DoorState),
     /// One end of an agility shortcut (an index into `World::shortcuts`). See `shortcuts`.
     Shortcut(crate::shortcuts::ShortcutKind, u16),
     /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
@@ -261,6 +263,7 @@ impl ObjectKind {
             ObjectKind::Fountain(_) => "Fountain",
             ObjectKind::MarketStall(w) => w.stall_name(),
             ObjectKind::Signpost(_) => "Signpost",
+            ObjectKind::Door(..) => "Door",
             ObjectKind::Shortcut(k, _) => k.name(),
             ObjectKind::ArenaProp(p) => p.name(),
         }
@@ -299,6 +302,8 @@ impl ObjectKind {
             ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
             ObjectKind::MarketStall(_) => "Browse",
             ObjectKind::Signpost(_) => "Read",
+            ObjectKind::Door(_, crate::walls::DoorState::Closed) => "Open",
+            ObjectKind::Door(..) => "Close",
             ObjectKind::Shortcut(k, _) => k.action(),
             ObjectKind::ArenaProp(p) => p.action(),
         }
@@ -339,6 +344,7 @@ impl ObjectKind {
                 | ObjectKind::FarmingHerbPatch
                 | ObjectKind::Grave
                 | ObjectKind::BoxTrap(_)
+                | ObjectKind::Door(..)
                 | ObjectKind::Transport(
                     TransportKind::Trapdoor
                         | TransportKind::FairyRing
@@ -436,6 +442,10 @@ pub struct World {
     pub blocked: Vec<bool>,
     /// Tiles whose object blocks line of sight, rebuilt with `blocked`.
     pub sight_blocked: Vec<bool>,
+    /// Walls and closed doors on each tile's edges (see `walls`).
+    pub walls: Vec<u16>,
+    /// Ticks until each opened door swings shut again, by object id.
+    pub door_ttl: HashMap<usize, u32>,
     /// Remaining burn time of lit fires, by object id.
     pub fire_ttl: std::collections::HashMap<usize, u32>,
     /// Each fishing spot's (object id, home tile, ticks until it moves), set up on the
@@ -519,6 +529,8 @@ impl World {
                     region_names: built.regions,
                     blocked: Vec::new(),
                     sight_blocked: Vec::new(),
+                    walls: built.walls,
+                    door_ttl: HashMap::new(),
                     fire_ttl: std::collections::HashMap::new(),
                     spot_timers: Vec::new(),
                     moved_spots: Vec::new(),
@@ -1069,12 +1081,14 @@ impl World {
         );
         let (mut x, mut y, mut err) = (a.x, a.y, dx + dy);
         loop {
+            if (x, y) != (a.x, a.y) && (x, y) != (b.x, b.y) && self.blocks_sight(TilePos::new(x, y))
+            {
+                return false;
+            }
             if (x, y) == (b.x, b.y) {
                 return true;
             }
-            if (x, y) != (a.x, a.y) && self.blocks_sight(TilePos::new(x, y)) {
-                return false;
-            }
+            let from = TilePos::new(x, y);
             let e2 = 2 * err;
             if e2 >= dy {
                 err += dy;
@@ -1083,6 +1097,9 @@ impl World {
             if e2 <= dx {
                 err += dx;
                 y += sy;
+            }
+            if !self.sight_crosses(from, TilePos::new(x, y)) {
+                return false;
             }
         }
     }
@@ -1141,6 +1158,7 @@ impl World {
             self.blocked[i] |= obj.kind.blocks_movement();
             self.sight_blocked[i] |= obj.kind.blocks_sight();
         }
+        self.rebuild_doors();
     }
 
     /// Respawn fixed ground items that have been picked up. With `now`, every missing
@@ -1242,6 +1260,7 @@ impl World {
             }
             self.objects.retain(|o| o.id != id);
         }
+        self.tick_doors();
         self.rebuild_blocked();
         for obj in &mut self.objects {
             if obj.depleted_ticks > 0 {
@@ -1332,15 +1351,18 @@ impl World {
     /// A* over 8 directions (no corner cutting), for bots and NPCs. Gives up after
     /// exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
-        self.find_path_until(start, goal, 60_000, |p| {
+        self.find_path_until(start, goal, 60_000, true, |p| {
             p == goal || (adjacent_ok && p.is_adjacent(goal))
         })
     }
 
     /// A walking route across the continent to `goal` (or beside it) for the map's route
-    /// guide: the same A* with a far larger search. Empty when there is none.
+    /// guide: the same A* with a far larger search, through closed doors (the player
+    /// opens them on the way). Empty when there is none.
     pub fn long_route(&self, start: TilePos, goal: TilePos) -> VecDeque<TilePos> {
-        self.find_path_until(start, goal, 3_000_000, |p| p == goal || p.is_adjacent(goal))
+        self.find_path_until(start, goal, 3_000_000, false, |p| {
+            p == goal || p.is_adjacent(goal)
+        })
     }
 
     /// The player's route to a clicked tile (or beside it, with `adjacent_ok`). The search
@@ -1386,27 +1408,32 @@ impl World {
         start: TilePos,
         fp: crate::types::Footprint,
     ) -> VecDeque<TilePos> {
-        self.player_search(start, fp.sw, |p| fp.in_melee_reach(p), false)
+        self.player_search(
+            start,
+            fp.sw,
+            |p| fp.in_melee_reach(p) && self.melee_reach(p, fp.nearest(p)),
+            false,
+        )
     }
 
     /// A route to a tile directly beside `target` (not diagonal), where melee can reach it.
     /// https://oldschool.runescape.wiki/w/Attack_range
     pub fn find_path_to_melee(&self, start: TilePos, target: TilePos) -> VecDeque<TilePos> {
-        self.player_search(start, target, |p| p.is_cardinal_to(target), false)
+        self.player_search(start, target, |p| self.melee_reach(p, target), false)
     }
 
     /// Can someone at `from` talk to someone at `to`? From a tile beside them (not a
     /// diagonal), or across a bank booth when `over_counter` (bankers stand behind theirs).
     /// https://oldschool.runescape.wiki/w/Pathfinding
     pub fn can_converse(&self, from: TilePos, to: TilePos, over_counter: bool) -> bool {
-        if from.is_cardinal_to(to) {
+        if self.melee_reach(from, to) {
             return true;
         }
         over_counter
             && from.chebyshev_distance(to) <= 2
             && self.objects.iter().any(|o| {
                 o.kind == ObjectKind::BankBooth
-                    && from.is_cardinal_to(o.pos)
+                    && self.melee_reach(from, o.pos)
                     && o.pos.chebyshev_distance(to) <= 1
             })
     }
@@ -1427,10 +1454,12 @@ impl World {
     }
 
     /// Whether a single step from `from` to the neighbouring `to` is allowed: the tile is
-    /// walkable, and a diagonal step doesn't cut a blocked corner.
+    /// walkable, no wall or closed door stands on the edges crossed, and a diagonal step
+    /// doesn't cut a blocked corner.
     pub fn can_step(&self, from: TilePos, to: TilePos) -> bool {
         let (dx, dy) = (to.x - from.x, to.y - from.y);
         self.is_tile_walkable(to)
+            && self.edges_open(from, to)
             && (dx == 0
                 || dy == 0
                 || (self.is_tile_walkable(TilePos::new(from.x + dx, from.y))
@@ -1484,7 +1513,7 @@ impl World {
     /// the north-east corner of its centre. With `fallback`, an unreachable goal gives a
     /// route to the nearest reachable tile instead (see `player_path`).
     /// https://oldschool.runescape.wiki/w/Pathfinding
-    fn player_search(
+    pub(crate) fn player_search(
         &self,
         start: TilePos,
         goal: TilePos,
@@ -1550,11 +1579,13 @@ impl World {
     }
 
     /// A* from `start` until `done` (bots and NPCs). The goal itself may be stepped onto.
+    /// Closed doors block the way only with `doors_shut`.
     fn find_path_until(
         &self,
         start: TilePos,
         goal: TilePos,
         limit: usize,
+        doors_shut: bool,
         done: impl Fn(TilePos) -> bool,
     ) -> VecDeque<TilePos> {
         use std::cmp::Reverse;
@@ -1599,6 +1630,14 @@ impl World {
             for (dx, dy) in DIRS {
                 let next = TilePos::new(curr.x + dx, curr.y + dy);
                 if next != goal && !self.is_tile_walkable(next) {
+                    continue;
+                }
+                let passable = if doors_shut {
+                    self.edges_open(curr, next)
+                } else {
+                    self.edges_open_but_doors(curr, next)
+                };
+                if !passable {
                     continue;
                 }
                 if dx != 0 && dy != 0 {

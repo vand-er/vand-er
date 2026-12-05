@@ -45,5 +45,6 @@ pub mod text;
 pub mod trackers;
 pub mod trade;
 pub mod types;
+pub mod walls;
 pub mod world;
 pub mod worldgen;
