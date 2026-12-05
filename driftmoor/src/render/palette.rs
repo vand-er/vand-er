@@ -598,7 +598,7 @@ pub fn roof_look(
                 ends: CASTLE_WALL,
             },
         ),
-        RoofStyle::Flat => (
+        RoofStyle::Flat | RoofStyle::Keep => (
             RoofKind::Flat,
             RoofColours {
                 cover: ROOF_STONE,
@@ -661,7 +661,7 @@ pub const BRIDGE_BEAM: Color = Color::new(0.27, 0.17, 0.10, 1.0);
 pub const BRIDGE_POST: Color = Color::new(0.22, 0.16, 0.11, 1.0);
 /// A bridge's hand rails, worn paler by hands and weather.
 pub const BRIDGE_RAIL: Color = Color::new(0.48, 0.34, 0.21, 1.0);
-pub const CASTLE_WALL: Color = Color::new(0.36, 0.35, 0.34, 1.0);
+pub const CASTLE_WALL: Color = Color::new(0.58, 0.56, 0.52, 1.0);
 pub const BLIGHT_ASH: Color = Color::new(0.22, 0.20, 0.19, 1.0);
 /// The floor of the Blightlands ditch: dark, damp dug earth.
 pub const BLIGHT_DITCH: Color = Color::new(0.21, 0.15, 0.11, 1.0);

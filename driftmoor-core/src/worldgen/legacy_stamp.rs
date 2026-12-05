@@ -56,6 +56,7 @@ pub fn stamp(b: &mut Builder) {
             }
         }
     }
+    open_air_banks(b);
     // The original small map was the heart of the moor: its towns share that kingdom's music.
     b.realm = Some(super::Realm::Misthalin);
     for (pos, name) in names {
@@ -64,4 +65,27 @@ pub fn stamp(b: &mut Builder) {
         }
     }
     b.realm = None;
+}
+
+/// The original towns' open-air banks (original-map rows of booths: x0..=x1 on row y):
+/// each gets an unbroken counter with a banker behind every booth, and a low stone wall
+/// round the staff aisle behind it, so players bank across the booths and can't walk
+/// round behind them. https://oldschool.runescape.wiki/w/Bank_booth
+const OPEN_AIR_BANKS: [(i32, i32, i32); 3] = [
+    (30, 36, 31),  // Edgemere
+    (77, 83, 56),  // Ashford, west bank
+    (10, 18, 123), // Fenwick
+];
+
+fn open_air_banks(b: &mut Builder) {
+    use crate::legacy::legacy;
+    use crate::walls::{Material, Side};
+    for (x0, x1, y) in OPEN_AIR_BANKS {
+        b.bank_counter(legacy(x0, y), legacy(x1, y), (0, -1));
+        for x in x0..=x1 {
+            b.wall_edge(legacy(x, y - 1), Side::N, Material::Stone);
+        }
+        b.wall_edge(legacy(x0, y - 1), Side::W, Material::Stone);
+        b.wall_edge(legacy(x1, y - 1), Side::E, Material::Stone);
+    }
 }

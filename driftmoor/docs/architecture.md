@@ -275,8 +275,8 @@ doors (they can be opened); nothing else does. Tile walls (`Terrain::CastleWall`
 
 ### Roofs and the camera cutaway
 
-`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire)
-per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
+`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire,
+Keep) per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
 one for every house, hall and bank (pens get none; a room inside a roofed hall shares its
 roof, `roofs::add`), `Builder::tower` caps rings of radius 3 or less with a spire, and
 `Builder::finish` finds the older tile-walled houses with `roofs::tile_houses` (a floor
@@ -288,6 +288,9 @@ them as `palette::roof_look` says: a house's gable takes its region's `RoofKind`
 `render::sight::Sight` is the camera's line to the player's chest: an edge wall or wall
 block it crosses below the wall's top is drawn as a 0.35-tall stub (`STUB`), and a roof
 it passes through is left out. Roofs are drawing only: they never block movement or sight.
+A `Keep` roof (Millbrook Castle) marks a tile-walled castle: `render::keeps` raises the
+`CastleWall` tiles on its rim to `KEEP_WALL` (3.2), puts a square tower on each corner and a
+gatehouse (two towers and a lintel) over each gap in the rim, and the roof sits inside them.
 
 ### Two doors in and out
 

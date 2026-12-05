@@ -15,6 +15,10 @@ pub enum RoofStyle {
     Flat,
     /// A cone over a small round tower.
     Spire,
+    /// A castle keep: a flat stone roof on tall crenellated walls (tile walls round the
+    /// rectangle), with a tower on each corner and a gatehouse over each gateway in the
+    /// walls. https://oldschool.runescape.wiki/w/Lumbridge_Castle
+    Keep,
 }
 
 /// One building's roof, over the tiles `min..=max`.
@@ -45,6 +49,18 @@ impl Roof {
         let r = (self.max.x - self.min.x) as f32 / 2.0;
         let (cx, cy) = (self.min.x as f32 + r, self.min.y as f32 + r);
         ((p.x as f32 - cx).powi(2) + (p.y as f32 - cy).powi(2)).sqrt() < r + 0.5
+    }
+
+    /// Whether `p` lies on the roof's rim: the ring of tiles its walls stand on.
+    pub fn on_rim(&self, p: TilePos) -> bool {
+        let inside =
+            (self.min.x..=self.max.x).contains(&p.x) && (self.min.y..=self.max.y).contains(&p.y);
+        inside && (p.x == self.min.x || p.x == self.max.x || p.y == self.min.y || p.y == self.max.y)
+    }
+
+    /// Whether `p` is one of the roof's four corner tiles.
+    pub fn is_corner(&self, p: TilePos) -> bool {
+        (p.x == self.min.x || p.x == self.max.x) && (p.y == self.min.y || p.y == self.max.y)
     }
 
     /// Whether this roof lies wholly over `other`'s rectangle.

@@ -448,8 +448,13 @@ fn block_height(world: &World, pos: TilePos) -> Option<f32> {
             });
             open.then(|| 1.8 + (tx * 5 + ty * 3).rem_euclid(4) as f32 * 0.2)
         }
-        Terrain::CastleWall if castle_corner(world, pos) => Some(CASTLE_TOWER),
-        Terrain::CastleWall => Some(CASTLE_WALL),
+        Terrain::CastleWall => {
+            crate::render::keeps::wall_height(world, pos).or(Some(if castle_corner(world, pos) {
+                CASTLE_TOWER
+            } else {
+                CASTLE_WALL
+            }))
+        }
         Terrain::HouseWall => Some(1.9),
         Terrain::Rock
             if mountain(world, pos) || foot_of_mountain(world, pos) || ash_outcrop(world, pos) =>
@@ -590,6 +595,9 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch, sight: &Sight) {
                 && (pos.x + pos.y).rem_euclid(2) == 0
             {
                 lit.block(vec3(center.x, top, center.z), vec3(0.62, 0.36, 0.62), col);
+            }
+            if let Some((_, top)) = block_span(world, pos) {
+                crate::render::keeps::draw_extras(world, pos, top, col, lit);
             }
         }
         Terrain::HouseWall => draw_house_wall(world, pos, center, lit, sight),

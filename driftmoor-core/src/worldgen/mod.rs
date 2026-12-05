@@ -930,37 +930,80 @@ impl Builder {
             store: GeneralStore::named(name, stock),
         });
     }
-    /// A bank: booths along `booths` (a row of tiles) with a banker behind each pair.
-    /// Bankers stand on `banker_row_offset` (dx, dy) from each booth.
-    pub fn bank_booths(&mut self, booths: &[TilePos], banker_offset: (i32, i32)) {
-        for (i, &b) in booths.iter().enumerate() {
-            self.object(b, ObjectKind::BankBooth);
-            if i % 2 == 0 {
-                self.npc(
-                    NpcKind::Banker,
-                    TilePos::new(b.x + banker_offset.0, b.y + banker_offset.1),
-                );
+    /// A bank counter: a booth on every tile of the straight row from `a` to `b`, and a
+    /// banker behind each booth, `behind` (dx, dy) from it. The counter is unbroken, so
+    /// the staff aisle behind it is closed to players, who bank across the booths.
+    /// https://oldschool.runescape.wiki/w/Bank_booth
+    pub fn bank_counter(&mut self, a: TilePos, b: TilePos, behind: (i32, i32)) {
+        let (dx, dy) = ((b.x - a.x).signum(), (b.y - a.y).signum());
+        let n = (b.x - a.x).abs().max((b.y - a.y).abs());
+        for k in 0..=n {
+            let p = TilePos::new(a.x + dx * k, a.y + dy * k);
+            self.object(p, ObjectKind::BankBooth);
+            let staff = TilePos::new(p.x + behind.0, p.y + behind.1);
+            if self.object_kind_at(p) == Some(ObjectKind::BankBooth)
+                && self.get(staff).is_some_and(|t| t.is_walkable())
+            {
+                self.npc(NpcKind::Banker, staff);
             }
         }
     }
-    /// A complete bank building: a stone hall with a door on the south side and a row
-    /// of booths along the north wall, bankers behind them.
+    /// The kind of object on `p`, if any.
+    fn object_kind_at(&self, p: TilePos) -> Option<ObjectKind> {
+        if !self.occupied(p) {
+            return None;
+        }
+        let id = self.occupant[tile_index(p.x, p.y)];
+        self.objects.iter().find(|o| o.id == id).map(|o| o.kind)
+    }
+    /// Whether a wall stands on the edge `side` of `p`.
+    fn wall_on(&self, p: TilePos, side: crate::walls::Side) -> bool {
+        in_map(p.x, p.y) && self.walls[tile_index(p.x, p.y)] & side.bit() != 0
+    }
+    /// A bank inside a room built some other way: booths along `booths` (a row of
+    /// tiles), joined into one counter that runs on to the room's walls at both ends
+    /// (when walls are near), with a banker behind each booth at `banker_offset`.
+    pub fn bank_booths(&mut self, booths: &[TilePos], banker_offset: (i32, i32)) {
+        let (Some(&first), Some(&last)) = (booths.first(), booths.last()) else {
+            return;
+        };
+        let along_x = first.y == last.y;
+        let key = |p: &TilePos| if along_x { p.x } else { p.y };
+        let lo = *booths.iter().min_by_key(|p| key(p)).unwrap();
+        let hi = *booths.iter().max_by_key(|p| key(p)).unwrap();
+        let (step, side_lo, side_hi) = if along_x {
+            ((1, 0), crate::walls::Side::W, crate::walls::Side::E)
+        } else {
+            ((0, 1), crate::walls::Side::N, crate::walls::Side::S)
+        };
+        // Run on from an end to the wall, if one stands within a few tiles.
+        let reach = |b: &Self, from: TilePos, sign: i32, side: crate::walls::Side| {
+            let mut p = from;
+            for _ in 0..6 {
+                if b.wall_on(p, side) {
+                    return Some(p);
+                }
+                let q = TilePos::new(p.x + step.0 * sign, p.y + step.1 * sign);
+                if !b.walkable(q) {
+                    return b.get(q).is_some_and(|t| !t.is_walkable()).then_some(p);
+                }
+                p = q;
+            }
+            None
+        };
+        let (a, c) = match (reach(self, lo, -1, side_lo), reach(self, hi, 1, side_hi)) {
+            (Some(a), Some(c)) => (a, c),
+            _ => (lo, hi),
+        };
+        self.bank_counter(a, c, banker_offset);
+    }
+    /// A complete bank building: a stone hall with a door on the south side and an
+    /// unbroken counter of booths across it near the north wall, bankers behind it.
     pub fn bank(&mut self, a: TilePos, b: TilePos) {
         let (x0, x1, y0, y1) = (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y));
         let door = TilePos::new((x0 + x1) / 2, y1);
         self.hall(a, b, &[door]);
-        let booths: Vec<TilePos> = (x0 + 2..x1 - 1)
-            .step_by(2)
-            .map(|x| TilePos::new(x, y0 + 2))
-            .collect();
-        for &bt in &booths {
-            self.object(bt, ObjectKind::BankBooth);
-        }
-        for (i, bt) in booths.iter().enumerate() {
-            if i % 2 == 0 {
-                self.npc(NpcKind::Banker, TilePos::new(bt.x, bt.y - 1));
-            }
-        }
+        self.bank_counter(TilePos::new(x0, y0 + 2), TilePos::new(x1, y0 + 2), (0, -1));
     }
     /// An item lying on the ground that respawns after being picked up.
     pub fn item_spawn(&mut self, p: TilePos, item: ItemId, amount: u32, respawn_ticks: u32) {

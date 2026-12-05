@@ -39,7 +39,7 @@ in the Blightlands.
   leaderboard.
 - **A huge, hand-planned continent.** The surface is **1400 x 1040 tiles**, with a
   separate underground band of dungeons. **43 towns and cities**, **30+ named dungeons**,
-  **100+ shops** and **132 bank booths**.
+  **100+ shops** and **360 bank booths**.
 - **No asset files at all.** Every model, icon, texture, tune and sound effect is drawn
   or synthesized in code. The music is procedural. Inventory icons are rendered from the
   same models the items have when they lie on the ground.
@@ -217,7 +217,7 @@ and hear is generated in code.*
 - A leaderboard (H) where you race the bots on total level.
 - 23 skills, all trained to level 99.
 - A 1400 x 1040-tile continent plus a whole underground band of dungeons.
-- 43 towns and cities, 30+ named dungeons, 100+ shops and 132 bank booths.
+- 43 towns and cities, 30+ named dungeons, 100+ shops and 360 bank booths.
 - 92 kinds of creature and 25+ bosses, from rats to Vyrnax the dragon.
 - 12 transport networks: ships, charter ships, spirit trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, obelisks, levers and a wizards' portal.
 - 13 spells: Home Teleport, Minigame Teleport, 4 combat spells and 7 city teleports.
@@ -307,7 +307,7 @@ and hear is generated in code.*
 | Treasure trails | `src/clues.rs` |
 | Trading Post offers fill over time; buy any item by search at your price; bot trade haggling | `driftmoor-core/src/economy.rs` `tick_market`, `fill_odds`; `driftmoor-core/src/buy_offer.rs`; `src/trade.rs` `trade_value` |
 | Blightlands levels 1-56 | `README.md`; `WORLD.md`; `src/worldgen/transport.rs` obelisks |
-| 43 towns/cities, 30+ dungeons, 100+ shops (109), 132 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 132 Bank booth objects |
+| 43 towns/cities, 30+ dungeons, 100+ shops (109), 360 bank booths | Headless inspector over the generated world (`src/tools/inspect.rs`, `cargo test inspect_rect -- --ignored` on the whole map): 35 Town + 8 City labels, 30 Dungeon labels, 109 shops, 360 Bank booth objects |
 | 42 animated actions | `src/anim.rs` `enum Act` (43 variants including `None`) |
 | Autosave every 60 s | `src/main.rs` `AUTOSAVE_SECS = 60.0`; `README.md` |
 | Profile folders | `README.md`; `src/save.rs` |

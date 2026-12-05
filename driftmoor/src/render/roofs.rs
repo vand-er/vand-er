@@ -45,6 +45,7 @@ fn eave_height(world: &World, roof: &Roof) -> f32 {
             RoofStyle::Gable => TIMBER_TOP,
             RoofStyle::Flat => STONE_TOP,
             RoofStyle::Spire => TOWER_TOP,
+            RoofStyle::Keep => crate::render::keeps::KEEP_WALL,
         }
 }
 
@@ -53,7 +54,7 @@ fn eave_height(world: &World, roof: &Roof) -> f32 {
 fn rise(style: RoofStyle, kind: RoofKind, width: f32) -> f32 {
     match (style, kind) {
         (RoofStyle::Spire, _) => width * 0.8 + 0.8,
-        (RoofStyle::Flat, _) | (_, RoofKind::Flat) => 0.5,
+        (RoofStyle::Flat | RoofStyle::Keep, _) | (_, RoofKind::Flat) => 0.5,
         (_, RoofKind::Thatch) => (width * 0.6).min(3.2),
         (_, RoofKind::Slate) => (width * 0.45).min(2.6),
         (_, RoofKind::Tiled) => (width * 0.42).min(2.4),
@@ -128,6 +129,17 @@ fn draw_roof(
             gable(lit, lo - o, hi + o, y, rise, overhang(kind), c);
         }
         RoofStyle::Gable | RoofStyle::Flat => flat(lit, lo, hi, y, c),
+        // The keep's own crenellated walls ring it: just the roof inside them.
+        RoofStyle::Keep => {
+            let (lo, hi) = (lo + Vec2::ONE, hi - Vec2::ONE);
+            let mid = (lo + hi) * 0.5;
+            let size = hi - lo;
+            lit.block(
+                vec3(mid.x, y - 0.1, mid.y),
+                vec3(size.x, 0.12, size.y),
+                c.cover,
+            );
+        }
         RoofStyle::Spire => {
             let mid = (lo + hi) * 0.5;
             let r = width * 0.5 + 0.35;

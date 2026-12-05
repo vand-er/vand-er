@@ -7756,7 +7756,12 @@ fn roofs_hide_over_the_player() -> Outcome {
     use driftmoor_core::settings::DisplayToggle;
     let mut s = Sim::new();
     let roofs = s.g.world.roofs.clone();
-    for style in [RoofStyle::Gable, RoofStyle::Flat, RoofStyle::Spire] {
+    for style in [
+        RoofStyle::Gable,
+        RoofStyle::Flat,
+        RoofStyle::Spire,
+        RoofStyle::Keep,
+    ] {
         check!(
             roofs.iter().any(|r| r.style == style),
             "no {style:?} roof in the world"
@@ -7932,6 +7937,69 @@ fn upper_floors_climb_one_plane_at_a_time() -> Outcome {
         "an old tower-floor save loaded at {:?}",
         data.pos
     );
+    Ok(())
+}
+
+/// Every bank has an unbroken counter: no gap between its booths, a banker behind each
+/// booth, and the staff aisle out of the player's reach. You bank across the booths,
+/// the open-air banks of the old towns included.
+/// https://oldschool.runescape.wiki/w/Bank_booth (#131)
+fn bank_counters_are_unbroken() -> Outcome {
+    let mut s = Sim::new();
+    let w = &s.g.world;
+    let booths: std::collections::HashSet<TilePos> = w
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::BankBooth)
+        .map(|o| o.pos)
+        .collect();
+    check!(booths.len() > 50, "only {} bank booths", booths.len());
+    let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
+    let reached = |p: TilePos| seen[crate::types::tile_index(p.x, p.y)];
+    let bankers: Vec<TilePos> = s
+        .g
+        .npcs
+        .iter()
+        .filter(|n| n.kind == NpcKind::Banker)
+        .map(|n| n.pos)
+        .collect();
+    for &b in &booths {
+        // No one-tile gap you could step through between two booths of a counter.
+        for (dx, dy) in [(1, 0), (0, 1)] {
+            let gap = TilePos::new(b.x + dx, b.y + dy);
+            let other = TilePos::new(b.x + 2 * dx, b.y + 2 * dy);
+            check!(
+                !(booths.contains(&other) && w.is_tile_walkable(gap) && !booths.contains(&gap)),
+                "a gap in the counter at {gap:?}"
+            );
+        }
+        check!(
+            bankers.iter().any(|p| p.chebyshev_distance(b) <= 1),
+            "no banker behind the booth at {b:?}"
+        );
+    }
+    for &p in &bankers {
+        check!(!reached(p), "players can walk behind the counter to {p:?}");
+    }
+    // The old open-air bank in Edgemere: a booth on every tile of its counter, a banker
+    // behind each, and you bank across it.
+    for x in 30..=36 {
+        let booth = crate::legacy::legacy(x, 31);
+        check!(booths.contains(&booth), "Edgemere's counter breaks at {booth:?}");
+        let staff = crate::legacy::legacy(x, 30);
+        check!(bankers.contains(&staff), "no banker behind {booth:?}");
+    }
+    let (banker, bpos) = s
+        .g
+        .npcs
+        .iter()
+        .find(|n| n.kind == NpcKind::Banker && n.pos == crate::legacy::legacy(33, 30))
+        .map(|n| (n.id, n.pos))
+        .ok_or("no banker in Edgemere")?;
+    s.tp(TilePos::new(bpos.x, bpos.y + 2));
+    s.act(Command::TalkNpc(banker));
+    s.tick(1);
+    check!(s.g.ui.bank_open, "can't bank across Edgemere's counter");
     Ok(())
 }
 
@@ -10440,6 +10508,11 @@ fn run_single_tile() -> Outcome {
 type Scenario = (&'static str, &'static str, fn() -> Outcome);
 
 const SCENARIOS: &[Scenario] = &[
+    (
+        "Banks",
+        "every bank counter is unbroken with a banker behind each booth",
+        bank_counters_are_unbroken,
+    ),
     (
         "Core",
         "Walking (1 tile/tick) and running (2 tiles/tick, drains energy)",

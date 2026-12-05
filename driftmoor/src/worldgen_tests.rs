@@ -77,6 +77,20 @@ pub(crate) mod reach {
         seen
     }
 
+    /// Whether a player on a `seen` tile can talk to someone on `q` over a bank counter:
+    /// a booth beside `q` with a reachable tile beside it (bankers stand behind the
+    /// booths, out of reach).
+    pub fn over_counter(w: &World, seen: &[bool], q: TilePos) -> bool {
+        w.objects.iter().any(|o| {
+            o.kind == crate::world::ObjectKind::BankBooth
+                && o.pos.chebyshev_distance(q) <= 1
+                && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                    let n = TilePos::new(o.pos.x + dx, o.pos.y + dy);
+                    in_map(n.x, n.y) && seen[tile_index(n.x, n.y)]
+                })
+        })
+    }
+
     /// Everything in the world that can't be reached, as readable lines.
     pub fn unreachable(w: &World, npcs: &[(String, TilePos)]) -> Vec<String> {
         let seen = reachable(w, crate::legacy::legacy(34, 107));
@@ -91,7 +105,8 @@ pub(crate) mod reach {
         let skip = |p: TilePos| crate::keep::in_throne_room(p);
         let mut bad = Vec::new();
         for (name, p) in npcs {
-            if !skip(*p) && !near(*p) {
+            let banker = name == "Banker" && over_counter(w, &seen, *p);
+            if !skip(*p) && !near(*p) && !banker {
                 bad.push(format!("npc {} at {:?}", name, p));
             }
         }

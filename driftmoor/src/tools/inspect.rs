@@ -181,7 +181,8 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
         } else if !(-1..=1).any(|dx| (-1..=1).any(|dy| (dx, dy) != (0, 0) && s.passable(p(q.x + dx, q.y + dy)))) {
             warn("npc-boxed-in", *q, format!("{name} has no open tile around it"));
         }
-        if !throne(*q) && !near(*q) {
+        let banker = name == "Banker" && crate::worldgen_tests::reach::over_counter(w, &seen, *q);
+        if !throne(*q) && !near(*q) && !banker {
             let kind = match name.as_str() {
                 "Shopkeeper" => "shop-unreachable",
                 "Banker" => "bank-unreachable",
