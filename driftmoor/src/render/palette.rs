@@ -113,6 +113,7 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::HeadlessArrow => (200, 180, 150, 255),
         ItemId::BronzeArrowtips => (184, 115, 51, 255),
         ItemId::Bowstring => (225, 215, 185, 255),
+        ItemId::FineSilk => (200, 60, 120, 255),
         ItemId::PotOfFlour => (240, 235, 225, 255),
         ItemId::BucketOfMilk => (245, 248, 255, 255),
         ItemId::Egg => (235, 215, 195, 255),

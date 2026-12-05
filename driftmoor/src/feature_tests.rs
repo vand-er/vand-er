@@ -866,15 +866,65 @@ fn object_skill(
     Ok(())
 }
 
+/// The silk stall needs Thieving 20 and gives a roll of silk for 24 XP; a guard who sees
+/// the theft stops it and attacks (#187).
 fn thieving() -> Outcome {
-    object_skill(
-        ObjectKind::SilkStall,
-        |_| {},
-        Skill::Thieving,
-        // New characters carry 25 coins.
-        |s| s.count(ItemId::Coins) > 25,
-        "no coins stolen",
-    )
+    use crate::world::ObjectKind;
+    let mut s = Sim::new();
+    // Guards are kept out of the way until the end.
+    let mut guard =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind == NpcKind::Guard)
+            .cloned()
+            .ok_or("no guard in the world")?;
+    s.g.npcs.retain(|n| n.kind != NpcKind::Guard);
+    let (id, pos) = s.obj(ObjectKind::SilkStall)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        s.log_has("Thieving level of 20") && s.count(ItemId::FineSilk) == 0,
+        "a level 1 thief stole silk"
+    );
+    s.set_level(Skill::Thieving, 20);
+    let before = s.xp(Skill::Thieving);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.count(ItemId::FineSilk) == 1, "no silk stolen");
+    check!(
+        s.xp(Skill::Thieving) == before + 24,
+        "silk should give 24 XP"
+    );
+    // A guard two tiles from the thief, in plain sight.
+    let me = s.g.player_pos;
+    let watch = [(2, 0), (-2, 0), (0, 2), (0, -2)]
+        .into_iter()
+        .map(|(dx, dy)| TilePos::new(me.x + dx, me.y + dy))
+        .find(|&t| s.g.world.is_tile_walkable(t) && s.g.world.has_line_of_sight(t, me))
+        .ok_or("nowhere for the guard to stand")?;
+    guard.pos = watch;
+    guard.prev_pos = watch;
+    guard.spawn_pos = watch;
+    let gid = guard.id;
+    s.g.npcs.push(guard);
+    s.until(12, |g| {
+        g.world
+            .objects
+            .iter()
+            .any(|o| o.id == id && o.depleted_ticks == 0)
+    });
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        s.count(ItemId::FineSilk) == 1 && s.log_has("Get your hands off"),
+        "the guard didn't stop the theft"
+    );
+    check!(
+        s.g.npcs.iter().any(|n| n.id == gid && n.target_player),
+        "the guard didn't go after the thief"
+    );
+    Ok(())
 }
 fn agility() -> Outcome {
     object_skill(
@@ -6154,7 +6204,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Skills", "Hunter (box trap)", hunter),
     ("Skills", "Construction (hammer + plank)", construction),
-    ("Skills", "Thieving (silk stall)", thieving),
+    ("Skills", "Thieving: silk stall at level 20, guards catch thieves", thieving),
     ("Skills", "Agility (log balance)", agility),
     ("Skills", "Runebinding (air altar)", runebinding),
     ("Skills", "Farming (herb patch)", farming),

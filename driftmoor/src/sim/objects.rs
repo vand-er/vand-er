@@ -32,6 +32,13 @@ const COOK_SHRIMPS: SuccessCurve = SuccessCurve::new(128, 512);
 /// Not burning meat; certain from level 34. https://oldschool.runescape.wiki/w/Cooked_meat
 const COOK_MEAT: SuccessCurve = SuccessCurve::new(128, 512);
 
+/// Thieving level for the silk stall.
+const SILK_LEVEL: u32 = 20;
+/// Ticks for the silk stall to restock.
+const SILK_RESTOCK: u32 = 9;
+/// How far a guard sees a thief (with a clear line of sight).
+const GUARD_SIGHT: i32 = 5;
+
 impl GameState {
     pub(super) fn handle_object_interaction(&mut self, obj_id: usize) {
         let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() else {
@@ -392,13 +399,42 @@ impl GameState {
         self.grant_xp(Skill::Farming, 45);
     }
 
+    /// Steals a roll of silk: Thieving 20, 24 XP, and the stall restocks after 9 ticks. A
+    /// guard close by who can see the player stops the theft and attacks.
+    /// https://oldschool.runescape.wiki/w/Silk_stall
     fn steal_silk(&mut self, obj: &WorldObject) {
+        if self.skills.get_level(Skill::Thieving) < SILK_LEVEL {
+            self.pending_interaction = None;
+            self.log_game(format!(
+                "You need a Thieving level of {SILK_LEVEL} to steal from this stall."
+            ));
+            return;
+        }
+        let me = self.player_pos;
+        let world = &self.world;
+        let guard = self.npcs.iter_mut().find(|n| {
+            n.kind == NpcKind::Guard
+                && n.current_hp > 0
+                && n.pos.chebyshev_distance(me) <= GUARD_SIGHT
+                && world.has_line_of_sight(n.pos, me)
+        });
+        if let Some(guard) = guard {
+            guard.target_player = true;
+            self.pending_interaction = None;
+            self.log_game("A guard shouts: Hey! Get your hands off there!");
+            return;
+        }
+        if self.inventory.is_full() {
+            self.pending_interaction = None;
+            self.log_game("You don't have enough inventory space.");
+            return;
+        }
         self.action.play(Act::Thieve, Some(obj.pos), 3);
-        self.inventory.add_or_overflow(ItemId::Coins, 60);
-        self.log_game("You steal fine silk from the Ashford merchant's stall (+60 coins)!");
+        self.inventory.add_or_overflow(ItemId::FineSilk, 1);
+        self.log_game("You steal a roll of fine silk.");
         self.grant_xp(Skill::Thieving, 24);
         if let Some(wobj) = self.world.object_at_mut(obj.id) {
-            wobj.depleted_ticks = 6;
+            wobj.depleted_ticks = SILK_RESTOCK;
         }
     }
 

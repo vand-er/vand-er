@@ -1406,6 +1406,17 @@ impl ItemId {
                 value: 20,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::FineSilk => ItemDef {
+                name: "Fine silk",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp: 0,
+                value: 60,
+                bonus: EquipmentBonus::default(),
+            },
             ItemId::PotOfFlour => ItemDef {
                 name: "Pot of flour",
                 stackable: false,

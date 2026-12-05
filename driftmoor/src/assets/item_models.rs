@@ -671,6 +671,18 @@ fn item_model(id: ItemId) -> Vec<Part> {
             )
             .rot_y(0.1),
         ],
+        I::FineSilk => vec![
+            bx(
+                vec3(0.0, 0.02, 0.0),
+                vec3(0.26, 0.04, 0.16),
+                rgb(200, 60, 120),
+            ),
+            bx(
+                vec3(0.0, 0.045, 0.0),
+                vec3(0.22, 0.012, 0.12),
+                rgb(230, 120, 170),
+            ),
+        ],
         I::Wool => vec![
             ball(vec3(0.0, 0.09, 0.0), 0.09, rgb(240, 240, 235)),
             bx(
@@ -1218,6 +1230,7 @@ pub fn all_items() -> Vec<ItemId> {
         I::BronzeArrowtips,
         I::Bowstring,
         I::UnstrungShortbow,
+        I::FineSilk,
         I::PotOfFlour,
         I::BucketOfMilk,
         I::Egg,

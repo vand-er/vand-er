@@ -317,6 +317,7 @@ pub enum ItemId {
     BronzeArrowtips,
     Bowstring,
     UnstrungShortbow,
+    FineSilk,
     PotOfFlour,
     BucketOfMilk,
     Egg,
