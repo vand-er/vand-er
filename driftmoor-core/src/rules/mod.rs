@@ -16,6 +16,7 @@ pub mod gather_chance;
 pub mod hit_delay;
 pub mod hunter;
 pub mod item_use;
+pub mod max_hit;
 pub mod multi;
 pub mod poison;
 pub mod potions;

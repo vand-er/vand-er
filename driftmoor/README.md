@@ -102,7 +102,8 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Esc | Close menus and windows |
 
 Sidebar tabs: combat styles, Auto Retaliate and special attack, skills (an icon and level per
-skill; hover for the XP to the next level), quests, inventory, equipment, prayers (a glyph each,
+skill; hover for the XP to the next level), quests, inventory, equipment (an Equipment stats
+button lists every attack, defence, strength, magic damage and prayer bonus), prayers (a glyph each,
 faded until unlocked, glowing while on) and the spellbook (spell icons by level, darkened when you
 lack the level or runes; the tooltip shows each rune held and needed and the max hit, and a Filter
 button hides spells you can't cast); the bottom row adds the leaderboard, friends, a loot tracker (drops
