@@ -157,8 +157,8 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   or Edgemere (a one-time fee of 5k, 10k or 20k; switching back is free).
 - **A whole continent** (1400 x 1040 tiles plus an underground band of dungeons), laid out the
   way a classic-MMO veteran expects: starter castle town in the south, the great walled city
-  to the north, the Blightlands (PvP, levels 1-56) over the ditch, the white city and the bay
-  towns to the west, the elven lands past the mountains, the fjords and troll peaks in the
+  to the north, the Blightlands (PvP, levels 1-56; the deeper you go, the wider the
+  combat-level gap that can fight) over the ditch, the white city and the bay towns to the west, the elven lands past the mountains, the fjords and troll peaks in the
   north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
   isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
@@ -168,7 +168,7 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   entrances (click a station to pick a destination; right-click it for Last-destination).
   Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a
   ring's code with a glimmer staff wielded (sold in the Shimmering Glade); the travel log
-  lists the codes of rings you have visited. Charter fares go by distance, gliders are free, a balloon flight burns one log and needs
+  lists the codes of rings you have visited. Charter fares go by distance, gliders are free once you finish Star-Crossed Letters, a balloon flight burns one log and needs
   the Firemaking level for its stop, and a canoe is shaped on the spot with an axe: the
   higher your Woodcutting, the more stops it goes. City teleport spells (law runes) are in
   the spellbook and land a moment after the cast. Home Teleport is free but

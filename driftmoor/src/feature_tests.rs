@@ -171,6 +171,15 @@ impl Sim {
         }
     }
 
+    /// Copies a bot's melee levels onto the player, so the two are in Blightlands range.
+    fn match_bot(&mut self, bot_id: usize) {
+        let bot = self.g.bots.iter().find(|b| b.id == bot_id).map(|b| b.skills.clone());
+        for k in [Skill::Attack, Skill::Strength, Skill::Defence, Skill::Hitpoints] {
+            let lvl = bot.as_ref().map_or(1, |b| b.get_level(k));
+            self.set_level(k, lvl);
+        }
+    }
+
     fn log_has(&self, text: &str) -> bool {
         self.g.chat_log.iter().any(|m| m.text.contains(text))
     }
@@ -4457,8 +4466,15 @@ fn transport_fares() -> Outcome {
         s.g.player_pos == s.g.world.stations[b].arrive,
         "didn't arrive by charter"
     );
-    // Gliders are free.
+    // Gliders won't fly anyone before Star-Crossed Letters, then they're free.
     let gl = net(&s, "Gnome gliders");
+    trip(&mut s, gl[0], gl[1]);
+    check!(
+        s.g.player_pos == s.g.world.stations[gl[0]].arrive
+            && s.log_has("complete Star-Crossed Letters"),
+        "a glider flew before its quest was done"
+    );
+    s.g.quests.star_crossed_letters = QuestStatus::Completed;
     let coins = s.count(ItemId::Coins);
     trip(&mut s, gl[0], gl[1]);
     check!(s.count(ItemId::Coins) == coins, "the glider charged");
@@ -6356,6 +6372,123 @@ fn trading_post_buys_anything_by_search() -> Outcome {
     Ok(())
 }
 
+/// Blightlands PKers only fight players within the Blightlands level of their own combat
+/// level, both ways: far out of range, neither side can attack; level-matched, they can.
+/// https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+fn pkers_respect_combat_range() -> Outcome {
+    let mut s = Sim::new();
+    for k in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+        Skill::Prayer,
+        Skill::Ranged,
+        Skill::Magic,
+    ] {
+        s.set_level(k, 99);
+    }
+    let (bid, bpos, bot_cb) =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
+            .map(|b| (b.id, b.pos, b.skills.combat_level()))
+            .ok_or("no PKer")?;
+    let gap = s.g.skills.combat_level() - bot_cb;
+    check!(gap > 56, "test needs a gap past the deepest level, got {gap}");
+    s.tp_next_to(bpos)?;
+    let hp = s.g.player_hp;
+    check!(
+        !s.until(40, |g| g.player_hp < hp),
+        "a PKer {gap} combat levels away attacked at Blightlands level {}",
+        s.g.world.blight_level(s.g.player_pos)
+    );
+    s.act(Command::AttackBot(bid));
+    s.tick(2);
+    check!(
+        s.log_has("level difference is too great"),
+        "the player attacked a bot out of combat range"
+    );
+    // Level-matched, the same PKer hunts the player down.
+    s.match_bot(bid);
+    for k in [Skill::Prayer, Skill::Ranged, Skill::Magic] {
+        s.set_level(k, 1);
+    }
+    let bpos = s.g.bots.iter().find(|b| b.id == bid).ok_or("PKer gone")?.pos;
+    s.tp_next_to(bpos)?;
+    let hp = s.g.player_hp;
+    check!(
+        s.until(60, |g| g.player_hp < hp),
+        "a level-matched PKer ignored the player"
+    );
+    Ok(())
+}
+
+/// No random events in boss lairs or minigame areas, and a visitor who follows the player
+/// into one leaves.
+/// https://oldschool.runescape.wiki/w/Random_events#Locations_without_random_events
+fn no_random_events_in_boss_lairs() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let home = s.g.player_pos;
+    let lair =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind.is_boss())
+            .map(|n| n.spawn_pos)
+            .ok_or("no boss")?;
+    let event_since = |g: &GameState, n: usize| {
+        g.chat_log
+            .iter()
+            .skip(n)
+            .any(|m| m.text.starts_with("Random Event"))
+    };
+    s.tp(TilePos::new(lair.x, lair.y + 6));
+    s.g.random_events.ticks_until_next_roll = 1;
+    let n = s.g.chat_log.len();
+    s.tick(5);
+    check!(!event_since(&s.g, n), "a random event turned up in a boss lair");
+    check!(s.g.visitor.is_none(), "a visitor spawned in a boss lair");
+    // A visitor met in town leaves when the player walks into the lair.
+    s.tp(home);
+    s.g.random_events.ticks_until_next_roll = 1;
+    check!(s.until(5, |g| g.visitor.is_some()), "no random event in town");
+    s.tp(TilePos::new(lair.x, lair.y + 6));
+    s.tick(1);
+    check!(s.g.visitor.is_none(), "the visitor followed the player into a boss lair");
+    Ok(())
+}
+
+/// Run energy doesn't come back while crossing an agility obstacle.
+/// https://oldschool.runescape.wiki/w/Energy
+fn no_run_energy_on_obstacles() -> Outcome {
+    let mut s = Sim::new();
+    let (id, pos) = s.obj(ObjectKind::AgilityLogBalance)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(10, |g| g.agility_ticks > 0),
+        "never started crossing the log"
+    );
+    s.g.run_energy = 5000;
+    let mut ticks = 0;
+    while s.g.agility_ticks > 0 && ticks < 10 {
+        s.tick(1);
+        ticks += 1;
+        if s.g.agility_ticks > 0 {
+            check!(
+                s.g.run_energy == 5000,
+                "run energy went to {} on the obstacle",
+                s.g.run_energy
+            );
+        }
+    }
+    check!(ticks >= 3, "the crossing took only {ticks} ticks");
+    s.tick(2);
+    check!(s.g.run_energy > 5000, "run energy didn't come back after the log");
+    Ok(())
+}
+
 /// The bank's X amount: Withdraw-X and Deposit-X ask for a number ("2k" is 2,000), which is
 /// remembered as the last X, kept with the character, and offered as Withdraw-n after.
 /// https://oldschool.runescape.wiki/w/Bank#Withdrawals
@@ -7074,13 +7207,14 @@ fn blightlands_pvp() -> Outcome {
         s.log_has("can only attack other players"),
         "PvP allowed in a safe area"
     );
-    // In the Blightlands, PKer bots hunt the player.
-    let pker =
+    // In the Blightlands, PKer bots hunt a player in their combat range.
+    let (pid, pker) =
         s.g.bots
             .iter()
             .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
-            .map(|b| b.pos)
+            .map(|b| (b.id, b.pos))
             .ok_or("no PKer bots")?;
+    s.match_bot(pid);
     s.tp_next_to(pker)?;
     let hp = s.g.player_hp;
     check!(
@@ -8729,6 +8863,7 @@ fn attack_bot_with_bow() -> Outcome {
             .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
             .map(|b| (b.id, b.pos))
             .ok_or("no PKer")?;
+    s.match_bot(bid);
     s.tp(bpos);
     let str0 = s.xp(Skill::Strength);
     s.act(Command::AttackBot(bid));
@@ -9097,6 +9232,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
+    ("Movement", "No run energy back while crossing an obstacle", no_run_energy_on_obstacles),
     ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
     ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
     ("Economy", "Trades close when the traders move apart", trade_closes_when_apart),
@@ -9114,7 +9250,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
-    ("Movement", "Charters charge by distance, gliders are free, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
+    ("Movement", "Charters charge by distance, gliders are free after a quest, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
@@ -9276,12 +9412,14 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Minigames", "Random events and genie lamp", random_events),
     ("Minigames", "Random events are rare and harmless", random_events_are_rare),
+    ("Minigames", "No random events in boss lairs", no_random_events_in_boss_lairs),
     ("MMO", "Bots move, train, and chat", bots_live_their_lives),
     (
         "MMO",
         "Blightlands PvP (safe in town, PKers attack outside)",
         blightlands_pvp,
     ),
+    ("MMO", "PKers only fight within the Blightlands level range", pkers_respect_combat_range),
     ("MMO", "Leaderboard", leaderboard),
     (
         "Saves",
