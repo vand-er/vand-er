@@ -6208,6 +6208,16 @@ fn crypt_chest() -> Outcome {
     s.act(Command::InteractObject(chest));
     s.tick(1);
     check!(s.count(ItemId::Coins) > coins, "chest gave no loot");
+    // The loot shows in a reward panel listing what was given.
+    let shown = s.g.ui.reward.as_ref().map(|r| {
+        (r.items.iter())
+            .find(|i| i.id == ItemId::Coins)
+            .map_or(0, |i| i.amount)
+    });
+    check!(
+        shown == Some(s.count(ItemId::Coins) - coins),
+        "the reward panel shows {shown:?} coins"
+    );
     Ok(())
 }
 

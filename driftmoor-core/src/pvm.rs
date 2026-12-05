@@ -2,7 +2,7 @@ use crate::combat::NpcKind;
 use crate::items::Inventory;
 use crate::legacy::legacy;
 use crate::rng::gen_range;
-use crate::types::{ItemId, Skill, SkillSet, TilePos};
+use crate::types::{ItemId, ItemStack, Skill, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,16 +142,30 @@ impl PvmState {
         None
     }
 
-    pub fn loot_crypt_chest(&mut self, inv: &mut Inventory) -> String {
+    /// Opens the chest: the loot goes into the pack (or under the player when it is full).
+    pub fn loot_crypt_chest(&mut self, inv: &mut Inventory) -> Result<CryptLoot, String> {
         let kc = self.crypt_kills.iter().filter(|&&k| k).count();
         if kc == 0 {
-            return "You must defeat at least one Crypt Lord before opening the chest!".to_string();
+            return Err(
+                "You must defeat at least one Crypt Lord before opening the chest!".to_string(),
+            );
         }
         self.crypt_kills = [false; 6];
         let coins = gen_range(800, 3200) * (kc as u32);
-        inv.add_or_overflow(ItemId::Coins, coins);
-        inv.add_or_overflow(ItemId::MindRune, 120);
-        inv.add_or_overflow(ItemId::AirRune, 150);
+        let mut items = vec![
+            ItemStack {
+                id: ItemId::Coins,
+                amount: coins,
+            },
+            ItemStack {
+                id: ItemId::MindRune,
+                amount: 120,
+            },
+            ItemStack {
+                id: ItemId::AirRune,
+                amount: 150,
+            },
+        ];
         // One roll per lord slain plus one, each 1 in (450 - 58 x lords): about 1 in 15
         // chests with all six down. A unique is never given twice from one chest.
         // https://oldschool.runescape.wiki/w/Chest_(Barrows)
@@ -161,25 +175,47 @@ impl PvmState {
             ItemId::UlrichsFlail,
             ItemId::KessasWarspear,
         ];
-        let mut won = Vec::new();
+        let mut rares = Vec::new();
         for _ in 0..crypt_rolls(kc) {
             if !uniques.is_empty() && gen_range(0, crypt_unique_denominator(kc)) == 0 {
-                won.push(uniques.swap_remove(gen_range(0, uniques.len())));
+                rares.push(uniques.swap_remove(gen_range(0, uniques.len())));
             }
         }
-        for &drop in &won {
-            inv.add_or_overflow(drop, 1);
+        items.extend(rares.iter().map(|&id| ItemStack { id, amount: 1 }));
+        for stack in &items {
+            inv.add_or_overflow(stack.id, stack.amount);
         }
-        if won.is_empty() {
+        Ok(CryptLoot {
+            lords: kc,
+            items,
+            rares,
+        })
+    }
+}
+
+/// What one Crypt Chest gave.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CryptLoot {
+    pub lords: usize,
+    /// Everything given, rares last.
+    pub items: Vec<ItemStack>,
+    pub rares: Vec<ItemId>,
+}
+
+impl CryptLoot {
+    /// The chat line for it.
+    pub fn message(&self) -> String {
+        let coins = self.items[0].amount;
+        if self.rares.is_empty() {
             format!(
                 "Crypt Chest ({} brothers slain): You looted {} coins and runes!",
-                kc, coins
+                self.lords, coins
             )
         } else {
-            let names: Vec<_> = won.iter().map(|d| d.def().name).collect();
+            let names: Vec<_> = self.rares.iter().map(|d| d.def().name).collect();
             format!(
                 "Crypt Chest ({} brothers slain): RARE DROP! You received {} and {} coins!",
-                kc,
+                self.lords,
                 names.join(" and "),
                 coins
             )
@@ -210,7 +246,7 @@ mod crypt_tests {
             let mut pvm = PvmState::default();
             pvm.crypt_kills = [true; 6];
             let mut inv = Inventory::default();
-            if pvm.loot_crypt_chest(&mut inv).contains("RARE") {
+            if !pvm.loot_crypt_chest(&mut inv).unwrap().rares.is_empty() {
                 hits += 1;
             }
         }

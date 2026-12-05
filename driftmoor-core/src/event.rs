@@ -15,6 +15,8 @@ pub enum Sfx {
     Coins,
     /// The alert chime (Settings > Alerts).
     Alert,
+    /// A chest's reward jingle.
+    Reward,
 }
 
 impl Sfx {

@@ -9,6 +9,7 @@ pub struct SoundBank {
     pub level_up: Option<Sound>,
     pub coin_jingle: Option<Sound>,
     pub alert: Option<Sound>,
+    pub reward: Option<Sound>,
     pub bgm_theme: Option<Sound>,
     /// The music gain last applied (0..=1), so it is only set when it changes.
     music_gain: std::cell::Cell<f32>,
@@ -101,6 +102,21 @@ impl SoundBank {
         .await
         .ok();
 
+        // A rising fanfare for a chest's loot.
+        let reward = load_sound_from_bytes(&synth_tone_seq(
+            &[
+                (392.0, 0.1),
+                (523.25, 0.1),
+                (659.25, 0.1),
+                (783.99, 0.14),
+                (659.25, 0.08),
+                (1046.5, 0.42),
+            ],
+            0.3,
+        ))
+        .await
+        .ok();
+
         // Original pastoral theme in G major (8 bars, loops)
         const G3: f32 = 196.00;
         const A3: f32 = 220.00;
@@ -176,6 +192,7 @@ impl SoundBank {
             level_up,
             coin_jingle,
             alert,
+            reward,
             bgm_theme,
             music_gain: std::cell::Cell::new(1.0),
         }
@@ -191,6 +208,7 @@ impl SoundBank {
             level_up: None,
             coin_jingle: None,
             alert: None,
+            reward: None,
             bgm_theme: None,
             music_gain: std::cell::Cell::new(1.0),
         }
@@ -236,6 +254,7 @@ impl SoundBank {
                 Sfx::LevelUp => &self.level_up,
                 Sfx::Coins => &self.coin_jingle,
                 Sfx::Alert => &self.alert,
+                Sfx::Reward => &self.reward,
             },
             gain,
         );

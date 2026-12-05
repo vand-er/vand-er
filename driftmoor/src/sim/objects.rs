@@ -104,9 +104,20 @@ impl GameState {
             }
             ObjectKind::CryptChest => {
                 self.action.play(Act::Loot, Some(obj.pos), 3);
-                let msg = self.pvm.loot_crypt_chest(&mut self.inventory);
-                self.emit(Event::Sound(Sfx::LevelUp));
-                self.log_game(msg);
+                match self.pvm.loot_crypt_chest(&mut self.inventory) {
+                    Ok(loot) => {
+                        self.emit(Event::Sound(Sfx::Reward));
+                        self.log_game(loot.message());
+                        self.ui.reward = Some(crate::ui::reward::Reward {
+                            title: "Crypt Chest".to_string(),
+                            subtitle: format!("{} of 6 brothers slain", loot.lords),
+                            items: loot.items,
+                            rares: loot.rares,
+                            age: 0.0,
+                        });
+                    }
+                    Err(msg) => self.log_game(msg),
+                }
             }
             ObjectKind::EmberPitEntrance => self.enter_ember_pits(),
             ObjectKind::KeepDoor => self.use_keep_door(),

@@ -16,6 +16,7 @@ mod minimap;
 mod orbs;
 mod overlays;
 mod quantity;
+pub mod reward;
 mod shop;
 mod skill_guide;
 mod tabs;
@@ -165,6 +166,8 @@ pub struct UiState {
     pub quick_prayer_setup: bool,
     /// The lamp's skill picker is showing.
     pub lamp_open: bool,
+    /// A chest's loot, shown until closed.
+    pub reward: Option<reward::Reward>,
     /// The skill whose guide (what each level unlocks) is open.
     pub skill_guide: Option<Skill>,
     /// The inventory slot (and its item) picked with "Use", waiting for a target.
@@ -223,6 +226,7 @@ impl UiState {
             || self.shop_open
             || self.market_open
             || self.lamp_open
+            || self.reward.is_some()
             || self.context_menu.is_some()
             || self.world_map.is_some()
             || self.quest_journal.is_some()
@@ -264,6 +268,7 @@ impl Default for UiState {
             quest_journal: None,
             quick_prayer_setup: false,
             lamp_open: false,
+            reward: None,
             skill_guide: None,
             selected_use: None,
             make_menu: None,
@@ -554,6 +559,11 @@ pub fn draw_hud_and_handle_ui(
     }
     if ui.lamp_open {
         lamp::draw_lamp(&input, &mut action);
+    }
+    if let Some(r) = ui.reward.as_mut()
+        && reward::draw(r, v.models, &input)
+    {
+        ui.reward = None;
     }
     if ui.bank_open {
         bank::draw_bank(ui, v, &input, &mut action);
