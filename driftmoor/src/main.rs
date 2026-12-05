@@ -7,6 +7,7 @@ mod audio;
 mod banner_clash;
 mod bots;
 mod camera;
+mod clash_hud;
 mod clues;
 mod combat;
 mod creative;
@@ -24,6 +25,7 @@ mod item_models;
 mod items;
 mod keep;
 mod landscape;
+mod projectile_render;
 mod projectiles;
 mod palette;
 mod pvm;
@@ -1974,8 +1976,8 @@ async fn main() {
         // Banner Clash standards: one at each base, or on the back of the player
         // carrying it home.
         for (team, base, col) in [
-            (CwTeam::Azure, banner_clash::AZURE_BASE_POS, banner_clash::AZURE_COLOR),
-            (CwTeam::Crimson, banner_clash::CRIMSON_BASE_POS, banner_clash::CRIMSON_COLOR),
+            (CwTeam::Azure, banner_clash::AZURE_BASE_POS, clash_hud::AZURE_COLOR),
+            (CwTeam::Crimson, banner_clash::CRIMSON_BASE_POS, clash_hud::CRIMSON_COLOR),
         ] {
             let carried = state.cw.active && state.cw.player_has_enemy_flag && state.cw.player_team != team;
             let at = if carried {
@@ -2145,7 +2147,7 @@ async fn main() {
             draw_firework(player_world);
         }
         for proj in &state.projectiles {
-            proj.draw_3d();
+            projectile_render::draw_projectile(proj);
         }
         let (mx, my) = mouse_position();
         let window_open = state.ui.bank_open
@@ -2389,7 +2391,7 @@ async fn main() {
         let view_covered = bare || state.ui.world_map.is_some() || state.ui.quest_journal.is_some();
         state.help.draw(&state.quests, &state.inventory, view_covered);
         if !view_covered {
-            state.cw.draw_hud();
+            clash_hud::draw_clash_hud(&state.cw);
         }
         state.xp_drops.check(&state.skills);
         if !view_covered {

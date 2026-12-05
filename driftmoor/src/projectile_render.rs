@@ -1,0 +1,49 @@
+//! Draws spells, arrows and dragonfire in flight. The simulation only says where a projectile
+//! starts, ends and how far along it is.
+
+use crate::projectiles::{Projectile, ProjectileKind};
+use macroquad::prelude::*;
+
+pub fn draw_projectile(p: &Projectile) {
+    let a = vec3(p.start_pos.x as f32 + 0.5, 1.05, p.start_pos.y as f32 + 0.5);
+    let b = vec3(p.end_pos.x as f32 + 0.5, 0.95, p.end_pos.y as f32 + 0.5);
+    let arc_y = (p.progress * std::f32::consts::PI).sin() * 0.45;
+    let pos = a.lerp(b, p.progress.clamp(0.0, 1.0)) + vec3(0.0, arc_y, 0.0);
+
+    match p.kind {
+        ProjectileKind::FrostStorm => {
+            draw_cube(
+                pos,
+                vec3(0.45, 0.65, 0.45),
+                None,
+                Color::from_rgba(120, 220, 255, 210),
+            );
+            draw_cube_wires(pos, vec3(0.55, 0.75, 0.55), WHITE);
+        }
+        ProjectileKind::CrimsonDrain => {
+            draw_sphere(pos, 0.24, None, Color::from_rgba(190, 15, 30, 235));
+            draw_sphere(pos, 0.34, None, Color::from_rgba(255, 40, 60, 110));
+        }
+        ProjectileKind::Arrow => {
+            draw_cube(
+                pos,
+                vec3(0.10, 0.10, 0.55),
+                None,
+                Color::from_rgba(165, 115, 60, 255),
+            );
+            draw_sphere(pos + vec3(0.0, 0.0, 0.25), 0.07, None, LIGHTGRAY);
+        }
+        ProjectileKind::GustBolt => {
+            draw_sphere(pos, 0.18, None, Color::from_rgba(225, 240, 255, 235));
+            draw_sphere(pos, 0.26, None, Color::from_rgba(160, 210, 255, 110));
+        }
+        ProjectileKind::FlameBolt => {
+            draw_sphere(pos, 0.20, None, ORANGE);
+            draw_sphere(pos, 0.28, None, Color::from_rgba(255, 65, 20, 130));
+        }
+        ProjectileKind::Dragonfire => {
+            draw_sphere(pos, 0.28, None, RED);
+            draw_sphere(pos, 0.38, None, Color::from_rgba(255, 140, 0, 150));
+        }
+    }
+}
