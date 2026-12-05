@@ -155,6 +155,10 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Crafting**: Bram the Tanner in Ashford's leather shop tans cowhides into leather for a
   coin each. Use a needle and thread on leather to sew gloves (level 1), boots (7) or a body
   (14); a spool of thread lasts five items.
+- **Agility shortcuts**: seven places where you can cross the rock instead of walking round:
+  footholds up and over a ridge (Clamber), a ledge round a crag (Sidle-along) and cracks in
+  cave walls (Squeeze-through). Each needs an Agility level (8 to 57), gives a little XP and
+  takes four ticks with its own animation.
 - **Construction**: take a hammer, planks and nails (Millbrook Tools sells both) to a
   building plot in Millbrook's builder's yard and build a stool, bookshelf, bench, crate or
   table, each with its own level. The piece stands for a minute until a buyer carts it off.

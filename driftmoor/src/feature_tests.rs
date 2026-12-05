@@ -7462,6 +7462,99 @@ fn spellbook_shows_what_you_can_cast() -> Outcome {
     Ok(())
 }
 
+/// Agility shortcuts over, round and through the rock. Below the level the player is told
+/// the level they need and stays put; at it they cross to the far end in a few ticks
+/// (a walk clicked mid-way waits), get the XP, and can cross back. A climb goes over
+/// ground higher than either end.
+/// https://oldschool.runescape.wiki/w/Shortcuts
+fn agility_shortcuts() -> Outcome {
+    use driftmoor_core::shortcuts::{CROSSING_TICKS, SPOTS, ShortcutKind};
+    let mut s = Sim::new();
+    let placed = s.g.world.shortcuts.clone();
+    check!(
+        placed.len() == SPOTS.len(),
+        "{} of {} shortcuts placed",
+        placed.len(),
+        SPOTS.len()
+    );
+    for kind in [ShortcutKind::Climb, ShortcutKind::Ledge, ShortcutKind::Squeeze] {
+        let (i, sc) = placed
+            .iter()
+            .enumerate()
+            .find(|(_, sc)| sc.kind == kind)
+            .ok_or(format!("no {kind:?} shortcut"))?;
+        let end_obj = |s: &Sim, at: TilePos| {
+            s.g.world
+                .objects
+                .iter()
+                .find(|o| o.pos == at && o.kind == ObjectKind::Shortcut(kind, i as u16))
+                .map(|o| o.id)
+                .ok_or(format!("no {kind:?} object at {at:?}"))
+        };
+        let [a, b] = sc.ends;
+        // Every climb goes up or down a rock face, or over a ridge.
+        for c in placed.iter().filter(|c| c.kind == ShortcutKind::Climb) {
+            let h = |p: TilePos| s.g.world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+            let [ca, cb] = c.ends;
+            let top = c.gap().map(h).fold(f32::MIN, f32::max);
+            check!(
+                (h(ca) - h(cb)).abs() >= 0.5 || top > h(ca).max(h(cb)) + 0.3,
+                "the climb at {ca:?} crosses no height (ends {} and {}, top {top})",
+                h(ca),
+                h(cb)
+            );
+        }
+        // Too low: told the level, no move, no XP.
+        s.set_level(Skill::Agility, sc.level - 1);
+        s.tp(a);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        s.tick(3);
+        check!(
+            s.log_has(&format!("You need an Agility level of {}", sc.level)),
+            "no level message for the {kind:?}"
+        );
+        check!(
+            s.g.player_pos == a && s.xp(Skill::Agility) == xp0,
+            "crossed the {kind:?} below its level"
+        );
+        // At the level: across in one go, held there while crossing.
+        s.set_level(Skill::Agility, sc.level);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        check!(
+            s.until(3, |g| g.player_pos == b),
+            "the {kind:?} didn't take the player from {a:?} to {b:?} (at {:?})",
+            s.g.player_pos
+        );
+        check!(
+            s.g.agility_ticks > 0 && s.g.action.from.is_some(),
+            "the {kind:?} crossing wasn't shown as a crossing"
+        );
+        s.act(Command::WalkHere(a));
+        for _ in 1..CROSSING_TICKS {
+            s.tick(1);
+            if s.g.agility_ticks > 0 {
+                check!(s.g.player_pos == b, "walked off mid-way across the {kind:?}");
+            }
+        }
+        check!(
+            s.xp(Skill::Agility) > xp0,
+            "no Agility XP for the {kind:?}"
+        );
+        // And back the other way.
+        s.tick(3);
+        s.tp(b);
+        s.act(Command::InteractObject(end_obj(&s, b)?));
+        check!(
+            s.until(3, |g| g.player_pos == a),
+            "couldn't cross the {kind:?} back to {a:?}"
+        );
+        s.tick(CROSSING_TICKS as u32);
+    }
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10575,6 +10668,11 @@ const SCENARIOS: &[Scenario] = &[
         "Regression",
         "Agility log moves the player and is rate-limited",
         agility_log_bounded,
+    ),
+    (
+        "Agility",
+        "Shortcuts: level gate, crossing over the rock, and back",
+        agility_shortcuts,
     ),
     (
         "Regression",

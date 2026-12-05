@@ -183,6 +183,9 @@ pub struct Builder {
     pub signposts: Vec<crate::signposts::Signpost>,
     /// The kingdom whose places are being named (see `RegionName::realm`).
     pub realm: Option<Realm>,
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
+    /// Lone peaks that raise the ground under them (`heights::Peak`).
+    pub peaks: Vec<heights::Peak>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
 }
@@ -224,6 +227,8 @@ impl Builder {
             labels: Vec::new(),
             signposts: Vec::new(),
             realm: None,
+            shortcuts: Vec::new(),
+            peaks: Vec::new(),
             protected: vec![false; n],
         }
     }
@@ -318,6 +323,17 @@ impl Builder {
             }
         }
     }
+    /// A lone peak: the ground within `rx` x `ry` tiles of `c` rises in a rounded dome to
+    /// `height` tiles at the middle, whatever lies on it (see `heights::Peak`).
+    pub fn peak(&mut self, c: TilePos, rx: f32, ry: f32, height: f32) {
+        self.peaks.push(heights::Peak {
+            x: c.x as f32 + 0.5,
+            y: c.y as f32 + 0.5,
+            rx,
+            ry,
+            height,
+        });
+    }
     /// An ellipse over natural ground only.
     pub fn ellipse_ground(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain) {
         for y in c.y - ry..=c.y + ry {
@@ -330,11 +346,13 @@ impl Builder {
             }
         }
     }
-    /// A rough, noisy blob (natural-looking lakes, swamps, rocky outcrops).
+    /// A rough blob with a bending edge (natural-looking lakes, swamps, rocky outcrops).
     pub fn blob(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain, only_ground: bool) {
         for y in c.y - ry - 2..=c.y + ry + 2 {
             for x in c.x - rx - 2..=c.x + rx + 2 {
-                let n = (hash(x, y) % 100) as f32 / 100.0;
+                // Smooth noise a few tiles across, so the edge bends instead of fraying
+                // into single-tile specks.
+                let n = heights::value_noise(x as f32, y as f32, 4.0, c.x ^ (c.y << 8));
                 let d = ((x - c.x) as f32 / rx.max(1) as f32).powi(2)
                     + ((y - c.y) as f32 / ry.max(1) as f32).powi(2);
                 if d + n * 0.3 < 1.0 {
@@ -1057,7 +1075,7 @@ impl Builder {
             })
             .collect();
         Built {
-            heights: heights::build(&self.tiles),
+            heights: heights::build(&self.tiles, &self.peaks),
             tiles: self.tiles,
             objects: self.objects,
             next_obj: self.next_obj,
@@ -1068,6 +1086,7 @@ impl Builder {
             regions: self.regions,
             labels: self.labels,
             signposts: self.signposts,
+            shortcuts: self.shortcuts,
         }
     }
 }
@@ -1091,6 +1110,7 @@ pub struct Built {
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
 }
 
 /// Build the whole world, once. `World::new` clones the result.
@@ -1138,6 +1158,29 @@ fn place_signposts(b: &mut Builder) {
     }
 }
 
+/// An object at each end of every agility shortcut (see `shortcuts`). Runs last, so the
+/// ends land clear of trees and the other objects keep their ids.
+fn place_shortcuts(b: &mut Builder) {
+    for spot in crate::shortcuts::SPOTS {
+        let tiles = &b.tiles;
+        let terrain = |p: TilePos| in_map(p.x, p.y).then(|| tiles[tile_index(p.x, p.y)]);
+        let free = |p: TilePos| !b.occupied(p);
+        let Some(ends) = crate::shortcuts::fit(spot, &terrain, &free) else {
+            continue;
+        };
+        let index = b.shortcuts.len() as u16;
+        for end in ends {
+            b.object(end, ObjectKind::Shortcut(spot.kind, index));
+        }
+        b.shortcuts.push(crate::shortcuts::Shortcut {
+            kind: spot.kind,
+            level: spot.level,
+            xp_tenths: spot.xp_tenths,
+            ends,
+        });
+    }
+}
+
 pub fn generate() -> Built {
     let mut b = Builder::new();
     base::paint(&mut b);
@@ -1148,6 +1191,7 @@ pub fn generate() -> Built {
     place_signposts(&mut b);
     base::decorate(&mut b);
     place_waystones(&mut b);
+    place_shortcuts(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);
     let _ = SURFACE_H;
     b.finish()

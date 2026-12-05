@@ -143,6 +143,30 @@ degrees (`is_cliff`) take the darker `pal::CLIFF`, about one tile in ten carries
 `rocks::boulder`, and the ragged rock tiles along a mountain's edge are big dark boulders.
 Lone rocks (headstones, pillars, single outcrops) keep their lit blocks.
 
+Lone peaks (#133) are shaped by worldgen, not by the rock: `Builder::peak(c, rx, ry, height)`
+records a `heights::Peak`, and `heights::build(tiles, peaks)` adds `Peak::lift` (a rounded
+dome, flat-ish on top, with a wavering rim) to the soft part of every corner under it, so the
+roads, snow and rock on it all climb (`build_sized` is the no-peak form the synthetic tests
+use; `build_shaped` takes both). Frostpeak is the one peak today: a 5.5-tile dome with a snow
+cap, grey crags on its flanks and grass at its foot, and on top a ring of lone rock tiles
+round an altar. Lone rock on snow is drawn as a standing stone (`terrain::standing_stone`: a
+tapered blue-grey slab with snow on its head, `pal::STANDING_STONE`). Trees on snow above
+`trees::TREE_LINE` (2.5) are bare, and bare trees in snow carry snow on their branches.
+
+Biome borders (#195) follow no ruler. In `worldgen::base`, `paint_ground_polygon` tests each
+tile at a point pushed up to `BORDER_WARP` (7) tiles by low-frequency noise (`wobble`, built
+on `heights::value_noise`), except along the sea, so the desert, the haunted lands and the
+elven woods have wandering edges. The frozen north ends where `wobble` bends its snow line
+(up to 13 tiles either way), the troll highlands carry snow in noise drifts (`drift`) that
+thin out at the edges, and the Blightlands' ash gives out raggedly a few tiles short of its
+open east side (its rule rectangle and the ditch are unchanged). `Builder::blob` uses smooth
+noise too, so lakes, swamps and outcrops have bending edges instead of single-tile specks.
+How much a tile rolls into hills is averaged over 5x5 tiles, so heights settle where sand or
+marsh meets grass. In `render::terrain`, open ground that blends takes its corner colour from
+`biome_corner`: the blending ground within `BLEND_R` (2) tiles, the four touching tiles
+weighted 3 to 1, computed once per corner per frame. Grass a tile or two from snow is
+already frosted, and sand and ash fade in over a few tiles.
+
 Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
 its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies
 deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the banks slope in and

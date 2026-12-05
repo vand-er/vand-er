@@ -404,6 +404,8 @@ pub const MOUNTAIN: Color = rgba8(118, 110, 98, 255);
 pub const CLIFF: Color = rgba8(92, 84, 75, 255);
 /// The bare boulders that stand out on a mountainside.
 pub const CRAG_STONE: Color = rgba8(124, 117, 106, 255);
+/// The cold blue-grey slabs of a ring of standing stones on a snowy summit.
+pub const STANDING_STONE: Color = rgba8(102, 106, 114, 255);
 
 // Buildings, furniture and transport.
 
@@ -830,6 +832,7 @@ mod tests {
         ("MOUNTAIN", MOUNTAIN, 0.65),
         ("CLIFF", CLIFF, 0.65),
         ("CRAG_STONE", CRAG_STONE, 0.65),
+        ("STANDING_STONE", STANDING_STONE, 0.65),
         ("COPPER_VEIN", COPPER_VEIN, 0.75),
         ("TIN_VEIN", TIN_VEIN, 0.65),
         ("IRON_VEIN", IRON_VEIN, 0.65),

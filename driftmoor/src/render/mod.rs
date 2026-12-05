@@ -14,6 +14,7 @@ pub mod prop_mesh;
 pub mod rocks;
 pub mod scene;
 pub mod seed;
+pub mod shortcuts;
 pub mod signposts;
 pub mod terrain;
 pub mod text;
