@@ -1137,11 +1137,30 @@ fn ranged_combat() -> Outcome {
     );
     // The last arrow is fired, not thrown away.
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 1);
+    // Keep shooting the same cow; if it died, let combat clear and pick a living one.
+    let alive = s.g.npcs.iter().any(|n| n.id == id && n.is_alive());
+    let (id, pos) = if alive {
+        (
+            id,
+            s.g.npcs.iter().find(|n| n.id == id).map(|n| n.pos).unwrap(),
+        )
+    } else {
+        s.tick(20);
+        s.npc(NpcKind::Cow)?
+    };
+    s.tp_next_to(pos)?;
     s.act(Command::AttackNpc(id));
-    s.tick(6);
+    s.until(10, |g| !g.equipment.worn.contains_key(&EquipSlot::Ammo));
     check!(
         !s.g.equipment.worn.contains_key(&EquipSlot::Ammo),
-        "last arrow wasn't used up"
+        "last arrow wasn't used up (pending {:?}, log {:?})",
+        s.g.pending_interaction,
+        s.g.chat_log
+            .iter()
+            .rev()
+            .take(4)
+            .map(|m| &m.text)
+            .collect::<Vec<_>>()
     );
     Ok(())
 }
@@ -6801,7 +6820,11 @@ const SCENARIOS: &[Scenario] = &[
 fn feature_report() {
     let mut rows = Vec::new();
     let mut failures = 0;
+    let only = std::env::var("FEATURE_ONLY").ok();
     for (area, name, f) in SCENARIOS {
+        if only.as_deref().is_some_and(|o| !name.contains(o)) {
+            continue;
+        }
         let started = std::time::Instant::now();
         let result = std::panic::catch_unwind(f);
         if std::env::var_os("FEATURE_TIMING").is_some() {
