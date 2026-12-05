@@ -60,6 +60,9 @@ pub(crate) struct GameState {
     pub(crate) active_trade: Option<TradeSession>,
     pub(crate) player_pos: TilePos,
     pub(crate) player_prev_pos: TilePos,
+    /// The tile run through on the way from `player_prev_pos` this tick (a 2-tile step), so
+    /// the run is drawn around corners instead of across them.
+    pub(crate) player_mid_pos: Option<TilePos>,
     pub(crate) player_path: VecDeque<TilePos>,
     pub(crate) player_hp: u32,
     pub(crate) prayer_points: f32,
@@ -353,6 +356,7 @@ impl GameState {
             active_trade: None,
             player_pos: legacy(34, 107),
             player_prev_pos: legacy(34, 107),
+            player_mid_pos: None,
             player_path: VecDeque::new(),
             player_hp: 10,
             prayer_points: 1.0,

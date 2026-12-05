@@ -67,6 +67,7 @@ impl GameState {
         let pos = data.pos;
         self.player_pos = pos;
         self.player_prev_pos = pos;
+        self.player_mid_pos = None;
         self.player_path.clear();
         self.player_hp = data.current_hp;
         self.prayer_points = data.prayer_points;

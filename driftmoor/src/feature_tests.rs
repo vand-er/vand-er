@@ -251,6 +251,13 @@ fn walking_and_running() -> Outcome {
         "running should move 2 tiles per tick"
     );
     check!(s.g.run_energy < energy, "running should drain energy");
+    // A 2-tile run step remembers the tile in between, so it is drawn through it.
+    let mid = s.g.player_mid_pos;
+    check!(
+        mid.is_some_and(|m| m.chebyshev_distance(s.g.player_prev_pos) == 1
+            && m.chebyshev_distance(s.g.player_pos) == 1),
+        "a run step didn't record its middle tile: {mid:?}"
+    );
     Ok(())
 }
 

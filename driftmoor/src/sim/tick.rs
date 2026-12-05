@@ -16,6 +16,7 @@ impl GameState {
         self.announce_level_ups();
         self.drop_overflow();
         self.player_prev_pos = self.player_pos;
+        self.player_mid_pos = None;
 
         // Background systems that don't depend on where anyone stands this tick.
         self.market.tick_market();

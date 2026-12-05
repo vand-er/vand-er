@@ -4,7 +4,7 @@
 use crate::assets::anim::{Act, Animator};
 use crate::assets::item_models::ItemModels;
 use crate::render::actors::{Animators, draw_bots, draw_npcs, draw_player};
-use crate::render::camera::{interp_tile_vec3, tile_to_world_vec3};
+use crate::render::camera::{interp_run_vec3, tile_to_world_vec3};
 use crate::render::effects::draw_path_marker;
 use crate::render::objects::{draw_objects, draw_standards};
 use crate::render::terrain::draw_terrain;
@@ -44,7 +44,12 @@ impl Scene {
         tick_alpha: f32,
     ) -> Self {
         let mut player_world =
-            interp_tile_vec3(state.player_prev_pos, state.player_pos, tick_alpha);
+            interp_run_vec3(
+                state.player_prev_pos,
+                state.player_mid_pos,
+                state.player_pos,
+                tick_alpha,
+            );
         let player_act = state.action.act;
         // Visual-only placement: walk across the log balance, lie where you fell.
         if player_act == Act::Agility

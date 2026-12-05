@@ -385,6 +385,7 @@ impl GameState {
             let (spawn, msg) = self.cw.start_match(CwTeam::Azure);
             self.player_pos = spawn;
             self.player_prev_pos = spawn;
+            self.player_mid_pos = None;
             self.player_path.clear();
             self.log_game(msg);
         }

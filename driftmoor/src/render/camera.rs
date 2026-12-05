@@ -68,6 +68,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_run_step_turns_at_its_middle_tile() {
+        let (a, m, b) = (TilePos::new(0, 0), TilePos::new(1, 0), TilePos::new(1, 1));
+        let half = interp_run_vec3(a, Some(m), b, 0.5);
+        assert!(half.distance(tile_to_world_vec3(m)) < 1e-4, "halfway is the corner tile");
+        let quarter = interp_run_vec3(a, Some(m), b, 0.25);
+        assert!((quarter.z - tile_to_world_vec3(a).z).abs() < 1e-4, "first leg is straight");
+    }
+
+    #[test]
     fn look_directions_put_that_point_at_the_top() {
         let up = vec2(0.0, -1.0);
         // Rotating north to each point on the screen: east is a quarter clockwise.
@@ -157,6 +166,22 @@ pub(crate) fn interp_tile_vec3(prev: TilePos, curr: TilePos, alpha: f32) -> Vec3
     let b = tile_to_world_vec3(curr);
     a.lerp(b, alpha)
 }
+/// Like `interp_tile_vec3`, but a 2-tile run step goes through its middle tile: the first
+/// half of the tick to `mid`, the second on to `curr`.
+/// https://oldschool.runescape.wiki/w/Pathfinding
+pub(crate) fn interp_run_vec3(
+    prev: TilePos,
+    mid: Option<TilePos>,
+    curr: TilePos,
+    alpha: f32,
+) -> Vec3 {
+    match mid {
+        Some(m) if alpha < 0.5 => interp_tile_vec3(prev, m, alpha * 2.0),
+        Some(m) => interp_tile_vec3(m, curr, (alpha - 0.5) * 2.0),
+        None => interp_tile_vec3(prev, curr, alpha),
+    }
+}
+
 pub(crate) fn screen_ray_to_ground(cam: &Camera3D, mx: f32, my: f32) -> Option<TilePos> {
     // Mouse position relative to the framed game view.
     let v = frame::view_rect();

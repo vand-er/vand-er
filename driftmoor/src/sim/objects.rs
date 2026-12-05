@@ -664,6 +664,7 @@ impl GameState {
             Ok((dest, msg)) => {
                 self.player_pos = dest;
                 self.player_prev_pos = dest;
+                self.player_mid_pos = None;
                 self.player_path.clear();
                 self.log_game(msg);
             }

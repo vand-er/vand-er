@@ -191,6 +191,7 @@ impl GameState {
     pub(crate) fn teleport_player(&mut self, pos: TilePos) {
         self.player_pos = pos;
         self.player_prev_pos = pos;
+        self.player_mid_pos = None;
         self.player_path.clear();
         self.pending_interaction = None;
         self.close_windows();
