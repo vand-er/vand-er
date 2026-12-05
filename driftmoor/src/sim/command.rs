@@ -2,7 +2,7 @@
 //! hand all produce a `Command`, and `GameState::apply_command` routes it to the handler for its
 //! domain (see `sim/commands/`). One door in: see docs/architecture.md, "Two doors in and out".
 
-use crate::types::{CombatStyle, EquipSlot, ItemId, Prayer, TilePos};
+use crate::types::{CombatStyle, EquipSlot, ItemId, Prayer, Skill, TilePos};
 use driftmoor_core::settings::ChatFilter;
 
 #[derive(Debug, Clone)]
@@ -54,4 +54,7 @@ pub enum Command {
     CastTeleport(usize),
     /// Print an examine text in the chat.
     Examine(String),
+    /// Spend a lamp on this skill (the lamp's skill picker).
+    RubLamp(Skill),
+    CloseLamp,
 }

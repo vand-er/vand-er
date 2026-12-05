@@ -426,6 +426,7 @@ impl GameState {
         self.ui.shop_open = false;
         self.ui.market_open = false;
         self.ui.quest_journal = None;
+        self.ui.lamp_open = false;
         self.window_anchor = None;
     }
 

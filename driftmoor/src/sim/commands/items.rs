@@ -34,13 +34,8 @@ impl GameState {
     /// Items with their own one-off behaviour (lamps, traps, clue gear, antipoison).
     fn use_special_item(&mut self, idx: usize, id: ItemId) -> bool {
         match id {
-            ItemId::GenieLamp => {
-                self.inventory.remove_one_at(idx);
-                self.action.play(Act::Rub, None, 3);
-                let (skill, xp, msg) = RandomEventManager::rub_genie_lamp(&mut self.skills);
-                self.log_game(msg);
-                self.grant_xp(skill, xp);
-            }
+            // The lamp asks which skill first; `rub_lamp` spends it.
+            ItemId::GenieLamp => self.ui.lamp_open = true,
             ItemId::BoxTrap => self.lay_box_trap(idx),
             ItemId::Antipoison => {
                 self.inventory.remove_one_at(idx);
@@ -216,5 +211,23 @@ impl GameState {
         } else {
             self.log_game("You don't have enough inventory space.");
         }
+    }
+
+    /// Spends a lamp on the chosen skill.
+    pub(super) fn rub_lamp(&mut self, skill: Skill) {
+        self.ui.lamp_open = false;
+        let Some(idx) = self
+            .inventory
+            .slots
+            .iter()
+            .position(|s| s.is_some_and(|s| s.id == ItemId::GenieLamp))
+        else {
+            return;
+        };
+        self.inventory.remove_one_at(idx);
+        self.action.play(Act::Rub, None, 3);
+        let (xp, msg) = RandomEventManager::rub_genie_lamp(&self.skills, skill);
+        self.log_game(msg);
+        self.grant_xp(skill, xp);
     }
 }

@@ -78,8 +78,8 @@ in the Blightlands.
     and decorative armour.
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, then open
   the reward casket.
-- **Random events**: every hour or two of play, a genie with an XP lamp, a travelling baker
-  or a tipsy miner.
+- **Random events**: every hour or two of play, a genie whose lamp gives XP in the
+  skill you choose, a travelling baker or a tipsy miner.
 - **Economy**: banks, general stores and specialist shops, a **Trading Post** with buy and
   sell offers that fill over time, and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels.

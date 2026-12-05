@@ -82,7 +82,8 @@ done steps ticked and struck through, the current one highlighted with a hint. C
 - **Skills 1–99**: Attack, Strength, Defence, Hitpoints, Ranged, Magic, Prayer, Woodcutting,
   Mining, Fishing, Cooking, Firemaking, Smithing, Crafting, Fletching, Herblore, Thieving,
   Agility, Runebinding, Farming, Construction, Hunter and Slayer.
-- **Combat**: accuracy and max-hit rolls from levels and gear, four melee styles, bows and
+- **Combat**: accuracy and max-hit rolls from levels and gear, four melee styles that
+  stab, slash or crush depending on the weapon, bows and
   arrows, spells (Gust Bolt, Flame Bolt, Frost Storm, Crimson Drain), prayers, poison, and
   special attacks for the Venomfang dagger, Voidlash whip and Warlord greatsword. Some
   monsters shoot or cast from range; the three Ward prayers each block one style.
@@ -111,7 +112,8 @@ done steps ticked and struck through, the current one highlighted with a hint. C
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
 - **Treasure trails**: read a clue scroll, dig with a spade at the right spot, open the casket.
-- **Random events**: every hour or two of play, a genie with an XP lamp, a travelling baker or a tipsy miner.
+- **Random events**: every hour or two of play, a genie whose lamp gives XP in
+  the skill you choose, a travelling baker or a tipsy miner.
 - **Animations**: the player, NPCs and bots visibly walk, run, chop, mine, fish, cook, smith,
   swing, shoot, cast, eat, pray and more; creatures attack and die.
 - **Procedural music and sound effects**, and per-character JSON saves.

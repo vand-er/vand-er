@@ -27,9 +27,16 @@ impl GameState {
 
     /// Rolls and runs random events: only in safe areas, never during a minigame.
     pub(super) fn tick_random_events(&mut self) {
+        // Not in danger, a minigame or the middle of a window (OSRS wiki: Random events).
+        let window_open = self.ui.bank_open
+            || self.ui.shop_open
+            || self.ui.market_open
+            || self.ui.lamp_open
+            || self.active_trade.is_some();
         let in_safe = !self.world.is_blightlands(self.player_pos)
             && !self.cw.active
-            && self.pvm.ember_pit_wave == 0;
+            && self.pvm.ember_pit_wave == 0
+            && !window_open;
         if let Some(re_msg) = self.random_events.tick(in_safe, &mut self.inventory) {
             self.log_game(re_msg);
         }

@@ -2699,15 +2699,63 @@ fn random_events() -> Outcome {
             .any(|m| m.text.starts_with("Random Event"))),
         "no random event happened"
     );
+    Ok(())
+}
+
+/// Rubbing a lamp asks which skill to put the XP into: 10 XP per level of that skill.
+fn lamp_lets_you_pick_the_skill() -> Outcome {
+    let mut s = Sim::new();
+    s.set_level(Skill::Cooking, 20);
     s.give(ItemId::GenieLamp, 1);
-    let total = s.g.skills.total_level();
-    let xp: u32 = Skill::ALL.iter().map(|&k| s.xp(k)).sum();
+    let before = s.xp(Skill::Cooking);
+    let others: u32 = Skill::ALL.iter().map(|&k| s.xp(k)).sum::<u32>() - before;
     let slot = s.slot(ItemId::GenieLamp)?;
     s.act(Command::UseInventorySlot(slot));
-    let xp_after: u32 = Skill::ALL.iter().map(|&k| s.xp(k)).sum();
+    check!(s.g.ui.lamp_open, "rubbing the lamp didn't ask for a skill");
     check!(
-        xp_after > xp || s.g.skills.total_level() > total,
-        "genie lamp gave no XP"
+        s.count(ItemId::GenieLamp) == 1,
+        "the lamp went before a skill was picked"
+    );
+    s.act(Command::RubLamp(Skill::Cooking));
+    check!(!s.g.ui.lamp_open, "the skill picker stayed open");
+    check!(
+        s.xp(Skill::Cooking) - before == 200,
+        "gained {} Cooking XP at level 20 (want 200)",
+        s.xp(Skill::Cooking) - before
+    );
+    let others_after: u32 = Skill::ALL.iter().map(|&k| s.xp(k)).sum::<u32>() - s.xp(Skill::Cooking);
+    check!(others_after == others, "XP went to another skill too");
+    check!(s.count(ItemId::GenieLamp) == 0, "the lamp wasn't used up");
+    // Without a lamp, picking does nothing.
+    s.act(Command::RubLamp(Skill::Cooking));
+    check!(s.xp(Skill::Cooking) - before == 200, "XP without a lamp");
+    Ok(())
+}
+
+/// No random event turns up while a window is open.
+fn no_random_events_in_windows() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.ui.bank_open = true;
+    s.g.window_anchor = Some(s.g.player_pos);
+    s.g.random_events.ticks_until_next_roll = 1;
+    let n = s.g.chat_log.len();
+    s.tick(5);
+    check!(
+        !s.g.chat_log
+            .iter()
+            .skip(n)
+            .any(|m| m.text.starts_with("Random Event")),
+        "a random event came while the bank was open"
+    );
+    s.g.close_windows();
+    check!(
+        s.until(5, |g| g
+            .chat_log
+            .iter()
+            .skip(n)
+            .any(|m| m.text.starts_with("Random Event"))),
+        "the held-back event never came"
     );
     Ok(())
 }
@@ -4750,6 +4798,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Weak monsters ignore strong players", strong_players_are_ignored),
     ("Combat", "Monsters grow tolerant after 10 minutes", monsters_grow_tolerant),
     ("Combat", "Combat styles pick stab, slash or crush", styles_pick_attack_types),
+    ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
+    ("Minigames", "No random events while a window is open", no_random_events_in_windows),
     (
         "Combat",
         "Arrows land after the bow hit delay",

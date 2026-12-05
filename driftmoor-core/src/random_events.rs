@@ -70,23 +70,13 @@ impl RandomEventManager {
         }
     }
 
-    /// Rubbing a Genie Lamp grants `10 * current_level` XP in the player's lowest skill (authentic formula).
-    pub fn rub_genie_lamp(skills: &mut SkillSet) -> (Skill, u32, String) {
-        let lowest_skill = Skill::ALL
-            .iter()
-            .copied()
-            .min_by_key(|&s| skills.get_xp(s))
-            .unwrap_or(Skill::Slayer);
-        let lvl = skills.get_level(lowest_skill);
-        let xp_reward = lvl * 10;
+    /// A lamp gives 10 XP per level of the skill the player picks.
+    /// https://oldschool.runescape.wiki/w/Lamp
+    pub fn rub_genie_lamp(skills: &SkillSet, skill: Skill) -> (u32, String) {
+        let xp = skills.get_level(skill) * 10;
         (
-            lowest_skill,
-            xp_reward,
-            format!(
-                "You rub the Genie's lamp and gain {} {} XP!",
-                xp_reward,
-                lowest_skill.name()
-            ),
+            xp,
+            format!("You rub the lamp and gain {} {} XP!", xp, skill.name()),
         )
     }
 }

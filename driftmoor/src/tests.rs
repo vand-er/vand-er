@@ -118,9 +118,8 @@ mod tests {
         let assign_msg = pvm.assign_slayer_task(&skills);
         assert!(assign_msg.contains("Orrin"));
 
-        let (skill, xp, _) = RandomEventManager::rub_genie_lamp(&mut skills);
-        assert!(xp >= 10);
-        skills.add_xp(skill, xp);
+        let (xp, _) = RandomEventManager::rub_genie_lamp(&skills, Skill::Cooking);
+        assert_eq!(xp, 10);
     }
 
     #[test]

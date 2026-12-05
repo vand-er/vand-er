@@ -8,6 +8,7 @@ pub mod clash_hud;
 pub mod frame;
 pub mod help;
 mod journal;
+mod lamp;
 mod market;
 mod menu;
 mod minimap;
@@ -75,6 +76,8 @@ pub struct UiState {
     pub world_map_tex: Option<Texture2D>,
     /// The quest whose journal page is open (click a quest in the Quests tab).
     pub quest_journal: Option<QuestId>,
+    /// The lamp's skill picker is showing.
+    pub lamp_open: bool,
 }
 
 impl Default for UiState {
@@ -95,6 +98,7 @@ impl Default for UiState {
             world_map: None,
             world_map_tex: None,
             quest_journal: None,
+            lamp_open: false,
         }
     }
 }
@@ -261,6 +265,9 @@ pub fn draw_hud_and_handle_ui(
         && journal::draw_quest_journal(q, v.quests, v.inventory, mouse, left_clicked)
     {
         ui.quest_journal = None;
+    }
+    if ui.lamp_open {
+        lamp::draw_lamp(&input, &mut action);
     }
     if ui.bank_open {
         bank::draw_bank(ui, v, &input, &mut action);

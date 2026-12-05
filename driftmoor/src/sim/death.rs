@@ -61,6 +61,7 @@ impl GameState {
             && !matches!(
                 command,
                 Command::CloseBank
+                    | Command::CloseLamp
                     | Command::CloseShop
                     | Command::CloseGe
                     | Command::TradeDecline
