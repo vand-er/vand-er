@@ -143,13 +143,18 @@ fn open_item_menu(
         );
         Some(o)
     } else if ui.bank_open {
-        Some(quantity::options(
-            "Deposit",
-            name,
-            &quantity::BANK,
-            Some(count),
-            |n| Command::DepositInventorySlot(idx, n),
-        ))
+        let mut o = quantity::options("Deposit", name, &quantity::BANK, Some(count), |n| {
+            Command::DepositInventorySlot(idx, n)
+        });
+        // Food, potions and gear can still be used with the bank open.
+        if let Some(verb) = bank_use_verb(item) {
+            o.push(item_option(
+                &format!("{verb} "),
+                name,
+                Command::UseInventorySlot(idx),
+            ));
+        }
+        Some(o)
     } else {
         None
     };
@@ -191,6 +196,41 @@ fn fletch_options(ui: &UiState, v: &HudView, trading: bool, item: ItemId) -> Vec
         .filter(|(_, r)| r.used_by_clicking(item) && r.ready(v.inventory, level))
         .map(|(i, r)| item_option(r.label, "", Command::Fletch(i)))
         .collect()
+}
+
+/// The use offered on an item while the bank is open: eat, drink, wield or wear.
+fn bank_use_verb(item: ItemId) -> Option<&'static str> {
+    use crate::types::EquipSlot;
+    let def = item.def();
+    if item == ItemId::Beer
+        || item == ItemId::Antipoison
+        || driftmoor_core::rules::potions::dose(item).is_some()
+    {
+        Some("Drink")
+    } else if def.heal_amount > 0 {
+        Some("Eat")
+    } else if def.equip_slot == Some(EquipSlot::Weapon) || def.equip_slot == Some(EquipSlot::Shield)
+    {
+        Some("Wield")
+    } else if def.equip_slot.is_some() {
+        Some("Wear")
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bank_offers_eat_drink_and_equip() {
+        assert_eq!(bank_use_verb(ItemId::Shrimps), Some("Eat"));
+        assert_eq!(bank_use_verb(ItemId::AttackPotion), Some("Drink"));
+        assert_eq!(bank_use_verb(ItemId::BronzeSword), Some("Wield"));
+        assert_eq!(bank_use_verb(ItemId::BronzePlatebody), Some("Wear"));
+        assert_eq!(bank_use_verb(ItemId::Logs), None);
+    }
 }
 
 /// One line of an item's right-click menu.

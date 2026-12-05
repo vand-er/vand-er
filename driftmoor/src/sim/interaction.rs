@@ -210,7 +210,7 @@ impl GameState {
     /// Follows a bot until close enough to send a trade offer.
     fn trade_bot(&mut self, bot_id: usize) {
         if let Some(bot) = self.bots.iter().find(|b| b.id == bot_id) {
-            if self.player_pos.chebyshev_distance(bot.pos) <= 4 {
+            if self.world.can_converse(self.player_pos, bot.pos, false) {
                 self.player_path.clear();
                 self.pending_interaction = None;
                 self.active_trade = Some(TradeSession::start_with_bot(bot));
@@ -221,8 +221,11 @@ impl GameState {
             } else {
                 // Follow the bot wherever it goes.
                 let bpos = bot.pos;
-                if !self.chase(bpos, |g| g.world.find_path(g.player_pos, bpos, true)) {
+                if !self.chase(bpos, |g| {
+                    g.world.find_path_to_converse(g.player_pos, bpos, false)
+                }) {
                     self.pending_interaction = None;
+                    self.log_game("I can't reach that!");
                 }
             }
         } else {
@@ -236,7 +239,8 @@ impl GameState {
             self.pending_interaction = None;
             return;
         };
-        if self.player_pos.chebyshev_distance(npc.pos) <= 2 {
+        let counter = npc.kind == NpcKind::Banker;
+        if self.world.can_converse(self.player_pos, npc.pos, counter) {
             self.pending_interaction = None;
             let talk = if npc.kind == NpcKind::Banker {
                 Act::Bank
@@ -248,7 +252,12 @@ impl GameState {
         } else {
             // Follow the NPC wherever it wanders.
             let npos = npc.pos;
-            self.chase(npos, |g| g.world.find_path(g.player_pos, npos, true));
+            if !self.chase(npos, |g| {
+                g.world.find_path_to_converse(g.player_pos, npos, counter)
+            }) {
+                self.pending_interaction = None;
+                self.log_game("I can't reach that!");
+            }
         }
     }
 

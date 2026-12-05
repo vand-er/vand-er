@@ -15,7 +15,7 @@ impl GameState {
         let Some(bot) = self.bots.iter().find(|b| b.id == bot_id) else {
             return;
         };
-        if self.player_pos.chebyshev_distance(bot.pos) <= 4 {
+        if self.world.can_converse(self.player_pos, bot.pos, false) {
             self.pending_interaction = None;
             self.player_path.clear();
             self.action.play(Act::Talk, Some(bot.pos), 3);
@@ -24,7 +24,9 @@ impl GameState {
         } else {
             // Walk over; the trade opens once in range.
             self.pending_interaction = Some(PendingInteraction::TradeBot(bot_id));
-            self.player_path = self.world.player_path(self.player_pos, bot.pos, true);
+            self.player_path = self
+                .world
+                .find_path_to_converse(self.player_pos, bot.pos, false);
         }
     }
 

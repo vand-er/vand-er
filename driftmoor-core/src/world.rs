@@ -1154,6 +1154,37 @@ impl World {
         self.find_path_until(start, target, |p| p.is_cardinal_to(target), None)
     }
 
+    /// Can someone at `from` talk to someone at `to`? From a tile beside them (not a
+    /// diagonal), or across a bank booth when `over_counter` (bankers stand behind theirs).
+    /// https://oldschool.runescape.wiki/w/Pathfinding
+    pub fn can_converse(&self, from: TilePos, to: TilePos, over_counter: bool) -> bool {
+        if from.is_cardinal_to(to) {
+            return true;
+        }
+        over_counter
+            && from.chebyshev_distance(to) <= 2
+            && self.objects.iter().any(|o| {
+                o.kind == ObjectKind::BankBooth
+                    && from.is_cardinal_to(o.pos)
+                    && o.pos.chebyshev_distance(to) <= 1
+            })
+    }
+
+    /// A route to a tile from which `can_converse` holds.
+    pub fn find_path_to_converse(
+        &self,
+        start: TilePos,
+        target: TilePos,
+        over_counter: bool,
+    ) -> VecDeque<TilePos> {
+        self.find_path_until(
+            start,
+            target,
+            |p| self.can_converse(p, target, over_counter),
+            None,
+        )
+    }
+
     /// Whether a single step from `from` to the neighbouring `to` is allowed: the tile is
     /// walkable, and a diagonal step doesn't cut a blocked corner.
     pub fn can_step(&self, from: TilePos, to: TilePos) -> bool {

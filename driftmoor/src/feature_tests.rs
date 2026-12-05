@@ -4046,6 +4046,75 @@ fn pker_hits_respect_defence() -> Outcome {
     Ok(())
 }
 
+fn eat_and_equip_at_the_bank() -> Outcome {
+    let mut s = Sim::new();
+    let (booth, bpos) = s.obj(ObjectKind::BankBooth)?;
+    s.tp_next_to(bpos)?;
+    s.act(Command::InteractObject(booth));
+    s.tick(2);
+    check!(s.g.ui.bank_open, "bank didn't open");
+    s.g.player_hp = 3;
+    s.give(ItemId::Shrimps, 1);
+    s.give(ItemId::BronzeSword, 1);
+    let slot = s.slot(ItemId::Shrimps)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(s.g.player_hp > 3, "couldn't eat with the bank open");
+    let slot = s.slot(ItemId::BronzeSword)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(ItemId::BronzeSword),
+        "couldn't wield with the bank open"
+    );
+    s.tick(1);
+    check!(s.g.ui.bank_open, "using an item closed the bank");
+    Ok(())
+}
+
+fn talk_from_beside() -> Outcome {
+    let mut s = Sim::new();
+    // From two tiles off, the player walks up beside the NPC before talking.
+    let (id, pos) = s.npc(NpcKind::Ada)?;
+    let start = TilePos::new(pos.x + 2, pos.y + 2);
+    check!(s.g.world.is_tile_walkable(start), "test tile blocked");
+    s.tp(start);
+    s.act(Command::TalkNpc(id));
+    s.tick(1);
+    check!(
+        s.g.pending_interaction.is_some() || s.g.player_pos != start,
+        "talked from two tiles away"
+    );
+    check!(
+        s.until(20, |g| g.pending_interaction.is_none()),
+        "never reached the NPC"
+    );
+    let npos = s.g.npcs.iter().find(|n| n.id == id).map(|n| n.pos).unwrap();
+    check!(
+        s.g.player_pos.is_cardinal_to(npos),
+        "talked from {:?}, not beside {:?}",
+        s.g.player_pos,
+        npos
+    );
+    // A banker is talked to across the counter.
+    let (banker, bpos) = s.npc(NpcKind::Banker)?;
+    let booth =
+        s.g.world
+            .objects
+            .iter()
+            .find(|o| o.kind == ObjectKind::BankBooth && o.pos.is_cardinal_to(bpos))
+            .map(|o| o.pos)
+            .ok_or("no booth beside a banker")?;
+    let front = TilePos::new(2 * booth.x - bpos.x, 2 * booth.y - bpos.y);
+    check!(
+        s.g.world.is_tile_walkable(front),
+        "no tile in front of the booth"
+    );
+    s.tp(front);
+    s.act(Command::TalkNpc(banker));
+    s.tick(1);
+    check!(s.g.ui.bank_open, "banker not reachable over the counter");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -6651,6 +6720,8 @@ const SCENARIOS: &[Scenario] = &[
     ("Content", "Messages and hints use original wording", original_wording),
     ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
+    ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
+    ("Movement", "Talk-to walks up beside the NPC (bankers over the counter)", talk_from_beside),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
