@@ -1,6 +1,5 @@
 use crate::items::EquipmentBonus;
 use crate::types::{ActivePrayers, CombatStyle, HitSplat, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
-use macroquad::prelude::Color;
 use crate::rng::gen_range;
 use std::collections::VecDeque;
 
@@ -64,8 +63,6 @@ pub struct NpcStats {
     pub aggressive: bool,
     pub attackable: bool,
     pub respawn_ticks: u32,
-    pub body_color: Color,
-    pub head_color: Color,
 }
 
 impl NpcKind {
@@ -86,8 +83,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(70, 70, 90, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::NightStalker => NpcStats {
                 name: "Night Stalker",
@@ -103,8 +98,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 100,
-                body_color: Color::from_rgba(40, 20, 45, 255),
-                head_color: Color::from_rgba(200, 200, 210, 255),
             },
             NpcKind::Ada => NpcStats {
                 name: "Weaver Ada",
@@ -120,8 +113,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(150, 90, 140, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Sheep => NpcStats {
                 name: "Sheep",
@@ -137,8 +128,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 20,
-                body_color: Color::from_rgba(235, 235, 230, 255),
-                head_color: Color::from_rgba(60, 55, 50, 255),
             },
             NpcKind::Tomas => NpcStats {
                 name: "Tomas",
@@ -154,8 +143,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(60, 120, 60, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Elsie => NpcStats {
                 name: "Elsie",
@@ -171,8 +158,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(170, 60, 80, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Aldwin => NpcStats {
                 name: "Lord Aldwin",
@@ -188,8 +173,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(120, 30, 40, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Mirela => NpcStats {
                 name: "Sage Mirela",
@@ -205,8 +188,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(60, 70, 150, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Grubfoot => NpcStats {
                 name: "Chief Grubfoot",
@@ -222,8 +203,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(80, 120, 50, 255),
-                head_color: Color::from_rgba(90, 140, 60, 255),
             },
             NpcKind::EmberImp => NpcStats {
                 name: "Ember Imp",
@@ -239,8 +218,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(200, 70, 20, 255),
-                head_color: Color::from_rgba(240, 140, 40, 255),
             },
             NpcKind::CinderHound => NpcStats {
                 name: "Cinder Hound",
@@ -256,8 +233,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(70, 40, 30, 255),
-                head_color: Color::from_rgba(230, 90, 30, 255),
             },
             NpcKind::MagmaGolem => NpcStats {
                 name: "Magma Golem",
@@ -273,8 +248,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(90, 40, 30, 255),
-                head_color: Color::from_rgba(255, 120, 30, 255),
             },
             NpcKind::Pell => NpcStats {
                 name: "Pell (Banner Clash)",
@@ -290,8 +263,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(185, 45, 45, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::WarlordGrukk => NpcStats {
                 name: "Warlord Grukk",
@@ -307,8 +278,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 60,
-                body_color: Color::from_rgba(110, 95, 70, 255),
-                head_color: Color::from_rgba(95, 80, 60, 255),
             },
             NpcKind::Orrin => NpcStats {
                 name: "Orrin (Slayer Master)",
@@ -324,8 +293,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(135, 35, 35, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Morvane
             | NpcKind::Ulrich
@@ -353,8 +320,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 40,
-                body_color: Color::from_rgba(120, 95, 155, 255),
-                head_color: Color::from_rgba(165, 145, 195, 255),
             },
             NpcKind::Magmaw => NpcStats {
                 name: "Magmaw",
@@ -370,8 +335,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 90,
-                body_color: Color::from_rgba(215, 75, 25, 255),
-                head_color: Color::from_rgba(245, 145, 35, 255),
             },
             NpcKind::Vyrnax => NpcStats {
                 name: "Vyrnax",
@@ -387,8 +350,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 60,
-                body_color: Color::from_rgba(38, 125, 48, 255),
-                head_color: Color::from_rgba(25, 95, 35, 255),
             },
             NpcKind::Guildmaster => NpcStats {
                 name: "Guildmaster",
@@ -404,8 +365,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(45, 75, 165, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Man => NpcStats {
                 name: "Man",
@@ -421,8 +380,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 25,
-                body_color: Color::from_rgba(65, 95, 155, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Woman => NpcStats {
                 name: "Woman",
@@ -438,8 +395,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 25,
-                body_color: Color::from_rgba(145, 65, 115, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Goblin => NpcStats {
                 name: "Goblin",
@@ -455,8 +410,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 20,
-                body_color: Color::from_rgba(85, 125, 65, 255),
-                head_color: Color::from_rgba(95, 145, 70, 255),
             },
             NpcKind::Cow => NpcStats {
                 name: "Cow",
@@ -472,8 +425,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 25,
-                body_color: Color::from_rgba(235, 230, 225, 255),
-                head_color: Color::from_rgba(70, 50, 40, 255),
             },
             NpcKind::RabidRooster => NpcStats {
                 name: "Rabid Rooster",
@@ -489,8 +440,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 9999,
-                body_color: Color::from_rgba(245, 245, 240, 255),
-                head_color: Color::from_rgba(235, 35, 35, 255),
             },
             NpcKind::Chicken => NpcStats {
                 name: "Chicken",
@@ -506,8 +455,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 18,
-                body_color: Color::from_rgba(245, 245, 240, 255),
-                head_color: Color::from_rgba(220, 45, 35, 255),
             },
             NpcKind::GiantFrog => NpcStats {
                 name: "Giant frog",
@@ -523,8 +470,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(55, 135, 65, 255),
-                head_color: Color::from_rgba(70, 165, 80, 255),
             },
             NpcKind::DarkWizard => NpcStats {
                 name: "Dark wizard",
@@ -540,8 +485,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 35,
-                body_color: Color::from_rgba(30, 30, 38, 255),
-                head_color: Color::from_rgba(55, 45, 65, 255),
             },
             NpcKind::Raider => NpcStats {
                 name: "Raider",
@@ -557,8 +500,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 28,
-                body_color: Color::from_rgba(155, 110, 70, 255),
-                head_color: Color::from_rgba(215, 165, 120, 255),
             },
             NpcKind::Guard => NpcStats {
                 name: "Guard",
@@ -574,8 +515,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: true,
                 respawn_ticks: 30,
-                body_color: Color::from_rgba(145, 40, 40, 255),
-                head_color: Color::from_rgba(180, 185, 195, 255),
             },
             NpcKind::LesserDemon => NpcStats {
                 name: "Lesser demon",
@@ -591,8 +530,6 @@ impl NpcKind {
                 aggressive: true,
                 attackable: true,
                 respawn_ticks: 45,
-                body_color: Color::from_rgba(175, 28, 28, 255),
-                head_color: Color::from_rgba(135, 18, 18, 255),
             },
             NpcKind::Cook => NpcStats {
                 name: "Baker Hilda",
@@ -608,8 +545,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(245, 245, 245, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Banker => NpcStats {
                 name: "Banker",
@@ -625,8 +560,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(65, 65, 75, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::Shopkeeper => NpcStats {
                 name: "Shop keeper",
@@ -642,8 +575,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(120, 80, 45, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
             NpcKind::MarketClerk => NpcStats {
                 name: "Trading Post Clerk",
@@ -659,8 +590,6 @@ impl NpcKind {
                 aggressive: false,
                 attackable: false,
                 respawn_ticks: 10,
-                body_color: Color::from_rgba(45, 85, 145, 255),
-                head_color: Color::from_rgba(225, 185, 150, 255),
             },
         }
     }

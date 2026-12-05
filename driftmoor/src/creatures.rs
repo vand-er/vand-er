@@ -3,7 +3,6 @@
 //! `NpcKind::Creature(Cr)` turns any of them into a regular NPC.
 
 use crate::types::{ItemId, ItemStack};
-use macroquad::prelude::Color;
 use crate::rng::gen_range;
 use serde::{Deserialize, Serialize};
 
@@ -273,8 +272,6 @@ impl Cr {
             aggressive: def.aggressive,
             attackable: true,
             respawn_ticks: if def.boss { 150 } else { 25 + lvl.min(100) / 2 },
-            body_color: Color::from_rgba(def.body.0, def.body.1, def.body.2, 255),
-            head_color: Color::from_rgba(def.head.0, def.head.1, def.head.2, 255),
         }
     }
 

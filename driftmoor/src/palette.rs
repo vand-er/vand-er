@@ -1,6 +1,7 @@
 //! Colours for things in the world. The simulation names things (an item, a creature);
 //! this file says what colour they are drawn in. See docs/adr/0001.
 
+use crate::combat::NpcKind;
 use crate::types::ItemId;
 use macroquad::prelude::Color;
 
@@ -112,4 +113,54 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::Egg => (235, 215, 195, 255),
     };
     Color::from_rgba(r, g, b, a)
+}
+
+/// An NPC's body (clothes or hide) and head (skin) colours. Creatures take theirs from the
+/// creature table; named NPCs are listed here.
+pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
+    let rgb = |(r, g, b): (u8, u8, u8)| Color::from_rgba(r, g, b, 255);
+    let (body, head) = match kind {
+        NpcKind::Creature(cr) => return (rgb(cr.def().body), rgb(cr.def().head)),
+        NpcKind::Corwin => ((70, 70, 90, 255), (225, 185, 150, 255)),
+        NpcKind::NightStalker => ((40, 20, 45, 255), (200, 200, 210, 255)),
+        NpcKind::Ada => ((150, 90, 140, 255), (225, 185, 150, 255)),
+        NpcKind::Sheep => ((235, 235, 230, 255), (60, 55, 50, 255)),
+        NpcKind::Tomas => ((60, 120, 60, 255), (225, 185, 150, 255)),
+        NpcKind::Elsie => ((170, 60, 80, 255), (225, 185, 150, 255)),
+        NpcKind::Aldwin => ((120, 30, 40, 255), (225, 185, 150, 255)),
+        NpcKind::Mirela => ((60, 70, 150, 255), (225, 185, 150, 255)),
+        NpcKind::Grubfoot => ((80, 120, 50, 255), (90, 140, 60, 255)),
+        NpcKind::EmberImp => ((200, 70, 20, 255), (240, 140, 40, 255)),
+        NpcKind::CinderHound => ((70, 40, 30, 255), (230, 90, 30, 255)),
+        NpcKind::MagmaGolem => ((90, 40, 30, 255), (255, 120, 30, 255)),
+        NpcKind::Pell => ((185, 45, 45, 255), (225, 185, 150, 255)),
+        NpcKind::WarlordGrukk => ((110, 95, 70, 255), (95, 80, 60, 255)),
+        NpcKind::Orrin => ((135, 35, 35, 255), (225, 185, 150, 255)),
+        NpcKind::Morvane
+        | NpcKind::Ulrich
+        | NpcKind::Kessa
+        | NpcKind::Brannoc
+        | NpcKind::Sylas
+        | NpcKind::Ezrin => ((120, 95, 155, 255), (165, 145, 195, 255)),
+        NpcKind::Magmaw => ((215, 75, 25, 255), (245, 145, 35, 255)),
+        NpcKind::Vyrnax => ((38, 125, 48, 255), (25, 95, 35, 255)),
+        NpcKind::Guildmaster => ((45, 75, 165, 255), (225, 185, 150, 255)),
+        NpcKind::Man => ((65, 95, 155, 255), (225, 185, 150, 255)),
+        NpcKind::Woman => ((145, 65, 115, 255), (225, 185, 150, 255)),
+        NpcKind::Goblin => ((85, 125, 65, 255), (95, 145, 70, 255)),
+        NpcKind::Cow => ((235, 230, 225, 255), (70, 50, 40, 255)),
+        NpcKind::RabidRooster => ((245, 245, 240, 255), (235, 35, 35, 255)),
+        NpcKind::Chicken => ((245, 245, 240, 255), (220, 45, 35, 255)),
+        NpcKind::GiantFrog => ((55, 135, 65, 255), (70, 165, 80, 255)),
+        NpcKind::DarkWizard => ((30, 30, 38, 255), (55, 45, 65, 255)),
+        NpcKind::Raider => ((155, 110, 70, 255), (215, 165, 120, 255)),
+        NpcKind::Guard => ((145, 40, 40, 255), (180, 185, 195, 255)),
+        NpcKind::LesserDemon => ((175, 28, 28, 255), (135, 18, 18, 255)),
+        NpcKind::Cook => ((245, 245, 245, 255), (225, 185, 150, 255)),
+        NpcKind::Banker => ((65, 65, 75, 255), (225, 185, 150, 255)),
+        NpcKind::Shopkeeper => ((120, 80, 45, 255), (225, 185, 150, 255)),
+        NpcKind::MarketClerk => ((45, 85, 145, 255), (225, 185, 150, 255)),
+    };
+    let rgba = |(r, g, b, a): (u8, u8, u8, u8)| Color::from_rgba(r, g, b, a);
+    (rgba(body), rgba(head))
 }

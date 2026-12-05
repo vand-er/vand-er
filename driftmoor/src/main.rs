@@ -2036,18 +2036,19 @@ async fn main() {
                 _ => 1.0,
             };
             let motion = anim::CreatureMotion::compute(na, now, attack.map(|a| a / 0.9), death, npc.id);
+            let (body_color, head_color) = palette::npc_colors(npc.kind);
             if !draw_creature_3d(
                 npc.kind,
                 motion.matrix(np, na.yaw),
-                motion.tint(stats.body_color),
-                motion.tint(stats.head_color),
+                motion.tint(body_color),
+                motion.tint(head_color),
                 scale,
             ) {
                 let weapon = npc_weapon(npc.kind);
                 let look = anim::Look {
-                    shirt: stats.body_color,
+                    shirt: body_color,
                     legs: DARKGRAY,
-                    skin: stats.head_color,
+                    skin: head_color,
                     hair: Color::from_rgba(60, 45, 30, 255),
                     weapon,
                     shield: None,
