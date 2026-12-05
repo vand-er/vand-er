@@ -7,6 +7,9 @@ use crate::pvm;
 use crate::random_events::{RandomEventKind, VISIT_TICKS};
 use crate::types::TilePos;
 
+/// How far from the Ember Pits arena the player can go before the run is forfeit.
+const EMBER_LEAVE: i32 = 12;
+
 impl GameState {
     pub(super) fn tick_banner_clash(&mut self) {
         if self.cw.active && !banner_clash::in_arena(self.player_pos) {
@@ -141,6 +144,12 @@ impl GameState {
     /// Advances the Ember Pits when a wave is cleared.
     pub(crate) fn tick_ember_pits(&mut self) {
         if self.pvm.ember_pit_wave == 0 {
+            return;
+        }
+        // Leaving the arena (a teleport, a death walk) forfeits the run.
+        if self.player_pos.chebyshev_distance(pvm::EMBER_PIT_ARENA) > EMBER_LEAVE {
+            self.end_ember_pits();
+            self.log_game("You leave the Ember Pits, and the run is over.");
             return;
         }
         // An active wave with no tracked monsters (e.g. just loaded from a save) is

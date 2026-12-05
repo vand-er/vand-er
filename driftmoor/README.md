@@ -99,7 +99,7 @@ changes where Attack goes, for monsters and for players.
   to the north, the Blightlands (PvP, levels 1-56) over the ditch, the white city and the bay
   towns to the west, the elven lands past the mountains, the fjords and troll peaks in the
   north-west, the desert past the toll gate, the haunted lands over the holy river, a jungle
-  isle and a dwarven city under the mountains. About 60 towns and cities with their own
+  isle and a dwarven city under the mountains. 43 towns and cities with their own
   shops and banks, mines, fishing spots, 40+ dungeons, around 90 kinds of creature and a
   dozen bosses. See [WORLD.md](WORLD.md) for the gazetteer.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
@@ -111,8 +111,10 @@ changes where Attack goes, for monsters and for players.
 - **Economy**: bank (scroll with the wheel; withdraw and deposit 1, 5, 10 or All, or
   All-but-1 from the right-click menu), general stores (buy and sell 1, 5, 10 or 50) whose prices follow their stock
   and restock over time, a Trading Post with buy/sell offers that fill over time, and trades with bots (they want a fair price).
-- **Quests**: The Harvest Feast (Baker Hilda), Wyrmbane (the Guildmaster; slay Vyrnax),
-  plus Slayer tasks from Master Orrin.
+- **Quests**: 7 quests worth 18 quest points: The Harvest Feast, Wyrmbane (slay Vyrnax),
+  The Night Watch, Wool for the Weaver, Star-Crossed Letters, The Sealed Letter and Goblin
+  Truce. Finishing a quest restores your run energy and cures poison. Slayer tasks come from
+  Master Orrin.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).

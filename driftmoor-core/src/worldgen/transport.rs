@@ -79,9 +79,9 @@ const SHIP_PAIRS: &[(&str, Stop, Stop, u32)] = &[
         30,
     ), // world-4: at the pier end
     (
-        "Ship: Skjoldvik - Dagannoth Isle",
+        "Ship: Skjoldvik - Deepfang Isle",
         (2621, 3684, "Skjoldvik west pier"),
-        (2546, 3758, "Dagannoth Isle shore"),
+        (2546, 3758, "Deepfang Isle shore"),
         0,
     ),
     (

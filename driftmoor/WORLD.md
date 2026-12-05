@@ -72,7 +72,7 @@ rectangle of the underground band (`worldgen::dungeon_area`).
 | fremennik | the troll highlands | | 2860, 3640 |
 | fremennik | Grimtop | the troll peak | 2890, 3680 |
 | fremennik | Godspire Keep | the war of the gods (original throne keep) | 2900, 3740 |
-| fremennik | Dagannoth Isle | | 2530, 3752 |
+| fremennik | Deepfang Isle | | 2530, 3752 |
 | fremennik | the Kingdom Isles | | 2560, 3875 |
 | fremennik | Frostwyrm Isle | | 2290, 3790 |
 | wilderness | the Blightlands | PvP, levels 1-56 (original fields) | 2946..3392, 3521..3985 |

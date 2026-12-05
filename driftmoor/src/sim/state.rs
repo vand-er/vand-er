@@ -113,6 +113,8 @@ pub(crate) struct GameState {
     pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
     /// Farming XP in tenths not yet granted (each herb is 12.5).
     pub(crate) herb_xp_tenths: u32,
+    /// Quest points as of the last tick, to notice a quest being completed.
+    pub(crate) quest_points_seen: u32,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
@@ -366,6 +368,7 @@ impl GameState {
             home_teleport_cooldown: 0,
             herb_patches: Vec::new(),
             herb_xp_tenths: 0,
+            quest_points_seen: 0,
             hp_regen_ticks: 0,
             hp_bar_ticks: 0,
             dying_ticks: 0,
@@ -460,8 +463,7 @@ impl GameState {
                     self.prayer_points = lvl as f32;
                 }
                 self.log_game(format!(
-                    "Congratulations, you just advanced a {} level. Your {} level is now {}.",
-                    skill.name(),
+                    "Level up! Your {} level is now {}.",
                     skill.name(),
                     lvl
                 ));

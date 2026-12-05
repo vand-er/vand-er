@@ -931,8 +931,9 @@ fn agility() -> Outcome {
         ObjectKind::AgilityLogBalance,
         |s| s.g.run_energy = 5000,
         Skill::Agility,
-        |s| s.g.run_energy > 5000,
-        "no run energy restored",
+        // Crossing an obstacle gives XP, not run energy (#204).
+        |s| s.g.run_energy <= 5000 + 2 * 15,
+        "crossing the log restored run energy",
     )
 }
 fn runebinding() -> Outcome {
@@ -1824,7 +1825,7 @@ fn die(s: &mut Sim) -> Outcome {
         s.until(3, |g| g.dying_ticks > 0),
         "the killing blow didn't kill"
     );
-    check!(s.log_has("Oh dear, you are dead!"), "no death message");
+    check!(s.log_has("the world goes dark"), "no death message");
     Ok(())
 }
 
@@ -3764,15 +3765,76 @@ fn trade_closes_when_apart() -> Outcome {
     Ok(())
 }
 
+fn quest_completion_restores() -> Outcome {
+    let mut s = Sim::new();
+    talk_to(&mut s, NpcKind::Tomas)?;
+    talk_to(&mut s, NpcKind::Elsie)?;
+    s.g.run_energy = 1000;
+    s.g.spec.poison.inflict(4);
+    talk_to(&mut s, NpcKind::Tomas)?;
+    check!(
+        s.g.quests.star_crossed_letters == QuestStatus::Completed,
+        "quest didn't complete"
+    );
+    s.tick(1);
+    check!(
+        s.g.run_energy >= driftmoor_core::rules::energy::MAX - 50,
+        "run energy not restored: {}",
+        s.g.run_energy
+    );
+    check!(!s.g.spec.poison.is_active(), "poison not cured");
+    Ok(())
+}
+
+fn ember_pits_forfeit_on_leaving() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (ent, epos) = s.obj(ObjectKind::EmberPitEntrance)?;
+    s.tp_next_to(epos)?;
+    s.act(Command::InteractObject(ent));
+    s.tick(1);
+    check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
+    let far = driftmoor_core::pvm::EMBER_PIT_ARENA;
+    s.tp(TilePos::new(far.x + 30, far.y));
+    s.tick(2);
+    check!(s.g.pvm.ember_pit_wave == 0, "run not forfeited");
+    check!(s.log_has("the run is over"), "no forfeit message");
+    s.tp_next_to(epos)?;
+    s.act(Command::InteractObject(ent));
+    s.tick(1);
+    check!(s.g.pvm.ember_pit_wave == 1, "couldn't re-enter the pits");
+    Ok(())
+}
+
+fn original_wording() -> Outcome {
+    let mut s = Sim::new();
+    s.g.skills.add_xp(Skill::Cooking, 200);
+    s.tick(1);
+    check!(
+        !s.log_has("Congratulations, you just advanced"),
+        "OSRS level-up text"
+    );
+    for step in driftmoor_core::clues::CLUE_STEPS {
+        check!(
+            !step.hint.contains("(around"),
+            "clue hint shows coordinates: {}",
+            step.hint
+        );
+    }
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
     s.tp_next_to(dragon)?;
     s.g.player_hp = 1;
     s.until(60, |g| {
-        g.chat_log.iter().any(|m| m.text.contains("you are dead"))
+        g.chat_log
+            .iter()
+            .any(|m| m.text.contains("the world goes dark"))
     });
-    check!(s.log_has("you are dead"), "player didn't die");
+    check!(s.log_has("the world goes dark"), "player didn't die");
     check!(s.until(10, respawned), "didn't respawn in Millbrook");
     check!(s.g.player_hp > 1, "HP not restored on respawn");
     Ok(())
@@ -5425,7 +5487,7 @@ fn death_cures_poison() -> Outcome {
             n.target_player = true;
         }
         s.tick(1);
-        if s.log_has("Oh dear, you are dead") {
+        if s.log_has("the world goes dark") {
             died = true;
             break;
         }
@@ -6362,6 +6424,9 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
     ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
     ("Economy", "Trades close when the traders move apart", trade_closes_when_apart),
+    ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
+    ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
+    ("Content", "Messages and hints use original wording", original_wording),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),

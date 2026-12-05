@@ -30,7 +30,7 @@ enum Held {
 impl GameState {
     /// Hitpoints reached 0: the death starts playing where the player stands.
     pub(super) fn start_dying(&mut self) {
-        self.log_game("Oh dear, you are dead!");
+        self.log_game("Your legs give way and the world goes dark...");
         self.dying_ticks = DYING_TICKS;
         self.action
             .play(Act::Death, Some(self.player_pos), DYING_TICKS);

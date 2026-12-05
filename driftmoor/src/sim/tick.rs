@@ -72,5 +72,17 @@ impl GameState {
         // Regeneration.
         self.regenerate_hitpoints();
         self.trim_chat_log();
+        self.reward_quest_completion();
+    }
+
+    /// Finishing a quest restores run energy and cures poison.
+    /// https://oldschool.runescape.wiki/w/Quests
+    fn reward_quest_completion(&mut self) {
+        let qp = self.quests.total_qp();
+        if qp > self.quest_points_seen {
+            self.run_energy = crate::rules::energy::MAX;
+            self.spec.poison.cure();
+        }
+        self.quest_points_seen = qp;
     }
 }

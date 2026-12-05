@@ -12,23 +12,23 @@ pub struct ClueStep {
 
 pub const CLUE_STEPS: [ClueStep; 5] = [
     ClueStep {
-        hint: "Dig in the center of Millbrook Castle courtyard (around 34, 107).",
+        hint: "Dig in the center of Millbrook Castle courtyard.",
         target: legacy(34, 107),
     },
     ClueStep {
-        hint: "Dig beside the Fenwick Village willow trees (around 20, 136).",
+        hint: "Dig beside the Fenwick Village willow trees.",
         target: legacy(20, 136),
     },
     ClueStep {
-        hint: "Dig near the Ashford Square anvil (around 84, 65).",
+        hint: "Dig near the Ashford Square anvil.",
         target: legacy(84, 65),
     },
     ClueStep {
-        hint: "Dig in the Raiders' Camp longhouse (around 29, 60).",
+        hint: "Dig in the Raiders' Camp longhouse.",
         target: legacy(29, 60),
     },
     ClueStep {
-        hint: "Dig near the Edgemere Bank booths (around 33, 33).",
+        hint: "Dig near the Edgemere Bank booths.",
         target: legacy(33, 33),
     },
 ];

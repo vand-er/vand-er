@@ -304,7 +304,7 @@ fn beaches_and_roads(b: &mut Builder) {
     b.creatures(Cr::RockCrab, t(381, 212), 7, 6);
     b.blob(t(350, 292), 8, 5, Terrain::Sand, true);
     b.creatures(Cr::RockCrab, t(350, 292), 6, 6);
-    b.label("Rock crab beach", t(383, 214), LabelKind::Area);
+    b.label("Boulder crab beach", t(383, 214), LabelKind::Area);
 
     // North from Skjoldvik to Hrimstead and the Frostjaw peaks.
     b.road(
@@ -599,7 +599,7 @@ fn dagannoth_isle(b: &mut Builder) {
     b.creatures(Cr::RockCrab, t(304, 196), 4, 5);
     b.creatures(Cr::Dagannoth, t(296, 182), 2, 3);
     b.item_spawn(t(300, 194), ItemId::Bones, 1, 100);
-    b.label("Dagannoth Isle", t(298, 196), LabelKind::Area);
+    b.label("Deepfang Isle", t(298, 196), LabelKind::Area);
 }
 
 fn kingdom_isles(b: &mut Builder) {
@@ -841,18 +841,18 @@ fn dungeons(b: &mut Builder) {
     b.item_spawn(t(d1.x + 4, d1.y), ItemId::Bones, 1, 100);
     b.item_spawn(t(d3.x - 3, d3.y + 2), ItemId::RawShrimps, 1, 150);
     b.link(
-        "Fremennik: Dagannoth caves",
+        "Fremennik: Deepfang caves",
         TransportKind::CaveEntrance,
         t(289, 188),
         t(290, 188),
-        "Dagannoth cave",
+        "Deepfang cave",
         TransportKind::CaveExit,
         t(d0.x - 2, d0.y),
         d0,
-        "Dagannoth cave exit",
+        "Deepfang cave exit",
     );
-    b.region("Dagannoth caves", d2);
-    b.label("Dagannoth caves", t(290, 186), LabelKind::Dungeon);
+    b.region("Deepfang caves", d2);
+    b.label("Deepfang caves", t(290, 186), LabelKind::Dungeon);
     b.label("Fjord slayer caves", mouth, LabelKind::Dungeon);
     smooth_caves(b, x0, y0, x1, y1);
 }
