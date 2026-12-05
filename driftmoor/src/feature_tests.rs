@@ -5433,6 +5433,77 @@ fn big_monsters_fill_several_tiles() -> Outcome {
     Ok(())
 }
 
+fn player_paths_take_fewest_ticks() -> Outcome {
+    use driftmoor_core::types::{tile_index, MAP_WIDTH};
+    use driftmoor_core::world::Terrain;
+    let mut s = Sim::new();
+    // A maze where weighting diagonals (14/10) picks a 15-tile route though 14 will do.
+    const MAZE: [&str; 9] = [
+        "........#",
+        ".#.#.....",
+        "..#.#....",
+        "#.#..#...",
+        "...#..#..",
+        "#..#.#..#",
+        "..#.##.#.",
+        ".........",
+        "....#....",
+    ];
+    // Carve it out of the open sea, walled in by water.
+    let o = (1..MAP_WIDTH - 12)
+        .flat_map(|y| (1..MAP_WIDTH - 12).map(move |x| TilePos::new(x, y)))
+        .step_by(7)
+        .find(|o| {
+            (-1..10).all(|dy| {
+                (-1..10).all(|dx| {
+                    let t = TilePos::new(o.x + dx, o.y + dy);
+                    s.g.world.get_terrain(t) == Terrain::Water && s.g.world.object_at(t).is_none()
+                })
+            })
+        })
+        .ok_or("no open sea for the maze")?;
+    for (y, row) in MAZE.iter().enumerate() {
+        for (x, c) in row.chars().enumerate() {
+            let i = tile_index(o.x + x as i32, o.y + y as i32);
+            s.g.world.tiles[i] = if c == '.' { Terrain::Grass } else { Terrain::Water };
+            if !s.g.world.blocked.is_empty() {
+                s.g.world.blocked[i] = false;
+            }
+        }
+    }
+    let goal = TilePos::new(o.x + 8, o.y + 8);
+    let route = s.g.world.player_path(o, goal, false);
+    check!(
+        route.back() == Some(&goal) && route.len() == 14,
+        "route through the maze took {} steps, not 14",
+        route.len()
+    );
+    check!(
+        s.g.world.find_path(o, goal, false).len() == 15,
+        "the weighted search should take 15 steps here"
+    );
+    // Every step is to a neighbour the player can walk onto.
+    let mut at = o;
+    for &t in &route {
+        check!(s.g.world.can_step(at, t), "illegal step {:?} -> {:?}", at, t);
+        at = t;
+    }
+    // Neighbours are tried west, east, south, north first: two east and one south goes
+    // east, then south-east.
+    let open = TilePos::new(o.x + 4, o.y + 7);
+    let r: Vec<_> = s.g.world.player_path(open, TilePos::new(open.x + 2, open.y + 1), false).into();
+    check!(
+        r == vec![TilePos::new(open.x + 1, open.y), TilePos::new(open.x + 2, open.y + 1)],
+        "open-ground route took {:?}",
+        r
+    );
+    // Walking it takes one tick a step.
+    s.tp(o);
+    s.act(Command::WalkHere(goal));
+    check!(s.until(14, |g| g.player_pos == goal), "walking the maze took more than 14 ticks");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8074,6 +8145,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
+    ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

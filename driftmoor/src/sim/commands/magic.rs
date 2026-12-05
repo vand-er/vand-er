@@ -154,7 +154,7 @@ impl GameState {
             return;
         }
         if dist > SPELL_RANGE || !self.world.has_line_of_sight(self.player_pos, target) {
-            if !self.chase(fp.sw, |g| g.world.find_path(g.player_pos, target, true)) {
+            if !self.chase(fp.sw, |g| g.world.player_route(g.player_pos, target, true)) {
                 self.pending_interaction = None;
             }
             return;

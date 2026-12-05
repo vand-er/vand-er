@@ -277,7 +277,7 @@ impl GameState {
             if behind == bpos {
                 g.world.find_path_to_melee(g.player_pos, bpos)
             } else {
-                g.world.find_path(g.player_pos, behind, false)
+                g.world.player_route(g.player_pos, behind, false)
             }
         });
     }

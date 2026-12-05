@@ -114,7 +114,7 @@ impl GameState {
         }
         if self.is_using_ranged() && !fp.contains(self.player_pos) {
             self.world
-                .find_path(self.player_pos, fp.nearest(self.player_pos), true)
+                .player_route(self.player_pos, fp.nearest(self.player_pos), true)
         } else {
             self.world.find_path_to_footprint(self.player_pos, fp)
         }
@@ -123,7 +123,7 @@ impl GameState {
     /// A route to where the current weapon can reach `target`.
     pub(crate) fn path_into_reach(&self, target: TilePos) -> std::collections::VecDeque<TilePos> {
         if self.is_using_ranged() {
-            self.world.find_path(self.player_pos, target, true)
+            self.world.player_route(self.player_pos, target, true)
         } else {
             self.world.find_path_to_melee(self.player_pos, target)
         }
