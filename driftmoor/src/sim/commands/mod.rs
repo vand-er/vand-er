@@ -133,6 +133,12 @@ impl GameState {
             Command::MarketPlaceSell(item) => self.market_sell(item),
             Command::MarketCollectSlot(idx) => self.market_collect(idx),
             Command::MarketAbortSlot(idx) => self.market_abort(idx),
+            Command::MarketOpenModify(idx) => {
+                if let Some(offer) = self.market.offers.get(idx).cloned() {
+                    self.ui.market_buy.start_modify(idx, &offer);
+                }
+            }
+            Command::MarketModifySlot(idx, qty, price) => self.market_modify(idx, qty, price),
             Command::MarketCollectAll(to_bank) => self.market_collect_all(to_bank),
             Command::CloseGe => {
                 self.ui.market_open = false;

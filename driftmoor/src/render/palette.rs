@@ -216,12 +216,26 @@ const fn rgba8(r: u8, g: u8, b: u8, a: u8) -> Color {
 pub const BARK: Color = rgba8(96, 70, 46, 255);
 /// A felled tree's stump while it grows back.
 pub const STUMP: Color = rgba8(84, 64, 44, 255);
+/// The pale cut face of a normal tree's stump.
+pub const RING_TREE: Color = rgba8(196, 170, 120, 255);
+/// The cut face of an oak stump: a warmer tan.
+pub const RING_OAK: Color = rgba8(180, 136, 84, 255);
+/// The cut face of a willow stump: pale with a green cast.
+pub const RING_WILLOW: Color = rgba8(186, 180, 128, 255);
 /// A normal tree's canopy: darker than both grass and dark grass, so trees read in a forest.
 pub const LEAVES: Color = rgba8(30, 58, 28, 255);
 /// An oak's canopy: a touch warmer than a normal tree, still darker than dark grass.
 pub const OAK_LEAVES: Color = rgba8(46, 64, 24, 255);
 /// A willow's canopy: a soft sage green, lighter than grass.
 pub const WILLOW_LEAVES: Color = rgba8(86, 118, 56, 255);
+/// A dead tree's bare wood: grey and bleached, so it reads as dead on ash or dark grass.
+pub const DEAD_WOOD: Color = rgba8(116, 104, 92, 255);
+/// A pine's needles: a cold blue-green, dark against snow.
+pub const PINE_NEEDLES: Color = rgba8(34, 66, 54, 255);
+/// Snow lying on a pine's boughs.
+pub const SNOW_CAP: Color = rgba8(226, 232, 240, 255);
+/// The soft shadow under a tree: lighter than a rock's, as light comes through the crown.
+pub const TREE_SHADOW: Color = rgba8(0, 0, 0, 52);
 /// Worked wood: gates, ladders, the agility log.
 pub const WOOD: Color = rgba8(118, 84, 52, 255);
 /// Dressed stone: stairs, levers, portals.
@@ -234,6 +248,18 @@ pub const FLAME_OUTER: Color = rgba8(212, 112, 44, 255);
 pub const FLAME_INNER: Color = rgba8(236, 188, 96, 255);
 /// The warm light a fire throws on the ground.
 pub const FIRE_GLOW: Color = rgba8(230, 130, 50, 56);
+/// The brick body and chimney of a furnace.
+pub const BRICK: Color = rgba8(132, 68, 50, 255);
+/// The mortar courses between a furnace's bricks.
+pub const MORTAR: Color = rgba8(150, 140, 126, 255);
+/// The hob plates on a range.
+pub const HOB: Color = rgba8(40, 40, 44, 255);
+/// An anvil's body: mid-grey worked iron.
+pub const ANVIL_IRON: Color = rgba8(104, 106, 112, 255);
+/// The shaded footing of an anvil.
+pub const ANVIL_SHADE: Color = rgba8(70, 71, 76, 255);
+/// The polished face on top of an anvil.
+pub const ANVIL_FACE: Color = rgba8(146, 148, 152, 255);
 /// Soot-dark stone of a range or furnace.
 pub const HEARTH_STONE: Color = rgba8(78, 74, 70, 255);
 /// A mining rock's stone: a pale weathered grey, lighter than any floor a mine sits on.
@@ -359,6 +385,10 @@ mod tests {
         ("LEAVES", LEAVES, 0.65),
         ("OAK_LEAVES", OAK_LEAVES, 0.65),
         ("WILLOW_LEAVES", WILLOW_LEAVES, 0.65),
+        ("DEAD_WOOD", DEAD_WOOD, 0.65),
+        ("PINE_NEEDLES", PINE_NEEDLES, 0.65),
+        ("SNOW_CAP", SNOW_CAP, 0.65),
+        ("TREE_SHADOW", TREE_SHADOW, 0.65),
         ("WOOD", WOOD, 0.65),
         ("STONE", STONE, 0.65),
         ("FISHING_FOAM", FISHING_FOAM, 0.65),
@@ -366,6 +396,15 @@ mod tests {
         ("FLAME_INNER", FLAME_INNER, 0.8),
         ("FIRE_GLOW", FIRE_GLOW, 0.8),
         ("HEARTH_STONE", HEARTH_STONE, 0.65),
+        ("RING_TREE", RING_TREE, 0.65),
+        ("RING_OAK", RING_OAK, 0.65),
+        ("RING_WILLOW", RING_WILLOW, 0.65),
+        ("BRICK", BRICK, 0.65),
+        ("MORTAR", MORTAR, 0.65),
+        ("HOB", HOB, 0.65),
+        ("ANVIL_IRON", ANVIL_IRON, 0.65),
+        ("ANVIL_SHADE", ANVIL_SHADE, 0.65),
+        ("ANVIL_FACE", ANVIL_FACE, 0.65),
         ("ORE_STONE", ORE_STONE, 0.65),
         ("ORE_STONE_SPENT", ORE_STONE_SPENT, 0.65),
         ("ROCK_SHADOW", ROCK_SHADOW, 0.65),
@@ -421,7 +460,21 @@ mod tests {
         // Willows grow in swamps and in groves on grass.
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Swamp);
         differs("WILLOW_LEAVES", WILLOW_LEAVES, Terrain::Grass);
+        // Pines grow in snow; dead trees on ash, dark grass and sand.
+        differs("PINE_NEEDLES", PINE_NEEDLES, Terrain::Snow);
+        for t in [Terrain::BlightAsh, Terrain::DarkGrass, Terrain::Sand] {
+            differs("DEAD_WOOD", DEAD_WOOD, t);
+        }
         assert!(luminance(FISHING_FOAM) > luminance(ground(Terrain::Water)) + 0.3);
+        // A stump's cut face reads against the grass it stands on.
+        for (name, ring) in [
+            ("RING_TREE", RING_TREE),
+            ("RING_OAK", RING_OAK),
+            ("RING_WILLOW", RING_WILLOW),
+        ] {
+            differs(name, ring, Terrain::Grass);
+            differs(name, ring, Terrain::Swamp);
+        }
         assert!(
             luminance(BARK) < luminance(ground(Terrain::Grass)),
             "trunks read darker than grass"

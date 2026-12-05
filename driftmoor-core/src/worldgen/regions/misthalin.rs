@@ -372,9 +372,9 @@ fn fenwick(b: &mut Builder) {
 
     // ---- the market square east of the old village
     b.plaza(t(760, 579), t(786, 596));
-    for x in [764, 769, 774] {
-        b.object(t(x, 584), O::SilkStall);
-    }
+    b.object(t(764, 584), O::SilkStall);
+    b.object(t(769, 585), O::MarketStall(crate::stalls::Wares::Fruit));
+    b.object(t(774, 583), O::MarketStall(crate::stalls::Wares::Bread));
     shop_house(
         b,
         "Fenwick Seeds and Tools",

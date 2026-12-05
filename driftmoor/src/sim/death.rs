@@ -65,6 +65,7 @@ impl GameState {
                     | Command::CloseLamp
                     | Command::CloseShop
                     | Command::CloseGe
+                    | Command::MarketOpenModify(_)
                     | Command::TradeDecline
                     | Command::SetCombatStyle(_)
                     | Command::Examine(_)
