@@ -157,6 +157,12 @@ impl GameState {
                 self.log_game(reading.unwrap_or_else(|| "The arms are blank.".to_string()));
             }
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
+            ObjectKind::ArenaProp(prop) => {
+                if !prop.action().is_empty() {
+                    self.action.play(Act::Talk, Some(obj.pos), 2);
+                    self.log_game(prop.search_line());
+                }
+            }
             ObjectKind::Tree
             | ObjectKind::OakTree
             | ObjectKind::WillowTree

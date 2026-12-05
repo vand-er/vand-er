@@ -34,6 +34,9 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
     let time = get_time() as f32;
     let mut lit = LitBatch::new();
     lit.fog = fog;
+    // Each corner between open ground is blended once and shared by its four tiles.
+    let span = max_x - min_x + 2;
+    let mut tints: Vec<Option<Color>> = vec![None; (span * (max_y - min_y + 2)).max(0) as usize];
     for ty in min_y..=max_y {
         for tx in min_x..=max_x {
             let pos = TilePos::new(tx, ty);
@@ -45,6 +48,9 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                 && world.heights.water_level(tx, ty).is_some();
             let ground_col = if under_water {
                 Some(pal::WATER_BED)
+            } else if terrain == Terrain::Rock && standing_stone(world, pos) {
+                // A standing stone stands in the snow round it.
+                ground_color(Terrain::Snow)
             } else {
                 ground_color(terrain)
             };
@@ -61,7 +67,8 @@ pub(crate) fn draw_terrain(world: &World, around: TilePos, view_r: i32, fog: Col
                             !matches!(t, Terrain::Water | Terrain::Bridge)
                         })
                     } else if blends(terrain) {
-                        corner_color(world, base, cx, cy, blends)
+                        let k = ((cy - min_y) * span + (cx - min_x)) as usize;
+                        *tints[k].get_or_insert_with(|| biome_corner(world, base, cx, cy))
                     } else {
                         corner_color(world, base, cx, cy, |_| false)
                     };
@@ -139,11 +146,39 @@ fn corner_color(
             n += 1.0;
         }
     }
-    let avg = if n > 0.0 {
-        sum / n
-    } else {
-        vec3(base.r, base.g, base.b)
-    };
+    corner_tint(if n > 0.0 { Some(sum / n) } else { None }, base, cx, cy)
+}
+
+/// How far, in tiles either side of a corner, open ground blends its colour: a band a few
+/// tiles wide where two kinds of ground meet, so snow, sand and ash fade into the grass
+/// instead of stopping at a tile edge.
+const BLEND_R: i32 = 2;
+
+/// The colour of the corner (cx, cy) of open ground: the blending ground within `BLEND_R`
+/// tiles, the four tiles touching it counting three times as much as the ring round them,
+/// with the same gentle variation as `corner_color`.
+pub(crate) fn biome_corner(world: &World, base: Color, cx: i32, cy: i32) -> Color {
+    let (mut sum, mut n) = (Vec3::ZERO, 0.0);
+    for dy in -BLEND_R..BLEND_R {
+        for dx in -BLEND_R..BLEND_R {
+            let t = world.get_terrain(TilePos::new(cx + dx, cy + dy));
+            if blends(t)
+                && let Some(c) = ground_color(t)
+            {
+                let near = (-1..=0).contains(&dx) && (-1..=0).contains(&dy);
+                let w = if near { 3.0 } else { 1.0 };
+                sum += vec3(c.r, c.g, c.b) * w;
+                n += w;
+            }
+        }
+    }
+    corner_tint(if n > 0.0 { Some(sum / n) } else { None }, base, cx, cy)
+}
+
+/// A corner's blended colour `avg` (or `base` if nothing blended), with a gentle
+/// low-frequency variation so large fields are not flat.
+fn corner_tint(avg: Option<Vec3>, base: Color, cx: i32, cy: i32) -> Color {
+    let avg = avg.unwrap_or(vec3(base.r, base.g, base.b));
     let (x, y) = (cx as f32, cy as f32);
     let wobble = 1.0 + 0.04 * ((x * 0.37 + y * 0.21).sin() * (x * 0.13 - y * 0.29).cos());
     // palette: computed (the blended corner)
@@ -451,6 +486,7 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
             let scale = crate::render::seed::Seeded::tile(pos.x ^ 0x2c1f, pos.y).range(1.4, 1.8);
             crate::render::rocks::boulder(lit, center, scale, pal::CLIFF);
         }
+        Terrain::Rock if standing_stone(world, pos) => draw_standing_stone(world, pos, lit),
         // Rock outcrops stand a little apart, so each reads as its own boulder.
         Terrain::Rock => solid(lit, world, pos, 0.96, col),
         Terrain::Bridge => draw_deck(world, pos, col, lit),
@@ -464,6 +500,50 @@ fn draw_tile(world: &World, pos: TilePos, lit: &mut LitBatch) {
         }
         _ => {}
     }
+}
+
+/// Whether the rock on `pos` is a standing stone: a lone rock (no rock round it) on snow,
+/// like the ring on Frostpeak's summit.
+fn standing_stone(world: &World, pos: TilePos) -> bool {
+    let at = |dx: i32, dy: i32| world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy));
+    let lone =
+        (-1..=1).all(|dy| (-1..=1).all(|dx| (dx, dy) == (0, 0) || at(dx, dy) != Terrain::Rock));
+    lone && [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        .iter()
+        .any(|&(dx, dy)| at(dx, dy) == Terrain::Snow)
+}
+
+/// A standing stone: a rough slab, narrower at the top, turned and leaning a little by the
+/// tile's seed, with snow lying on its head. It stands on the tile's lowest corner.
+fn draw_standing_stone(world: &World, pos: TilePos, lit: &mut LitBatch) {
+    let mut s = crate::render::seed::Seeded::tile(pos.x ^ 0x51a7, pos.y);
+    let corners = world.heights.tile_corners(pos.x, pos.y);
+    let low = corners.iter().copied().fold(f32::MAX, f32::min);
+    let base = vec3(pos.x as f32 + 0.5, low, pos.y as f32 + 0.5);
+    let m = Mat4::from_translation(base)
+        * Mat4::from_rotation_y(s.range(0.0, std::f32::consts::TAU))
+        * Mat4::from_rotation_z(s.range(-0.07, 0.07))
+        * Mat4::from_rotation_x(s.range(-0.05, 0.05));
+    let rise = world.height_at(base.x, base.z) - low;
+    let (w, d) = (s.range(0.56, 0.7), s.range(0.34, 0.42));
+    let h = rise + s.range(1.7, 2.3);
+    let lower = h * 0.62;
+    let stone = pal::STANDING_STONE;
+    lit.cube_in(&m, vec3(0.0, lower / 2.0, 0.0), vec3(w, lower, d), stone);
+    let top = h - lower;
+    let shoulder = s.range(-0.06, 0.06);
+    lit.cube_in(
+        &m,
+        vec3(shoulder, lower + top / 2.0, 0.0),
+        vec3(w * 0.8, top, d * 0.86),
+        stone,
+    );
+    lit.cube_in(
+        &m,
+        vec3(shoulder, h + 0.04, 0.0),
+        vec3(w * 0.84, 0.1, d * 0.9),
+        pal::SNOW_CAP,
+    );
 }
 
 /// The deck of a bridge over water (`Heightfield::deck`): a plank slab at the level of
@@ -506,10 +586,11 @@ fn draw_fence(world: &World, pos: TilePos, center: Vec3, col: Color, lit: &mut L
 #[cfg(test)]
 mod tests {
     use super::{
-        block_height, block_span, fog_amount, is_cliff, mountain, open_faces, ripple, slope_light,
-        tile_triangles, water_tone,
+        biome_corner, block_height, block_span, draw_standing_stone, fog_amount, ground_color,
+        is_cliff, mountain, open_faces, ripple, slope_light, standing_stone, tile_triangles,
+        water_tone,
     };
-    use crate::render::lit::Faces;
+    use crate::render::lit::{Faces, LitBatch};
     use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
     use crate::world::{Terrain, World};
     use driftmoor_core::heightfield::Heightfield;
@@ -660,6 +741,66 @@ mod tests {
             .expect("a lone rock");
         assert!(!mountain(&world, lone));
         assert!(block_height(&world, lone).is_some());
+    }
+
+    #[test]
+    fn grass_a_tile_off_the_snow_is_already_frosted() {
+        let world = World::new();
+        let at = |x: i32, y: i32| world.get_terrain(TilePos::new(x, y));
+        let grass = ground_color(Terrain::Grass).unwrap();
+        // A corner whose own four tiles are grass, with snow one tile further out.
+        let mut checked = 0;
+        for cy in 220..300 {
+            for cx in 380..520 {
+                let own = [(-1, -1), (0, -1), (-1, 0), (0, 0)]
+                    .iter()
+                    .all(|(dx, dy)| at(cx + dx, cy + dy) == Terrain::Grass);
+                let ring_snow = (-2..2)
+                    .flat_map(|dy| (-2..2).map(move |dx| (dx, dy)))
+                    .filter(|&(dx, dy)| at(cx + dx, cy + dy) == Terrain::Snow)
+                    .count();
+                let all_grass = (-2..2)
+                    .flat_map(|dy| (-2..2).map(move |dx| (dx, dy)))
+                    .all(|(dx, dy)| at(cx + dx, cy + dy) == Terrain::Grass);
+                let c = biome_corner(&world, grass, cx, cy);
+                if own && ring_snow >= 3 {
+                    // Paler (bluer) than the grass round it, but still more green than snow.
+                    assert!(c.b > grass.b * 1.2, "{cx},{cy}: {c:?}");
+                    assert!(c.g > c.b, "{cx},{cy}: {c:?}");
+                    checked += 1;
+                } else if all_grass {
+                    assert!((c.b - grass.b).abs() < 0.03, "{cx},{cy}: {c:?}");
+                }
+            }
+        }
+        assert!(checked > 20, "{checked} corners by the snow");
+    }
+
+    #[test]
+    fn frostpeaks_ring_is_standing_stones_in_the_snow() {
+        let world = World::new();
+        let summit = TilePos::new(678, 401);
+        let ring: Vec<TilePos> = (-3..=3)
+            .flat_map(|dy| (-3..=3).map(move |dx| TilePos::new(summit.x + dx, summit.y + dy)))
+            .filter(|&p| world.get_terrain(p) == Terrain::Rock)
+            .collect();
+        assert!(ring.len() >= 6, "{} stones", ring.len());
+        for &p in &ring {
+            assert!(standing_stone(&world, p), "{p:?}");
+            // Built of slabs (a stone, its head and its snow), not one plain box.
+            let mut b = LitBatch::new();
+            draw_standing_stone(&world, p, &mut b);
+            assert!(b.faces() >= 15);
+        }
+        // Rock away from snow is not.
+        let lone = (0..crate::types::SURFACE_H)
+            .flat_map(|y| (0..MAP_WIDTH).map(move |x| TilePos::new(x, y)))
+            .find(|&p| {
+                world.get_terrain(p) == Terrain::Rock
+                    && !mountain(&world, p)
+                    && !standing_stone(&world, p)
+            });
+        assert!(lone.is_some());
     }
 
     #[test]

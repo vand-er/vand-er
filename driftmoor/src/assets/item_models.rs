@@ -1,7 +1,7 @@
 //! A small 3D model for every item, built from shaded boxes, cylinders and spheres.
 //!
-//! The model is drawn for items lying on the ground. Inventory icons are flat 2D
-//! sprites; see icons.rs.
+//! The model is drawn for items lying on the ground, and the inventory icons are rendered
+//! from the same model (model_icons.rs), so the two can't drift apart.
 //!
 //! `item_model` is an exhaustive match, so adding an item without a model fails to compile.
 
@@ -18,7 +18,7 @@ enum Shape {
 }
 
 #[derive(Clone, Copy)]
-struct Part {
+pub(super) struct Part {
     shape: Shape,
     pos: Vec3,
     rot: Quat,
@@ -276,7 +276,7 @@ fn coins() -> Vec<Part> {
 /// The ground model for a coin stack, growing with the same tiers as the icon
 /// (`icons::COIN_TIERS`): loose coins for one to five, then more and taller stacks.
 /// https://oldschool.runescape.wiki/w/Coins
-fn coin_pile(tier: usize) -> Vec<Part> {
+pub(super) fn coin_pile(tier: usize) -> Vec<Part> {
     // (x, z, height in coins) for each column.
     const LOOSE: [(f32, f32); 5] = [
         (0.0, 0.0),
@@ -338,7 +338,8 @@ fn coin_pile(tier: usize) -> Vec<Part> {
 fn vial(liquid: Color) -> Vec<Part> {
     vec![
         cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
-        cyl(vec3(0.0, 0.0, 0.0), 0.058, 0.058, 0.13, liquid),
+        // A hair wider than the glass so the colour shows through (the meshes are opaque).
+        cyl(vec3(0.0, 0.0, 0.0), 0.062, 0.062, 0.13, liquid),
         cyl(vec3(0.0, 0.2, 0.0), 0.03, 0.03, 0.05, GLASS),
         cyl(vec3(0.0, 0.245, 0.0), 0.032, 0.032, 0.03, DARK_WOOD),
     ]
@@ -348,11 +349,12 @@ fn vial(liquid: Color) -> Vec<Part> {
 fn dosed_vial(liquid: Color, doses: f32) -> Vec<Part> {
     vec![
         cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
-        // (The model check compares footprints, so the radius shrinks a touch too.)
+        // A hair wider than the glass so the colour shows. (The model check compares
+        // footprints, so the radius changes a touch with the doses too.)
         cyl(
             vec3(0.0, 0.0, 0.0),
-            0.052 + 0.002 * doses,
-            0.052 + 0.002 * doses,
+            0.064 + 0.002 * doses,
+            0.064 + 0.002 * doses,
             0.04 * doses + 0.01,
             liquid,
         ),
@@ -400,7 +402,7 @@ fn darker(c: Color, f: f32) -> Color {
 }
 
 /// The parts that make up an item's model.
-fn item_model(id: ItemId) -> Vec<Part> {
+pub(super) fn item_model(id: ItemId) -> Vec<Part> {
     use ItemId as I;
     match id {
         // --- weapons
@@ -1092,13 +1094,29 @@ fn shade(c: Color, normal: Vec3) -> [u8; 4] {
     ]
 }
 
+/// One flat-coloured triangle of a model before lighting: corners, face normal (not
+/// always unit length) and colour. The icon renderer lights these its own way.
+#[derive(Clone, Copy)]
+pub(super) struct Tri {
+    pub p: [Vec3; 3],
+    pub n: Vec3,
+    pub color: Color,
+}
+
 struct MeshBuf {
     v: Vec<Vertex>,
     i: Vec<u16>,
+    /// Every triangle unlit, as added.
+    tris: Vec<Tri>,
 }
 
 impl MeshBuf {
     fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, n: Vec3, col: Color) {
+        self.tris.push(Tri {
+            p: [a, b, c],
+            n,
+            color: col,
+        });
         let start = self.v.len() as u16;
         let rgba = shade(col, n);
         for p in [a, b, c] {
@@ -1221,14 +1239,25 @@ fn add_part(m: &mut MeshBuf, p: &Part) {
     }
 }
 
-fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
+fn build(parts: &[Part]) -> MeshBuf {
     let mut m = MeshBuf {
         v: Vec::new(),
         i: Vec::new(),
+        tris: Vec::new(),
     };
     for p in parts {
         add_part(&mut m, p);
     }
+    m
+}
+
+/// A model's triangles, unlit, for rendering its icon.
+pub(super) fn triangles(parts: &[Part]) -> Vec<Tri> {
+    build(parts).tris
+}
+
+fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
+    let m = build(parts);
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);
     for v in &m.v {
@@ -1295,7 +1324,8 @@ impl ItemModels {
         gl.pop_model_matrix();
     }
 
-    /// Paints the flat 2D icon for every item. Call once after the window exists.
+    /// Renders every item's icon from its model (falling back to the painted 2D icon).
+    /// Call once after the window exists.
     pub fn build_icons(&mut self, items: &[ItemId]) {
         self.icons = Some(crate::assets::icons::Icons::build(items));
         self.glyphs = Some(crate::assets::glyphs::Glyphs::build());
@@ -1316,7 +1346,6 @@ impl ItemModels {
         }
     }
 
-    /// Draws an item's 2D icon into a `size`-pixel square.
     /// A stack's icon: like `draw_icon`, but coins show a pile sized to the amount.
     pub fn draw_stack_icon(&self, stack: crate::types::ItemStack, x: f32, y: f32, size: f32) {
         match &self.icons {
@@ -1325,6 +1354,7 @@ impl ItemModels {
         }
     }
 
+    /// Draws an item's icon into a `size`-pixel square.
     pub fn draw_icon(&self, id: ItemId, x: f32, y: f32, size: f32) {
         match &self.icons {
             Some(icons) => icons.draw(id, x, y, size),

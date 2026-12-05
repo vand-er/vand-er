@@ -1,4 +1,6 @@
-//! Flat 2D pixel-art icons for every item (inventory, bank, shop, equipment, trade).
+//! The icon atlas for every item (inventory, bank, shop, equipment, trade), and the flat
+//! 2D pixel-art icons painted by hand. The atlas renders each icon from the item's ground
+//! model (model_icons.rs); the painted icon here is the fallback when a model is too small.
 //!
 //! Each icon is painted on a 24x24 grid from simple shapes, then gets an automatic dark
 //! outline and a soft drop shadow, and is shown at 2x with nearest-neighbour filtering.
@@ -1093,7 +1095,7 @@ pub struct Icons {
 }
 
 impl Icons {
-    /// Paints every item's icon into one texture atlas.
+    /// Renders every item's icon into one texture atlas.
     pub fn build(items: &[ItemId]) -> Self {
         let rows = (items.len() + COIN_TIERS.len()).div_ceil(COLS).max(1);
         let mut img = Image::gen_image_color(
@@ -1111,10 +1113,14 @@ impl Icons {
         for (n, id) in cells.enumerate() {
             let mut k = Canvas::new();
             match id {
-                Some(id) => paint(&mut k, id),
+                Some(id) => {
+                    if !super::model_icons::paint_item(&mut k, id) {
+                        paint(&mut k, id);
+                    }
+                }
                 None => {
                     let tier = n - items.len();
-                    coin_pile(&mut k, tier);
+                    super::model_icons::paint_coins(&mut k, tier);
                     coin_cells[tier] = n;
                 }
             }

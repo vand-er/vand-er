@@ -41,7 +41,8 @@ in the Blightlands.
   separate underground band of dungeons. **43 towns and cities**, **30+ named dungeons**,
   **100+ shops** and **132 bank booths**.
 - **No asset files at all.** Every model, icon, texture, tune and sound effect is drawn
-  or synthesized in code. The music is procedural.
+  or synthesized in code. The music is procedural. Inventory icons are rendered from the
+  same models the items have when they lie on the ground.
 - **23 skills, each trained to 99.** Combat, gathering, production and support skills,
   including Runebinding, Construction, Hunter, Farming and Slayer.
 - **92 kinds of creature and 25+ bosses**, from rats to the dragon **Vyrnax**, the
@@ -96,8 +97,9 @@ in the Blightlands.
 - **7 quests** (18 quest points) with a quest journal that lists each quest's steps and the
   items to bring, arrows that point at your next step's target, plus Slayer tasks from Master Orrin.
 - **Minigames and boss challenges**:
-  - **Ember Pits**: 5 waves of fire monsters ending with Magmaw.
-  - **The Crypts**: defeat the six brothers, then loot their chest.
+  - **Ember Pits**: 5 waves of fire monsters ending with Magmaw, inside a lava-rimmed crater.
+  - **The Crypts**: defeat the six brothers in their walled burial hall (one sarcophagus
+    each), then loot their chest.
   - **Warlord's Keep**: build up 10 killcount to open the door to Warlord Grukk.
   - **Banner Clash**: a 3-minute capture-the-flag match, Azure vs Crimson, played for tickets
     and decorative armour.
@@ -217,8 +219,9 @@ and hear is generated in code.*
 - 13 spells: Home Teleport, Minigame Teleport, 4 combat spells and 7 city teleports.
 - 9 prayers, from Hardy Hide to the three protective Wards.
 - Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip), Earthsplitter (Warlord greatsword) and Rend (Starmetal scimitar).
-- Ember Pits: 5 waves of fire monsters that end with Magmaw.
-- The Crypts: six brothers to defeat, then a chest to loot.
+- Ember Pits: 5 waves of fire monsters that end with Magmaw, in a crater ringed with rock and lava.
+- The Crypts: six brothers to defeat in a dark burial hall, then a chest to loot.
+- Vyrnax's lair: a ring of crags with lava along the walls, one way in.
 - Warlord's Keep: earn 10 killcount to face Warlord Grukk.
 - Banner Clash: 3-minute capture-the-flag, Azure vs Crimson, played for tickets and decorative armour.
 - 7 quests worth 18 quest points, each with a journal of its steps.
@@ -228,7 +231,7 @@ and hear is generated in code.*
 - A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.
 - The Blightlands: a PvP zone for levels 1 to 56, with obelisks and levers.
 - 41 distinct animated actions for you, NPCs and bots, plus creature attack and death animations.
-- No asset files: every model, icon, sound and tune is made in code.
+- No asset files: every model, icon, sound and tune is made in code. Item icons are rendered from the items' own ground models.
 - Per-character profiles, so several people can each start from zero.
 - Autosaves every minute, on logout and when you close the window.
 

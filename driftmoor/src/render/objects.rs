@@ -228,10 +228,8 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
             boxy(b, p, 0.70, vec3(0.95, 1.4, 0.75), pal::MARKET_BOOTH);
             boxy(b, p, 1.45, vec3(0.75, 0.12, 0.55), pal::BRASS);
         }
-        ObjectKind::CryptChest => {
-            boxy(b, p, 0.45, vec3(0.90, 0.90, 0.65), pal::CRYPT_CHEST);
-            boxy(b, p, 0.92, vec3(0.75, 0.08, 0.50), pal::BRASS);
-        }
+        ObjectKind::CryptChest => crate::render::arenas::draw_crypt_chest(b, p),
+        ObjectKind::ArenaProp(prop) => crate::render::arenas::draw_prop(b, prop, p, t),
         ObjectKind::EmberPitEntrance => {
             b.cylinder(p + vec3(0.0, 0.02, 0.0), 0.5, 0.5, 0.05, pal::EMBER_PIT_GLOW);
             boxy(b, p, 0.3, vec3(0.9, 0.6, 0.9), pal::EMBER_PIT_RIM);

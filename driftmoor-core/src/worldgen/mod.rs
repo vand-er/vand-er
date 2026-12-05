@@ -165,6 +165,8 @@ pub struct Builder {
     pub labels: Vec<MapLabel>,
     pub signposts: Vec<crate::signposts::Signpost>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
+    /// Lone peaks that raise the ground under them (`heights::Peak`).
+    pub peaks: Vec<heights::Peak>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
 }
@@ -206,6 +208,7 @@ impl Builder {
             labels: Vec::new(),
             signposts: Vec::new(),
             shortcuts: Vec::new(),
+            peaks: Vec::new(),
             protected: vec![false; n],
         }
     }
@@ -300,6 +303,17 @@ impl Builder {
             }
         }
     }
+    /// A lone peak: the ground within `rx` x `ry` tiles of `c` rises in a rounded dome to
+    /// `height` tiles at the middle, whatever lies on it (see `heights::Peak`).
+    pub fn peak(&mut self, c: TilePos, rx: f32, ry: f32, height: f32) {
+        self.peaks.push(heights::Peak {
+            x: c.x as f32 + 0.5,
+            y: c.y as f32 + 0.5,
+            rx,
+            ry,
+            height,
+        });
+    }
     /// An ellipse over natural ground only.
     pub fn ellipse_ground(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain) {
         for y in c.y - ry..=c.y + ry {
@@ -312,11 +326,13 @@ impl Builder {
             }
         }
     }
-    /// A rough, noisy blob (natural-looking lakes, swamps, rocky outcrops).
+    /// A rough blob with a bending edge (natural-looking lakes, swamps, rocky outcrops).
     pub fn blob(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain, only_ground: bool) {
         for y in c.y - ry - 2..=c.y + ry + 2 {
             for x in c.x - rx - 2..=c.x + rx + 2 {
-                let n = (hash(x, y) % 100) as f32 / 100.0;
+                // Smooth noise a few tiles across, so the edge bends instead of fraying
+                // into single-tile specks.
+                let n = heights::value_noise(x as f32, y as f32, 4.0, c.x ^ (c.y << 8));
                 let d = ((x - c.x) as f32 / rx.max(1) as f32).powi(2)
                     + ((y - c.y) as f32 / ry.max(1) as f32).powi(2);
                 if d + n * 0.3 < 1.0 {
@@ -619,6 +635,16 @@ impl Builder {
         });
         self.occupant[tile_index(p.x, p.y)] = id;
         Some(id)
+    }
+    /// Take away the object on a tile, if there is one (an arena wall going up over a tree).
+    pub fn remove_object(&mut self, p: TilePos) {
+        if !self.occupied(p) {
+            return;
+        }
+        let i = tile_index(p.x, p.y);
+        let id = self.occupant[i];
+        self.objects.retain(|o| o.id != id);
+        self.occupant[i] = 0;
     }
     /// A well on paving: replaces whatever was there (an old water tile, say).
     pub fn well(&mut self, p: TilePos) -> Option<usize> {
@@ -1028,7 +1054,7 @@ impl Builder {
             })
             .collect();
         Built {
-            heights: heights::build(&self.tiles),
+            heights: heights::build(&self.tiles, &self.peaks),
             tiles: self.tiles,
             objects: self.objects,
             next_obj: self.next_obj,
@@ -1139,6 +1165,7 @@ pub fn generate() -> Built {
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
     regions::build_all(&mut b);
+    crate::arenas::build(&mut b);
     transport::build(&mut b);
     place_signposts(&mut b);
     base::decorate(&mut b);

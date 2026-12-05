@@ -138,6 +138,8 @@ pub enum ObjectKind {
     Signpost(u16),
     /// One end of an agility shortcut (an index into `World::shortcuts`). See `shortcuts`.
     Shortcut(crate::shortcuts::ShortcutKind, u16),
+    /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
+    ArenaProp(crate::arenas::Prop),
 }
 
 /// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
@@ -260,6 +262,7 @@ impl ObjectKind {
             ObjectKind::MarketStall(w) => w.stall_name(),
             ObjectKind::Signpost(_) => "Signpost",
             ObjectKind::Shortcut(k, _) => k.name(),
+            ObjectKind::ArenaProp(p) => p.name(),
         }
     }
 
@@ -297,6 +300,7 @@ impl ObjectKind {
             ObjectKind::MarketStall(_) => "Browse",
             ObjectKind::Signpost(_) => "Read",
             ObjectKind::Shortcut(k, _) => k.action(),
+            ObjectKind::ArenaProp(p) => p.action(),
         }
     }
 
@@ -321,7 +325,7 @@ impl ObjectKind {
                 | ObjectKind::SilkStall
                 | ObjectKind::MarketStall(_)
                 | ObjectKind::Furnace
-        )
+        ) || matches!(self, ObjectKind::ArenaProp(p) if p.blocks_sight())
     }
 
     pub fn blocks_movement(self) -> bool {
@@ -342,7 +346,7 @@ impl ObjectKind {
                         | TransportKind::Portal
                         | TransportKind::Carpet
                 )
-        )
+        ) && !matches!(self, ObjectKind::ArenaProp(p) if !p.blocks_movement())
     }
 }
 

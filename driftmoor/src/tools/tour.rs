@@ -126,6 +126,15 @@ const STEPS: &[&str] = &[
     "shot:630,650,18,0.78,water-diagonal",
     "shot:640,670,16,0.78,water-bridge",
     "shot:630,650,7,2.4,water-close",
+    // Frostpeak's snowy summit, wide and close.
+    "shot:678,404,26,0.78,frostpeak",
+    "shot:678,402,11,0.78,frostpeak-close",
+    // Biome borders: the frozen north, the troll highlands, the Blightlands, the desert.
+    "shot:470,240,24,0.78,border-snow",
+    "shot:575,300,24,0.78,border-troll",
+    "shot:800,378,24,0.78,border-blight",
+    "shot:930,530,24,0.78,border-desert",
+    "shot:982,300,24,0.78,border-blight-east",
     // Ardenmoor's market square, wide and close.
     "shot:378,547,9,1.57,market",
     "shot:389,558,14,-1.57,market-south",
@@ -139,6 +148,10 @@ const STEPS: &[&str] = &[
     "shot:1219,832,16,0.5,ship-corsair",
     "shot:928,453,10,2.4,glider",
     "shot:990,435,5,NaN,landing",
+    // Boss arenas (#100): the lair's crags, the walled Crypts, the Ember Pits crater.
+    "shot:683,112,22,0.78,arena-lair",
+    "shot:1124,566,14,2.0,arena-crypts",
+    "shot:558,680,20,0.78,arena-pits",
     "blightlands",
     "ember-pits",
     "dragon-lair",
@@ -656,12 +669,13 @@ impl Tour {
     /// Draws the full-screen icon gallery for the "item-icons" step.
     pub fn draw_gallery(models: &ItemModels) {
         clear_background(Color::from_rgba(70, 60, 50, 255));
+        // 13 a row, so every item fits on the 1020x671 window.
         for (n, id) in item_models::all_items().into_iter().enumerate() {
-            let (x, y) = ((n % 12) as f32 * 84.0 + 10.0, (n / 12) as f32 * 76.0 + 10.0);
-            draw_rectangle(x, y, 56.0, 56.0, Color::from_rgba(50, 42, 36, 255));
-            models.draw_icon(id, x, y, 56.0);
-            // Cut to leave a gap before the next column (7 px a letter).
-            font::text(&font::fit(id.def().name, 13.0, 80.0), x, y + 68.0, 13.0, WHITE);
+            let (x, y) = ((n % 13) as f32 * 78.0 + 4.0, (n / 13) as f32 * 60.0 + 3.0);
+            draw_rectangle(x, y, 48.0, 48.0, Color::from_rgba(50, 42, 36, 255));
+            models.draw_icon(id, x, y, 48.0);
+            // Cut to leave a gap before the next column.
+            font::text(&font::fit(id.def().name, 11.0, 74.0), x, y + 57.0, 11.0, WHITE);
         }
     }
 

@@ -484,6 +484,7 @@ pub fn object_examine(kind: ObjectKind) -> String {
         ObjectKind::Fountain(_) => " Clear water: fill buckets and vials here.",
         ObjectKind::MarketStall(_) => " A counter under a striped awning. Browse the wares.",
         ObjectKind::Signpost(_) => " Roads meet here. Read it to see where they go.",
+        ObjectKind::ArenaProp(prop) => prop.examine(),
         _ => "",
     };
     let req = object_requirement(kind)

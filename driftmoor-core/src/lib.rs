@@ -3,6 +3,7 @@
 //! driftmoor/docs/architecture.md.
 
 pub mod appearance;
+pub mod arenas;
 pub mod bank_tabs;
 pub mod banner_clash;
 pub mod bot_gear;
