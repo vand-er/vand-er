@@ -11,6 +11,7 @@ pub mod economy;
 pub mod event;
 pub mod items;
 pub mod keep;
+pub mod keybinds;
 pub mod landscape;
 pub mod legacy;
 pub mod markers;

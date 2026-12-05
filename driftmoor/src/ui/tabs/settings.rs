@@ -25,9 +25,10 @@ pub(super) fn draw(
         ..
     } = *input;
     let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
-    // Three pages: Game (saving, controls, alerts), Display (optional overlays) and Sound.
-    let w = (pw - 8.0) / 3.0;
-    for (i, name) in ["Game", "Display", "Media"].into_iter().enumerate() {
+    // Four pages: Game (saving, controls, alerts), Display (optional overlays), Media
+    // (sound and screenshots) and Keys.
+    let w = (pw - 12.0) / 4.0;
+    for (i, name) in ["Game", "Display", "Media", "Keys"].into_iter().enumerate() {
         let r = Rect::new(px + i as f32 * (w + 4.0), py, w, 22.0);
         let on = ui.settings_page == i as u8;
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
@@ -39,6 +40,7 @@ pub(super) fn draw(
     match ui.settings_page {
         1 => return draw_display(v, input, action),
         2 => return draw_sound(v, input, action),
+        3 => return draw_keys(ui, v, input, action),
         _ => {}
     }
     let buttons: [(&str, Command); 2] = [
@@ -307,5 +309,76 @@ fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
         if input.left_clicked && r.contains(input.mouse) {
             *action = Some(Command::ToggleAutoShot(i as u8));
         }
+    }
+}
+
+/// The Keys page: every rebindable action and its key in two columns. Click one, then
+/// press a key (with or without Shift) to bind it; Backspace unbinds it and Esc keeps it.
+/// Below: the WASD camera switch and a reset.
+fn draw_keys(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
+    use crate::input::bindings;
+    use driftmoor_core::keybinds::ACTIONS;
+    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    if let Some(id) = ui.rebinding {
+        if is_key_pressed(KeyCode::Escape) {
+            ui.rebinding = None;
+        } else if is_key_pressed(KeyCode::Backspace) || is_key_pressed(KeyCode::Delete) {
+            *action = Some(Command::BindKey(id.to_string(), String::new()));
+            ui.rebinding = None;
+        } else if let Some(key) = bindings::pressed_name() {
+            *action = Some(Command::BindKey(id.to_string(), key));
+            ui.rebinding = None;
+        }
+    }
+    let binds = &v.settings.keybinds;
+    let half = (pw - 6.0) / 2.0;
+    let rows = ACTIONS.len().div_ceil(2);
+    for (i, (id, label, _)) in ACTIONS.iter().enumerate() {
+        let (col, row) = (i / rows, i % rows);
+        let r = Rect::new(
+            px + col as f32 * (half + 6.0),
+            py + 30.0 + row as f32 * 34.0,
+            half,
+            31.0,
+        );
+        let waiting = ui.rebinding == Some(*id);
+        frame::button(r.x, r.y, r.w, r.h, waiting, r.contains(input.mouse));
+        text(label, r.x + 6.0, r.y + 13.0, 13.0, INK);
+        let key = binds.key(id);
+        let shown = if waiting {
+            "press a key..."
+        } else if key.is_empty() {
+            "-"
+        } else {
+            key
+        };
+        text(shown, r.x + 6.0, r.y + 27.0, 13.0, HIGHLIGHT);
+        if r.contains(input.mouse) {
+            ui.hover_text = format!("Change the key for {label}");
+            if input.left_clicked {
+                ui.rebinding = if waiting { None } else { Some(id) };
+            }
+        }
+    }
+    let row = py + 30.0 + rows as f32 * 34.0 + 4.0;
+    let r = Rect::new(px, row, half, 28.0);
+    let wasd = binds.wasd_camera;
+    frame::button(r.x, r.y, r.w, r.h, wasd, r.contains(input.mouse));
+    let label = if wasd {
+        "WASD camera: on"
+    } else {
+        "WASD camera: off"
+    };
+    centered(label, r.x + r.w / 2.0, r.y + 19.0, 14.0, INK);
+    if input.left_clicked && r.contains(input.mouse) {
+        *action = Some(Command::ToggleWasdCamera);
+    }
+    if text_button_small(
+        "Reset keys",
+        Rect::new(px + half + 6.0, row, half, 28.0),
+        input,
+    ) {
+        *action = Some(Command::ResetKeys);
+        ui.rebinding = None;
     }
 }

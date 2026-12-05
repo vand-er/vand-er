@@ -5,26 +5,36 @@ use crate::ui::{self, in_game_view};
 use crate::{GameState, render, types};
 use macroquad::prelude::*;
 
-/// A letter hotkey and the F-key that always does the same: the letter works only while
-/// keys aren't typing (with direct chat on, they always are).
-fn hotkey(state: &GameState, letter: KeyCode, f_key: KeyCode) -> bool {
-    is_key_pressed(f_key)
-        || (!state.ui.typing() && !state.settings.direct_chat && is_key_pressed(letter))
+/// A rebindable key (Settings > Keys), or the fixed letter that does the same while keys
+/// aren't typing (with direct chat on, they always are).
+fn hotkey(state: &GameState, id: &str, letter: Option<KeyCode>) -> bool {
+    super::bindings::pressed(&state.settings.keybinds, id)
+        || letter
+            .is_some_and(|l| !state.ui.typing() && !state.settings.direct_chat && is_key_pressed(l))
 }
 
-/// Save, load, help, Escape, run, map, mute and the leaderboard.
+/// Save, load, help, screenshots, Escape, run, map, mute, the leaderboard and the tabs.
 pub(crate) fn hotkeys(state: &mut GameState) {
-    if is_key_pressed(KeyCode::F5) {
+    if state.ui.rebinding.is_some() {
+        // The Keys page takes the next key.
+        return;
+    }
+    if hotkey(state, "save", None) {
         state.apply_command(Command::SaveGame);
     }
-    if is_key_pressed(KeyCode::F9) {
+    if hotkey(state, "load", None) {
         state.apply_command(Command::LoadGame);
     }
-    if is_key_pressed(KeyCode::F8) {
+    if hotkey(state, "screenshot", None) {
         state.ui.screenshot_due = Some("");
     }
-    if is_key_pressed(KeyCode::F1) {
+    if hotkey(state, "help", None) {
         state.help.toggle_controls();
+    }
+    for (id, tab) in super::bindings::TABS {
+        if hotkey(state, id, None) {
+            state.ui.active_tab = tab;
+        }
     }
     if is_key_pressed(KeyCode::Escape) {
         // Close the topmost thing: a menu, a help window, the map, then other windows.
@@ -42,13 +52,17 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             state.close_windows();
         }
     }
-    if hotkey(state, KeyCode::R, KeyCode::F2) {
+    if hotkey(state, "run", Some(KeyCode::R)) {
         state.apply_command(Command::ToggleRun);
     }
-    if hotkey(state, KeyCode::W, KeyCode::F3) {
+    // With the WASD camera on, W turns the camera instead.
+    let map_letter = (!state.settings.keybinds.wasd_camera).then_some(KeyCode::W);
+    if hotkey(state, "map", map_letter) {
         ui::WorldMapView::toggle(&mut state.ui.world_map, state.player_pos);
     }
-    if hotkey(state, KeyCode::F, KeyCode::F4) {
+    if is_key_pressed(KeyCode::F4)
+        || (!state.ui.typing() && !state.settings.direct_chat && is_key_pressed(KeyCode::F))
+    {
         // On the world map: the whole continent at once, and back.
         let home = vec2(
             state.player_pos.x as f32,
@@ -58,26 +72,32 @@ pub(crate) fn hotkeys(state: &mut GameState) {
             map.toggle_whole(home);
         }
     }
-    if hotkey(state, KeyCode::M, KeyCode::F6) {
+    if hotkey(state, "music", Some(KeyCode::M)) {
         state.apply_command(Command::ToggleMuteMusic);
     }
-    if hotkey(state, KeyCode::H, KeyCode::F7) {
+    if hotkey(state, "leaderboard", Some(KeyCode::H)) {
         state.apply_command(Command::ToggleLeaderboard);
     }
 }
 
-/// Arrow keys turn and tilt the camera; +/- and Page Up/Down zoom.
+/// Arrow keys (and W, A, S, D with the WASD camera on) turn and tilt the camera; +/- and
+/// Page Up/Down zoom.
 pub(crate) fn camera_keys(state: &mut GameState, dt: f32) {
-    if is_key_down(KeyCode::Left) {
+    let wasd = state.settings.keybinds.wasd_camera
+        && !state.settings.direct_chat
+        && state.ui.rebinding.is_none();
+    let held =
+        |arrow: KeyCode, letter: KeyCode| is_key_down(arrow) || (wasd && is_key_down(letter));
+    if held(KeyCode::Left, KeyCode::A) {
         state.cam_yaw -= 1.8 * dt;
     }
-    if is_key_down(KeyCode::Right) {
+    if held(KeyCode::Right, KeyCode::D) {
         state.cam_yaw += 1.8 * dt;
     }
-    if is_key_down(KeyCode::Up) {
+    if held(KeyCode::Up, KeyCode::W) {
         state.cam_pitch = render::camera::clamp_pitch(state.cam_pitch + 1.2 * dt);
     }
-    if is_key_down(KeyCode::Down) {
+    if held(KeyCode::Down, KeyCode::S) {
         state.cam_pitch = render::camera::clamp_pitch(state.cam_pitch - 1.2 * dt);
     }
     // Keyboard zoom: +/- or Page Up/Down, held for a steady glide.

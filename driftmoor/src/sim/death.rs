@@ -75,6 +75,9 @@ impl GameState {
                     | Command::ToggleShiftDrop
                     | Command::ToggleDirectChat
                     | Command::ToggleAutoShot(_)
+                    | Command::BindKey(..)
+                    | Command::ResetKeys
+                    | Command::ToggleWasdCamera
                     | Command::MarkTile(_)
                     | Command::RecolourTile(_)
                     | Command::StartTileLabel(_)

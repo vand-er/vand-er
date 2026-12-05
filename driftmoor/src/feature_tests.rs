@@ -5691,6 +5691,28 @@ fn screenshots_are_asked_for_at_big_moments() -> Outcome {
     Ok(())
 }
 
+fn keys_rebind_and_follow_the_character() -> Outcome {
+    let mut s = Sim::new();
+    s.g.start_session("Keys".to_string(), None);
+    let b = |g: &GameState, id: &str| g.settings.keybinds.key(id).to_string();
+    check!(b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4", "odd defaults");
+    // Taking help's key moves it: help is left unbound rather than sharing it.
+    s.act(Command::BindKey("tab_inventory".into(), "F1".into()));
+    check!(b(&s.g, "tab_inventory") == "F1", "inventory didn't take F1");
+    check!(b(&s.g, "help").is_empty(), "help still on F1 too");
+    s.act(Command::BindKey("help".into(), "Shift+F12".into()));
+    s.act(Command::ToggleWasdCamera);
+    let data = s.g.save_data();
+    s.g.start_session("Keys".to_string(), Some(data));
+    check!(
+        b(&s.g, "help") == "Shift+F12" && s.g.settings.keybinds.wasd_camera,
+        "bindings weren't kept with the character"
+    );
+    s.act(Command::ResetKeys);
+    check!(b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4", "reset failed");
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8338,6 +8360,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Inventory tags: Shift + right-click outlines an item in a colour", inventory_items_take_colour_tags),
     ("Movement", "Minigame Teleport: a free channel to Banner Clash or the Ember Pits, 20-minute cooldown", minigame_teleport_has_its_own_cooldown),
     ("Interface", "Screenshots: level-ups, quests and boss kills ask for one (Settings > Media)", screenshots_are_asked_for_at_big_moments),
+    ("Interface", "Keys: F-keys and tab keys rebind without sharing a key, and are saved", keys_rebind_and_follow_the_character),
     ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),

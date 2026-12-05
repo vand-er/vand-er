@@ -235,6 +235,8 @@ pub struct Settings {
     pub markers: crate::markers::Markers,
     /// Take a screenshot on its own at these moments.
     pub auto_shots: AutoShots,
+    /// Rebindable keys and the WASD camera (Settings > Keys).
+    pub keybinds: crate::keybinds::KeyBinds,
     /// Max hits get a gold-trimmed hitsplat.
     pub max_hit_trim: bool,
     /// Game messages: on, filtered (no repetitive skilling lines) or off.
@@ -432,6 +434,7 @@ impl Default for Settings {
             direct_chat: false,
             markers: Default::default(),
             auto_shots: AutoShots::default(),
+            keybinds: Default::default(),
             max_hit_trim: true,
             game_filter: GameFilter::default(),
             chat_timestamps: false,

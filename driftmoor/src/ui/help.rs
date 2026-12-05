@@ -103,7 +103,7 @@ const CONTROLS: &[(&str, &str)] = &[
     ("Arrows, mid-drag", "Turn and tilt the camera"),
     ("Mouse wheel", "Zoom in and out (over the 3D view)"),
     ("+/-, PgUp/PgDn", "Zoom with the keyboard"),
-    ("Quests tab", "Click a quest to open its journal"),
+    ("Settings > Keys", "See and change every hotkey"),
     ("R or F2", "Toggle run"),
     ("Shift-click item", "Drop it"),
     ("W or F3", "World map"),

@@ -122,6 +122,8 @@ pub struct UiState {
     pub labelling_tile: Option<TilePos>,
     /// A screenshot to take at the end of the next frame, with the words for its name.
     pub screenshot_due: Option<&'static str>,
+    /// The Keys page is waiting for a key for this action id.
+    pub rebinding: Option<&'static str>,
     pub typing_chat: bool,
     pub context_menu: Option<RightClickMenu>,
     pub hover_text: String,
@@ -237,6 +239,7 @@ impl Default for UiState {
             chat_input: String::new(),
             labelling_tile: None,
             screenshot_due: None,
+            rebinding: None,
             typing_chat: false,
             context_menu: None,
             hover_text: "Walk here".to_string(),

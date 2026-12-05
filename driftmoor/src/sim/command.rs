@@ -84,6 +84,10 @@ pub enum Command {
     ToggleDirectChat,
     /// Flip an automatic screenshot switch: 0 level-ups, 1 quests, 2 boss kills.
     ToggleAutoShot(u8),
+    /// Bind a key name to an action id (`keybinds::ACTIONS`); "" unbinds it.
+    BindKey(String, String),
+    ResetKeys,
+    ToggleWasdCamera,
     /// Mark or unmark a tile.
     MarkTile(TilePos),
     /// Step a marked tile to its next colour.

@@ -153,6 +153,12 @@ impl GameState {
                 });
             }
             Command::ToggleAutoShot(i) => self.settings.auto_shots.toggle(i),
+            Command::BindKey(id, key) => self.settings.keybinds.bind(&id, &key),
+            Command::ResetKeys => self.settings.keybinds.reset(),
+            Command::ToggleWasdCamera => {
+                let k = &mut self.settings.keybinds;
+                k.wasd_camera = !k.wasd_camera;
+            }
             Command::ToggleDirectChat => {
                 self.settings.direct_chat = !self.settings.direct_chat;
                 self.ui.typing_chat = false;

@@ -1,6 +1,7 @@
 //! Mouse and keys to Commands and view changes: hotkeys, chat, camera control and the
 //! right-click menu over the world.
 
+pub(crate) mod bindings;
 pub(crate) mod chat;
 pub(crate) mod keys;
 pub(crate) mod menus;

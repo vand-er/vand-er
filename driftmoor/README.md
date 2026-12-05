@@ -86,6 +86,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
 | F8 | Screenshot (desktop: the `screenshots` folder next to your saves; browser: a download) |
+| Shift + F1-F7 | Combat, Skills, Quests, Inventory, Equipment, Prayer and Magic tabs. Settings > Keys rebinds these and the F-keys above (click an action, press a key; Backspace unbinds) and has an optional WASD camera |
 | F1 | Help: all controls and the getting-started guide |
 | Esc | Close menus and windows |
 
