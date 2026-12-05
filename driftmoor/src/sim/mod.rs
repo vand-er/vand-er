@@ -6,5 +6,6 @@ mod commands;
 mod interaction;
 mod minigames;
 mod npc;
+mod objects;
 mod player;
 mod tick;

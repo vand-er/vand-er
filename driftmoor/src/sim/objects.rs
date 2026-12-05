@@ -1,0 +1,342 @@
+//! What happens when the player reaches an object they clicked: gathering at trees, rocks
+//! and fishing spots, processing at fires, furnaces and altars, and the one-off places
+//! (bank booths, doors, gates, agility logs). Called each tick while the click is pending;
+//! gathering keeps the click pending so it repeats until the resource runs out.
+
+use crate::anim::Act;
+use crate::combat::NpcKind;
+use crate::event::{Event, Sfx};
+use crate::quests::QuestStatus;
+use crate::types::{EquipSlot, ItemId, Skill, TilePos};
+use crate::world::{ObjectKind, WorldObject};
+use crate::{GameState, keep, pvm};
+
+impl GameState {
+    pub(super) fn handle_object_interaction(&mut self, obj_id: usize) {
+        let Some(obj) = self.world.objects.iter().find(|o| o.id == obj_id).cloned() else {
+            self.pending_interaction = None;
+            return;
+        };
+        if obj.depleted_ticks > 0 {
+            self.pending_interaction = None;
+            return;
+        }
+        match obj.kind {
+            // Gathering repeats while the click stays pending.
+            ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => self.chop_tree(&obj),
+            ObjectKind::CopperRock
+            | ObjectKind::TinRock
+            | ObjectKind::IronRock
+            | ObjectKind::CoalRock => self.mine_rock(&obj),
+            ObjectKind::FishingSpotNet => self.net_fish(&obj),
+            // Everything else acts once.
+            kind => {
+                self.pending_interaction = None;
+                self.use_object_once(kind, &obj);
+            }
+        }
+    }
+
+    fn use_object_once(&mut self, kind: ObjectKind, obj: &WorldObject) {
+        match kind {
+            ObjectKind::Transport(_) => self.use_station(obj.id),
+            ObjectKind::CookingRange | ObjectKind::Fire => self.cook(obj.pos),
+            ObjectKind::BankBooth => {
+                self.action.play(Act::Bank, Some(obj.pos), 3);
+                self.ui.bank_open = true;
+                self.window_anchor = Some(self.player_pos);
+            }
+            ObjectKind::MarketBooth => {
+                self.action.play(Act::Bank, Some(obj.pos), 3);
+                self.ui.market_open = true;
+                self.window_anchor = Some(self.player_pos);
+            }
+            ObjectKind::CryptChest => {
+                self.action.play(Act::Loot, Some(obj.pos), 3);
+                let msg = self.pvm.loot_crypt_chest(&mut self.inventory);
+                self.emit(Event::Sound(Sfx::LevelUp));
+                self.log_game(msg);
+            }
+            ObjectKind::EmberPitEntrance => self.enter_ember_pits(),
+            ObjectKind::KeepDoor => self.use_keep_door(),
+            ObjectKind::Altar => {
+                let max_p = self.skills.get_level(Skill::Prayer) as f32;
+                self.prayer_points = max_p;
+                self.action.play(Act::PrayAltar, Some(obj.pos), 4);
+                self.log_game("You recharge your Prayer points.");
+            }
+            ObjectKind::GateClosed | ObjectKind::GateOpen => self.swing_gate(obj),
+            ObjectKind::Furnace => self.smelt_bronze(obj.pos),
+            ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
+            ObjectKind::SilkStall => self.steal_silk(obj),
+            ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
+            ObjectKind::FarmingHerbPatch => self.farm_herbs(obj.pos),
+            ObjectKind::Anvil => {
+                self.action.play(Act::Smith, Some(obj.pos), 4);
+                self.log_game("You inspect the anvil. Smelt ores at the furnace!");
+            }
+            ObjectKind::Tree
+            | ObjectKind::OakTree
+            | ObjectKind::WillowTree
+            | ObjectKind::CopperRock
+            | ObjectKind::TinRock
+            | ObjectKind::IronRock
+            | ObjectKind::CoalRock
+            | ObjectKind::FishingSpotNet => unreachable!("gathering is handled by the caller"),
+        }
+    }
+
+    /// Carried, or wielded as a weapon.
+    fn has_tool(&self, a: ItemId, b: ItemId) -> bool {
+        self.inventory.contains(a)
+            || self.inventory.contains(b)
+            || matches!(
+                self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id),
+                Some(id) if id == a || id == b
+            )
+    }
+
+    /// Stops gathering with `msg` (missing tool, full pack, level too low).
+    fn stop_gathering(&mut self, msg: impl Into<String>) {
+        self.log_game(msg);
+        self.pending_interaction = None;
+    }
+
+    fn chop_tree(&mut self, obj: &WorldObject) {
+        if !self.has_tool(ItemId::BronzeAxe, ItemId::StarmetalAxe) {
+            return self.stop_gathering("You need an axe to chop down this tree.");
+        }
+        if self.inventory.is_full() {
+            return self.stop_gathering("Your inventory is too full to hold any more logs.");
+        }
+        let (req_lvl, log_item, xp, deplete_chance) = match obj.kind {
+            ObjectKind::Tree => (1, ItemId::Logs, 25, 35),
+            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, 22),
+            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, 18),
+            _ => unreachable!(),
+        };
+        if self.skills.get_level(Skill::Woodcutting) < req_lvl {
+            return self.stop_gathering(format!(
+                "You need a Woodcutting level of {} to chop this tree.",
+                req_lvl
+            ));
+        }
+        self.emit(Event::Sound(Sfx::ChopMine));
+        self.action.keep(Act::Chop, Some(obj.pos), 3);
+        if crate::rng::gen_range(0, 100) < 45 {
+            self.inventory.add_or_overflow(log_item, 1);
+            self.log_game(format!(
+                "You get some {}.",
+                log_item.def().name.to_lowercase()
+            ));
+            self.grant_xp(Skill::Woodcutting, xp);
+            if crate::rng::gen_range(0, 100) < deplete_chance {
+                if let Some(wobj) = self.world.object_at_mut(obj.id) {
+                    wobj.depleted_ticks = 14;
+                }
+                self.pending_interaction = None;
+            }
+        }
+    }
+
+    fn mine_rock(&mut self, obj: &WorldObject) {
+        if !self.has_tool(ItemId::BronzePickaxe, ItemId::StarmetalPickaxe) {
+            return self.stop_gathering("You need a pickaxe to mine this rock.");
+        }
+        if self.inventory.is_full() {
+            return self.stop_gathering("Your inventory is too full to hold any more ore.");
+        }
+        let (req_lvl, ore_item, xp) = match obj.kind {
+            ObjectKind::CopperRock => (1, ItemId::CopperOre, 18),
+            ObjectKind::TinRock => (1, ItemId::TinOre, 18),
+            ObjectKind::IronRock => (15, ItemId::IronOre, 35),
+            ObjectKind::CoalRock => (30, ItemId::Coal, 50),
+            _ => unreachable!(),
+        };
+        if self.skills.get_level(Skill::Mining) < req_lvl {
+            return self.stop_gathering(format!(
+                "You need a Mining level of {} to mine this rock.",
+                req_lvl
+            ));
+        }
+        self.emit(Event::Sound(Sfx::ChopMine));
+        self.action.keep(Act::Mine, Some(obj.pos), 3);
+        if crate::rng::gen_range(0, 100) < 42 {
+            self.inventory.add_or_overflow(ore_item, 1);
+            self.log_game(format!(
+                "You manage to mine some {}.",
+                ore_item.def().name.to_lowercase()
+            ));
+            self.grant_xp(Skill::Mining, xp);
+            if let Some(wobj) = self.world.object_at_mut(obj.id) {
+                wobj.depleted_ticks = 10;
+            }
+            self.pending_interaction = None;
+        }
+    }
+
+    fn net_fish(&mut self, obj: &WorldObject) {
+        if !self.inventory.contains(ItemId::SmallFishingNet) {
+            return self.stop_gathering("You need a small fishing net to catch these fish.");
+        }
+        if self.inventory.is_full() {
+            return self.stop_gathering("Your inventory is too full to hold any more fish.");
+        }
+        self.action.keep(Act::Fish, Some(obj.pos), 5);
+        if crate::rng::gen_range(0, 100) < 45 {
+            self.inventory.add_or_overflow(ItemId::RawShrimps, 1);
+            self.log_game("You catch some raw shrimps.");
+            self.grant_xp(Skill::Fishing, 10);
+        }
+    }
+
+    fn cook(&mut self, at: TilePos) {
+        if self.inventory.contains(ItemId::RawShrimps) || self.inventory.contains(ItemId::RawBeef) {
+            self.action.play(Act::Cook, Some(at), 4);
+        }
+        if self.inventory.remove_amount(ItemId::RawShrimps, 1) {
+            if crate::rng::gen_range(0, 100) < 75 {
+                self.inventory.add_or_overflow(ItemId::Shrimps, 1);
+                self.log_game("You successfully cook some shrimps.");
+                self.grant_xp(Skill::Cooking, 30);
+            } else {
+                self.inventory.add_or_overflow(ItemId::BurntShrimps, 1);
+                self.log_game("You accidentally burn the shrimps.");
+            }
+        } else if self.inventory.remove_amount(ItemId::RawBeef, 1) {
+            self.inventory.add_or_overflow(ItemId::CookedMeat, 1);
+            self.log_game("You successfully cook the meat.");
+            self.grant_xp(Skill::Cooking, 30);
+        } else {
+            self.log_game("You don't have any raw food to cook.");
+        }
+    }
+
+    fn smelt_bronze(&mut self, at: TilePos) {
+        if !(self.inventory.contains(ItemId::CopperOre) && self.inventory.contains(ItemId::TinOre))
+        {
+            self.log_game("You need Copper ore and Tin ore to smelt bronze.");
+            return;
+        }
+        self.inventory.remove_amount(ItemId::CopperOre, 1);
+        self.inventory.remove_amount(ItemId::TinOre, 1);
+        self.action.play(Act::Smelt, Some(at), 4);
+        self.inventory.add_or_overflow(ItemId::BronzeSword, 1);
+        self.log_game("You smelt the copper and tin into a Bronze sword.");
+        self.grant_xp(Skill::Smithing, 25);
+    }
+
+    fn bind_air_runes(&mut self, at: TilePos) {
+        if self.quests.the_sealed_letter != QuestStatus::Completed {
+            self.log_game(
+                "The altar's power eludes you. (Complete The Sealed Letter for Lord Aldwin.)",
+            );
+            return;
+        }
+        let ess = self.inventory.count(ItemId::RawEssence);
+        if ess == 0 {
+            self.log_game("You need Raw essence in your inventory to craft Air runes.");
+            return;
+        }
+        self.action.play(Act::Runebind, Some(at), 4);
+        self.inventory.remove_amount(ItemId::RawEssence, ess);
+        let mult = (self.skills.get_level(Skill::Runebinding) / 11) + 1;
+        self.inventory.add_or_overflow(ItemId::AirRune, ess * mult);
+        self.log_game(format!(
+            "You bind the temple's power into {} Air runes!",
+            ess * mult
+        ));
+        self.grant_xp(Skill::Runebinding, ess * 5);
+    }
+
+    fn farm_herbs(&mut self, at: TilePos) {
+        if !self.inventory.remove_amount(ItemId::SagewortSeed, 1) {
+            self.log_game("You need a Sagewort seed to plant in this herb patch.");
+            return;
+        }
+        self.action.play(Act::Farm, Some(at), 4);
+        self.inventory.add_or_overflow(ItemId::GrimySagewort, 3);
+        self.log_game("You plant a Sagewort seed and harvest 3 fresh Grimy sagewort leaves!");
+        self.grant_xp(Skill::Farming, 45);
+    }
+
+    fn steal_silk(&mut self, obj: &WorldObject) {
+        self.action.play(Act::Thieve, Some(obj.pos), 3);
+        self.inventory.add_or_overflow(ItemId::Coins, 60);
+        self.log_game("You steal fine silk from the Ashford merchant's stall (+60 coins)!");
+        self.grant_xp(Skill::Thieving, 24);
+        if let Some(wobj) = self.world.object_at_mut(obj.id) {
+            wobj.depleted_ticks = 6;
+        }
+    }
+
+    fn swing_gate(&mut self, obj: &WorldObject) {
+        self.action.play(Act::Push, Some(obj.pos), 2);
+        if let Some(wobj) = self.world.object_at_mut(obj.id) {
+            wobj.kind = match obj.kind {
+                ObjectKind::GateClosed => ObjectKind::GateOpen,
+                _ => ObjectKind::GateClosed,
+            };
+        }
+    }
+
+    /// Crosses to the tile on the far side of the log.
+    fn cross_log_balance(&mut self, log: TilePos) {
+        if self.agility_ticks > 0 {
+            return;
+        }
+        let dest = TilePos::new(2 * log.x - self.player_pos.x, 2 * log.y - self.player_pos.y);
+        if !self.world.is_tile_walkable(dest) {
+            self.log_game("You can't cross the log from here.");
+            return;
+        }
+        let start = self.player_pos;
+        self.teleport_player(dest);
+        self.action.play(Act::Agility, Some(dest), 5);
+        self.action.from = Some(start);
+        self.agility_ticks = 4;
+        self.run_energy = (self.run_energy + 15.0).min(100.0);
+        self.log_game("You deftly walk across the slippery log balance.");
+        self.grant_xp(Skill::Agility, 32);
+    }
+
+    fn enter_ember_pits(&mut self) {
+        if self.pvm.ember_pit_wave > 0 {
+            self.log_game("You're already fighting in the Ember Pits.");
+            return;
+        }
+        self.teleport_player(pvm::EMBER_PIT_ARENA);
+        self.action.play(Act::Climb, None, 3);
+        self.pvm.ember_pit_wave = 1;
+        self.spawn_ember_wave();
+        self.log_game("Wave 1 of 5: Survive the Ember Pits! Magmaw waits at the end.");
+    }
+
+    /// The stronghold door: out of the throne room, or in when Grukk is there and the
+    /// player has earned entry.
+    fn use_keep_door(&mut self) {
+        self.action.play(Act::Push, None, 2);
+        if keep::in_throne_room(self.player_pos) {
+            self.teleport_player(keep::KEEP_EXIT);
+            self.log_game("You leave Warlord Grukk's Stronghold.");
+            return;
+        }
+        let grukk_alive = self
+            .npcs
+            .iter()
+            .any(|n| n.kind == NpcKind::WarlordGrukk && n.is_alive());
+        if !grukk_alive {
+            self.log_game("The throne room is empty; Warlord Grukk will return soon.");
+            return;
+        }
+        match self.keep.try_enter_grukk_room() {
+            Ok((dest, msg)) => {
+                self.player_pos = dest;
+                self.player_prev_pos = dest;
+                self.player_path.clear();
+                self.log_game(msg);
+            }
+            Err(err) => self.log_game(err),
+        }
+    }
+}
