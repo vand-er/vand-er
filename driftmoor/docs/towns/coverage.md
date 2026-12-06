@@ -78,10 +78,12 @@ visiting. Legs are set from a comparable loop in a sheet, never shorter. Every l
 the town's loop sheet data (#285) like a counterpart loop, so the seam 1 and seam 2 tests check
 it the same way.
 
-Bots: each loop below is one source, one station or store, and walking, which is what a bot's
-loop route already does. Points that are NPCs or monsters (drops, shops, contractors) need
-`LoopBot::work` to handle NPC points, which today it does not (`#285` note: "Store (banking) or
-NPC points fail"); #344 is the likely place. A loop is listed as bot-ready once that lands.
+Bots: each loop below is sources, a station or store, and walking, which is what the loop bot
+(`driftmoor-core/src/bot_loops.rs`, #344) already runs: gather at the nearest source, make at
+the station, bank at the store. Its work step (`LoopBot::work` in
+`driftmoor/src/loop_sheet_tests.rs`) still only uses object points; points that are monsters or
+NPCs (drops, shops, contractors) and laid traps need it extended, once, before O1, O2, O4, O5,
+O8 and O9 pass seam 2. O3, O6 and O7 use object points only.
 
 | # | Place | Skills | Level band | Round trip |
 |---|---|---|---|---|
