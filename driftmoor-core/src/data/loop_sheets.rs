@@ -143,7 +143,9 @@ pub const TOWN_SHEETS: &[TownSheet] = &[TownSheet {
         )],
         trip: Trip {
             kit: &[ItemId::SmallFishingNet],
-            tick_limit: 900,
+            // A full pack of shrimps at Fishing 1 (about 19% a roll every 6 ticks) takes
+            // about 850 ticks; the rest is the walk and 27 range cooks at 4 ticks each.
+            tick_limit: 1_500,
             gains: &[
                 Gain::Xp(Skill::Fishing),
                 Gain::Xp(Skill::Cooking),
