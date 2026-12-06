@@ -13,6 +13,12 @@ use crate::walls::Side;
 use crate::world::{ObjectKind as O, Terrain, TransportKind as K};
 use crate::worldgen::{Builder, LabelKind as L, at, dungeon_area, hash};
 
+mod bogmoor;
+mod ghostharbour;
+mod hollowmere;
+mod nightspire;
+mod rotbridge;
+
 fn t(x: i32, y: i32) -> TilePos {
     TilePos::new(x, y)
 }
@@ -35,13 +41,13 @@ pub fn build(b: &mut Builder) {
     b.cave_rock(t(x0, y0), t(x1, y1));
     holy_river(b);
     temple(b);
-    hollowmere(b);
+    hollowmere::build(b);
     tower_of_torment(b);
-    ghostharbour(b);
-    bogmoor(b);
+    ghostharbour::build(b);
+    bogmoor::build(b);
     crypts(b);
-    rotbridge(b);
-    nightspire(b);
+    rotbridge::build(b);
+    nightspire::build(b);
     gravelock(b);
     swamps(b);
     roads(b);
@@ -123,53 +129,6 @@ fn temple(b: &mut Builder) {
     b.label("Temple of the Holy River", at(3412, 3496), L::Area);
 }
 
-// ---------------------------------------------------------------------------- Hollowmere
-fn hollowmere(b: &mut Builder) {
-    // The high street along the trunk road, and the lane south to the swamp road.
-    b.plaza(t(1034, 399), t(1094, 405));
-    b.street(&[t(1063, 405), t(1062, 426)], 3);
-    // North side.
-    b.bank(t(1039, 388), t(1050, 398));
-    b.house(t(1053, 390), t(1060, 398), t(1056, 398));
-    b.shop("Hollowmere General Store", t(1056, 393), GENERAL);
-    b.house(t(1063, 387), t(1074, 398), t(1068, 398));
-    b.shop(
-        "The Howling Moon",
-        t(1068, 391),
-        &[(I::Beer, 30), (I::Kebab, 10), (I::CookedMeat, 10)],
-    );
-    b.object(t(1072, 389), O::CookingRange);
-    b.item_spawn(t(1065, 389), I::Knife, 1, 200);
-    b.house(t(1077, 390), t(1084, 398), t(1080, 398));
-    b.house(t(1087, 391), t(1093, 398), t(1090, 398));
-    // South side.
-    b.house(t(1068, 406), t(1078, 414), t(1072, 406));
-    b.shop(
-        "Hollowmere Furs and Hides",
-        t(1073, 411),
-        &[
-            (I::LeatherBody, 10),
-            (I::Cowhide, 30),
-            (I::Needle, 5),
-            (I::Thread, 20),
-        ],
-    );
-    b.house(t(1039, 406), t(1047, 413), t(1043, 406));
-    b.house(t(1050, 406), t(1058, 413), t(1054, 406));
-    b.house(t(1081, 406), t(1089, 413), t(1085, 406));
-    b.item_spawn(t(1086, 410), I::RawBeef, 1, 150);
-    // A fenced garden behind the south houses.
-    b.fenced(
-        t(1039, 415),
-        t(1058, 422),
-        t(1059, 418),
-        Some(Terrain::Grass),
-    );
-    b.object(t(1045, 418), O::FarmingHerbPatch);
-    b.creatures(Cr::Werewolf, t(1064, 402), 10, 14);
-    b.label("Hollowmere", at(3493, 3500), L::Town);
-}
-
 // ---------------------------------------------------------------------------- Tower of Torment
 fn tower_of_torment(b: &mut Builder) {
     let c = t(1016, 360);
@@ -185,94 +144,6 @@ fn tower_of_torment(b: &mut Builder) {
     // `worldgen::floors` once the underground band is dug.
 }
 
-// ---------------------------------------------------------------------------- Ghostharbour
-fn ghostharbour(b: &mut Builder) {
-    // The harbour basin and quay east of the town wall.
-    b.fill(t(1238, 376), t(1262, 412), Terrain::Water);
-    b.fill(t(1232, 376), t(1237, 412), Terrain::StoneFloor);
-    b.road(&[t(1237, 388), t(1254, 388)], 3);
-    b.road(&[t(1237, 401), t(1254, 401)], 3);
-    b.road(&[t(1237, 395), t(1246, 395)], 2);
-    // The wall, with the west gate on the trunk road and two sea gates onto the quay.
-    b.town_wall(
-        t(1194, 374),
-        t(1231, 419),
-        &[t(1194, 399), t(1231, 400), t(1231, 388), t(1212, 374)],
-    );
-    b.plaza(t(1195, 397), t(1230, 402));
-    b.street(&[t(1213, 375), t(1213, 418)], 4);
-    b.plaza(t(1215, 386), t(1230, 390));
-    // The spirit font: a tall hall with the font (an altar) behind an inner screen.
-    b.hall(t(1197, 377), t(1209, 396), &[t(1203, 396)]);
-    b.ring(t(1198, 378), t(1208, 384), Terrain::CastleWall, &|p| {
-        p.y == 384 && (1202..=1204).contains(&p.x)
-    });
-    b.object(t(1203, 380), O::Altar);
-    b.item_spawn(t(1200, 382), I::Bones, 3, 100);
-    b.npc(NpcKind::Man, t(1203, 390));
-    b.bank(t(1216, 375), t(1230, 385));
-    // South of the main street: shops, the tavern and houses.
-    b.house(t(1196, 403), t(1202, 410), t(1199, 403));
-    b.shop("Ghostharbour General Store", t(1199, 407), GENERAL);
-    b.house(t(1203, 403), t(1210, 410), t(1206, 403));
-    b.shop(
-        "Spectral Sundries",
-        t(1206, 407),
-        &[
-            (I::Bones, 20),
-            (I::VialOfWater, 20),
-            (I::Antipoison, 5),
-            (I::Plank, 20),
-            (I::SmallFishingNet, 3),
-        ],
-    );
-    b.house(t(1216, 403), t(1229, 411), t(1222, 403));
-    b.shop(
-        "The Drowned Lantern",
-        t(1222, 408),
-        &[(I::Beer, 30), (I::Shrimps, 20), (I::Kebab, 10)],
-    );
-    b.house(t(1196, 412), t(1210, 418), t(1210, 415));
-    b.house(t(1216, 413), t(1229, 418), t(1216, 415));
-    b.house(t(1219, 391), t(1229, 396), t(1224, 391));
-    b.object(t(1235, 383), O::FishingSpotNet);
-    b.object(t(1235, 408), O::FishingSpotNet);
-    b.npc(NpcKind::Guard, t(1197, 398));
-    b.npc(NpcKind::Guard, t(1229, 401));
-    b.creatures(Cr::Ghost, t(1212, 399), 8, 16);
-    b.label("Ghostharbour", at(3687, 3512), L::Town);
-}
-
-// ---------------------------------------------------------------------------- Bogmoor
-fn bogmoor(b: &mut Builder) {
-    b.plaza(t(1056, 556), t(1072, 566));
-    ruin(b, t(1044, 547), t(1053, 555), Terrain::WoodFloor);
-    ruin(b, t(1069, 546), t(1078, 554), Terrain::WoodFloor);
-    ruin(b, t(1043, 566), t(1053, 574), Terrain::WoodFloor);
-    ruin(b, t(1072, 567), t(1081, 575), Terrain::WoodFloor);
-    // The broken chapel.
-    ruin(b, t(1046, 579), t(1059, 592), Terrain::StoneFloor);
-    b.object(t(1052, 581), O::Altar);
-    // The one shop still trading.
-    b.house(t(1069, 580), t(1077, 587), t(1069, 583));
-    b.shop(
-        "Bogmoor Survivors' Supplies",
-        t(1073, 583),
-        &[
-            (I::Antipoison, 10),
-            (I::Tinderbox, 5),
-            (I::Hammer, 5),
-            (I::Plank, 20),
-            (I::VialOfWater, 10),
-        ],
-    );
-    b.item_spawn(t(1048, 572), I::Bones, 1, 100);
-    b.creatures(Cr::Zombie, t(1062, 560), 8, 16);
-    b.creatures(Cr::Ghoul, t(1040, 585), 3, 6);
-    b.creatures(Cr::Ghoul, t(1085, 545), 3, 6);
-    b.label("Bogmoor", at(3489, 3300), L::Town);
-}
-
 // ---------------------------------------------------------------------------- the Crypts
 fn crypts(b: &mut Builder) {
     b.road(&[t(1066, 561), t(1116, 561)], 3);
@@ -286,113 +157,6 @@ fn crypts(b: &mut Builder) {
     b.item_spawn(t(1111, 559), I::Bones, 1, 80);
     b.item_spawn(t(1138, 563), I::Bones, 1, 80);
     b.label("the Crypts", at(3565, 3302), L::Area);
-}
-
-// ---------------------------------------------------------------------------- Rotbridge
-fn rotbridge(b: &mut Builder) {
-    // A rotten palisade with gates north and east.
-    b.ring(t(1050, 611), t(1096, 643), Terrain::Fence, &|p| {
-        (p.y == 611 && (p.x - 1070).abs() <= 2)
-            || (p.x == 1096 && (p.y - 627).abs() <= 2)
-            || (p.y == 643 && (p.x - 1070).abs() <= 2)
-    });
-    b.street(&[t(1070, 612), t(1070, 642)], 3);
-    b.street(&[t(1051, 626), t(1095, 626)], 3);
-    b.bank(t(1074, 613), t(1088, 624));
-    b.house(t(1054, 614), t(1065, 624), t(1060, 624));
-    b.shop(
-        "Rotbridge Stores",
-        t(1060, 618),
-        &[
-            (I::Stake, 20),
-            (I::Hammer, 5),
-            (I::Tinderbox, 5),
-            (I::Knife, 5),
-            (I::Shrimps, 10),
-        ],
-    );
-    b.house(t(1074, 629), t(1082, 637), t(1078, 629));
-    b.shop(
-        "The Leaking Tankard",
-        t(1078, 633),
-        &[(I::Beer, 20), (I::Baguette, 10)],
-    );
-    ruin(b, t(1054, 629), t(1064, 637), Terrain::WoodFloor);
-    ruin(b, t(1085, 629), t(1094, 637), Terrain::WoodFloor);
-    ruin(b, t(1054, 639), t(1064, 642), Terrain::WoodFloor);
-    b.item_spawn(t(1058, 633), I::Stake, 1, 200);
-    for (i, p) in [
-        t(1068, 620),
-        t(1072, 627),
-        t(1062, 627),
-        t(1084, 627),
-        t(1070, 638),
-        t(1057, 626),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        b.npc(
-            if i % 2 == 0 {
-                NpcKind::Man
-            } else {
-                NpcKind::Woman
-            },
-            p,
-        );
-    }
-    b.label("Rotbridge", at(3500, 3222), L::Town);
-}
-
-// ---------------------------------------------------------------------------- Nightspire
-fn nightspire(b: &mut Builder) {
-    b.town_wall(
-        t(1128, 478),
-        t(1178, 523),
-        &[t(1153, 478), t(1153, 523), t(1128, 513)],
-    );
-    b.street(&[t(1153, 479), t(1153, 522)], 4);
-    b.street(&[t(1129, 513), t(1177, 513)], 4);
-    b.plaza(t(1146, 506), t(1160, 515));
-    // The keep of the vampyre lords.
-    b.hall(t(1159, 481), t(1176, 504), &[t(1159, 493)]);
-    b.ring(t(1164, 484), t(1173, 501), Terrain::CastleWall, &|p| {
-        p.x == 1164 && (p.y - 493).abs() <= 1
-    });
-    for c in [t(1159, 481), t(1176, 481), t(1159, 504), t(1176, 504)] {
-        b.tower(c, 2, c);
-        b.block(c, Terrain::CastleWall);
-    }
-    b.object(t(1170, 492), O::Altar);
-    b.creatures(Cr::Vampyre, t(1168, 493), 3, 3);
-    // The bank and the houses of the city.
-    b.bank(t(1131, 498), t(1145, 509));
-    b.house(t(1131, 481), t(1140, 489), t(1140, 485));
-    b.house(t(1142, 481), t(1149, 489), t(1145, 489));
-    b.house(t(1131, 490), t(1139, 496), t(1139, 493));
-    b.house(t(1141, 491), t(1149, 496), t(1145, 496));
-    b.house(t(1131, 516), t(1139, 522), t(1135, 516));
-    b.house(t(1141, 516), t(1149, 522), t(1145, 516));
-    b.shop(
-        "Nightspire Provisioner",
-        t(1145, 519),
-        &[
-            (I::IronScimitar, 5),
-            (I::SteelScimitar, 3),
-            (I::IronKiteshield, 3),
-            (I::Antipoison, 5),
-        ],
-    );
-    b.house(t(1158, 516), t(1166, 522), t(1162, 516));
-    b.house(t(1168, 516), t(1176, 522), t(1172, 516));
-    // The houses along the south wall share their party walls (no blind slots).
-    for x in [1140, 1167] {
-        b.fill(t(x, 516), t(x, 522), Terrain::HouseWall);
-    }
-    b.house(t(1162, 507), t(1176, 511), t(1166, 511));
-    b.creatures(Cr::Vampyre, t(1153, 500), 8, 18);
-    b.item_spawn(t(1172, 519), I::BloodRune, 2, 300);
-    b.label("Nightspire", at(3600, 3380), L::City);
 }
 
 // ---------------------------------------------------------------------------- Gravelock castle
