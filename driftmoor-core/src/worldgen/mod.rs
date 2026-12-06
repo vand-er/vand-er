@@ -203,8 +203,8 @@ pub struct Builder {
     protected: Vec<bool>,
     /// Walls on tile edges (see `walls`).
     pub walls: Vec<u16>,
-    /// One roof per building (see `roofs`).
-    pub roofs: Vec<crate::roofs::Roof>,
+    /// Every building, with its footprint, doors and style (see `buildings`).
+    pub buildings: Vec<crate::buildings::Building>,
     /// Named points other rules refer to (see `anchors`).
     pub anchors: crate::anchors::Anchors,
 }
@@ -254,7 +254,7 @@ impl Builder {
             peaks: Vec::new(),
             protected: vec![false; n],
             walls: crate::walls::empty_grid(),
-            roofs: Vec::new(),
+            buildings: Vec::new(),
             anchors: crate::anchors::Anchors::default(),
         }
     }
@@ -651,9 +651,7 @@ impl Builder {
                 }
             }
         }
-        if let Some(style) = crate::roofs::style_for(material) {
-            self.roof(crate::roofs::Roof::new(a, b, style));
-        }
+        let mut placed = Vec::new();
         for p in border {
             let outer = [
                 (p.y == y0, Side::N),
@@ -669,20 +667,43 @@ impl Builder {
                     continue;
                 }
                 if is_door && Some(side) == way_out {
-                    if let Some(state) = door {
-                        self.object(p, ObjectKind::Door(side, state));
+                    if let Some(state) = door
+                        && self.object(p, ObjectKind::Door(side, state)).is_some()
+                    {
+                        placed.push(crate::buildings::Door { pos: p, side });
                     }
                 } else {
                     self.wall_edge(p, side, material);
                 }
             }
         }
-    }
-    /// Record a building's roof (none in the dungeons, which have rock overhead).
-    pub fn roof(&mut self, roof: crate::roofs::Roof) {
-        if roof.min.y < DUNGEON_Y {
-            crate::roofs::add(&mut self.roofs, roof);
+        // Keep the doors in the order given: the first is the front door.
+        placed.sort_by_key(|d| doors.iter().position(|&p| p == d.pos));
+        if let Some(roof) = crate::roofs::style_for(material) {
+            self.record(crate::buildings::Building::new(a, b, roof, placed));
         }
+    }
+    /// Record a building (none in the dungeons, which have rock overhead). One with no
+    /// doors yet gets its doorways found and doored once its walls are on tile edges
+    /// (`Builder::finish`).
+    pub fn record(&mut self, building: crate::buildings::Building) {
+        if building.min.y < DUNGEON_Y {
+            crate::buildings::add(&mut self.buildings, building);
+        }
+    }
+    /// The roofs over the buildings recorded so far.
+    pub fn roofs(&self) -> Vec<crate::roofs::Roof> {
+        self.buildings.iter().map(|b| b.roof()).collect()
+    }
+    /// A castle keep walled with tile walls round `a..=b` (see `RoofStyle::Keep`): its
+    /// gateways get their doors once the walls are done.
+    pub fn keep(&mut self, a: TilePos, b: TilePos) {
+        self.record(crate::buildings::Building::new(
+            a,
+            b,
+            crate::roofs::RoofStyle::Keep,
+            Vec::new(),
+        ));
     }
     /// A timber house with a wooden floor.
     pub fn house(&mut self, a: TilePos, b: TilePos, door: TilePos) {
@@ -719,10 +740,25 @@ impl Builder {
                 TilePos::new(c.x - r, c.y - r),
                 TilePos::new(c.x + r, c.y + r),
             );
-            self.roof(crate::roofs::Roof::new(
+            // Its door faces out from the middle, standing open like a hall's. A door
+            // inside the ring leaves it a closed turret (a town wall's corner): no door.
+            let (dx, dy) = (door.x - c.x, door.y - c.y);
+            let on_ring = ((dx * dx + dy * dy) as f32).sqrt() >= r as f32 - 0.5;
+            let side = match (dx.abs() >= dy.abs(), dx > 0, dy > 0) {
+                (true, true, _) => Side::E,
+                (true, false, _) => Side::W,
+                (false, _, true) => Side::S,
+                (false, _, false) => Side::N,
+            };
+            let doors = on_ring
+                .then(|| self.object(door, ObjectKind::Door(side, DoorState::Fixed)))
+                .flatten()
+                .map(|_| crate::buildings::Door { pos: door, side });
+            self.record(crate::buildings::Building::new(
                 a,
                 b,
                 crate::roofs::RoofStyle::Spire,
+                doors.into_iter().collect(),
             ));
         }
     }
@@ -1232,6 +1268,7 @@ impl Builder {
     pub fn finish(mut self) -> Built {
         self.settle();
         edge_walls::convert(&mut self);
+        self.door_old_buildings();
         Built {
             heights: heights::build(&self.tiles, &self.peaks),
             tiles: self.tiles,
@@ -1247,7 +1284,7 @@ impl Builder {
             signposts: self.signposts,
             walls: self.walls,
             shortcuts: self.shortcuts,
-            roofs: self.roofs,
+            buildings: self.buildings,
             anchors: self.anchors,
         }
     }
@@ -1284,9 +1321,44 @@ impl Builder {
                     .map(|q| (k, q))
             })
             .collect();
-        let old_houses = crate::roofs::tile_houses(&self.tiles, MAP_WIDTH, MAP_HEIGHT, &self.roofs);
+        let old_houses =
+            crate::roofs::tile_houses(&self.tiles, MAP_WIDTH, MAP_HEIGHT, &self.roofs());
         for roof in old_houses {
-            self.roof(roof);
+            self.record(crate::buildings::Building::new(
+                roof.min,
+                roof.max,
+                roof.style,
+                Vec::new(),
+            ));
+        }
+    }
+
+    /// Doors in the doorways of the buildings recorded without any (the tile-walled
+    /// houses, the keep, towers broken open), once their walls are on tile edges. They stand open for
+    /// good, so every way in and out stays as it was.
+    fn door_old_buildings(&mut self) {
+        for i in 0..self.buildings.len() {
+            if !self.buildings[i].doors.is_empty() {
+                continue;
+            }
+            let open = |p: TilePos| {
+                self.get(p).is_some_and(|t| t.is_walkable())
+                    && !self.object_kind_at(p).is_some_and(|k| k.blocks_movement())
+            };
+            let walled = |p: TilePos, side: Side| {
+                crate::walls::shut(&self.walls, p, side.beyond(p), crate::walls::WALLS)
+            };
+            let found = crate::buildings::doorways(&self.buildings[i], open, walled);
+            let mut doors = Vec::new();
+            for d in found {
+                let kind = ObjectKind::Door(d.side, DoorState::Fixed);
+                if self.object_kind_at(d.pos).is_some_and(|k| k == kind)
+                    || self.object(d.pos, kind).is_some()
+                {
+                    doors.push(d);
+                }
+            }
+            self.buildings[i].doors = doors;
         }
     }
 }
@@ -1314,7 +1386,7 @@ pub struct Built {
     /// Walls on tile edges (see `walls`).
     pub walls: Vec<u16>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
-    pub roofs: Vec<crate::roofs::Roof>,
+    pub buildings: Vec<crate::buildings::Building>,
     pub anchors: crate::anchors::Anchors,
 }
 
