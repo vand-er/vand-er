@@ -12,8 +12,7 @@
 //! text and stay original (`driftmoor/docs/bot-chatter.md`).
 
 use crate::combat::NpcKind;
-use crate::legacy::legacy;
-use crate::types::{ItemId, Skill, TilePos};
+use crate::types::{ItemId, Skill};
 use crate::world::ObjectKind;
 
 /// How far a leg's walk may differ from the sheet: "within a couple of tiles" (spec #284).
@@ -112,6 +111,7 @@ pub enum Gain {
     Item(ItemId),
 }
 
+/// Named anchors (`anchors`) the loops below stand on, declared where each place is built.
 pub const MILLBROOK_MARSH_FISHING_SPOT: &str = "Millbrook marsh fishing spot";
 pub const MILLBROOK_CASTLE_RANGE: &str = "Millbrook castle range";
 
@@ -159,16 +159,6 @@ pub const TOWN_SHEETS: &[TownSheet] = &[TownSheet {
     }],
 }];
 
-/// Where a named anchor is. A stand-in until the named anchors registry (#286) lands; then
-/// this becomes a call into it and the names above stay as they are.
-pub fn anchor(name: &str) -> Option<TilePos> {
-    match name {
-        MILLBROOK_MARSH_FISHING_SPOT => Some(legacy(26, 149)),
-        MILLBROOK_CASTLE_RANGE => Some(legacy(20, 113)),
-        _ => None,
-    }
-}
-
 impl Loop {
     /// The point at an anchor of this loop.
     pub fn point(&self, anchor: &str) -> Option<&LoopPoint> {
@@ -187,11 +177,6 @@ pub fn table_problems(sheets: &[TownSheet]) -> Vec<String> {
             }
             if l.legs.is_empty() {
                 bad.push(format!("{at}: no legs"));
-            }
-            for p in l.points {
-                if anchor(p.anchor).is_none() {
-                    bad.push(format!("{at}: no anchor named '{}'", p.anchor));
-                }
             }
             for g in l.legs {
                 for end in [g.from, g.to] {

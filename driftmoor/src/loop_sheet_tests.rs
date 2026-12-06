@@ -13,7 +13,7 @@ mod world {
     use crate::combat::NpcKind;
     use crate::types::{TilePos, in_map, tile_index};
     use crate::world::World;
-    use driftmoor_core::data::loop_sheets::{Holds, Leg, TOWN_SHEETS, TownSheet, anchor};
+    use driftmoor_core::data::loop_sheets::{Holds, Leg, TOWN_SHEETS, TownSheet};
     use driftmoor_core::respawn::RESPAWN_POINTS;
 
     /// Tiles a player can stand on to use something at `p`: beside it, not diagonal, on the
@@ -72,7 +72,7 @@ mod world {
             for l in s.loops {
                 let at = format!("{} ({}) {}", s.town, s.counterpart, l.name);
                 for p in l.points {
-                    match anchor(p.anchor) {
+                    match g.world.find_anchor(p.anchor) {
                         None => bad.push(format!("{at}: no anchor named '{}'", p.anchor)),
                         Some(pos) if !holds(g, pos, p.holds) => bad.push(format!(
                             "{at}: anchor '{}' at {:?} should hold {:?} ({:?}), but doesn't; \
@@ -98,7 +98,7 @@ mod world {
 
     fn leg_problem(w: &World, leg: &Leg) -> Option<String> {
         let name = format!("leg '{}' -> '{}'", leg.from, leg.to);
-        let (Some(a), Some(b)) = (anchor(leg.from), anchor(leg.to)) else {
+        let (Some(a), Some(b)) = (w.find_anchor(leg.from), w.find_anchor(leg.to)) else {
             return Some(format!("{name}: an end has no anchor"));
         };
         let Some(walk) = leg_walk(w, a, b) else {
@@ -185,9 +185,7 @@ mod bots {
     use crate::GameState;
     use crate::items::Inventory;
     use crate::sim::command::Command;
-    use driftmoor_core::data::loop_sheets::{
-        Gain, Holds, Loop, LoopPoint, Role, TOWN_SHEETS, anchor,
-    };
+    use driftmoor_core::data::loop_sheets::{Gain, Holds, Loop, LoopPoint, Role, TOWN_SHEETS};
 
     /// A bot running one loop: a fresh character carrying only the loop's kit, driven by the
     /// same Commands a player's clicks send. It counts the ticks it spends.
@@ -234,7 +232,8 @@ mod bots {
 
         /// The object a point's anchor holds.
         fn object_at(&self, p: &LoopPoint) -> Result<usize, String> {
-            let at = anchor(p.anchor).ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
+            let at = (self.g.world.find_anchor(p.anchor))
+                .ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
             let Holds::Object(kind) = p.holds else {
                 return Err(format!(
                     "'{}': the loop bot can't use {:?} yet",
@@ -276,7 +275,8 @@ mod bots {
 
         /// Walks back beside the first point, ending the round trip.
         fn walk_back(&mut self, p: &LoopPoint) -> Result<(), String> {
-            let at = anchor(p.anchor).ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
+            let at = (self.g.world.find_anchor(p.anchor))
+                .ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
             let stands = stand_tiles(&self.g.world, at);
             let home = *(stands.first()).ok_or(format!("nowhere to stand by '{}'", p.anchor))?;
             self.g.apply_command(Command::WalkHere(home));
@@ -298,7 +298,8 @@ mod bots {
     fn run(l: &Loop) -> Result<u32, String> {
         let mut bot = LoopBot::new(l);
         let first = l.points.first().ok_or("a loop without points")?;
-        let start = anchor(first.anchor).ok_or(format!("no anchor named '{}'", first.anchor))?;
+        let start = (bot.g.world.find_anchor(first.anchor))
+            .ok_or(format!("no anchor named '{}'", first.anchor))?;
         let stand = *(stand_tiles(&bot.g.world, start).first())
             .ok_or(format!("nowhere to stand by '{}'", first.anchor))?;
         bot.g.teleport_player(stand);
