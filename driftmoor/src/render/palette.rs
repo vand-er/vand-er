@@ -576,6 +576,13 @@ pub struct RoofColours {
     pub ends: Color,
 }
 
+/// How a building's roof is built and coloured: by its `RoofStyle` and its kingdom's
+/// `Style` (`Building::style`). Per-kingdom roof shapes and colours go in `style_look`
+/// (a house's `RoofKind` and roof colour) and `roof_look` (halls, banks and towers).
+pub fn building_roof(b: &driftmoor_core::buildings::Building) -> (RoofKind, RoofColours) {
+    roof_look(b.roof, style_look(b.style))
+}
+
 /// How a roof of `style` in a region that looks like `look` is built and coloured: a house
 /// takes its region's roofs and walls; halls, banks and towers are stone everywhere.
 pub fn roof_look(

@@ -1,9 +1,10 @@
-//! Roofs over buildings (`driftmoor_core::roofs`): gables over timber houses, covered the
-//! way their region roofs houses (tiles, slate, steep thatch, low turf; flat in the
+//! A roof on every building (`World::buildings`): gables over timber houses, covered the
+//! way their kingdom roofs houses (tiles, slate, steep thatch, low turf; flat in the
 //! desert), flat stone roofs behind a parapet over halls and banks, and a spire on each
-//! small tower. The roof over the player is not drawn (or none, with "Hide roofs"
-//! on), and neither is one that stands between the camera and the player.
-//! https://oldschool.runescape.wiki/w/Settings
+//! small tower. Its shape and colours come from `palette::building_roof` (the building's
+//! `RoofStyle` and `Style`). Whether one is drawn is `Building::roof_shown`: not while the
+//! player is inside it or it stands between the camera and the player, and none with
+//! "Hide roofs" on. https://oldschool.runescape.wiki/w/Settings
 
 use crate::render::lit::LitBatch;
 use crate::render::palette::{self as pal, RoofColours, RoofKind};
@@ -11,6 +12,7 @@ use crate::render::sight::Sight;
 use crate::render::terrain::fog_amount;
 use crate::types::TilePos;
 use crate::world::World;
+use driftmoor_core::buildings::Building;
 use driftmoor_core::roofs::{Roof, RoofStyle};
 use macroquad::prelude::*;
 
@@ -21,12 +23,10 @@ const STONE_TOP: f32 = 2.2;
 /// A small tower's ring wall top (`terrain::CASTLE_TOWER`).
 const TOWER_TOP: f32 = 3.4;
 
-/// The roof's footprint on the ground (x, z), from its walls' outer edges.
-fn footprint(roof: &Roof) -> (Vec2, Vec2) {
-    (
-        vec2(roof.min.x as f32, roof.min.y as f32),
-        vec2(roof.max.x as f32 + 1.0, roof.max.y as f32 + 1.0),
-    )
+/// The building's roof's footprint on the ground (x, z), from its walls' outer edges.
+fn footprint(building: &Building) -> (Vec2, Vec2) {
+    let (lo, hi) = building.ground_rect();
+    (Vec2::from(lo), Vec2::from(hi))
 }
 
 /// The height the roof starts at: its walls' top over the highest corner under it.
@@ -87,22 +87,21 @@ pub(crate) fn draw_roofs(
     let mut lit = LitBatch::new();
     lit.fog = fog;
     let me = vec2(player.x as f32 + 0.5, player.y as f32 + 0.5);
-    for roof in world.roofs.iter() {
-        if !roof.shown(player, hide_all) || !crate::worldgen::same_area(roof.min, player) {
+    for building in world.buildings.iter() {
+        if !crate::worldgen::same_area(building.min, player) {
             continue;
         }
-        let (lo, hi) = footprint(roof);
+        let (lo, hi) = footprint(building);
         let nearest = me.clamp(lo, hi);
         let dist = nearest.distance(me);
         if dist > view_r as f32 {
             continue;
         }
-        let (kind, colours) =
-            pal::roof_look(roof.style, crate::render::ground::house_look(roof.min));
-        let base = eave_height(world, roof);
-        let width = (hi - lo).min_element();
-        let top = base + rise(roof.style, kind, width);
-        if sight.blocked_by_box(lo, hi, top) {
+        let roof = building.roof();
+        let (kind, colours) = pal::building_roof(building);
+        let base = eave_height(world, &roof);
+        let top = base + rise(roof.style, kind, (hi - lo).min_element());
+        if !building.roof_shown(player, hide_all, &sight.0, top) {
             continue;
         }
         lit.fog_amount = fog_amount(dist, view_r as f32);
@@ -278,8 +277,14 @@ mod tests {
     #[test]
     fn a_house_roof_is_a_closed_gable_over_its_walls() {
         let mut lit = LitBatch::new();
-        let roof = Roof::new(TilePos::new(10, 10), TilePos::new(15, 13), RoofStyle::Gable);
-        let (lo, hi) = footprint(&roof);
+        let house = Building::new(
+            TilePos::new(10, 10),
+            TilePos::new(15, 13),
+            RoofStyle::Gable,
+            Vec::new(),
+        );
+        let roof = house.roof();
+        let (lo, hi) = footprint(&house);
         let look = pal::StyleLook {
             roof_kind: RoofKind::Thatch,
             ..pal::style_look(driftmoor_core::worldgen::style::Style::Heartland)

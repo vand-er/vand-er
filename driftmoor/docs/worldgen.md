@@ -39,9 +39,10 @@ Buildings are in `driftmoor-core/src/buildings.rs`: `World::buildings` lists eve
 tile-walled houses and the Millbrook keep are found and recorded at the end of generation,
 and each doorway in them (one door per opening, in its middle) gets a door that stands open
 (`DoorState::Fixed`), so no route changes. A tower whose door lies inside its ring is a
-closed turret, recorded with no door. Roofs are in `driftmoor-core/src/roofs.rs` (data,
-`World::roofs`, one per building in the same order) and `driftmoor/src/render/roofs.rs`
-(drawing and hiding). Their covering comes from the region palette.
+closed turret, recorded with no door. Every building has a roof (`Building::roof()`, a
+`roofs::Roof` of its `RoofStyle`); `driftmoor/src/render/roofs.rs` draws one per building,
+shaped and coloured by `palette::building_roof` from its `RoofStyle` and `Style`, and
+`Building::roof_shown` says when it hides.
 
 ## The old map
 

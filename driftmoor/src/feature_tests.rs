@@ -8712,14 +8712,16 @@ fn collision_grid_follows_doors_gates_and_trees() -> Outcome {
     Ok(())
 }
 
-/// Every house, hall and small tower has a roof. The one over the player hides while they
-/// are inside (selective) and shows again outside; with "Hide roofs" on, none show.
-/// https://oldschool.runescape.wiki/w/Settings (#31, #39)
+/// Every building has a roof. The one over the player hides while they are inside
+/// (selective) and shows again outside; one between the default camera and the player
+/// hides too; with "Hide roofs" on, none show.
+/// https://oldschool.runescape.wiki/w/Settings (#31, #39, #293)
 fn roofs_hide_over_the_player() -> Outcome {
     use driftmoor_core::roofs::RoofStyle;
     use driftmoor_core::settings::DisplayToggle;
+    use driftmoor_core::sight::Sight;
     let mut s = Sim::new();
-    let roofs = s.g.world.roofs.clone();
+    let buildings = s.g.world.buildings.clone();
     for style in [
         RoofStyle::Gable,
         RoofStyle::Flat,
@@ -8727,55 +8729,72 @@ fn roofs_hide_over_the_player() -> Outcome {
         RoofStyle::Keep,
     ] {
         check!(
-            roofs.iter().any(|r| r.style == style),
+            buildings.iter().any(|b| b.roof == style),
             "no {style:?} roof in the world"
         );
     }
-    check!(roofs.len() > 100, "only {} roofs in the world", roofs.len());
+    check!(
+        buildings.len() > 100,
+        "only {} buildings in the world",
+        buildings.len()
+    );
+    // A roof's top, a little over a house's walls.
+    const TOP: f32 = 4.0;
+    // The sight from straight above `p` (only the roof over it can be in the way), and
+    // from the game's camera (south-east of the player at the start).
+    let overhead = |p: TilePos| {
+        let feet = [p.x as f32 + 0.5, 0.0, p.y as f32 + 0.5];
+        Sight::new([feet[0], 30.0, feet[2]], feet)
+    };
+    let camera = |s: &Sim, p: TilePos| {
+        let eye = crate::render::camera::eye_offset(s.g.cam_yaw, s.g.cam_pitch, s.g.cam_dist);
+        let feet = [p.x as f32 + 0.5, 0.0, p.y as f32 + 0.5];
+        Sight::new([feet[0] + eye.x, eye.y, feet[2] + eye.z], feet)
+    };
     let (id, door, side) = find_door(&s, DoorState::Closed)?;
-    let roof = *roofs
-        .iter()
-        .find(|r| r.covers(door))
+    let house = (buildings.iter())
+        .find(|b| b.covers(door))
         .ok_or("the house behind the nearest door has no roof")?;
     check!(
-        roofs.iter().filter(|r| r.covers(door)).count() == 1,
+        buildings.iter().filter(|b| b.covers(door)).count() == 1,
         "two roofs over one house"
     );
     let outside = side.beyond(door);
-    let hide_all = |s: &Sim| s.g.settings.display.hide_roofs;
+    let shown = |s: &Sim, b: &driftmoor_core::buildings::Building| {
+        let p = s.g.player_pos;
+        b.roof_shown(p, s.g.settings.display.hide_roofs, &overhead(p), TOP)
+    };
     s.tp(outside);
     s.tick(1);
-    check!(
-        roof.shown(s.g.player_pos, hide_all(&s)),
-        "the roof is hidden from outside"
-    );
+    check!(shown(&s, house), "the roof is hidden from outside");
     // Open the door and walk in: the roof over you lifts.
     s.act(Command::InteractObject(id));
     s.tick(2);
     s.act(Command::WalkHere(door));
     check!(s.until(5, |g| g.player_pos == door), "couldn't walk in");
-    check!(
-        !roof.shown(s.g.player_pos, hide_all(&s)),
-        "the roof shows over the player inside"
-    );
-    let other = roofs
-        .iter()
-        .find(|r| **r != roof && !r.covers(door))
-        .ok_or("one roof")?;
-    check!(
-        other.shown(s.g.player_pos, hide_all(&s)),
-        "another building's roof hid too"
-    );
+    check!(!shown(&s, house), "the roof shows over the player inside");
+    let other = (buildings.iter())
+        .find(|b| *b != house && !b.covers(door))
+        .ok_or("one building")?;
+    check!(shown(&s, other), "another building's roof hid too");
     s.act(Command::WalkHere(outside));
     check!(s.until(5, |g| g.player_pos == outside), "couldn't walk out");
+    check!(shown(&s, house), "the roof didn't come back outside");
+    // Just outside the house's north-west corner, the default camera looks across it.
+    let nw = TilePos::new(house.min.x - 1, house.min.y - 1);
     check!(
-        roof.shown(s.g.player_pos, hide_all(&s)),
-        "the roof didn't come back outside"
+        !house.roof_shown(nw, false, &camera(&s, nw), TOP),
+        "the roof between the camera and the player still shows"
+    );
+    let se = TilePos::new(house.max.x + 1, house.max.y + 1);
+    check!(
+        house.roof_shown(se, false, &camera(&s, se), TOP),
+        "a roof behind the player hid"
     );
     // "Hide roofs" on: every roof is hidden, wherever you stand.
     s.act(Command::ToggleDisplay(DisplayToggle::HideRoofs));
     check!(
-        roofs.iter().all(|r| !r.shown(s.g.player_pos, hide_all(&s))),
+        buildings.iter().all(|b| !shown(&s, b)),
         "Hide roofs left a roof showing"
     );
     Ok(())

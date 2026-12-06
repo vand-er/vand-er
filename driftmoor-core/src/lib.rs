@@ -42,6 +42,7 @@ pub mod rules;
 pub mod save;
 pub mod settings;
 pub mod shortcuts;
+pub mod sight;
 pub mod signposts;
 pub mod skilling_expanded;
 pub mod slayer_rewards;
