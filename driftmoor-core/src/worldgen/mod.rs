@@ -3,7 +3,8 @@
 //! The map is built in passes by a [`Builder`]:
 //! 1. `base`: oceans, coastlines, rivers, mountains, biomes, the Blightlands and the
 //!    trunk roads between kingdoms.
-//! 2. `legacy`: the original towns are stamped in, moved to their new places.
+//! 2. `legacy`: the original map's sites are stamped in, moved to their new places (the
+//!    old towns' blocks wait for their towns' builds: `legacy_stamp::stamp_town`).
 //! 3. One pass per kingdom (`misthalin`, `asgarnia`, ...): towns, buildings, shops,
 //!    banks, NPCs, monsters, bosses, mines, dungeons and loot spawns.
 //! 4. `transport`: ships, spirit trees, fairy rings, gliders and the like.
@@ -1040,6 +1041,15 @@ impl Builder {
     /// A named anchor at `p` (see `anchors`): declare it where the place is built.
     pub fn anchor(&mut self, name: &'static str, p: TilePos) {
         self.anchors.declare(name, p);
+    }
+    /// A named anchor at `p`, which must hold a `kind` object (a booth, a station): panics,
+    /// naming it, when the object isn't there.
+    pub fn anchor_on(&mut self, name: &'static str, p: TilePos, kind: ObjectKind) {
+        assert!(
+            self.object_kind_at(p) == Some(kind),
+            "named anchor {name:?}: no {kind:?} at {p:?}"
+        );
+        self.anchor(name, p);
     }
     /// A named anchor on the `kind` object nearest `near` (within 16 tiles), such as one
     /// booth of a bank just built. Panics when there is none: the place didn't build.

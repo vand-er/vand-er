@@ -3,10 +3,25 @@
 //! place, so everything inside it (buildings, NPCs, quest spots, objects) keeps its
 //! layout.
 //!
-//! Code that names a fixed spot from the original map writes `legacy(x, y)`, which
-//! returns the spot's position in the new world.
+//! Only world generation reads these coordinates (`worldgen::legacy_stamp`), plus the
+//! save migration that moves players saved on the original map. Everything else names a
+//! place by its named anchor (`anchors`), declared where the place is built.
+//!
+//! The old towns are not frozen: each is stamped by its own town's build
+//! (`Owner::Town`), unreserved, so the town can be rebuilt by dropping that call. The
+//! rest (the Blightlands sites, the bosses, the fields round Millbrook...) are stamped
+//! and reserved by the old-map stamp (`Owner::Stamp`).
 
 use crate::types::TilePos;
+
+/// Who puts a site into the world.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    /// The old-map stamp, which also reserves the site so later passes build around it.
+    Stamp,
+    /// The named town's build (`legacy_stamp::stamp_town`); nothing is reserved.
+    Town(&'static str),
+}
 
 /// A rectangle of the original map (inclusive) and how far it moved.
 pub struct Site {
@@ -17,11 +32,17 @@ pub struct Site {
     pub y1: i32,
     pub dx: i32,
     pub dy: i32,
+    pub owner: Owner,
 }
 
 impl Site {
     pub const fn contains(&self, x: i32, y: i32) -> bool {
         x >= self.x0 && x <= self.x1 && y >= self.y0 && y <= self.y1
+    }
+
+    /// Where the original-map spot (x, y) of this site is now.
+    pub const fn moved(&self, x: i32, y: i32) -> TilePos {
+        TilePos::new(x + self.dx, y + self.dy)
     }
 }
 
@@ -35,6 +56,7 @@ pub const SITES: &[Site] = &[
         y1: 23,
         dx: 476,
         dy: 184,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Vyrnax lair",
@@ -44,6 +66,7 @@ pub const SITES: &[Site] = &[
         y1: 20,
         dx: 585,
         dy: 98,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Demons",
@@ -53,6 +76,7 @@ pub const SITES: &[Site] = &[
         y1: 14,
         dx: 837,
         dy: 77,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Banner arena",
@@ -62,6 +86,7 @@ pub const SITES: &[Site] = &[
         y1: 26,
         dx: 206,
         dy: 704,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Pker fields",
@@ -71,6 +96,7 @@ pub const SITES: &[Site] = &[
         y1: 25,
         dx: 736,
         dy: 337,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Edgemere",
@@ -80,6 +106,7 @@ pub const SITES: &[Site] = &[
         y1: 48,
         dx: 715,
         dy: 363,
+        owner: Owner::Town("Edgemere"),
     },
     Site {
         name: "Trading Post",
@@ -89,6 +116,7 @@ pub const SITES: &[Site] = &[
         y1: 51,
         dx: 729,
         dy: 360,
+        owner: Owner::Town("Trading Post"),
     },
     Site {
         name: "Raiders",
@@ -98,6 +126,7 @@ pub const SITES: &[Site] = &[
         y1: 69,
         dx: 709,
         dy: 396,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Ashford",
@@ -107,6 +136,7 @@ pub const SITES: &[Site] = &[
         y1: 77,
         dx: 752,
         dy: 386,
+        owner: Owner::Town("Ashford"),
     },
     Site {
         name: "SE mine",
@@ -116,6 +146,7 @@ pub const SITES: &[Site] = &[
         y1: 83,
         dx: 812,
         dy: 418,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Cow field",
@@ -125,6 +156,7 @@ pub const SITES: &[Site] = &[
         y1: 98,
         dx: 810,
         dy: 481,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Millbrook",
@@ -134,6 +166,7 @@ pub const SITES: &[Site] = &[
         y1: 118,
         dx: 814,
         dy: 511,
+        owner: Owner::Town("Millbrook"),
     },
     Site {
         name: "Chapel",
@@ -143,6 +176,7 @@ pub const SITES: &[Site] = &[
         y1: 127,
         dx: 814,
         dy: 511,
+        owner: Owner::Town("Millbrook"),
     },
     Site {
         name: "Farm strip",
@@ -152,6 +186,7 @@ pub const SITES: &[Site] = &[
         y1: 118,
         dx: 821,
         dy: 503,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Wheat",
@@ -161,6 +196,7 @@ pub const SITES: &[Site] = &[
         y1: 126,
         dx: 723,
         dy: 435,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Fenwick",
@@ -170,6 +206,7 @@ pub const SITES: &[Site] = &[
         y1: 145,
         dx: 732,
         dy: 471,
+        owner: Owner::Town("Fenwick"),
     },
     Site {
         name: "Tidewatch",
@@ -179,6 +216,7 @@ pub const SITES: &[Site] = &[
         y1: 156,
         dx: 749,
         dy: 514,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Marsh",
@@ -188,6 +226,7 @@ pub const SITES: &[Site] = &[
         y1: 159,
         dx: 799,
         dy: 515,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Dunerest",
@@ -197,6 +236,7 @@ pub const SITES: &[Site] = &[
         y1: 157,
         dx: 844,
         dy: 664,
+        owner: Owner::Town("Dunerest"),
     },
     Site {
         name: "Crypts",
@@ -206,6 +246,7 @@ pub const SITES: &[Site] = &[
         y1: 131,
         dx: 1016,
         dy: 437,
+        owner: Owner::Stamp,
     },
     Site {
         name: "Ember Pits",
@@ -215,6 +256,7 @@ pub const SITES: &[Site] = &[
         y1: 147,
         dx: 450,
         dy: 533,
+        owner: Owner::Stamp,
     },
 ];
 
@@ -228,15 +270,6 @@ pub const fn site_of(x: i32, y: i32) -> Option<&'static Site> {
         i += 1;
     }
     None
-}
-
-/// Where a spot of the original map is now. Panics for a spot outside every site
-/// (a bug: every original spot that code refers to belongs to a site).
-pub const fn legacy(x: i32, y: i32) -> TilePos {
-    match site_of(x, y) {
-        Some(s) => TilePos::new(x + s.dx, y + s.dy),
-        None => panic!("legacy(): original-map position outside every site"),
-    }
 }
 
 #[cfg(test)]

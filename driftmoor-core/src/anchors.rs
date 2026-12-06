@@ -4,8 +4,8 @@
 //!
 //! Each anchor is declared where its place is built, with `Builder::anchor` (a plain point)
 //! or `Builder::anchor_object` (the object of a kind nearest a point, such as a bank booth),
-//! so every town's build code owns its own anchors. Places still copied from the original
-//! map declare theirs in `worldgen/legacy_anchors.rs`, one list per site.
+//! so every town's build code owns its own anchors (the old towns too). Sites the old-map
+//! stamp still owns and reserves declare theirs in `worldgen/legacy_anchors.rs`.
 //!
 //! Look an anchor up with `World::anchor` (or `anchor` when no world is at hand). A name
 //! nobody declared panics, naming the anchor, so a typo or a place that moved away fails

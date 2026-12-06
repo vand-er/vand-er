@@ -2,8 +2,9 @@
 //! Gloomwood Manor, the great walled city of Ashford, Edgemere by the ditch, the
 //! Raiders' Camp, Champions' Hall and the Stonereach Dig, plus their dungeons.
 //!
-//! The original towns (Millbrook, Fenwick, Ashford's core, Edgemere, ...) are legacy
-//! sites: their tiles are reserved, so everything here is built around them.
+//! The old towns' blocks of the original map (Millbrook castle, Fenwick's old village,
+//! Ashford's core, Edgemere, the Trading Post) are stamped by each town's own build
+//! (`old_town`), unreserved. The fields and marsh round Millbrook are still reserved.
 
 use crate::combat::NpcKind as N;
 use crate::creatures::Cr;
@@ -115,6 +116,27 @@ fn shop_house(
 fn bank(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32) {
     b.bank(t(x0, y0), t(x1, y1));
     doorstep(b, x0, y0, x1, y1, ((x0 + x1) / 2, y1));
+}
+
+/// An open-air bank like the old towns': an unbroken row of booths on row `y` from `x0`
+/// to `x1` with a banker behind (north of) each, and a low stone wall round the staff
+/// aisle, so players bank across the booths and can't walk round behind them.
+/// https://oldschool.runescape.wiki/w/Bank_booth
+fn open_air_bank(b: &mut Builder, x0: i32, x1: i32, y: i32) {
+    use crate::walls::{Material, Side};
+    b.bank_counter(t(x0, y), t(x1, y), (0, -1));
+    for x in x0..=x1 {
+        b.wall_edge(t(x, y - 1), Side::N, Material::Stone);
+    }
+    b.wall_edge(t(x0, y - 1), Side::W, Material::Stone);
+    b.wall_edge(t(x1, y - 1), Side::E, Material::Stone);
+}
+
+/// Stamp the old town `town`'s block of the original map, unreserved (see
+/// `legacy_stamp::stamp_town`). A rebuilt town drops this call, and the anchors and
+/// open-air bank that go with it.
+fn old_town(b: &mut Builder, town: &str) {
+    crate::worldgen::legacy_stamp::stamp_town(b, town);
 }
 
 /// A horizontal inner wall with gaps. It runs on to meet the building's outer walls

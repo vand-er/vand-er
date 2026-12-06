@@ -9164,7 +9164,7 @@ fn essence_cavern_mining() -> Outcome {
     let (portal, _) = s.obj(ObjectKind::EssencePortal)?;
     s.act(Command::InteractObject(portal));
     check!(
-        s.until(30, |g| g.player_pos == ess::RETURN),
+        s.until(30, |g| g.player_pos == ess::return_spot()),
         "the portal didn't lead back to Hollis, at {:?}",
         s.g.player_pos
     );

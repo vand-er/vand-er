@@ -37,18 +37,33 @@ Roofs are in `driftmoor-core/src/roofs.rs` (data) and `driftmoor/src/render/roof
 ## The old map
 
 `legacy_stamp` copies sites from the original 128x160 map (`world.rs` `legacy_grid`, sites
-in `legacy.rs`) into the continent and reserves them. `legacy(x, y)` converts old
-coordinates and is used across bots, quests, clues, respawn and tests, so moving an old
-site breaks those references. Named anchors (spec #284) replace them.
+in `legacy.rs`) into the continent. Each site has an owner (`legacy::Owner`):
+
+- `Owner::Stamp` (the Blightlands sites, the keep and bosses, Banner Clash, the fields and
+  marsh round Millbrook, Tidewatch): stamped before the kingdoms and reserved, so later
+  passes build around them. Their anchors are in `worldgen/legacy_anchors.rs`, in
+  old-map coordinates.
+- `Owner::Town` (Millbrook's castle and chapel, Fenwick's old village and bank, Ashford's
+  square and west bank, Edgemere, the Trading Post, Dunerest's core): not reserved. The
+  town's own build calls `old_town(b, "<town>")` (`legacy_stamp::stamp_town`) first, then
+  lays its open-air bank and declares its anchors in world tiles. To rebuild the town,
+  drop that call and its anchor lines, build the new town, and declare the same names
+  where the new places are.
+
+Nothing outside world generation reads an old-map coordinate (there is no `legacy(x, y)`
+helper any more); the save migration from the original map (`save.rs`) still maps old
+positions through the sites.
 
 ## Named anchors
 
 A named anchor is a named point ("Millbrook bank", "Keep door") that rules and tests use
 instead of a coordinate (`driftmoor-core/src/anchors.rs`). Declare it where the place is
 built: `b.anchor(name, p)`, or `b.anchor_object(name, near, kind)` for the nearest object of
-a kind (a booth of the bank you just built). Places still copied from the old map declare
-theirs in `worldgen/legacy_anchors.rs`, one list per site; a rebuilt town moves its lines
-into its own build code. Look one up with `world.anchor(name)`, or `anchors::anchor(name)`
+a kind (a booth of the bank you just built), or `b.anchor_on(name, p, kind)` for a spot
+that must hold that object. Sites the old-map stamp owns declare theirs in
+`worldgen/legacy_anchors.rs`, one list per site; the old towns declare theirs in their own
+town file. Ordinary NPCs the game's own list spawns (`GameState`: "Millbrook shopkeeper",
+"Millbrook cow field cow 1", "Ashford square guard 2"...) are anchors too. Look one up with `world.anchor(name)`, or `anchors::anchor(name)`
 with no world at hand. An undeclared name panics, and so does a name declared twice.
 
 Bots and respawn read only anchors. Each bot starts at "<place> <bot>'s spot" (`bots.rs`,

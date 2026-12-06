@@ -2,9 +2,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use driftmoor_core::{
-    banner_clash, bots, clues, combat, creatures, economy, event, items, keep, legacy, projectiles,
-    pvm, quests, random_events, rng, rules, skilling_expanded, special_combat, spells, trade,
-    types, world, worldgen,
+    banner_clash, bots, clues, combat, creatures, economy, event, items, keep, projectiles, pvm,
+    quests, random_events, rng, rules, skilling_expanded, special_combat, spells, trade, types,
+    world, worldgen,
 };
 
 mod app;

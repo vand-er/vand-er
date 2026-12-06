@@ -1,12 +1,17 @@
-//! Named anchors (see `anchors`) for places still copied from the original map by
-//! `legacy_stamp`, in original-map coordinates.
+//! Named anchors (see `anchors`) for the sites the old-map stamp still owns and reserves
+//! (`legacy::Owner::Stamp`: the Blightlands, the bosses, the fields round Millbrook...),
+//! in original-map coordinates.
+//!
+//! The old towns (Millbrook, Fenwick, Ashford, Edgemere, the Trading Post) are not here:
+//! each declares its anchors in its own build, in world tiles. A spot in a town's block
+//! can't be declared here (`moved` panics).
 //!
 //! One list per site, names sorted, so tickets adding anchors to different sites don't
-//! touch the same lines. When a town is rebuilt, its anchors move from here into its own
-//! build code (declaring a name twice panics, so the old line can't be left behind).
+//! touch the same lines.
 
 use super::Builder;
-use crate::legacy::legacy;
+use crate::legacy::{Owner, site_of};
+use crate::types::TilePos;
 use crate::world::ObjectKind;
 
 /// A named spot on the original map.
@@ -82,34 +87,10 @@ const BANNER_ARENA: &[LegacyAnchor] = &[
     spot("Banner Clash arena south-east corner", 28, 24),
 ];
 
-/// Millbrook's quest givers, clue spot and the Banner Clash lobby (site "Millbrook").
-const MILLBROOK_QUESTS: &[LegacyAnchor] = &[
-    spot("Millbrook Aldwin", 30, 104),
-    spot("Millbrook Banner Clash lobby", 31, 106),
-    spot("Millbrook Elsie", 36, 110),
-    spot("Millbrook Pell", 31, 105),
-    spot("Millbrook cook", 21, 112),
-    spot("Millbrook courtyard dig spot", 34, 107),
-    spot("Millbrook guildmaster", 33, 104),
-];
-
 /// Quest givers on the farmland east of Millbrook (site "Farm strip").
 const FARM_STRIP_QUESTS: &[LegacyAnchor] = &[
     spot("Millbrook goblin field Grubfoot", 56, 108),
     spot("Millbrook sheep farm Ada", 55, 98),
-];
-
-/// Fenwick's quest giver and clue spot (site "Fenwick").
-const FENWICK_QUESTS: &[LegacyAnchor] = &[
-    spot("Fenwick Corwin", 16, 128),
-    spot("Fenwick willows dig spot", 20, 136),
-];
-
-/// Ashford's quest givers and clue spot (site "Ashford").
-const ASHFORD_QUESTS: &[LegacyAnchor] = &[
-    spot("Ashford Mirela", 92, 64),
-    spot("Ashford Tomas", 88, 60),
-    spot("Ashford anvil dig spot", 84, 65),
 ];
 
 /// The Night Watch's quarry (site "Marsh").
@@ -118,28 +99,8 @@ const MARSH_QUESTS: &[LegacyAnchor] = &[spot("Millbrook marsh Night Stalker", 26
 /// The clue spot in the raiders' camp (site "Raiders").
 const RAIDERS_CLUES: &[LegacyAnchor] = &[spot("Raiders' camp longhouse dig spot", 29, 60)];
 
-/// The clue spot by Edgemere's bank (site "Edgemere").
-const EDGEMERE_CLUES: &[LegacyAnchor] = &[spot("Edgemere bank dig spot", 33, 33)];
-
-/// Millbrook's castle (site "Millbrook").
-const MILLBROOK: &[LegacyAnchor] = &[on(
-    crate::data::loop_sheets::MILLBROOK_CASTLE_RANGE,
-    20,
-    113,
-    ObjectKind::CookingRange,
-)];
-
 // Bot spots and respawn points (#288): where each bot starts and wanders around, and
 // where each town's respawn steward stands. A bot spot is "<site> <bot>'s spot".
-
-/// Ashford's square (site "Ashford").
-const ASHFORD_BOTS: &[LegacyAnchor] = &[
-    spot("Ashford AshfordKing99's spot", 85, 60),
-    spot("Ashford TrimmingStars's spot", 80, 58),
-];
-
-/// Ashford (site "Ashford").
-const ASHFORD_RESPAWN: &[LegacyAnchor] = &[spot("Ashford respawn", 84, 65)];
 
 /// The cow field east of Millbrook (site "Cow field").
 const COW_FIELD_BOTS: &[LegacyAnchor] = &[
@@ -148,40 +109,17 @@ const COW_FIELD_BOTS: &[LegacyAnchor] = &[
     spot("Cow field xX_SlayerGod_Xx's spot", 62, 86),
 ];
 
-/// Edgemere (site "Edgemere").
-const EDGEMERE_RESPAWN: &[LegacyAnchor] = &[spot("Edgemere respawn", 33, 33)];
-
 /// The goblin strip beside Millbrook's farms (site "Farm strip").
 const FARM_STRIP_BOTS: &[LegacyAnchor] = &[
     spot("Farm strip GoblinBane's spot", 54, 108),
     spot("Farm strip noob_pker_42's spot", 57, 105),
 ];
 
-/// Fenwick (site "Fenwick"): its woodcutters and miner, and the bank they fall back on.
-const FENWICK_BOTS: &[LegacyAnchor] = &[
-    spot("Fenwick bank front", 14, 125),
-    spot("Fenwick OreMinerX's spot", 24, 139),
-    spot("Fenwick aldric_fan99's spot", 18, 136),
-    spot("Fenwick wc_lvl_78_plz's spot", 18, 139),
-];
-
-/// Fenwick (site "Fenwick").
-const FENWICK_RESPAWN: &[LegacyAnchor] = &[spot("Fenwick respawn", 20, 136)];
-
 /// The marsh fishing shore (site "Marsh").
 const MARSH_BOTS: &[LegacyAnchor] = &[
     spot("Marsh FishLvl64's spot", 32, 145),
     spot("Marsh ShrimpCatcher's spot", 28, 145),
 ];
-
-/// Millbrook's bank standers (site "Millbrook").
-const MILLBROOK_BOTS: &[LegacyAnchor] = &[
-    spot("Millbrook MillbrookGuide's spot", 31, 107),
-    spot("Millbrook buying_wyrmbones's spot", 35, 107),
-];
-
-/// Millbrook Castle's courtyard (site "Millbrook").
-const MILLBROOK_RESPAWN: &[LegacyAnchor] = &[spot("Millbrook respawn", 25, 107)];
 
 /// The Blightlands fields north of the ditch (site "Pker fields").
 const PKER_FIELDS_BOTS: &[LegacyAnchor] = &[
@@ -199,18 +137,6 @@ const RAIDERS_BOTS: &[LegacyAnchor] = &[
     spot("Raiders Str_Pure_99's spot", 31, 58),
 ];
 
-/// The Trading Post (site "Trading Post").
-const TRADING_POST_BOTS: &[LegacyAnchor] = &[
-    spot("Trading Post Market_Mercher's spot", 66, 42),
-    spot("Trading Post doubling_money's spot", 69, 43),
-];
-
-/// Millbrook: where new players start and the home teleport lands.
-const MILLBROOK_HOME: &[LegacyAnchor] = &[
-    spot("Millbrook home teleport", 32, 107),
-    spot("Millbrook start", 34, 107),
-];
-
 /// The fields east of Millbrook's river (site "Farm strip").
 const FARM_STRIP_FIELDS: &[LegacyAnchor] = &[
     spot("Millbrook farm strip", 60, 100),
@@ -221,67 +147,101 @@ const FARM_STRIP_FIELDS: &[LegacyAnchor] = &[
 /// Millbrook's cow field (site "Cow field").
 const COW_FIELD_PASTURE: &[LegacyAnchor] = &[spot("Millbrook cow field", 64, 90)];
 
-/// Ashford's square and west bank (site "Ashford").
-const ASHFORD_SQUARE: &[LegacyAnchor] = &[
-    spot("Ashford square", 85, 60),
-    on("Ashford west bank", 80, 56, ObjectKind::BankBooth),
-];
-
-/// Edgemere's open-air bank (site "Edgemere").
-const EDGEMERE_BANK: &[LegacyAnchor] = &[on("Edgemere bank", 33, 31, ObjectKind::BankBooth)];
-
 /// The lesser demons' ground in the Blightlands (site "Demons").
 const DEMONS_GROUND: &[LegacyAnchor] = &[spot("Blightlands demons", 60, 10)];
 
+// Where the game's own NPC list (`GameState`) puts the ordinary NPCs of these sites (#291).
+
+/// The cows (site "Cow field").
+const COW_FIELD_NPCS: &[LegacyAnchor] = &[
+    spot("Millbrook cow field cow 1", 62, 86),
+    spot("Millbrook cow field cow 2", 66, 88),
+    spot("Millbrook cow field cow 3", 71, 87),
+    spot("Millbrook cow field cow 4", 68, 93),
+    spot("Millbrook cow field cow 5", 61, 94),
+];
+
+/// The goblins, chickens and sheep (site "Farm strip").
+const FARM_STRIP_NPCS: &[LegacyAnchor] = &[
+    spot("Millbrook farm strip chicken 1", 51, 95),
+    spot("Millbrook farm strip chicken 2", 53, 97),
+    spot("Millbrook goblin field goblin 1", 53, 105),
+    spot("Millbrook goblin field goblin 2", 55, 109),
+    spot("Millbrook goblin field goblin 3", 58, 106),
+    spot("Millbrook goblin field goblin 4", 54, 112),
+    spot("Millbrook sheep farm sheep 1", 57, 100),
+    spot("Millbrook sheep farm sheep 2", 59, 99),
+    spot("Millbrook sheep farm sheep 3", 58, 102),
+    spot("Millbrook sheep farm sheep 4", 55, 101),
+];
+
+/// The giant frogs (site "Marsh").
+const MARSH_NPCS: &[LegacyAnchor] = &[
+    spot("Millbrook marsh frog 1", 31, 140),
+    spot("Millbrook marsh frog 2", 35, 141),
+];
+
+/// The raiders (site "Raiders").
+const RAIDERS_NPCS: &[LegacyAnchor] = &[
+    spot("Raiders' camp raider 1", 26, 58),
+    spot("Raiders' camp raider 2", 30, 62),
+    spot("Raiders' camp raider 3", 28, 63),
+];
+
+/// The lesser demons (site "Demons").
+const DEMONS_NPCS: &[LegacyAnchor] = &[
+    spot("Blightlands lesser demon 1", 62, 10),
+    spot("Blightlands lesser demon 2", 72, 12),
+];
+
 const SITES: &[&[LegacyAnchor]] = &[
     THRONE_KEEP,
-    ASHFORD_BOTS,
-    ASHFORD_RESPAWN,
     COW_FIELD_BOTS,
-    EDGEMERE_RESPAWN,
     FARM_STRIP_BOTS,
-    FENWICK_BOTS,
-    FENWICK_RESPAWN,
     MARSH_BOTS,
-    MILLBROOK,
-    MILLBROOK_BOTS,
-    MILLBROOK_RESPAWN,
     PKER_FIELDS_BOTS,
     RAIDERS_BOTS,
-    TRADING_POST_BOTS,
     // Quests, clues, the keep, bosses and Banner Clash (#289).
     THRONE_KEEP_BOSS,
     VYRNAX_LAIR,
     CRYPTS,
     EMBER_PITS,
     BANNER_ARENA,
-    MILLBROOK_QUESTS,
     FARM_STRIP_QUESTS,
-    FENWICK_QUESTS,
-    ASHFORD_QUESTS,
     MARSH_QUESTS,
     RAIDERS_CLUES,
-    EDGEMERE_CLUES,
-    MILLBROOK_HOME,
     FARM_STRIP_FIELDS,
     COW_FIELD_PASTURE,
-    ASHFORD_SQUARE,
-    EDGEMERE_BANK,
     DEMONS_GROUND,
+    // Ordinary NPCs (#291).
+    COW_FIELD_NPCS,
+    FARM_STRIP_NPCS,
+    MARSH_NPCS,
+    RAIDERS_NPCS,
+    DEMONS_NPCS,
 ];
+
+/// Where an original-map spot of a site the stamp owns is now. Panics for a spot of an
+/// old town (`Owner::Town`): a town declares its anchors in its own build, in world tiles.
+fn moved(name: &str, (x, y): (i32, i32)) -> TilePos {
+    match site_of(x, y) {
+        Some(s) if s.owner == Owner::Stamp => s.moved(x, y),
+        Some(s) => panic!(
+            "named anchor {name:?} is in {}, which its town builds: declare it there",
+            s.name
+        ),
+        None => panic!("named anchor {name:?}: ({x}, {y}) is outside every old-map site"),
+    }
+}
 
 /// Declare every old-map anchor. Runs after the stamp has placed the old map's objects.
 pub fn declare(b: &mut Builder) {
     for a in SITES.iter().flat_map(|s| s.iter()) {
-        let p = legacy(a.at.0, a.at.1);
-        if let Some(kind) = a.holds {
-            assert!(
-                b.object_kind_at(p) == Some(kind),
-                "named anchor {:?}: no {kind:?} at {p:?}",
-                a.name
-            );
+        let p = moved(a.name, a.at);
+        match a.holds {
+            Some(kind) => b.anchor_on(a.name, p, kind),
+            None => b.anchor(a.name, p),
         }
-        b.anchor(a.name, p);
     }
 }
 
