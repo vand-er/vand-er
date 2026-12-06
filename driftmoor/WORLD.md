@@ -107,7 +107,7 @@ rectangle of the underground band (`worldgen::dungeon_area`).
 ## Getting around
 
 Transport networks are built in `src/worldgen/transport.rs`: ships, charter ships, spirit
-trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, the
+trees, fairy rings, treetop gliders, canoes, magic carpets, minecarts, balloons, the
 Blightlands obelisks and the levers. Fares, and where each stop leads (obelisks pick a
 random other obelisk; town levers only go to the deep Blightlands keep and back), are in
 `driftmoor-core/src/rules/transport.rs`.

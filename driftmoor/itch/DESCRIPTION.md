@@ -48,7 +48,7 @@ in the Blightlands.
 - **92 kinds of creature and 25+ bosses**, from rats to the dragon **Vyrnax**, the
   six **Crypt Lords**, **Warlord Grukk**, **Magmaw** of the Ember Pits, **Mossheart**,
   **Burrowmaw**, **Ursok the Ancient**, the **Frostwyrm** and the **Spirit Colossus**.
-- **12 ways to cross the map.** Ships, charter ships, spirit trees, fairy rings, gnome
+- **12 ways to cross the map.** Ships, charter ships, spirit trees, fairy rings, treetop
   gliders (once a quest is done), canoes, magic carpets, minecarts, balloons, the Blightlands obelisks, levers and
   a wizards' portal, plus **7 city teleport spells**, a free Home Teleport (on a 30-minute recharge) and a free Minigame Teleport to Banner Clash or the Ember Pits (20 minutes).
   The ships are moored at the piers with a ramp down to the quay, sails half reefed, a
@@ -219,7 +219,7 @@ and hear is generated in code.*
 - A 1400 x 1040-tile continent plus a whole underground band of dungeons.
 - 43 towns and cities, 30+ named dungeons, 100+ shops and 360 bank booths.
 - 92 kinds of creature and 25+ bosses, from rats to Vyrnax the dragon.
-- 12 transport networks: ships, charter ships, spirit trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, obelisks, levers and a wizards' portal.
+- 12 transport networks: ships, charter ships, spirit trees, fairy rings, treetop gliders, canoes, magic carpets, minecarts, balloons, obelisks, levers and a wizards' portal.
 - 13 spells: Home Teleport, Minigame Teleport, 4 combat spells and 7 city teleports.
 - 9 prayers, from Hardy Hide to the three protective Wards.
 - Special attacks: Twin Fang (Venomfang dagger), Lash (Voidlash whip), Earthsplitter (Warlord greatsword) and Rend (Starmetal scimitar).

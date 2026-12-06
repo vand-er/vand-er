@@ -3,7 +3,7 @@
 //! - Charter ships charge by distance, 200 to 5,200 coins.
 //!   https://oldschool.runescape.wiki/w/Charter_ship
 //! - Gliders are free, once Star-Crossed Letters is done (OSRS gates them behind a quest).
-//!   https://oldschool.runescape.wiki/w/Gnome_glider
+//!   https://oldschool.runescape.wiki/w/Gnome_glider (the treetop gliders here)
 //! - Balloons burn one log, its kind and Firemaking level set by the destination.
 //!   https://oldschool.runescape.wiki/w/Balloon_transport_system
 //! - Canoes are shaped on the spot with an axe: the Woodcutting level picks the canoe,
@@ -25,7 +25,7 @@ use crate::worldgen::Station;
 /// The quest that opens a transport network to the player, if any.
 pub fn unlock(network: &str) -> Option<QuestId> {
     match network {
-        "Gnome gliders" => Some(QuestId::StarCrossedLetters),
+        "Treetop gliders" => Some(QuestId::StarCrossedLetters),
         _ => None,
     }
 }
@@ -116,7 +116,7 @@ pub fn fare(stations: &[Station], from: usize, to: usize) -> Fare {
             let d = src.pos.chebyshev_distance(dst.pos) as u32;
             Fare::Coins(((d * 2 + 50) / 100 * 100).clamp(200, 5200))
         }
-        "Gnome gliders" => Fare::Free,
+        "Treetop gliders" => Fare::Free,
         "Balloons" => {
             let (log, firemaking) = balloon_log(dst.name);
             Fare::Log { log, firemaking }
@@ -204,7 +204,7 @@ mod tests {
             st(40, "D", "Canoes", 0),
             st(50, "Ashford", "Balloons", 100),
             st(60, "Druidmere", "Balloons", 100),
-            st(70, "Dig site", "Gnome gliders", 50),
+            st(70, "Dig site", "Treetop gliders", 50),
             st(80, "Ice mountain", "Minecarts", 20),
             st(90, "Ruins", "Minecarts", 20),
         ];

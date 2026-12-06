@@ -4667,11 +4667,16 @@ fn transport_fares() -> Outcome {
         "didn't arrive by charter"
     );
     // Gliders won't fly anyone before Star-Crossed Letters, then they're free.
-    let gl = net(&s, "Gnome gliders");
+    // Their network keeps an original name (no OSRS "gnome gliders" in game text).
+    let gl = net(&s, "Treetop gliders");
+    check!(
+        (s.g.world.stations.iter()).all(|st| !st.network.contains("Gnome")),
+        "a network still has an OSRS name"
+    );
     trip(&mut s, gl[0], gl[1]);
     check!(
         s.g.player_pos == s.g.world.stations[gl[0]].arrive
-            && s.log_has("complete Star-Crossed Letters"),
+            && s.log_has("complete Star-Crossed Letters before the treetop gliders"),
         "a glider flew before its quest was done"
     );
     s.g.quests.star_crossed_letters = QuestStatus::Completed;

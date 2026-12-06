@@ -217,7 +217,7 @@ pub fn build(b: &mut Builder) {
         (CHARTER, K::Gangplank, "Charter ships", 200),
         (SPIRIT_TREES, K::SpiritTree, "Spirit trees", 0),
         (FAIRY_RINGS, K::FairyRing, "Fairy rings", 0),
-        (GLIDERS, K::Glider, "Gnome gliders", 50),
+        (GLIDERS, K::Glider, "Treetop gliders", 50),
         (CANOES, K::Canoe, "Canoes", 0),
         (CARPETS, K::Carpet, "Magic carpets", 200),
         (MINECARTS, K::Minecart, "Minecarts", 20),
