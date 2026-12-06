@@ -207,7 +207,7 @@ mod tests {
     fn cow_pen_bots_can_reach_the_bank() {
         let world = World::new();
         let bots = SimBot::spawn_mmo_population();
-        let bank = world.anchor("Fenwick bank");
+        let bank = world.anchor("Fenwick bank front");
         for bot in &bots {
             if matches!(bot.role, crate::bots::BotRole::MillbrookCowSlayer) {
                 assert!(

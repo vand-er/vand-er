@@ -1,6 +1,5 @@
 use crate::combat::{Npc, NpcKind};
 use crate::items::EquipmentBonus;
-use crate::legacy::legacy;
 use crate::rng::gen_range;
 use crate::rules::attack_type::MeleeType;
 use crate::rules::depletion;
@@ -69,10 +68,11 @@ impl SimBot {
     }
 
     pub fn spawn_mmo_population() -> Vec<Self> {
+        // (name, role, named anchor of its spot, Attack, Strength, Defence, shirt, legs, shield)
         let configs: [(
             &'static str,
             BotRole,
-            TilePos,
+            &'static str,
             u32,
             u32,
             u32,
@@ -84,7 +84,7 @@ impl SimBot {
             (
                 "Moorlord_Aldric",
                 BotRole::MillbrookCowSlayer,
-                legacy(64, 90),
+                "Cow field Moorlord_Aldric's spot",
                 60,
                 65,
                 55,
@@ -95,7 +95,7 @@ impl SimBot {
             (
                 "aldric_fan99",
                 BotRole::FenwickWoodcutter,
-                legacy(18, 136),
+                "Fenwick aldric_fan99's spot",
                 15,
                 18,
                 12,
@@ -106,7 +106,7 @@ impl SimBot {
             (
                 "xX_SlayerGod_Xx",
                 BotRole::MillbrookCowSlayer,
-                legacy(62, 86),
+                "Cow field xX_SlayerGod_Xx's spot",
                 32,
                 35,
                 30,
@@ -117,7 +117,7 @@ impl SimBot {
             (
                 "wc_lvl_78_plz",
                 BotRole::FenwickWoodcutter,
-                legacy(18, 139),
+                "Fenwick wc_lvl_78_plz's spot",
                 5,
                 5,
                 5,
@@ -128,7 +128,7 @@ impl SimBot {
             (
                 "CowhideKing",
                 BotRole::MillbrookCowSlayer,
-                legacy(69, 92),
+                "Cow field CowhideKing's spot",
                 20,
                 22,
                 20,
@@ -139,7 +139,7 @@ impl SimBot {
             (
                 "GoblinBane",
                 BotRole::GoblinFighter,
-                legacy(54, 108),
+                "Farm strip GoblinBane's spot",
                 8,
                 9,
                 7,
@@ -150,7 +150,7 @@ impl SimBot {
             (
                 "noob_pker_42",
                 BotRole::GoblinFighter,
-                legacy(57, 105),
+                "Farm strip noob_pker_42's spot",
                 4,
                 6,
                 1,
@@ -161,7 +161,7 @@ impl SimBot {
             (
                 "ShrimpCatcher",
                 BotRole::SwampFisher,
-                legacy(28, 145),
+                "Marsh ShrimpCatcher's spot",
                 1,
                 1,
                 1,
@@ -172,7 +172,7 @@ impl SimBot {
             (
                 "FishLvl64",
                 BotRole::SwampFisher,
-                legacy(32, 145),
+                "Marsh FishLvl64's spot",
                 10,
                 10,
                 10,
@@ -183,7 +183,7 @@ impl SimBot {
             (
                 "OreMinerX",
                 BotRole::SwampMiner,
-                legacy(24, 139),
+                "Fenwick OreMinerX's spot",
                 15,
                 15,
                 15,
@@ -194,7 +194,7 @@ impl SimBot {
             (
                 "buying_wyrmbones",
                 BotRole::BankStanderMerchant,
-                legacy(35, 107),
+                "Millbrook buying_wyrmbones's spot",
                 12,
                 14,
                 10,
@@ -205,7 +205,7 @@ impl SimBot {
             (
                 "MillbrookGuide",
                 BotRole::BankStanderMerchant,
-                legacy(31, 107),
+                "Millbrook MillbrookGuide's spot",
                 30,
                 30,
                 30,
@@ -217,7 +217,7 @@ impl SimBot {
             (
                 "Market_Mercher",
                 BotRole::MarketTrader,
-                legacy(66, 42),
+                "Trading Post Market_Mercher's spot",
                 55,
                 55,
                 55,
@@ -228,7 +228,7 @@ impl SimBot {
             (
                 "doubling_money",
                 BotRole::MarketTrader,
-                legacy(69, 43),
+                "Trading Post doubling_money's spot",
                 3,
                 3,
                 3,
@@ -239,7 +239,7 @@ impl SimBot {
             (
                 "AshfordKing99",
                 BotRole::MarketTrader,
-                legacy(85, 60),
+                "Ashford AshfordKing99's spot",
                 70,
                 72,
                 70,
@@ -250,7 +250,7 @@ impl SimBot {
             (
                 "TrimmingStars",
                 BotRole::MarketTrader,
-                legacy(80, 58),
+                "Ashford TrimmingStars's spot",
                 40,
                 40,
                 40,
@@ -262,7 +262,7 @@ impl SimBot {
             (
                 "RaiderSlayer",
                 BotRole::RaiderBrawler,
-                legacy(28, 60),
+                "Raiders RaiderSlayer's spot",
                 25,
                 28,
                 22,
@@ -273,7 +273,7 @@ impl SimBot {
             (
                 "Str_Pure_99",
                 BotRole::RaiderBrawler,
-                legacy(31, 58),
+                "Raiders Str_Pure_99's spot",
                 20,
                 42,
                 1,
@@ -285,7 +285,7 @@ impl SimBot {
             (
                 "3x_pure_pk_x3",
                 BotRole::BlightPker,
-                legacy(42, 18),
+                "Pker fields 3x_pure_pk_x3's spot",
                 40,
                 58,
                 1,
@@ -296,7 +296,7 @@ impl SimBot {
             (
                 "Gravetide",
                 BotRole::BlightPker,
-                legacy(50, 16),
+                "Pker fields Gravetide's spot",
                 50,
                 55,
                 45,
@@ -307,7 +307,7 @@ impl SimBot {
             (
                 "L00t_4_Me",
                 BotRole::BlightPker,
-                legacy(58, 20),
+                "Pker fields L00t_4_Me's spot",
                 40,
                 48,
                 40,
@@ -318,7 +318,7 @@ impl SimBot {
             (
                 "MarshPker",
                 BotRole::BlightPker,
-                legacy(36, 22),
+                "Pker fields MarshPker's spot",
                 30,
                 45,
                 1,
@@ -329,7 +329,7 @@ impl SimBot {
             (
                 "MageBanker",
                 BotRole::BlightPker,
-                legacy(66, 15),
+                "Pker fields MageBanker's spot",
                 45,
                 50,
                 40,
@@ -340,7 +340,7 @@ impl SimBot {
             (
                 "StarmetalMiner",
                 BotRole::BlightPker,
-                legacy(74, 19),
+                "Pker fields StarmetalMiner's spot",
                 40,
                 40,
                 40,
@@ -354,7 +354,8 @@ impl SimBot {
             .into_iter()
             .enumerate()
             .map(
-                |(idx, (name, role, pos, att, str_l, def, shirt, legs, shield))| {
+                |(idx, (name, role, spot, att, str_l, def, shirt, legs, shield))| {
+                    let pos = crate::anchors::anchor(spot);
                     let mut skills = SkillSet::default();
                     skills.set_xp(Skill::Attack, SkillSet::xp_for_level(att));
                     skills.set_xp(Skill::Strength, SkillSet::xp_for_level(str_l));
@@ -522,7 +523,7 @@ impl SimBot {
                 self.path.clear();
             }
         }
-        // Full inventory -> bank at the nearest bank booth (Fenwick's for the original crew).
+        // Full inventory -> bank at the nearest bank booth (else in front of Fenwick's counter).
         if self.inventory_count >= 28 {
             let bank_tile = world
                 .objects
@@ -530,7 +531,7 @@ impl SimBot {
                 .filter(|o| o.kind == ObjectKind::BankBooth)
                 .map(|o| o.pos)
                 .min_by_key(|p| p.chebyshev_distance(self.pos))
-                .unwrap_or(legacy(14, 125));
+                .unwrap_or_else(|| world.anchor("Fenwick bank front"));
             if self.pos.chebyshev_distance(bank_tile) <= 2 {
                 self.inventory_count = 0;
                 self.action_cooldown = 3;

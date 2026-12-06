@@ -165,15 +165,15 @@ impl GameState {
             .get(point)
             .filter(|_| point != 0)
         else {
-            return self.world.anchor("Millbrook castle respawn");
+            return self.world.anchor("Millbrook respawn");
         };
-        let a = rp.anchor;
+        let a = rp.at(&self.world);
         (1..10i32)
             .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (r, dx, dy))))
             .filter(|&(r, dx, dy)| dx.abs() == r || dy.abs() == r)
             .map(|(_, dx, dy)| crate::types::TilePos::new(a.x + dx, a.y + dy))
             .find(|&p| self.world.is_tile_walkable(p))
-            .unwrap_or_else(|| self.world.anchor("Millbrook castle respawn"))
+            .unwrap_or_else(|| self.world.anchor("Millbrook respawn"))
     }
 
     /// Keeps the 3 most valuable items where they are (worn items stay worn) and sends the
