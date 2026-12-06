@@ -143,7 +143,7 @@ fn balloon_log(dest: &str) -> (ItemId, u32) {
         "Holy Isle" | "Druidmere" => (ItemId::Logs, 20),
         "Crafters' Guild" => (ItemId::OakLogs, 30),
         "Ashford" => (ItemId::WillowLogs, 40),
-        "Castle of war" => (ItemId::WillowLogs, 50),
+        "Castle of War" => (ItemId::WillowLogs, 50),
         _ => (ItemId::WillowLogs, 60),
     }
 }
@@ -204,8 +204,8 @@ mod tests {
             st(40, "D", "Canoes", 0),
             st(50, "Ashford", "Balloons", 100),
             st(60, "Druidmere", "Balloons", 100),
-            st(70, "Dig site", "Treetop gliders", 50),
-            st(80, "Ice mountain", "Minecarts", 20),
+            st(70, "Stonereach Dig", "Treetop gliders", 50),
+            st(80, "Frostpeak", "Minecarts", 20),
             st(90, "Ruins", "Minecarts", 20),
         ];
         assert_eq!(

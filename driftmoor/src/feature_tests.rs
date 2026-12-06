@@ -4670,8 +4670,9 @@ fn transport_fares() -> Outcome {
     // Their network keeps an original name (no OSRS "gnome gliders" in game text).
     let gl = net(&s, "Treetop gliders");
     check!(
-        (s.g.world.stations.iter()).all(|st| !st.network.contains("Gnome")),
-        "a network still has an OSRS name"
+        (s.g.world.stations.iter())
+            .all(|st| !st.network.contains("Gnome") && !st.name.contains("Gnome")),
+        "a network or stop still has an OSRS name"
     );
     trip(&mut s, gl[0], gl[1]);
     check!(
