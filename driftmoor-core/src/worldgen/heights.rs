@@ -16,8 +16,12 @@
 //! OSRS bridges are raised decks with rails over the water below: the client draws the
 //! walkable bridge as a plane above the tile beneath it (RuneLite `Tile.getBridge`).
 //! https://static.runelite.net/api/runelite-api/net/runelite/api/Tile.html
+//!
+//! OSRS buildings stand on ground its mappers level by hand (the heightmap is edited per
+//! map square; the wiki documents no rule), so here every building's footprint is level.
 
 use super::hash;
+use crate::buildings::Building;
 use crate::heightfield::{Deck, Heightfield};
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, SURFACE_H};
 use crate::world::Terrain;
@@ -462,17 +466,38 @@ fn bridge_decks(
 }
 
 /// The heights for a finished map of `MAP_WIDTH` x `MAP_HEIGHT` tiles with its lone
-/// `peaks`. The dungeons below the surface stay flat.
-pub fn build(tiles: &[Terrain], peaks: &[Peak]) -> Heightfield {
-    build_shaped(tiles, MAP_WIDTH, MAP_HEIGHT, SURFACE_H, peaks)
+/// `peaks` and its `buildings`, each of which stands on level ground. The dungeons below
+/// the surface stay flat.
+pub fn build(tiles: &[Terrain], peaks: &[Peak], buildings: &[Building]) -> Heightfield {
+    let built = footprints(tiles, MAP_WIDTH, MAP_HEIGHT, buildings);
+    build_shaped(tiles, MAP_WIDTH, MAP_HEIGHT, SURFACE_H, peaks, &built)
 }
 
-/// `build` for any `w` x `h` map whose rows from `surface_h` down are level, with no peaks.
+/// `build` for any `w` x `h` map whose rows from `surface_h` down are level, with no peaks
+/// and no buildings.
 pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightfield {
-    build_shaped(tiles, w, h, surface_h, &[])
+    build_shaped(tiles, w, h, surface_h, &[], &[])
 }
 
-/// `build_sized` with lone `peaks` raising the ground under them.
+/// Which tiles of a `w` x `h` map a building stands on: every tile inside one of
+/// `buildings` (inside a round tower's ring), except water and rock, which keep their own
+/// shape (a pond in a courtyard, the crag a ruined tower is half buried in).
+pub fn footprints(tiles: &[Terrain], w: i32, h: i32, buildings: &[Building]) -> Vec<bool> {
+    let mut built = vec![false; tiles.len()];
+    for b in buildings {
+        for y in b.min.y.max(0)..=b.max.y.min(h - 1) {
+            for x in b.min.x.max(0)..=b.max.x.min(w - 1) {
+                let i = (y * w + x) as usize;
+                built[i] |= !matches!(tiles[i], Terrain::Water | Terrain::Rock)
+                    && b.covers(crate::types::TilePos::new(x, y));
+            }
+        }
+    }
+    built
+}
+
+/// `build_sized` with lone `peaks` raising the ground under them, and the tiles marked
+/// `built` (any length; missing tiles are not built) under buildings.
 ///
 /// Each corner is the sum of three parts. Rolling hills on open land. Mountains on corners
 /// ringed by rock, from a crag at the rock's edge up to `PEAK` deep inside it. Foothills: a
@@ -482,14 +507,22 @@ pub fn build_sized(tiles: &[Terrain], w: i32, h: i32, surface_h: i32) -> Heightf
 /// foothill, which is 0 away from the mountains, and the land around it settles to that
 /// height: hills and foothills over a few tiles, rock faces over a tile or two. A peak
 /// lifts the soft part, so everything on it climbs.
+///
+/// A building's footprint is level ground too, whatever it was built on (grass, a path,
+/// snow), so it lies flat at one height and its walls meet the ground at every corner; the
+/// land around it settles to it like any floor. Beside water its corners stay up: it
+/// stands on its bank as on a quay, and the shore drops away beyond its walls.
 pub fn build_shaped(
     tiles: &[Terrain],
     w: i32,
     h: i32,
     surface_h: i32,
     peaks: &[Peak],
+    built: &[bool],
 ) -> Heightfield {
     debug_assert_eq!(tiles.len(), (w * h) as usize);
+    let built = |i: usize| built.get(i).copied().unwrap_or(false);
+    let flat = |i: usize| level(tiles[i]) || built(i);
     let (cw, ch) = (w + 1, h + 1);
     let tile = |x: i32, y: i32| {
         if x < 0 || y < 0 || x >= w || y >= h {
@@ -549,7 +582,7 @@ pub fn build_shaped(
     let mut stack = Vec::new();
     let mut members = Vec::new();
     for start in 0..tiles.len() {
-        if seen[start] || !level(tiles[start]) {
+        if seen[start] || !flat(start) {
             continue;
         }
         seen[start] = true;
@@ -565,7 +598,7 @@ pub fn build_shaped(
             for (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
                 if nx >= 0 && ny >= 0 && nx < w && ny < h {
                     let j = (ny * w + nx) as usize;
-                    if !seen[j] && level(tiles[j]) {
+                    if !seen[j] && flat(j) {
                         seen[j] = true;
                         stack.push(j);
                     }
@@ -578,9 +611,8 @@ pub fn build_shaped(
     }
 
     // How far each tile is from level ground, and the height of that ground.
-    let mut near_level: Vec<f32> = tiles
-        .iter()
-        .map(|&t| if level(t) { 0.0 } else { RAMP + 1.0 })
+    let mut near_level: Vec<f32> = (0..tiles.len())
+        .map(|i| if flat(i) { 0.0 } else { RAMP + 1.0 })
         .collect();
     chamfer(&mut near_level, &mut plateau, w, h);
 
@@ -711,9 +743,9 @@ pub fn build_shaped(
     for y in 0..h {
         let mut row = [0.0f64; 2];
         for x in 0..w {
-            let t = tiles[(y * w + x) as usize];
-            if !level(t) {
-                row[0] += roll(t) as f64;
+            let i = (y * w + x) as usize;
+            if !flat(i) {
+                row[0] += roll(tiles[i]) as f64;
                 row[1] += 1.0;
             }
             let above = roll_sat[(y * (w + 1) + x + 1) as usize];
@@ -723,7 +755,7 @@ pub fn build_shaped(
     let rolled: Vec<f32> = (0..tiles.len())
         .map(|i| {
             let (x, y) = ((i as i32) % w, (i as i32) / w);
-            if level(tiles[i]) {
+            if flat(i) {
                 return 0.0;
             }
             let (x0, y0) = ((x - ROLL_R).max(0), (y - ROLL_R).max(0));
@@ -774,6 +806,10 @@ pub fn build_shaped(
         .collect();
     let near_ditch = |cy: i32| (cy - 7..=cy + 7).any(|y| y >= 0 && y < h && ditch_row[y as usize]);
     Heightfield::from_fn(w, h, |cx, cy| {
+        // A building's corners stay at its level: no bank or trench cuts under its walls.
+        if corner_tiles(cx, cy).any(built) {
+            return ground.corner(cx, cy);
+        }
         let (keep, drop) = if near_ditch(cy) {
             ditch_shape(surface, cx, cy)
         } else {
@@ -813,6 +849,77 @@ mod tests {
         let a = build_sized(&tiles, 40, 30, 24);
         let b = build_sized(&tiles, 40, 30, 24);
         assert_eq!(a, b);
+    }
+
+    /// The spread (highest less lowest) of the corners of tiles `x0..x1` x `y0..y1`.
+    fn spread(f: &Heightfield, (x0, x1): (i32, i32), (y0, y1): (i32, i32)) -> f32 {
+        let cs: Vec<f32> = (y0..=y1)
+            .flat_map(|cy| (x0..=x1).map(move |cx| (cx, cy)))
+            .map(|(cx, cy)| f.corner(cx, cy))
+            .collect();
+        cs.iter().fold(f32::MIN, |a, &b| a.max(b)) - cs.iter().fold(f32::MAX, |a, &b| a.min(b))
+    }
+
+    #[test]
+    fn a_building_on_a_hillside_stands_level_and_the_hill_settles_to_it() {
+        // An 80 x 60 meadow, and a house built straight onto its grass.
+        let (w, h) = (80, 60);
+        let tiles = vec![Terrain::Grass; (w * h) as usize];
+        let house = Building::new(
+            crate::types::TilePos::new(40, 30),
+            crate::types::TilePos::new(46, 35),
+            crate::roofs::RoofStyle::Gable,
+            Vec::new(),
+        );
+        let bare = build_sized(&tiles, w, h, h + 1);
+        assert!(
+            spread(&bare, (40, 47), (30, 36)) > 0.1,
+            "the meadow is a slope"
+        );
+        let built = footprints(&tiles, w, h, std::slice::from_ref(&house));
+        let f = build_shaped(&tiles, w, h, h + 1, &[], &built);
+        assert_eq!(spread(&f, (40, 47), (30, 36)), 0.0, "the house is level");
+        // The hill settles to it at a walking grade, and further off it is untouched.
+        for y in 0..h {
+            for x in 0..w {
+                let c = f.tile_corners(x, y);
+                for k in 0..4 {
+                    assert!((c[k] - c[(k + 1) % 4]).abs() < 0.8, "step at {x},{y}");
+                }
+            }
+        }
+        assert_eq!(f.corner(5, 5), bare.corner(5, 5));
+    }
+
+    #[test]
+    fn a_building_on_the_shore_keeps_its_corners_on_the_bank() {
+        // A river down the west side, and a house on its east bank.
+        let (w, h) = (30, 20);
+        let mut tiles = vec![Terrain::Grass; (w * h) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                if x < 8 {
+                    tiles[(y * w + x) as usize] = Terrain::Water;
+                } else if (8..14).contains(&x) && (6..12).contains(&y) {
+                    tiles[(y * w + x) as usize] = Terrain::WoodFloor;
+                }
+            }
+        }
+        let house = Building::new(
+            crate::types::TilePos::new(8, 6),
+            crate::types::TilePos::new(13, 11),
+            crate::roofs::RoofStyle::Gable,
+            Vec::new(),
+        );
+        let bare = build_sized(&tiles, w, h, h + 1);
+        assert!(bare.corner(8, 8) < -0.3, "the bank dips under a bare floor");
+        let built = footprints(&tiles, w, h, std::slice::from_ref(&house));
+        let f = build_shaped(&tiles, w, h, h + 1, &[], &built);
+        assert_eq!(spread(&f, (8, 14), (6, 12)), 0.0, "the house is level");
+        // The water beside it still lies below its level, over a sunken bed.
+        assert_eq!(f.water_level(7, 8), Some(-WATER_SINK));
+        assert!(f.corner(7, 8) < -WATER_SINK);
+        assert_eq!(f.corner(3, 3), bare.corner(3, 3));
     }
 
     #[test]
@@ -1136,7 +1243,7 @@ mod tests {
             height: 5.5,
         };
         let flat = build_sized(&tiles, w, h, h + 1);
-        let f = build_shaped(&tiles, w, h, h + 1, &[peak]);
+        let f = build_shaped(&tiles, w, h, h + 1, &[peak], &[]);
         let rise = |x: i32, y: i32| f.corner(x, y) - flat.corner(x, y);
         // Full height in the middle, nothing beyond the rim, and it falls all the way.
         assert!((rise(30, 30) - 5.5).abs() < 0.2, "{}", rise(30, 30));
@@ -1353,6 +1460,49 @@ mod tests {
             bridges >= 12 && piers >= 500,
             "{bridges} raised, {piers} pier"
         );
+        // Every building stands level, and its walls meet the ground at every corner.
+        let tol = 0.01;
+        for b in world.buildings.iter() {
+            let tile = |x: i32, y: i32| crate::types::TilePos::new(x, y);
+            let on = |x: i32, y: i32| {
+                b.covers(tile(x, y)) && !matches!(terrain(x, y), Terrain::Water | Terrain::Rock)
+            };
+            let mut corners = Vec::new();
+            for y in b.min.y..=b.max.y {
+                for x in b.min.x..=b.max.x {
+                    if on(x, y) {
+                        corners.extend([(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)]);
+                    }
+                    if !b.covers(tile(x, y)) {
+                        continue;
+                    }
+                    let edges = world.edges_at(tile(x, y));
+                    for side in crate::walls::Side::ALL {
+                        if edges & side.bit() != 0 && !b.covers(side.beyond(tile(x, y))) {
+                            corners.extend(match side {
+                                crate::walls::Side::N => [(x, y), (x + 1, y)],
+                                crate::walls::Side::E => [(x + 1, y), (x + 1, y + 1)],
+                                crate::walls::Side::S => [(x, y + 1), (x + 1, y + 1)],
+                                crate::walls::Side::W => [(x, y), (x, y + 1)],
+                            });
+                        }
+                    }
+                }
+            }
+            let Some(&(cx, cy)) = corners.first() else {
+                continue;
+            };
+            let level = f.corner(cx, cy);
+            for (cx, cy) in corners {
+                let d = f.corner(cx, cy) - level;
+                assert!(
+                    d.abs() <= tol,
+                    "building {:?}..{:?}: corner {cx},{cy} is {d:+.2} off its level",
+                    b.min,
+                    b.max
+                );
+            }
+        }
         // A tile's centre is what actors and objects stand on.
         let p = (600.5, 620.5);
         assert_eq!(world.height_at(p.0, p.1), f.height_at(p.0, p.1));

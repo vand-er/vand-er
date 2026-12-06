@@ -41,7 +41,9 @@ and each doorway in them (one door per opening, in its middle) gets a door that 
 (`DoorState::Fixed`), so no route changes. A tower whose door lies inside its ring is a
 closed turret, recorded with no door. Roofs are in `driftmoor-core/src/roofs.rs` (data,
 `World::roofs`, one per building in the same order) and `driftmoor/src/render/roofs.rs`
-(drawing and hiding). Their covering comes from the region palette.
+(drawing and hiding). Their covering comes from the region palette. Every building stands on
+level ground (`worldgen::heights::footprints`), even one built over grass, a path or a
+bank: the hill or shore settles to it, so no need to clear the ground first.
 
 ## The old map
 
