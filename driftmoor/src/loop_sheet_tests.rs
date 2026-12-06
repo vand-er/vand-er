@@ -185,18 +185,22 @@ mod bots {
     use crate::GameState;
     use crate::items::Inventory;
     use crate::sim::command::Command;
-    use driftmoor_core::data::loop_sheets::{Gain, Holds, Loop, LoopPoint, Role, TOWN_SHEETS};
+    use driftmoor_core::bot_loops::{LoopRun, Target};
+    use driftmoor_core::data::loop_sheets::{Gain, Loop, Role, TOWN_SHEETS};
 
     /// A bot running one loop: a fresh character carrying only the loop's kit, driven by the
-    /// same Commands a player's clicks send. It counts the ticks it spends.
+    /// same Commands a player's clicks send. Where it goes next is the bots' own loop logic
+    /// (`bot_loops::LoopRun`), not the order the sheet lists its points in. It counts the
+    /// ticks it spends.
     struct LoopBot {
         g: GameState,
+        kit: &'static [crate::types::ItemId],
         ticks: u32,
         limit: u32,
     }
 
     impl LoopBot {
-        fn new(l: &Loop) -> Self {
+        fn new(l: &'static Loop) -> Self {
             crate::rng::seed(285);
             let mut g = GameState::new_headless();
             g.random_events.ticks_until_next_roll = u32::MAX / 2;
@@ -206,14 +210,22 @@ mod bots {
             }
             Self {
                 g,
+                kit: l.trip.kit,
                 ticks: 0,
                 limit: l.trip.tick_limit,
             }
         }
 
-        /// Ticks until `done` holds; an error once the trip's tick limit is used up.
+        /// Ticks until `done` holds; an error once the trip's tick limit is used up, or when
+        /// the character dies on the way (an aggressive monster by the loop).
         fn until(&mut self, what: &str, done: impl Fn(&GameState) -> bool) -> Result<(), String> {
-            while !done(&self.g) {
+            loop {
+                if self.g.dying_ticks > 0 {
+                    return Err(format!("died {what}, at {:?}", self.g.player_pos));
+                }
+                if done(&self.g) {
+                    return Ok(());
+                }
                 if self.ticks >= self.limit {
                     return Err(format!(
                         "still {what} when the {} tick limit ran out",
@@ -223,33 +235,19 @@ mod bots {
                 self.g.game_tick();
                 self.ticks += 1;
             }
-            Ok(())
         }
 
         fn idle(g: &GameState) -> bool {
             g.pending_interaction.is_none() && g.player_path.is_empty() && g.making.is_none()
         }
 
-        /// The object a point's anchor holds.
-        fn object_at(&self, p: &LoopPoint) -> Result<usize, String> {
-            let at = (self.g.world.find_anchor(p.anchor))
-                .ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
-            let Holds::Object(kind) = p.holds else {
-                return Err(format!(
-                    "'{}': the loop bot can't use {:?} yet",
-                    p.anchor, p.holds
-                ));
-            };
-            (self.g.world.objects.iter())
-                .find(|o| o.kind == kind && o.pos == at)
-                .map(|o| o.id)
-                .ok_or_else(|| format!("'{}': no {:?} at {:?}", p.anchor, kind, at))
-        }
-
-        /// Clicks a point and does its work there: gathers until the pack is full at a
-        /// source, makes all at a station.
-        fn work(&mut self, p: &LoopPoint) -> Result<(), String> {
-            let id = self.object_at(p)?;
+        /// Clicks a target and does its point's work there: gathers until the pack is full
+        /// at a source, makes all at a station, banks all but the kit at a store.
+        fn work(&mut self, t: &Target) -> Result<(), String> {
+            let p = t.point;
+            let id = t.object.ok_or_else(|| {
+                format!("'{}': the loop bot can't use {:?} yet", p.anchor, p.holds)
+            })?;
             self.g.apply_command(Command::InteractObject(id));
             match p.role {
                 Role::Source => self.until(&format!("gathering at '{}'", p.anchor), |g| {
@@ -269,34 +267,88 @@ mod bots {
                     }
                     self.until(&format!("working at '{}'", p.anchor), Self::idle)
                 }
-                Role::Store => Err(format!("'{}': the loop bot can't bank yet", p.anchor)),
+                Role::Store => {
+                    let walking = format!("walking to '{}'", p.anchor);
+                    self.until(&walking, |g| g.ui.bank_open || Self::idle(g))?;
+                    if !self.g.ui.bank_open {
+                        return Err(format!("'{}': the bank didn't open", p.anchor));
+                    }
+                    let kit = self.kit;
+                    for slot in 0..self.g.inventory.slots.len() {
+                        let product =
+                            (self.g.inventory.slots[slot]).is_some_and(|s| !kit.contains(&s.id));
+                        if product {
+                            (self.g).apply_command(Command::DepositInventorySlot(slot, u32::MAX));
+                        }
+                    }
+                    self.g.apply_command(Command::CloseBank);
+                    Ok(())
+                }
             }
         }
 
-        /// Walks back beside the first point, ending the round trip.
-        fn walk_back(&mut self, p: &LoopPoint) -> Result<(), String> {
-            let at = (self.g.world.find_anchor(p.anchor))
-                .ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
-            let stands = stand_tiles(&self.g.world, at);
-            let home = *(stands.first()).ok_or(format!("nowhere to stand by '{}'", p.anchor))?;
-            self.g.apply_command(Command::WalkHere(home));
-            self.until(&format!("walking back to '{}'", p.anchor), |g| {
-                stands.contains(&g.player_pos)
-            })
+        /// Walks back beside the source the bot logic picks for the next trip, ending the
+        /// round trip. A long walk can stop short (a door on the way, or a fishing spot that
+        /// moved); the bot looks again and clicks again from there, as a player does.
+        fn walk_back(&mut self, run: &LoopRun) -> Result<(), String> {
+            for _ in 0..8 {
+                let t = self.target(run)?;
+                let what = format!("walking back to '{}'", t.point.anchor);
+                let stands = stand_tiles(&self.g.world, t.pos);
+                let from = self.g.player_pos;
+                let home = (stands.iter().copied())
+                    .filter_map(|s| {
+                        let route = self.g.world.long_route(from, s);
+                        (!route.is_empty() || s == from).then_some((route.len(), s))
+                    })
+                    .min_by_key(|&(n, _)| n)
+                    .map(|(_, s)| s)
+                    .ok_or(format!("{what}: nowhere to stand by {:?}", t.pos))?;
+                self.g.apply_command(Command::WalkHere(home));
+                self.until(&what, |g| stands.contains(&g.player_pos) || Self::idle(g))?;
+                if stands.contains(&self.g.player_pos) {
+                    return Ok(());
+                }
+            }
+            Err(format!("walking back: stuck at {:?}", self.g.player_pos))
         }
 
+        /// How much of a gain the character has, banked or carried.
         fn gained(&self, gain: Gain) -> u32 {
             match gain {
                 Gain::Xp(s) => self.g.skills.get_xp(s),
-                Gain::Item(id) => self.g.inventory.count(id),
+                Gain::Item(id) => {
+                    let banked: u32 = (self.g.bank.iter())
+                        .filter(|s| s.id == id)
+                        .map(|s| s.amount)
+                        .sum();
+                    self.g.inventory.count(id) + banked
+                }
             }
+        }
+
+        /// Where the bot logic sends the bot next, from where it stands.
+        fn target(&self, run: &LoopRun) -> Result<Target, String> {
+            run.target(&self.g.world, self.g.player_pos)
+                .ok_or_else(|| format!("no {:?} point the bot can walk to", run.phase))
         }
     }
 
-    /// One round trip of a loop: start beside its first point, work every point in order, walk
-    /// back. Returns the ticks it took.
-    fn run(l: &Loop) -> Result<u32, String> {
+    /// One round trip of a loop, as a bot runs it: start beside the loop's first point,
+    /// then go wherever the bot logic says (the nearest point of each part of the trip)
+    /// until it heads back to a source, and walk back there. Returns the bot at the end.
+    fn run(town: &'static str, l: &'static Loop) -> Result<LoopBot, String> {
+        run_with(town, l, |_| {})
+    }
+
+    /// `run`, with the character changed by `prepare` before it starts.
+    fn run_with(
+        town: &'static str,
+        l: &'static Loop,
+        prepare: impl FnOnce(&mut GameState),
+    ) -> Result<LoopBot, String> {
         let mut bot = LoopBot::new(l);
+        prepare(&mut bot.g);
         let first = l.points.first().ok_or("a loop without points")?;
         let start = (bot.g.world.find_anchor(first.anchor))
             .ok_or(format!("no anchor named '{}'", first.anchor))?;
@@ -306,16 +358,21 @@ mod bots {
         let before: Vec<(Gain, u32)> = (l.trip.gains.iter())
             .map(|&gain| (gain, bot.gained(gain)))
             .collect();
-        for p in l.points {
-            bot.work(p)?;
+        let mut plan = LoopRun::on_loops(town, [l]);
+        loop {
+            let t = bot.target(&plan)?;
+            bot.work(&t)?;
+            if plan.done_with(&t) {
+                break;
+            }
         }
-        bot.walk_back(first)?;
+        bot.walk_back(&plan)?;
         for (gain, was) in before {
             if bot.gained(gain) <= was {
                 return Err(format!("the round trip gained no {gain:?}"));
             }
         }
-        Ok(bot.ticks)
+        Ok(bot)
     }
 
     #[test]
@@ -323,8 +380,8 @@ mod bots {
         let mut bad = Vec::new();
         for s in TOWN_SHEETS {
             for l in s.loops {
-                match run(l) {
-                    Ok(ticks) => println!("{} {}: round trip in {ticks} ticks", s.town, l.name),
+                match run(s.town, l) {
+                    Ok(bot) => println!("{} {}: round trip in {} ticks", s.town, l.name, bot.ticks),
                     Err(e) => bad.push(format!("{} ({}) {}: {e}", s.town, s.counterpart, l.name)),
                 }
             }
@@ -334,5 +391,61 @@ mod bots {
             "loops a bot couldn't run:\n{}",
             bad.join("\n")
         );
+    }
+
+    /// A loop that ends at a store: the bot banks what it gathered and keeps its kit.
+    #[test]
+    fn a_loop_bot_banks_at_its_loops_store() {
+        use crate::types::{ItemId, Skill};
+        use driftmoor_core::data::loop_sheets::{
+            Holds, LoopPoint, MILLBROOK_MARSH_FISHING_SPOT, Trip, leg,
+        };
+        use driftmoor_core::world::ObjectKind;
+        static FISH_TO_BANK: Loop = Loop {
+            name: "fish to bank",
+            points: &[
+                LoopPoint {
+                    anchor: MILLBROOK_MARSH_FISHING_SPOT,
+                    role: Role::Source,
+                    holds: Holds::Object(ObjectKind::FishingSpotNet),
+                },
+                LoopPoint {
+                    anchor: "Millbrook bank",
+                    role: Role::Store,
+                    holds: Holds::Object(ObjectKind::BankBooth),
+                },
+            ],
+            legs: &[leg(MILLBROOK_MARSH_FISHING_SPOT, "Millbrook bank", 70)],
+            trip: Trip {
+                kit: &[ItemId::SmallFishingNet],
+                tick_limit: 900,
+                gains: &[Gain::Xp(Skill::Fishing), Gain::Item(ItemId::RawShrimps)],
+            },
+            chatter: &[],
+        };
+        // The walk from the bank to the marsh passes the marsh's night stalker (level 34,
+        // aggressive), which kills a level-3 character. Like any monster it leaves alone a
+        // player over twice its level, so this bot is level 70+.
+        let bot = run_with("Millbrook", &FISH_TO_BANK, |g| {
+            for s in [
+                Skill::Attack,
+                Skill::Strength,
+                Skill::Defence,
+                Skill::Hitpoints,
+            ] {
+                g.skills.set_xp(s, crate::types::SkillSet::xp_for_level(70));
+            }
+            g.player_hp = 70;
+        })
+        .unwrap_or_else(|e| panic!("{e}"));
+        println!("fish to bank: round trip in {} ticks", bot.ticks);
+        let inv = &bot.g.inventory;
+        assert_eq!(
+            inv.count(ItemId::SmallFishingNet),
+            1,
+            "the net stays in the pack"
+        );
+        assert_eq!(inv.count(ItemId::RawShrimps), 0, "the catch is banked");
+        assert!(bot.g.bank.iter().any(|s| s.id == ItemId::RawShrimps));
     }
 }
