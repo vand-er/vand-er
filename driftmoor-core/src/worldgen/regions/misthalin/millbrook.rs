@@ -70,11 +70,7 @@ fn millbrook(b: &mut Builder) {
     b.label("Millbrook", t(840, 612), L::Town);
     // The castle (the old town's walled keep) is roofed as a keep: tall walls, corner
     // towers and a gatehouse over its east gate, two floors above (`floors`).
-    b.roof(crate::roofs::Roof::new(
-        t(830, 609),
-        t(846, 627),
-        crate::roofs::RoofStyle::Keep,
-    ));
+    b.keep(t(830, 609), t(846, 627));
 
     // ---- west quarter, along the road to Fenwick
     shop_house(
