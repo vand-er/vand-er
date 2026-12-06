@@ -29,7 +29,7 @@ impl GameState {
 
     /// The portal out of the cavern, back to the magus.
     pub(super) fn leave_essence_cavern(&mut self) {
-        self.teleport_player(ess::RETURN);
+        self.teleport_player(ess::return_spot());
         self.action.play(Act::Teleport, None, 2);
         self.log_game("You step through the portal and out beside Magus Hollis.");
     }

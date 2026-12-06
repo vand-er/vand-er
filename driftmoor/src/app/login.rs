@@ -520,7 +520,7 @@ impl LoginScreen {
 fn draw_background(world: &World, map_tex: &mut Option<Texture2D>) {
     clear_background(Color::from_rgba(20, 16, 12, 255));
     let tex = map_tex.get_or_insert_with(|| crate::ui::build_world_map(world));
-    let home = crate::legacy::legacy(34, 107);
+    let home = world.anchor("Millbrook start");
     let screen = frame::layout().screen;
     let (w, h) = (screen.w / 1.6, screen.h / 1.6);
     let src = Rect::new(home.x as f32 - w / 2.0, home.y as f32 - h / 2.0, w, h);

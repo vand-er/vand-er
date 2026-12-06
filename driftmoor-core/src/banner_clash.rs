@@ -132,7 +132,7 @@ impl BannerClashMatch {
                 {
                     self.player_has_enemy_flag = true;
                     return Some(
-                        "You picked up the Crimson Standard! Run it back to Azure Base (10, 10)!"
+                        "You picked up the Crimson Standard! Run it back to the Azure base!"
                             .to_string(),
                     );
                 }
@@ -152,7 +152,7 @@ impl BannerClashMatch {
                 {
                     self.player_has_enemy_flag = true;
                     return Some(
-                        "You picked up the Azure Standard! Run it back to Crimson Base (26, 22)!"
+                        "You picked up the Azure Standard! Run it back to the Crimson base!"
                             .to_string(),
                     );
                 }

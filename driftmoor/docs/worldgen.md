@@ -48,18 +48,33 @@ bank: the hill or shore settles to it, so no need to clear the ground first.
 ## The old map
 
 `legacy_stamp` copies sites from the original 128x160 map (`world.rs` `legacy_grid`, sites
-in `legacy.rs`) into the continent and reserves them. `legacy(x, y)` converts old
-coordinates and is used across bots, quests, clues, respawn and tests, so moving an old
-site breaks those references. Named anchors (spec #284) replace them.
+in `legacy.rs`) into the continent. Each site has an owner (`legacy::Owner`):
+
+- `Owner::Stamp` (the Blightlands sites, the keep and bosses, Banner Clash, the fields and
+  marsh round Millbrook, Tidewatch): stamped before the kingdoms and reserved, so later
+  passes build around them. Their anchors are in `worldgen/legacy_anchors.rs`, in
+  old-map coordinates.
+- `Owner::Town` (Millbrook's castle and chapel, Fenwick's old village and bank, Ashford's
+  square and west bank, Edgemere, the Trading Post, Dunerest's core): not reserved. The
+  town's own build calls `old_town(b, "<town>")` (`legacy_stamp::stamp_town`) first, then
+  lays its open-air bank and declares its anchors in world tiles. To rebuild the town,
+  drop that call and its anchor lines, build the new town, and declare the same names
+  where the new places are.
+
+Nothing outside world generation reads an old-map coordinate (there is no `legacy(x, y)`
+helper any more); the save migration from the original map (`save.rs`) still maps old
+positions through the sites.
 
 ## Named anchors
 
 A named anchor is a named point ("Millbrook bank", "Keep door") that rules and tests use
 instead of a coordinate (`driftmoor-core/src/anchors.rs`). Declare it where the place is
 built: `b.anchor(name, p)`, or `b.anchor_object(name, near, kind)` for the nearest object of
-a kind (a booth of the bank you just built). Places still copied from the old map declare
-theirs in `worldgen/legacy_anchors.rs`, one list per site; a rebuilt town moves its lines
-into its own build code. Look one up with `world.anchor(name)`, or `anchors::anchor(name)`
+a kind (a booth of the bank you just built), or `b.anchor_on(name, p, kind)` for a spot
+that must hold that object. Sites the old-map stamp owns declare theirs in
+`worldgen/legacy_anchors.rs`, one list per site; the old towns declare theirs in their own
+town file. Ordinary NPCs the game's own list spawns (`GameState`: "Millbrook shopkeeper",
+"Millbrook cow field cow 1", "Ashford square guard 2"...) are anchors too. Look one up with `world.anchor(name)`, or `anchors::anchor(name)`
 with no world at hand. An undeclared name panics, and so does a name declared twice.
 
 Bots and respawn read only anchors. Each bot starts at "<place> <bot>'s spot" (`bots.rs`,
@@ -91,7 +106,17 @@ that keeps its bots or respawn point must declare these names.
 - `loop_sheet_tests`: both read the loop sheets in `driftmoor-core/src/data/loop_sheets.rs`.
   Seam 1 checks every loop point's anchor holds its station or source, every leg walks
   within its tolerance of the sheet, and every steward is placed and reachable. Seam 2 has a
-  bot run each loop once within its tick limit. A town is added to both by adding its row.
+  bot run each loop once within its tick limit, going wherever the bots' own loop logic
+  (`driftmoor-core/src/bot_loops.rs`, `LoopRun`) sends it: nearest source, then nearest
+  station, then nearest store (it banks all but its kit), then back. Object points work;
+  NPC points (drops, shops) still fail with "can't use ... yet". A town is added to both by
+  adding its row. A level-3 character dies to aggressive monsters on the way ("died ...");
+  `run_with` lets a test give it combat levels.
+- In-game skilling bots (`bots.rs`) run their town's loops from the same table: a bot
+  whose role trains a skill takes the loops gaining that skill's XP in the town whose loop
+  points lie nearest its spawn (within `bot_loops::HOME_REACH`); with none, it keeps its
+  old gather-and-bank routine. A row is all a town needs for loop bots. `tests.rs`:
+  `marsh_fishers_run_millbrooks_fishing_loop`.
 - `tests.rs`: cow-pen bots can reach the bank.
 - `legacy.rs`: old-map sites don't overlap.
 - Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.
