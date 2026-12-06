@@ -43,6 +43,14 @@ const THRONE_KEEP: &[LegacyAnchor] = &[
     spot("Keep throne room", 116, 16),
 ];
 
+/// Millbrook's castle (site "Millbrook").
+const MILLBROOK: &[LegacyAnchor] = &[on(
+    crate::data::loop_sheets::MILLBROOK_CASTLE_RANGE,
+    20,
+    113,
+    ObjectKind::CookingRange,
+)];
+
 /// Millbrook: where new players start, the home teleport lands and the dead wake.
 const MILLBROOK_HOME: &[LegacyAnchor] = &[
     spot("Millbrook castle respawn", 25, 107),
@@ -77,6 +85,7 @@ const DEMONS_GROUND: &[LegacyAnchor] = &[spot("Blightlands demons", 60, 10)];
 
 const SITES: &[&[LegacyAnchor]] = &[
     THRONE_KEEP,
+    MILLBROOK,
     MILLBROOK_HOME,
     FARM_STRIP_FIELDS,
     COW_FIELD_PASTURE,
