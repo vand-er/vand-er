@@ -113,7 +113,7 @@ fn wield(g: &mut GameState, id: Option<ItemId>) {
 
 /// Stands the player next to the nearest object matching `want`; returns its tile.
 fn beside(g: &mut GameState, want: impl Fn(ObjectKind) -> bool) -> Option<TilePos> {
-    let home = crate::legacy::legacy(34, 107);
+    let home = g.world.anchor("Millbrook start");
     let obj = g
         .world
         .objects
@@ -145,7 +145,7 @@ fn beside_npc(g: &mut GameState, kind: NpcKind) -> Option<usize> {
 pub fn setup(g: &mut GameState, step: &str) {
     let (name, t) = parse(step);
     // An open field near Millbrook, away from the crowd at the castle.
-    let home = crate::legacy::legacy(62, 101);
+    let home = g.world.anchor("Millbrook open field");
     g.ui.world_map = None;
     g.cam_dist = 7.0;
     g.cam_dist_target = 7.0;

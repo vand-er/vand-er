@@ -9,7 +9,6 @@
 use crate::banner_clash;
 use crate::combat::NpcKind;
 use crate::keep;
-use crate::legacy::legacy;
 use crate::quests::QuestStatus;
 use crate::sim::command::Command;
 use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
@@ -401,10 +400,10 @@ fn pathfinding_long_distance() -> Outcome {
 /// after the cast (OSRS wiki: Lumbridge Home Teleport, Varrock Teleport).
 fn home_teleport() -> Outcome {
     use driftmoor_core::rules::teleport::{CITY_TICKS, HOME_COOLDOWN, HOME_TICKS};
-    let home = legacy(32, 107);
-    let at_home = |g: &GameState| g.player_pos.chebyshev_distance(home) <= 2;
     let mut s = Sim::new();
-    let start = legacy(80, 60);
+    let home = s.g.world.anchor("Millbrook home teleport");
+    let at_home = |g: &GameState| g.player_pos.chebyshev_distance(home) <= 2;
+    let start = s.g.world.anchor("Ashford square");
     s.tp(start);
     s.act(Command::CastHomeTeleport);
     s.tick(HOME_TICKS - 1);
@@ -474,11 +473,12 @@ fn home_teleport() -> Outcome {
 
 fn region_names() -> Outcome {
     let s = Sim::new();
-    for (pos, expect) in [
-        (legacy(34, 107), "Millbrook"),
-        (legacy(85, 60), "Ashford"),
-        (legacy(60, 10), "Blightlands"),
+    for (place, expect) in [
+        ("Millbrook start", "Millbrook"),
+        ("Ashford square", "Ashford"),
+        ("Blightlands demons", "Blightlands"),
     ] {
+        let pos = s.g.world.anchor(place);
         let name = s.g.world.current_region(pos);
         check!(
             name.contains(expect),
@@ -743,7 +743,7 @@ fn cooking() -> Outcome {
 /// so logs go down in a line; oaks need level 15 (OSRS wiki: Firemaking).
 fn firemaking() -> Outcome {
     let mut s = Sim::new();
-    s.tp(legacy(60, 100));
+    s.tp(s.g.world.anchor("Millbrook farm strip"));
     s.give(ItemId::OakLogs, 1);
     let slot = s.slot(ItemId::OakLogs)?;
     s.act(Command::UseInventorySlot(slot));
@@ -1709,7 +1709,7 @@ fn tailor_makeover_is_saved() -> Outcome {
     );
     let (id, pos) = s.npc(NpcKind::Tailor)?;
     check!(
-        pos.chebyshev_distance(crate::legacy::legacy(34, 107)) <= 8,
+        pos.chebyshev_distance(s.g.world.anchor("Millbrook start")) <= 8,
         "the tailor isn't near Millbrook's start: {pos:?}"
     );
     s.tp_next_to(pos)?;
@@ -2340,7 +2340,8 @@ fn die(s: &mut Sim) -> Outcome {
 }
 
 fn respawned(g: &GameState) -> bool {
-    g.dying_ticks == 0 && g.player_pos.chebyshev_distance(legacy(25, 107)) <= 1
+    let wake = g.world.anchor("Millbrook castle respawn");
+    g.dying_ticks == 0 && g.player_pos.chebyshev_distance(wake) <= 1
 }
 
 /// Everything carried: inventory and worn items, as (item, amount) totals.
@@ -4524,7 +4525,7 @@ fn follow_a_bot() -> Outcome {
 
 fn millbrook_has_a_bank() -> Outcome {
     let s = Sim::new();
-    let spawn = legacy(25, 107);
+    let spawn = s.g.world.anchor("Millbrook castle respawn");
     let bank = s.g.world.anchor("Millbrook bank");
     check!(
         s.g.world.object_at(bank).map(|o| o.kind) == Some(ObjectKind::BankBooth),
@@ -5651,7 +5652,7 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
 /// "Use" one item on another, or on an object (OSRS wiki: Choose Option).
 fn use_item_on_items_and_objects() -> Outcome {
     let mut s = Sim::new();
-    s.tp(legacy(60, 100));
+    s.tp(s.g.world.anchor("Millbrook farm strip"));
     // Knife on logs at Fletching 1: the menu offers shafts (and a greyed bow).
     s.give(ItemId::Knife, 1);
     s.give(ItemId::Logs, 1);
@@ -8880,7 +8881,7 @@ fn bank_counters_are_unbroken() -> Outcome {
         .map(|o| o.pos)
         .collect();
     check!(booths.len() > 50, "only {} bank booths", booths.len());
-    let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
+    let seen = crate::worldgen_tests::reach::reachable(w, w.anchor("Millbrook start"));
     let reached = |p: TilePos| seen[crate::types::tile_index(p.x, p.y)];
     let bankers: Vec<TilePos> =
         s.g.npcs
@@ -8908,19 +8909,21 @@ fn bank_counters_are_unbroken() -> Outcome {
     }
     // The old open-air bank in Edgemere: a booth on every tile of its counter, a banker
     // behind each, and you bank across it.
-    for x in 30..=36 {
-        let booth = crate::legacy::legacy(x, 31);
+    let mid = w.anchor("Edgemere bank");
+    for dx in -3..=3 {
+        let booth = TilePos::new(mid.x + dx, mid.y);
         check!(
             booths.contains(&booth),
             "Edgemere's counter breaks at {booth:?}"
         );
-        let staff = crate::legacy::legacy(x, 30);
+        let staff = TilePos::new(booth.x, booth.y - 1);
         check!(bankers.contains(&staff), "no banker behind {booth:?}");
     }
+    let behind_mid = TilePos::new(mid.x, mid.y - 1);
     let (banker, bpos) =
         s.g.npcs
             .iter()
-            .find(|n| n.kind == NpcKind::Banker && n.pos == crate::legacy::legacy(33, 30))
+            .find(|n| n.kind == NpcKind::Banker && n.pos == behind_mid)
             .map(|n| (n.id, n.pos))
             .ok_or("no banker in Edgemere")?;
     s.tp(TilePos::new(bpos.x, bpos.y + 2));
@@ -9725,13 +9728,7 @@ fn treasure_trails() -> Outcome {
     s.act(Command::UseInventorySlot(slot));
     check!(s.log_has("Clue Scroll:"), "reading the clue showed no hint");
     // Dig at every listed spot until the trail pays out.
-    let spots = [
-        legacy(34, 107),
-        legacy(20, 136),
-        legacy(84, 65),
-        legacy(29, 60),
-        legacy(33, 33),
-    ];
+    let spots = driftmoor_core::clues::CLUE_STEPS.map(|step| step.target);
     for _ in 0..10 {
         if s.count(ItemId::RewardCasket) > 0 {
             break;
@@ -9985,7 +9982,8 @@ fn save_and_load() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::IronOre, 3);
     s.g.skills.add_xp(Skill::Mining, 5000);
-    s.tp(legacy(60, 100));
+    let field = s.g.world.anchor("Millbrook farm strip");
+    s.tp(field);
     s.g.quests.harvest_feast = QuestStatus::Completed;
     s.g.quests.goblin_truce = QuestStatus::InProgress;
     s.g.keep.keep_kc = 7;
@@ -10013,7 +10011,7 @@ fn save_and_load() -> Outcome {
         t.xp(Skill::Mining) == s.xp(Skill::Mining),
         "skills not restored"
     );
-    check!(t.g.player_pos == legacy(60, 100), "position not restored");
+    check!(t.g.player_pos == field, "position not restored");
     check!(
         t.g.quests.harvest_feast == QuestStatus::Completed,
         "quests not restored"
@@ -10814,7 +10812,7 @@ fn npc_poison_cleared_on_death() -> Outcome {
         .inflict(6);
     s.kill_id(id, 200)?;
     let kc = s.g.keep.keep_kc;
-    s.tp(legacy(32, 107));
+    s.tp(s.g.world.anchor("Millbrook home teleport"));
     let poison_after_death =
         s.g.npcs
             .iter()
@@ -10858,7 +10856,8 @@ fn vyrnax_needs_wyrmbane_started() -> Outcome {
 fn grukk_not_attackable_through_wall() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    let outside = legacy(111, 16);
+    let outside = s.g.world.anchor("Keep exit");
+    let throne = s.g.world.anchor("Keep throne room");
     check!(
         s.g.world.is_tile_walkable(outside),
         "outside tile not walkable"
@@ -10870,7 +10869,7 @@ fn grukk_not_attackable_through_wall() -> Outcome {
     s.tp(outside);
     for _ in 0..60 {
         if let Some(n) = s.g.npcs.iter_mut().find(|n| n.id == gid) {
-            n.pos = legacy(117, 16);
+            n.pos = TilePos::new(throne.x + 1, throne.y);
         }
         if s.g.pending_interaction.is_none() {
             s.act(Command::AttackNpc(gid));
@@ -11152,7 +11151,7 @@ fn bank_closes_when_player_leaves() -> Outcome {
     check!(s.until(10, |g| g.ui.bank_open), "bank never opened");
     s.act(Command::CastHomeTeleport);
     s.tick(1);
-    s.tp(legacy(108, 139));
+    s.tp(driftmoor_core::pvm::EMBER_PIT_ENTRANCE);
     s.tick(1);
     let far = s.g.player_pos.chebyshev_distance(bpos);
     let open = s.g.ui.bank_open;
@@ -11425,7 +11424,7 @@ fn grukk_not_killable_through_walls() -> Outcome {
     s.equip(EquipSlot::Weapon, ItemId::Shortbow, 1);
     s.equip(EquipSlot::Ammo, ItemId::BronzeArrow, 5000);
     let (id, _) = s.npc(NpcKind::WarlordGrukk)?;
-    s.tp(legacy(111, 16));
+    s.tp(s.g.world.anchor("Keep exit"));
     for _ in 0..3000 {
         let Some(gp) =
             s.g.npcs
@@ -11706,7 +11705,7 @@ fn bot_same_tile_freeze() -> Outcome {
             .ok_or("no raider")?;
     let rid = s.g.npcs[ridx].id;
     let rpos = s.g.npcs[ridx].pos;
-    s.tp(legacy(64, 90));
+    s.tp(s.g.world.anchor("Millbrook cow field"));
     for b in s.g.bots.iter_mut() {
         if matches!(b.role, crate::bots::BotRole::RaiderBrawler) && b.id != bot_id {
             b.pos = b.spawn_pos;

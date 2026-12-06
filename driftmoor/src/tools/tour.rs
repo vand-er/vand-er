@@ -375,7 +375,7 @@ impl Tour {
         if let Some(t) = g.active_trade.take() {
             t.cancel(&mut g.inventory);
         }
-        let home = crate::legacy::legacy(34, 107);
+        let home = g.world.anchor("Millbrook start");
         crate::assets::anim::freeze_time(self.freeze.then_some(0.0));
         let step = self.current().to_string();
         if let Some(anim_step) = step.strip_prefix("anim:") {
@@ -729,7 +729,7 @@ impl Tour {
                 });
             }
             "ground-items" => {
-                let at = crate::legacy::legacy(60, 100);
+                let at = g.world.anchor("Millbrook farm strip");
                 g.teleport_player(at);
                 for (n, id) in item_models::all_items().into_iter().enumerate() {
                     let p = TilePos::new(at.x - 5 + (n % 10) as i32, at.y - 6 + (n / 10) as i32);
@@ -774,7 +774,7 @@ impl Tour {
             }
             "blightlands" => {
                 g.ui.world_map = None;
-                g.teleport_player(crate::legacy::legacy(60, 14));
+                g.teleport_player(g.world.anchor("Blightlands demons"));
             }
             "ember-pits" => {
                 g.teleport_player(crate::pvm::EMBER_PIT_ARENA);
