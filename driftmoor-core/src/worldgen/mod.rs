@@ -684,11 +684,12 @@ impl Builder {
             self.record(crate::buildings::Building::new(a, b, roof, placed));
         }
     }
-    /// Record a building (none in the dungeons, which have rock overhead). One with no
+    /// Record a building (none in the dungeons, which have rock overhead, but the dwarven
+    /// city's, whose cavern is high enough for roofs). One with no
     /// doors yet gets its doorways found and doored once its walls are on tile edges
     /// (`Builder::finish`).
     pub fn record(&mut self, building: crate::buildings::Building) {
-        if building.min.y < DUNGEON_Y {
+        if building.min.y < DUNGEON_Y || building.style == style::Style::Dwarven {
             crate::buildings::add(&mut self.buildings, building);
         }
     }

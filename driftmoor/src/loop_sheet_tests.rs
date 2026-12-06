@@ -333,6 +333,12 @@ mod bots {
                     let walking = format!("walking to '{}'", p.anchor);
                     self.until(&walking, |g| g.ui.bank_open || Self::idle(g))?;
                     if !self.g.ui.bank_open {
+                        // Too far to walk in one click: walk up to it, then click again.
+                        self.walk_near(&walking, t.pos)?;
+                        self.g.apply_command(Command::InteractObject(id));
+                        self.until(&walking, |g| g.ui.bank_open || Self::idle(g))?;
+                    }
+                    if !self.g.ui.bank_open {
                         return Err(format!("'{}': the bank didn't open", p.anchor));
                     }
                     let kit = self.kit;
@@ -354,37 +360,52 @@ mod bots {
         /// tile along the way as a player clicks the minimap; a walk can also stop short (a
         /// door, or a fishing spot that moved), so the bot looks again and clicks again.
         fn walk_back(&mut self, run: &LoopRun) -> Result<(), String> {
-            /// How far along the route each click reaches (inside the player's 128x128
-            /// search square).
-            const CLICK_REACH: usize = 40;
             for _ in 0..16 {
                 let t = self.target(run)?;
                 let what = format!("walking back to '{}'", t.point.anchor);
-                let stands = stand_tiles(&self.g.world, t.pos);
-                let from = self.g.player_pos;
-                if stands.contains(&from) {
-                    return Ok(());
-                }
-                let route = (stands.iter())
-                    .map(|&s| match self.g.world.long_route(from, s) {
-                        // The route guide stops beside its goal; the bot steps on.
-                        mut r if r.back().is_some_and(|&e| e != s) || from.is_adjacent(s) => {
-                            r.push_back(s);
-                            r
-                        }
-                        r => r,
-                    })
-                    .filter(|r| !r.is_empty())
-                    .min_by_key(|r| r.len())
-                    .ok_or(format!("{what}: no way to stand by {:?}", t.pos))?;
-                let click = route[(route.len() - 1).min(CLICK_REACH)];
-                self.g.apply_command(Command::WalkHere(click));
-                self.until(&what, |g| stands.contains(&g.player_pos) || Self::idle(g))?;
-                if stands.contains(&self.g.player_pos) {
+                if self.step_toward(&what, t.pos)? {
                     return Ok(());
                 }
             }
             Err(format!("walking back: stuck at {:?}", self.g.player_pos))
+        }
+
+        /// Walks to stand beside `pos`, click by click (see `walk_back`).
+        fn walk_near(&mut self, what: &str, pos: crate::types::TilePos) -> Result<(), String> {
+            for _ in 0..16 {
+                if self.step_toward(what, pos)? {
+                    return Ok(());
+                }
+            }
+            Err(format!("{what}: stuck at {:?}", self.g.player_pos))
+        }
+
+        /// One click along the way to stand beside `pos`; whether the bot stands there now.
+        fn step_toward(&mut self, what: &str, pos: crate::types::TilePos) -> Result<bool, String> {
+            /// How far along the route each click reaches (inside the player's 128x128
+            /// search square).
+            const CLICK_REACH: usize = 40;
+            let stands = stand_tiles(&self.g.world, pos);
+            let from = self.g.player_pos;
+            if stands.contains(&from) {
+                return Ok(true);
+            }
+            let route = (stands.iter())
+                .map(|&s| match self.g.world.long_route(from, s) {
+                    // The route guide stops beside its goal; the bot steps on.
+                    mut r if r.back().is_some_and(|&e| e != s) || from.is_adjacent(s) => {
+                        r.push_back(s);
+                        r
+                    }
+                    r => r,
+                })
+                .filter(|r| !r.is_empty())
+                .min_by_key(|r| r.len())
+                .ok_or(format!("{what}: no way to stand by {pos:?}"))?;
+            let click = route[(route.len() - 1).min(CLICK_REACH)];
+            self.g.apply_command(Command::WalkHere(click));
+            self.until(what, |g| stands.contains(&g.player_pos) || Self::idle(g))?;
+            Ok(stands.contains(&self.g.player_pos))
         }
 
         /// How much of a gain the character has, banked or carried.
@@ -510,7 +531,10 @@ mod bots {
             legs: &[leg(MILLBROOK_MARSH_FISHING_SPOT, "Millbrook bank", 70)],
             trip: Trip {
                 kit: &[ItemId::SmallFishingNet],
-                tick_limit: 900,
+                // A level-1 fisher lands about one shrimp in five rolls (19%, rising with
+                // level; https://oldschool.runescape.wiki/w/Raw_shrimps), a roll every 5
+                // ticks: 27 of them, the spot moving now and then, take 600 to 1,200 ticks.
+                tick_limit: 1500,
                 gains: &[Gain::Xp(Skill::Fishing), Gain::Item(ItemId::RawShrimps)],
             },
             chatter: &[],

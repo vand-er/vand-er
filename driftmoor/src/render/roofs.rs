@@ -1,13 +1,13 @@
-//! A roof on every building (`World::buildings`): gables over timber houses, covered the
-//! way their kingdom roofs houses (tiles, slate, steep thatch, low turf; flat in the
-//! desert), flat stone roofs behind a parapet over halls and banks, and a spire on each
-//! small tower. Its shape and colours come from `palette::building_roof` (the building's
+//! A roof on every building (`World::buildings`): gabled or hipped over timber houses,
+//! covered the way their kingdom roofs houses (tiles, slate, steep thatch, low turf, heavy
+//! flags; flat in the desert), flat stone roofs behind a parapet over halls and banks, and
+//! a spire on each small tower. Its shape and colours come from `palette::building_roof` (the building's
 //! `RoofStyle` and `Style`). Whether one is drawn is `Building::roof_shown`: not while the
 //! player is inside it or it stands between the camera and the player, and none with
 //! "Hide roofs" on. https://oldschool.runescape.wiki/w/Settings
 
 use crate::render::lit::LitBatch;
-use crate::render::palette::{self as pal, RoofColours, RoofKind};
+use crate::render::palette::{self as pal, RoofColours, RoofKind, RoofLook};
 use crate::render::sight::Sight;
 use crate::render::terrain::fog_amount;
 use crate::types::TilePos;
@@ -59,6 +59,7 @@ fn rise(style: RoofStyle, kind: RoofKind, width: f32) -> f32 {
         (_, RoofKind::Slate) => (width * 0.45).min(2.6),
         (_, RoofKind::Tiled) => (width * 0.42).min(2.4),
         (_, RoofKind::Turf) => (width * 0.3).min(1.8),
+        (_, RoofKind::Flags) => (width * 0.22).min(1.3),
     }
 }
 
@@ -68,6 +69,7 @@ fn overhang(kind: RoofKind) -> f32 {
         RoofKind::Thatch => 0.3,
         RoofKind::Turf => 0.25,
         RoofKind::Slate | RoofKind::Tiled => 0.18,
+        RoofKind::Flags => 0.15,
         RoofKind::Flat => 0.0,
     }
 }
@@ -98,34 +100,31 @@ pub(crate) fn draw_roofs(
             continue;
         }
         let roof = building.roof();
-        let (kind, colours) = pal::building_roof(building);
+        let look = pal::building_roof(building);
         let base = eave_height(world, &roof);
-        let top = base + rise(roof.style, kind, (hi - lo).min_element());
+        let top = base + rise(roof.style, look.kind, (hi - lo).min_element());
         if !building.roof_shown(player, hide_all, &sight.0, top) {
             continue;
         }
         lit.fog_amount = fog_amount(dist, view_r as f32);
-        draw_roof(&mut lit, roof.style, kind, lo, hi, base, &colours);
+        draw_roof(&mut lit, roof.style, &look, lo, hi, base);
     }
     lit.flush();
 }
 
 /// One roof over the ground rectangle `lo..hi`, its eaves at height `y`.
-fn draw_roof(
-    lit: &mut LitBatch,
-    style: RoofStyle,
-    kind: RoofKind,
-    lo: Vec2,
-    hi: Vec2,
-    y: f32,
-    c: &RoofColours,
-) {
+fn draw_roof(lit: &mut LitBatch, style: RoofStyle, look: &RoofLook, lo: Vec2, hi: Vec2, y: f32) {
+    let (kind, c) = (look.kind, &look.colours);
     let width = (hi - lo).min_element();
     let rise = rise(style, kind, width);
     match style {
         RoofStyle::Gable if kind != RoofKind::Flat => {
             let o = Vec2::splat(overhang(kind));
-            gable(lit, lo - o, hi + o, y, rise, overhang(kind), c);
+            if look.hipped {
+                hipped(lit, lo - o, hi + o, y, rise, c);
+            } else {
+                gable(lit, lo - o, hi + o, y, rise, overhang(kind), c);
+            }
         }
         RoofStyle::Gable | RoofStyle::Flat => flat(lit, lo, hi, y, c),
         // The keep's own crenellated walls ring it: just the roof inside them.
@@ -231,6 +230,71 @@ fn gable(lit: &mut LitBatch, lo: Vec2, hi: Vec2, y: f32, rise: f32, over: f32, c
     lit.rod_in(&Mat4::IDENTITY, r0, r1, 0.2, c.ridge);
 }
 
+/// A hipped roof over `lo..hi`: slopes down on all four sides from a ridge along the longer
+/// side (a point over a square), `rise` above the eaves, every hip at the same pitch.
+fn hipped(lit: &mut LitBatch, lo: Vec2, hi: Vec2, y: f32, rise: f32, c: &RoofColours) {
+    let size = hi - lo;
+    let along_x = size.x >= size.y;
+    let (a0, a1, b0, b1) = if along_x {
+        (lo.x, hi.x, lo.y, hi.y)
+    } else {
+        (lo.y, hi.y, lo.x, hi.x)
+    };
+    let at = |a: f32, b: f32, h: f32| {
+        if along_x {
+            vec3(a, h, b)
+        } else {
+            vec3(b, h, a)
+        }
+    };
+    let mid = (b0 + b1) * 0.5;
+    let half = (b1 - b0) * 0.5;
+    // The ridge's ends, set in from each end as far as the roof is half wide.
+    let (r0, r1) = (a0 + half, (a1 - half).max(a0 + half));
+    let ridge = y + rise;
+    let inside = at((a0 + a1) * 0.5, mid, y + rise * 0.3);
+    let thick = 0.12;
+    let slopes = |h: f32| {
+        [
+            vec![
+                at(a0, b0, y + h),
+                at(a1, b0, y + h),
+                at(r1, mid, ridge + h),
+                at(r0, mid, ridge + h),
+            ],
+            vec![
+                at(a0, b1, y + h),
+                at(a1, b1, y + h),
+                at(r1, mid, ridge + h),
+                at(r0, mid, ridge + h),
+            ],
+            vec![at(a0, b0, y + h), at(a0, b1, y + h), at(r0, mid, ridge + h)],
+            vec![at(a1, b0, y + h), at(a1, b1, y + h), at(r1, mid, ridge + h)],
+        ]
+    };
+    for face in slopes(0.0) {
+        lit.face_out(&face, inside, c.cover);
+    }
+    // The underside, seen under the eaves.
+    for face in slopes(-thick) {
+        lit.face_out(&face, vec3(inside.x, ridge + 1.0, inside.z), c.cover);
+    }
+    // The eaves' edge all round.
+    let corners = [at(a0, b0, y), at(a1, b0, y), at(a1, b1, y), at(a0, b1, y)];
+    for k in 0..4 {
+        let (p, q) = (corners[k], corners[(k + 1) % 4]);
+        let down = vec3(0.0, thick, 0.0);
+        lit.face_out(&[p, q, q - down, p - down], inside, c.cover);
+    }
+    // The ridge, and a hip from each corner up to it.
+    let (top0, top1) = (at(r0, mid, ridge), at(r1, mid, ridge));
+    lit.rod_in(&Mat4::IDENTITY, top0, top1, 0.2, c.ridge);
+    for (k, corner) in corners.into_iter().enumerate() {
+        let end = if k == 0 || k == 3 { top0 } else { top1 };
+        lit.rod_in(&Mat4::IDENTITY, corner, end, 0.14, c.ridge);
+    }
+}
+
 /// A flat stone roof over `lo..hi` at height `y`, ringed by a parapet with a merlon on
 /// every other tile.
 fn flat(lit: &mut LitBatch, lo: Vec2, hi: Vec2, y: f32, c: &RoofColours) {
@@ -289,8 +353,8 @@ mod tests {
             roof_kind: RoofKind::Thatch,
             ..pal::style_look(driftmoor_core::worldgen::style::Style::Heartland)
         };
-        let (kind, colours) = pal::roof_look(roof.style, look);
-        draw_roof(&mut lit, roof.style, kind, lo, hi, 2.0, &colours);
+        let look = pal::roof_look(roof.style, look);
+        draw_roof(&mut lit, roof.style, &look, lo, hi, 2.0);
         let tris = lit.triangles();
         let ys = tris.iter().flat_map(|(t, _)| t.iter().map(|p| p.y));
         let top = ys.fold(f32::MIN, f32::max);

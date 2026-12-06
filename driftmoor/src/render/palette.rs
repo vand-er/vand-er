@@ -470,96 +470,193 @@ pub const BALLOON_SILK: Color = rgba8(200, 60, 60, 255);
 /// The red tiled eave along the top of a house wall.
 pub const HOUSE_EAVE: Color = Color::new(0.5, 0.18, 0.12, 1.0);
 
-// Regional styles (#104): each kingdom's walls, roofs and ground tint.
+// Regional styles (#104, #295): each kingdom's walls, roofs and ground tint. Each is drawn
+// from a medieval British way of building (see `style_look`), never from OSRS's own towns.
 
-/// How a region roofs its houses. Today it shapes the eave along a house wall's top; the
-/// roofs over whole buildings use it too.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// How a region roofs its houses: what covers the roof, which sets its pitch, its eaves and
+/// the eave along a house wall's top.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum RoofKind {
     /// Fired clay tiles: a thin eave that juts out.
     Tiled,
     /// Split stone slates: like tiles, a touch thicker.
     Slate,
-    /// Bundled reed or palm: a deep, shaggy eave.
+    /// Bundled reed or palm: a deep, shaggy eave, steep.
     Thatch,
     /// Turf laid over logs: a thick, low eave.
     Turf,
+    /// Heavy stone flags: the lowest pitch, a thick blunt eave.
+    Flags,
     /// A flat roof: no overhang, the wall runs straight up into a parapet.
     Flat,
 }
 
-/// A region's look (`driftmoor_core::worldgen::style::Style`): its house walls, roofs and
-/// how its open ground is tinted (multiplied into the ground's colour, per channel).
+/// What a region's house walls are made of, drawn as trim on the plain wall
+/// (`render::wall_finish`) in the look's `trim` colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WallFinish {
+    /// Limewashed panels in an oak frame: posts, a sill and a middle rail.
+    TimberFrame,
+    /// Limewashed rubble with dressed corner stones, long and short in turn.
+    Quoined,
+    /// Earth walls on a stone footing.
+    Cob,
+    /// Laid logs, a groove between each course.
+    Logs,
+    /// Limewashed mud brick with a painted band under the roof.
+    Mudbrick,
+    /// Overlapping tarred boards.
+    Weatherboard,
+    /// Dressed stone in even courses.
+    Ashlar,
+    /// Woven stakes: an upright every hand's breadth.
+    Wattle,
+    /// Rough fieldstone on a heavy footing, with a band of through-stones.
+    Rubble,
+}
+
+/// A region's look (`driftmoor_core::worldgen::style::Style`): its house walls and what they
+/// are made of, its roofs, its doorways and how its open ground is tinted (multiplied into
+/// the ground's colour, per channel).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StyleLook {
     pub wall: Color,
+    pub finish: WallFinish,
+    /// The finish's colour: frame, footing, corner stones, grooves or band.
+    pub trim: Color,
     pub roof: Color,
     pub roof_kind: RoofKind,
+    /// A hipped roof slopes down on all four sides; otherwise a gable closes each end.
+    pub hipped: bool,
+    /// A cloth curtain hangs in the doorway in place of a wooden door (the door works the
+    /// same). https://oldschool.runescape.wiki/w/Door
+    pub curtained: bool,
     pub ground_tint: [f32; 3],
 }
 
-/// The look of each regional style. All original palettes.
+/// The look of each regional style (#295). All original palettes, each after a medieval
+/// British way of building that suits the land:
+/// - Heartland: a southern market town's timber-framed, limewashed houses under red clay tiles.
+/// - White kingdom: limewashed rubble with dressed corner stones under grey-brown stone slates.
+/// - Westland: West Country cob on a stone footing under deep gabled straw thatch.
+/// - Fjord: a Norse settlement's log halls (Orkney, Shetland, York) under low turf.
+/// - Desert: limewashed mud brick under flat clay roofs, a painted band, a curtained door.
+/// - Haunted: fenland tarred weatherboard under dark purple-grey slate.
+/// - Elven: the Welsh west's dressed pale stone under hipped, moss-green slate.
+/// - Jungle: wattle stake walls under steep, hipped palm thatch (the old roundhouse way).
+/// - Blight: the lawless border's bastle houses, rough rubble under heavy dark slate.
+/// - Dwarven: Pennine gritstone, coursed, under low, heavy grey-brown stone flags.
 pub fn style_look(style: Style) -> StyleLook {
-    let look = |wall, roof, roof_kind, ground_tint| StyleLook {
+    let look = |wall, finish, trim, roof, roof_kind, hipped, ground_tint| StyleLook {
         wall,
+        finish,
+        trim,
         roof,
         roof_kind,
+        hipped,
+        curtained: style == Style::Desert,
         ground_tint,
     };
+    use WallFinish::*;
     match style {
-        Style::Heartland | Style::Underground => {
-            look(HOUSE_WALL, HOUSE_EAVE, RoofKind::Tiled, [1.0, 1.0, 1.0])
-        }
+        Style::Heartland | Style::Underground => look(
+            HOUSE_WALL,
+            TimberFrame,
+            rgba8(78, 56, 38, 255),
+            HOUSE_EAVE,
+            RoofKind::Tiled,
+            false,
+            [1.0, 1.0, 1.0],
+        ),
         Style::WhiteKingdom => look(
             rgba8(214, 212, 204, 255),
-            rgba8(74, 86, 108, 255),
+            Quoined,
+            rgba8(150, 146, 136, 255),
+            rgba8(112, 104, 92, 255),
             RoofKind::Slate,
+            false,
             [0.98, 1.0, 1.02],
         ),
         Style::Westland => look(
             rgba8(196, 172, 128, 255),
+            Cob,
+            rgba8(118, 112, 100, 255),
             rgba8(150, 124, 70, 255),
             RoofKind::Thatch,
+            false,
             [0.95, 1.04, 0.94],
         ),
         Style::Fjord => look(
             rgba8(108, 80, 56, 255),
+            Logs,
+            rgba8(66, 48, 34, 255),
             rgba8(82, 104, 60, 255),
             RoofKind::Turf,
+            false,
             [0.94, 0.98, 1.06],
         ),
         Style::Desert => look(
-            rgba8(212, 178, 124, 255),
-            rgba8(190, 156, 106, 255),
+            rgba8(222, 208, 182, 255),
+            Mudbrick,
+            rgba8(160, 92, 62, 255),
+            rgba8(178, 136, 96, 255),
             RoofKind::Flat,
+            false,
             [1.08, 1.0, 0.86],
         ),
         Style::Haunted => look(
-            rgba8(122, 116, 108, 255),
-            rgba8(64, 56, 70, 255),
+            rgba8(88, 80, 74, 255),
+            Weatherboard,
+            rgba8(42, 36, 34, 255),
+            rgba8(92, 84, 98, 255),
             RoofKind::Slate,
+            false,
             [0.9, 0.88, 0.94],
         ),
         Style::Elven => look(
-            rgba8(200, 210, 200, 255),
-            rgba8(58, 112, 108, 255),
-            RoofKind::Tiled,
+            rgba8(200, 206, 194, 255),
+            Ashlar,
+            rgba8(160, 166, 154, 255),
+            rgba8(78, 104, 90, 255),
+            RoofKind::Slate,
+            true,
             [0.96, 1.03, 1.0],
         ),
         Style::Jungle => look(
             rgba8(156, 128, 80, 255),
+            Wattle,
+            rgba8(110, 86, 50, 255),
             rgba8(170, 146, 78, 255),
             RoofKind::Thatch,
+            true,
             [0.94, 1.06, 0.9],
         ),
         Style::Blight => look(
             rgba8(92, 84, 80, 255),
+            Rubble,
+            rgba8(62, 56, 52, 255),
             rgba8(46, 38, 36, 255),
             RoofKind::Slate,
+            false,
+            [1.0, 1.0, 1.0],
+        ),
+        Style::Dwarven => look(
+            rgba8(126, 110, 92, 255),
+            Ashlar,
+            rgba8(90, 78, 66, 255),
+            rgba8(98, 86, 74, 255),
+            RoofKind::Flags,
+            false,
             [1.0, 1.0, 1.0],
         ),
     }
 }
+
+/// A curtain in a doorway, and the stripe woven across it.
+pub const CURTAIN: Color = rgba8(150, 64, 52, 255);
+pub const CURTAIN_STRIPE: Color = rgba8(196, 160, 96, 255);
+/// The pole a curtain hangs from.
+pub const CURTAIN_POLE: Color = rgba8(96, 70, 44, 255);
 
 // Roofs over whole buildings (`render::roofs`).
 
@@ -576,48 +673,50 @@ pub struct RoofColours {
     pub ends: Color,
 }
 
+/// How one roof is built: its covering, whether it is hipped, and its colours.
+pub struct RoofLook {
+    pub kind: RoofKind,
+    pub hipped: bool,
+    pub colours: RoofColours,
+}
+
 /// How a building's roof is built and coloured: by its `RoofStyle` and its kingdom's
 /// `Style` (`Building::style`). Per-kingdom roof shapes and colours go in `style_look`
-/// (a house's `RoofKind` and roof colour) and `roof_look` (halls, banks and towers).
-pub fn building_roof(b: &driftmoor_core::buildings::Building) -> (RoofKind, RoofColours) {
+/// (a house's `RoofKind`, form and roof colour) and `roof_look` (halls, banks and towers).
+pub fn building_roof(b: &driftmoor_core::buildings::Building) -> RoofLook {
     roof_look(b.roof, style_look(b.style))
 }
 
 /// How a roof of `style` in a region that looks like `look` is built and coloured: a house
 /// takes its region's roofs and walls; halls, banks and towers are stone everywhere.
-pub fn roof_look(
-    style: driftmoor_core::roofs::RoofStyle,
-    look: StyleLook,
-) -> (RoofKind, RoofColours) {
+pub fn roof_look(style: driftmoor_core::roofs::RoofStyle, look: StyleLook) -> RoofLook {
     use driftmoor_core::roofs::RoofStyle;
+    let stone = |kind, cover, ridge| RoofLook {
+        kind,
+        hipped: false,
+        colours: RoofColours {
+            cover,
+            ridge,
+            ends: CASTLE_WALL,
+        },
+    };
     match style {
         RoofStyle::Gable => {
             let c = look.roof;
             // palette: computed (the ridge a shade darker than the roof)
             let ridge = Color::new(c.r * 0.75, c.g * 0.75, c.b * 0.75, 1.0);
-            let colours = RoofColours {
-                cover: c,
-                ridge,
-                ends: look.wall,
-            };
-            (look.roof_kind, colours)
+            RoofLook {
+                kind: look.roof_kind,
+                hipped: look.hipped,
+                colours: RoofColours {
+                    cover: c,
+                    ridge,
+                    ends: look.wall,
+                },
+            }
         }
-        RoofStyle::Spire => (
-            RoofKind::Slate,
-            RoofColours {
-                cover: ROOF_SLATE,
-                ridge: ROOF_SLATE_RIDGE,
-                ends: CASTLE_WALL,
-            },
-        ),
-        RoofStyle::Flat | RoofStyle::Keep => (
-            RoofKind::Flat,
-            RoofColours {
-                cover: ROOF_STONE,
-                ridge: CASTLE_WALL,
-                ends: CASTLE_WALL,
-            },
-        ),
+        RoofStyle::Spire => stone(RoofKind::Slate, ROOF_SLATE, ROOF_SLATE_RIDGE),
+        RoofStyle::Flat | RoofStyle::Keep => stone(RoofKind::Flat, ROOF_STONE, CASTLE_WALL),
     }
 }
 
@@ -1184,6 +1283,7 @@ mod tests {
             Elven,
             Jungle,
             Blight,
+            Dwarven,
         ];
         for (i, &a) in styles.iter().enumerate() {
             let la = style_look(a);
@@ -1202,6 +1302,38 @@ mod tests {
                     "{a:?} and {b:?} look alike"
                 );
             }
+        }
+    }
+
+    /// The kingdoms (#295) build differently, not only in other colours: no two share their
+    /// wall finish, roof covering and roof form all at once.
+    #[test]
+    fn every_kingdom_builds_its_own_way() {
+        use driftmoor_core::worldgen::style::Style::*;
+        let kingdoms = [
+            Heartland,
+            WhiteKingdom,
+            Westland,
+            Fjord,
+            Desert,
+            Haunted,
+            Elven,
+            Jungle,
+            Blight,
+            Dwarven,
+        ];
+        let ways: std::collections::HashSet<_> = kingdoms
+            .iter()
+            .map(|&k| {
+                let l = style_look(k);
+                (l.finish, l.roof_kind, l.hipped)
+            })
+            .collect();
+        assert_eq!(ways.len(), kingdoms.len());
+        // Desert houses hang a curtain in the doorway, the rest a wooden door.
+        // https://oldschool.runescape.wiki/w/Door
+        for k in kingdoms {
+            assert_eq!(style_look(k).curtained, k == Desert, "{k:?}");
         }
     }
 
@@ -1264,6 +1396,8 @@ mod tests {
         ("render/prop_mesh.rs", include_str!("prop_mesh.rs")),
         ("render/terrain.rs", include_str!("terrain.rs")),
         ("render/walls.rs", include_str!("walls.rs")),
+        ("render/wall_finish.rs", include_str!("wall_finish.rs")),
+        ("render/roofs.rs", include_str!("roofs.rs")),
         ("render/actors.rs", include_str!("actors.rs")),
         ("render/effects.rs", include_str!("effects.rs")),
         ("render/markers.rs", include_str!("markers.rs")),

@@ -656,10 +656,31 @@ fn draw_house_wall(
     let look = ground::house_look(pos);
     solid(lit, world, pos, 1.0, look.wall, sight);
     let mut faces = Faces::ALL;
+    let wall = |dx: i32, dy: i32| {
+        world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::HouseWall
+    };
     for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-        if world.get_terrain(TilePos::new(pos.x + dx, pos.y + dy)) == Terrain::HouseWall {
+        if wall(dx, dy) {
             faces = faces.without(Faces::side(dx, dy));
         }
+    }
+    // What the wall is made of, its corners where the run of wall turns or stops.
+    let along_x = wall(1, 0) || wall(-1, 0);
+    let (back, on) = if along_x {
+        (wall(-1, 0), wall(1, 0))
+    } else {
+        (wall(0, -1), wall(0, 1))
+    };
+    if let Some((low, _)) = block_span(world, pos) {
+        let run = crate::render::wall_finish::Run {
+            foot: vec3(center.x, low, center.z),
+            len: 1.0,
+            thick: 1.0,
+            high: center.y + 1.88 - low,
+            along_x,
+            corners: [!back, !on],
+        };
+        crate::render::wall_finish::draw(lit, &look, &run);
     }
     // (width, thickness) of the eave.
     let (width, thick) = match look.roof_kind {
@@ -667,6 +688,7 @@ fn draw_house_wall(
         pal::RoofKind::Slate => (1.1, 0.18),
         pal::RoofKind::Thatch => (1.18, 0.26),
         pal::RoofKind::Turf => (1.12, 0.3),
+        pal::RoofKind::Flags => (1.08, 0.28),
         pal::RoofKind::Flat => (1.0, 0.16),
     };
     lit.cube_faces_in(

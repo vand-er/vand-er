@@ -16,8 +16,8 @@ fn t(x: i32, y: i32) -> TilePos {
     TilePos::new(x, y)
 }
 
-/// A walled room: the floor is laid first (so it also works on cave floor), then
-/// walls and doorways.
+/// A walled room: the floor is laid first, its border included (so it also works on cave
+/// floor, where `Builder::building` would put no walls), then walls and doorways.
 fn room(
     b: &mut Builder,
     x0: i32,
@@ -28,8 +28,8 @@ fn room(
     floor: Terrain,
     doors: &[TilePos],
 ) {
-    for y in y0 + 1..y1 {
-        for x in x0 + 1..x1 {
+    for y in y0..=y1 {
+        for x in x0..=x1 {
             if b.get(t(x, y)).is_some_and(|c| c != Terrain::Water) {
                 b.set(t(x, y), floor);
             }
@@ -43,7 +43,8 @@ fn room(
     b.building(t(x0, y0), t(x1, y1), wall, floor, doors);
 }
 
-/// A dwarven stone hall with a wooden floor.
+/// A dwarven house: walls, roof and doors in the dwarves' own style (`Style::Dwarven`),
+/// over a wooden floor.
 fn dwarf_hall(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, doors: &[TilePos]) {
     room(
         b,
@@ -51,7 +52,7 @@ fn dwarf_hall(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32, doors: &[Tile
         y0,
         x1,
         y1,
-        Terrain::CastleWall,
+        Terrain::HouseWall,
         Terrain::WoodFloor,
         doors,
     );

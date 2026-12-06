@@ -28,15 +28,27 @@ pub enum Style {
     Jungle,
     /// The Blightlands: sooty stone.
     Blight,
+    /// The dwarven city under the mountains (Deephammer's cavern).
+    Dwarven,
     /// Below the surface.
     Underground,
 }
+
+/// Deephammer's great cavern (x0, y0, x1, y1), where the dwarves build in their own style
+/// (`regions::underworld::deephammer`).
+const DWARF_CAVERN: (i32, i32, i32, i32) = (1124, 1238, 1296, 1390);
 
 /// The style of the place at `pos`. The borders are the kingdoms' drawn lines; the ground
 /// tint is smoothed across them when drawn.
 pub fn style_at(pos: TilePos) -> Style {
     if pos.y >= DUNGEON_Y {
-        return Style::Underground;
+        let (x0, y0, x1, y1) = DWARF_CAVERN;
+        let dwarven = (x0..=x1).contains(&pos.x) && (y0..=y1).contains(&pos.y);
+        return if dwarven {
+            Style::Dwarven
+        } else {
+            Style::Underground
+        };
     }
     // Back to atlas coordinates (see `worldgen::at`).
     let ax = (pos.x as f32 + 0.5) * 1.25 + 2160.0;
@@ -102,9 +114,31 @@ mod tests {
             ("Brimharbour", 494, 625, Style::Jungle),
             ("Monkey Atoll", 481, 999, Style::Jungle),
             ("Ashwatch Refuge", 774, 279, Style::Blight),
+            ("Deephammer", 1210, 1314, Style::Dwarven),
             ("a dungeon", 40, 1095, Style::Underground),
         ] {
             assert_eq!(style_at(TilePos::new(x, y)), style, "{town}");
+        }
+    }
+
+    #[test]
+    fn every_kingdom_builds_in_its_own_style() {
+        use Style::*;
+        let world = crate::world::World::template();
+        for style in [
+            Heartland,
+            WhiteKingdom,
+            Westland,
+            Fjord,
+            Desert,
+            Haunted,
+            Elven,
+            Jungle,
+            Blight,
+            Dwarven,
+        ] {
+            let built = world.buildings.iter().filter(|b| b.style == style);
+            assert!(built.count() >= 3, "no {style:?} buildings");
         }
     }
 

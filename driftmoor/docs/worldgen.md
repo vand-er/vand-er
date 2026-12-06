@@ -46,6 +46,14 @@ shaped and coloured by `palette::building_roof` from its `RoofStyle` and `Style`
 level ground (`worldgen::heights::footprints`), even one built over grass, a path or a
 bank: the hill or shore settles to it, so no need to clear the ground first.
 
+Each kingdom builds in its own style (#295): `worldgen::style::style_at` names it (Deephammer's
+cavern is `Style::Dwarven`, the only underground place whose buildings are recorded), and
+`render::palette::style_look` gives its wall colour and `WallFinish` (timber frame, quoins, cob,
+logs, mud brick, weatherboard, ashlar, wattle, rubble; drawn by `render/wall_finish.rs`), its roof
+covering (`RoofKind`), gabled or hipped, and whether doorways hang a curtain (the desert, as in
+OSRS) instead of a door. Each look follows a medieval British way of building; the list is in
+`style_look`'s doc. A town agent gets the style just by building in the kingdom.
+
 ## The old map
 
 `legacy_stamp` copies sites from the original 128x160 map (`world.rs` `legacy_grid`, sites

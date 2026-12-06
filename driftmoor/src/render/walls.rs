@@ -92,11 +92,30 @@ fn draw_wall(
             let look = crate::render::ground::house_look(pos);
             let top = mid.y + 1.9;
             slab(lit, low - 0.05, top, 1.0 + THICK, THICK, look.wall);
+            // What the wall is made of, its corners where it turns or stops.
+            let along = |dx: i32, dy: i32| {
+                world.edges_at(TilePos::new(pos.x + dx, pos.y + dy)) & side.bit() != 0
+            };
+            let (back, on) = if along_x {
+                (along(-1, 0), along(1, 0))
+            } else {
+                (along(0, -1), along(0, 1))
+            };
+            let run = crate::render::wall_finish::Run {
+                foot: vec3(mid.x, low - 0.05, mid.z),
+                len: 1.0 + THICK,
+                thick: THICK,
+                high: top - (low - 0.05),
+                along_x,
+                corners: [!back, !on],
+            };
+            crate::render::wall_finish::draw(lit, &look, &run);
             let (over, thick, deep) = match look.roof_kind {
                 pal::RoofKind::Tiled => (2.0, 0.12, 2.2),
                 pal::RoofKind::Slate => (2.2, 0.16, 2.4),
                 pal::RoofKind::Thatch => (3.0, 0.24, 3.2),
                 pal::RoofKind::Turf => (2.6, 0.28, 3.0),
+                pal::RoofKind::Flags => (2.0, 0.26, 2.6),
                 pal::RoofKind::Flat => (1.0, 0.16, 1.0),
             };
             let (len, depth) = (1.0 + over * THICK, THICK * deep);
@@ -128,7 +147,8 @@ fn draw_wall(
 }
 
 /// A door leaf on the `side` edge of `pos`, hung from the edge's left end (looking out).
-/// Shut, it fills the doorway; open, it has swung 90 degrees into the room.
+/// Shut, it fills the doorway; open, it has swung 90 degrees into the room. Where houses
+/// are curtained (the desert), a curtain hangs there instead (`draw_curtain`).
 pub(crate) fn draw_door(
     lit: &mut LitBatch,
     world: &World,
@@ -138,6 +158,10 @@ pub(crate) fn draw_door(
 ) {
     let (a, b) = edge_ends(world, pos, side);
     let ground = a.y.min(b.y);
+    if crate::render::ground::house_look(pos).curtained {
+        draw_curtain(lit, a, b, ground, state);
+        return;
+    }
     let (ox, oz) = side.delta();
     let out = vec3(ox as f32, 0.0, oz as f32);
     // The hinge sits just inside the doorway at one end of the edge.
@@ -184,4 +208,39 @@ pub(crate) fn draw_door(
         vec3(THICK, 0.15, 1.0 + THICK)
     };
     lit.block(vec3(mid.x, ground + 1.8, mid.z), size, lintel);
+}
+
+/// A curtain on a pole across the doorway from `a` to `b`: drawn across it when shut,
+/// gathered at one end when open. https://oldschool.runescape.wiki/w/Door
+fn draw_curtain(lit: &mut LitBatch, a: Vec3, b: Vec3, ground: f32, state: DoorState) {
+    let along = (b - a).with_y(0.0).normalize();
+    let turn = (-along.z).atan2(along.x);
+    let m = Mat4::from_translation(vec3(a.x, ground, a.z)) * Mat4::from_rotation_y(turn);
+    const HIGH: f32 = 1.78;
+    lit.cube_in(
+        &m,
+        vec3(0.5, HIGH, 0.0),
+        vec3(1.0 + THICK, 0.06, 0.06),
+        pal::CURTAIN_POLE,
+    );
+    let (from, to, deep) = if state == DoorState::Closed {
+        (0.06, 0.94, 0.04)
+    } else {
+        (0.04, 0.24, 0.14)
+    };
+    let (mid, w) = ((from + to) * 0.5, to - from);
+    let hang = HIGH - 0.1;
+    lit.cube_in(
+        &m,
+        vec3(mid, 0.1 + hang * 0.5, 0.0),
+        vec3(w, hang, deep),
+        pal::CURTAIN,
+    );
+    // A woven stripe across it.
+    lit.cube_in(
+        &m,
+        vec3(mid, 1.2, 0.0),
+        vec3(w + 0.01, 0.12, deep + 0.01),
+        pal::CURTAIN_STRIPE,
+    );
 }
