@@ -67,6 +67,10 @@ with no world at hand. An undeclared name panics, and so does a name declared tw
 - `anchors.rs`: Millbrook bank and the keep door anchors hold their objects; unknown names panic.
 - `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
   and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
+- `loop_sheet_tests`: both read the loop sheets in `driftmoor-core/src/data/loop_sheets.rs`.
+  Seam 1 checks every loop point's anchor holds its station or source, every leg walks
+  within its tolerance of the sheet, and every steward is placed and reachable. Seam 2 has a
+  bot run each loop once within its tick limit. A town is added to both by adding its row.
 - `tests.rs`: cow-pen bots can reach the bank.
 - `legacy.rs`: old-map sites don't overlap.
 - Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.
