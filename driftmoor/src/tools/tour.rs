@@ -777,7 +777,7 @@ impl Tour {
                 g.teleport_player(crate::legacy::legacy(60, 14));
             }
             "ember-pits" => {
-                g.teleport_player(crate::pvm::EMBER_PIT_ARENA);
+                g.teleport_player(crate::pvm::ember_pit_arena());
                 g.pvm.ember_pit_wave = 4;
                 g.spawn_ember_wave();
             }

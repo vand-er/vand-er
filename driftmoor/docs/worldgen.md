@@ -63,6 +63,8 @@ with no world at hand. An undeclared name panics, and so does a name declared tw
 - `worldgen_tests`: `everything_is_reachable` (every NPC, object and item spawn reachable
   from Millbrook) and `generation_is_fast_enough`.
 - `anchors.rs`: Millbrook bank and the keep door anchors hold their objects; unknown names panic.
+- `driftmoor-core/tests/anchored_minigames.rs`: quests, clues, the keep, bosses and Banner
+  Clash read no old-map coordinate, and their anchors stay where the old map put them.
 - `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
   and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
 - `tests.rs`: cow-pen bots can reach the bank.

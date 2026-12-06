@@ -195,7 +195,7 @@ mod tests {
         let world = World::new();
         let door_side = legacy(110, 16);
         assert!(world.is_tile_walkable(door_side));
-        let inside = crate::keep::KEEP_THRONE_ROOM;
+        let inside = crate::keep::throne_room();
         assert!(world.is_tile_walkable(inside));
         assert!(
             world.find_path(door_side, inside, false).is_empty(),
@@ -222,8 +222,8 @@ mod tests {
     #[test]
     fn banner_clash_arena_is_not_blightlands() {
         let world = World::new();
-        assert!(!world.is_blightlands(crate::banner_clash::AZURE_BASE_POS));
-        assert!(!world.is_blightlands(crate::banner_clash::CRIMSON_BASE_POS));
+        assert!(!world.is_blightlands(crate::banner_clash::azure_base()));
+        assert!(!world.is_blightlands(crate::banner_clash::crimson_base()));
         assert!(world.is_blightlands(legacy(60, 10)));
     }
 

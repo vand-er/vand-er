@@ -3576,7 +3576,7 @@ fn single_way_combat() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     s.g.settings.auto_retaliate = false;
-    let seen = attackers(&mut s, driftmoor_core::pvm::EMBER_PIT_ARENA)?;
+    let seen = attackers(&mut s, driftmoor_core::pvm::ember_pit_arena())?;
     check!(
         seen.len() == 2,
         "only {} goblin fought in the Ember Pits",
@@ -4315,7 +4315,7 @@ fn ember_pits_forfeit_on_leaving() -> Outcome {
     s.act(Command::InteractObject(ent));
     s.tick(1);
     check!(s.g.pvm.ember_pit_wave == 1, "pits didn't start");
-    let far = driftmoor_core::pvm::EMBER_PIT_ARENA;
+    let far = driftmoor_core::pvm::ember_pit_arena();
     s.tp(TilePos::new(far.x + 30, far.y));
     s.tick(2);
     check!(s.g.pvm.ember_pit_wave == 0, "run not forfeited");
@@ -5342,7 +5342,7 @@ fn clue_target_is_marked() -> Outcome {
         "a dig spot is marked without a clue"
     );
     s.give(ItemId::ClueScroll, 1);
-    let want = crate::clues::CLUE_STEPS[0].target;
+    let want = crate::clues::CLUE_STEPS[0].target();
     check!(
         s.g.clue_target() == Some(want),
         "the marker isn't on the clue's dig spot"
@@ -6203,10 +6203,10 @@ fn boss_arenas_are_enclosed() -> Outcome {
         "the chest is outside the Crypts"
     );
     // Every Ember Pits wave stands on the crater floor, not bunched on the middle.
-    s.tp_next_to(crate::pvm::EMBER_PIT_ENTRANCE)?;
+    s.tp_next_to(crate::pvm::ember_pit_entrance())?;
     s.act(Command::InteractObject(
         world
-            .object_at(crate::pvm::EMBER_PIT_ENTRANCE)
+            .object_at(crate::pvm::ember_pit_entrance())
             .map(|o| o.id)
             .ok_or("no pit entrance")?,
     ));
@@ -6214,7 +6214,7 @@ fn boss_arenas_are_enclosed() -> Outcome {
         s.until(60, |g| g.pvm.ember_pit_wave > 0),
         "the Ember Pits never started"
     );
-    let pit = arena_at(crate::pvm::EMBER_PIT_ARENA).ok_or("no Ember Pits arena")?;
+    let pit = arena_at(crate::pvm::ember_pit_arena()).ok_or("no Ember Pits arena")?;
     let wave: Vec<TilePos> =
         s.g.npcs
             .iter()
@@ -6707,16 +6707,16 @@ fn inventory_items_take_colour_tags() -> Outcome {
 }
 
 fn minigame_teleport_has_its_own_cooldown() -> Outcome {
-    use crate::rules::teleport::{HOME_TICKS, MINIGAME_COOLDOWN, MINIGAMES};
+    use crate::rules::teleport::{HOME_TICKS, MINIGAME_COOLDOWN, minigames};
     let mut s = Sim::new();
-    for (name, dest) in MINIGAMES {
+    for (name, dest) in minigames() {
         check!(
             s.g.world.is_tile_walkable(dest),
             "{name} teleport lands on a blocked tile"
         );
     }
     let start = s.g.player_pos;
-    let (name, pits) = MINIGAMES[1];
+    let (name, pits) = minigames()[1];
     s.act(Command::CastMinigameTeleport(1));
     check!(
         s.log_has(&format!("You begin to teleport to {name}.")),
@@ -9627,20 +9627,20 @@ fn keep_door_and_warlord() -> Outcome {
     s.act(Command::InteractObject(door));
     s.tick(1);
     check!(
-        s.g.player_pos != keep::KEEP_THRONE_ROOM,
+        s.g.player_pos != keep::throne_room(),
         "entered without killcount"
     );
     s.g.keep.keep_kc = 10;
     s.act(Command::InteractObject(door));
     s.tick(1);
     check!(
-        s.g.player_pos == keep::KEEP_THRONE_ROOM,
+        s.g.player_pos == keep::throne_room(),
         "10 killcount didn't open the door"
     );
     check!(s.g.keep.keep_kc == 0, "killcount wasn't spent");
     check!(
         s.npc(NpcKind::WarlordGrukk)
-            .is_ok_and(|(_, p)| p.chebyshev_distance(keep::KEEP_THRONE_ROOM) < 8),
+            .is_ok_and(|(_, p)| p.chebyshev_distance(keep::throne_room()) < 8),
         "Warlord Grukk isn't in the throne room"
     );
     // Killcount comes from goblins.
@@ -9691,13 +9691,13 @@ fn banner_clash() -> Outcome {
         "player wasn't taken to the arena"
     );
     // Grab the enemy standard and bring it home.
-    s.tp(banner_clash::CRIMSON_BASE_POS);
+    s.tp(banner_clash::crimson_base());
     s.tick(1);
     check!(
         s.g.cw.player_has_enemy_flag,
         "couldn't pick up the enemy standard"
     );
-    s.tp(banner_clash::AZURE_BASE_POS);
+    s.tp(banner_clash::azure_base());
     s.tick(1);
     check!(s.g.cw.azure_score >= 1, "capture didn't score");
     let tickets = s.count(ItemId::ClashTicket);
