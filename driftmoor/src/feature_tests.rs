@@ -590,7 +590,7 @@ fn gathering_roll_intervals() -> Outcome {
             ItemId::RawShrimps,
             Skill::Fishing,
             None,
-            5,
+            6,
         ),
     ];
     for (kind, product, skill, tool, want) in cases {
@@ -5428,7 +5428,7 @@ fn steward_sets_respawn() -> Outcome {
         "the steward didn't set it"
     );
     check!(s.count(ItemId::Coins) == 0, "the fee wasn't 5,000 coins");
-    let point = driftmoor_core::respawn::RESPAWN_POINTS[1].anchor;
+    let point = driftmoor_core::respawn::RESPAWN_POINTS[1].at(&s.g.world);
     die(&mut s)?;
     check!(
         s.until(20, |g| g.dying_ticks == 0

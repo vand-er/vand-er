@@ -5,37 +5,45 @@
 //! https://oldschool.runescape.wiki/w/Spawning#Respawn_point
 
 use crate::items::Inventory;
-use crate::legacy::legacy;
 use crate::types::{ItemId, TilePos};
+use crate::world::World;
 use serde::{Deserialize, Serialize};
 
-/// A town's respawn point: where you wake (near `anchor`, where its steward stands) and
-/// what choosing it first costs.
+/// A town's respawn point: where you wake (near the named anchor `anchor`, where its
+/// steward stands) and what choosing it first costs.
 pub struct RespawnPoint {
     pub town: &'static str,
-    pub anchor: TilePos,
+    /// The named anchor (see `anchors`) the point stands at: "<town> respawn".
+    pub anchor: &'static str,
     pub fee: u32,
+}
+
+impl RespawnPoint {
+    /// Where the point is in `world`.
+    pub fn at(&self, world: &World) -> TilePos {
+        world.anchor(self.anchor)
+    }
 }
 
 pub const RESPAWN_POINTS: [RespawnPoint; 4] = [
     RespawnPoint {
         town: "Millbrook",
-        anchor: legacy(25, 107),
+        anchor: "Millbrook respawn",
         fee: 0,
     },
     RespawnPoint {
         town: "Fenwick",
-        anchor: legacy(20, 136),
+        anchor: "Fenwick respawn",
         fee: 5_000,
     },
     RespawnPoint {
         town: "Ashford",
-        anchor: legacy(84, 65),
+        anchor: "Ashford respawn",
         fee: 10_000,
     },
     RespawnPoint {
         town: "Edgemere",
-        anchor: legacy(33, 33),
+        anchor: "Edgemere respawn",
         fee: 20_000,
     },
 ];
@@ -94,5 +102,14 @@ mod tests {
         r.choose(0, &mut inv);
         r.choose(1, &mut inv);
         assert_eq!((r.town(), inv.count(ItemId::Coins)), ("Fenwick", 1_000));
+    }
+
+    #[test]
+    fn each_respawn_point_is_its_towns_named_respawn_anchor() {
+        let w = crate::world::World::new();
+        for p in &RESPAWN_POINTS {
+            assert_eq!(p.anchor, format!("{} respawn", p.town));
+            assert_eq!(p.at(&w), w.anchor(&format!("{} respawn", p.town)));
+        }
     }
 }

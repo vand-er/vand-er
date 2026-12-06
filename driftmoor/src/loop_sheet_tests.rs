@@ -185,6 +185,7 @@ mod bots {
     use crate::GameState;
     use crate::items::Inventory;
     use crate::sim::command::Command;
+    use crate::world::SPOT_ROAM;
     use driftmoor_core::data::loop_sheets::{Gain, Holds, Loop, LoopPoint, Role, TOWN_SHEETS};
 
     /// A bot running one loop: a fresh character carrying only the loop's kit, driven by the
@@ -230,7 +231,9 @@ mod bots {
             g.pending_interaction.is_none() && g.player_path.is_empty() && g.making.is_none()
         }
 
-        /// The object a point's anchor holds.
+        /// The object a point's anchor holds. A fishing spot moves around its home every
+        /// 250 to 530 ticks (https://oldschool.runescape.wiki/w/Fishing_spots), so the anchor
+        /// is its home and the bot takes the nearest one of the kind within its roam.
         fn object_at(&self, p: &LoopPoint) -> Result<usize, String> {
             let at = (self.g.world.find_anchor(p.anchor))
                 .ok_or_else(|| format!("no anchor named '{}'", p.anchor))?;
@@ -241,20 +244,29 @@ mod bots {
                 ));
             };
             (self.g.world.objects.iter())
-                .find(|o| o.kind == kind && o.pos == at)
+                .filter(|o| o.kind == kind && o.pos.chebyshev_distance(at) <= SPOT_ROAM)
+                .min_by_key(|o| o.pos.chebyshev_distance(at))
                 .map(|o| o.id)
                 .ok_or_else(|| format!("'{}': no {:?} at {:?}", p.anchor, kind, at))
         }
 
         /// Clicks a point and does its work there: gathers until the pack is full at a
-        /// source, makes all at a station.
+        /// source (clicking the spot again where it moved to, as a player does), makes all
+        /// at a station.
         fn work(&mut self, p: &LoopPoint) -> Result<(), String> {
             let id = self.object_at(p)?;
             self.g.apply_command(Command::InteractObject(id));
             match p.role {
-                Role::Source => self.until(&format!("gathering at '{}'", p.anchor), |g| {
-                    g.inventory.is_full() || Self::idle(g)
-                }),
+                Role::Source => loop {
+                    self.until(&format!("gathering at '{}'", p.anchor), |g| {
+                        g.inventory.is_full() || Self::idle(g)
+                    })?;
+                    if self.g.inventory.is_full() {
+                        return Ok(());
+                    }
+                    let id = self.object_at(p)?;
+                    self.g.apply_command(Command::InteractObject(id));
+                },
                 Role::Station => {
                     let walking = format!("walking to '{}'", p.anchor);
                     self.until(&walking, |g| g.ui.make_menu.is_some() || Self::idle(g))?;

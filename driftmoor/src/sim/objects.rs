@@ -24,8 +24,9 @@ const MINE_INTERVAL_BRONZE: u8 = 8;
 const MINE_INTERVAL_STARMETAL: u8 = 3;
 /// Starmetal axes and pickaxes (the rune tier) need level 41 in their skill.
 const STARMETAL_TOOL_LEVEL: u32 = 41;
-/// Small-net shrimps: one roll every 6 ticks. https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
-const NET_INTERVAL: u8 = 5;
+/// Small-net shrimps and anchovies: one roll every 6 ticks.
+/// https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
+const NET_INTERVAL: u8 = 6;
 /// Shrimps at a small net. https://oldschool.runescape.wiki/w/Raw_shrimps
 const SHRIMP_CATCH: SuccessCurve = SuccessCurve::new(48, 256);
 /// Anchovies at the same net, from Fishing 15 (40 XP); tried before shrimps on each roll.
