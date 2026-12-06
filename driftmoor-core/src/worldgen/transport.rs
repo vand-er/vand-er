@@ -204,7 +204,8 @@ const OBELISKS: &[Stop] = &[
 const LEVERS: &[Stop] = &[
     (3090, 3475, "Edgemere lever"),
     (2561, 3311, "Ardenmoor lever"),
-    (3154, 3924, "Deep Blightlands lever"),
+    // Each town lever only goes here and back (`rules::transport::destinations`).
+    (3154, 3924, crate::rules::transport::KEEP_LEVER),
 ];
 
 pub fn build(b: &mut Builder) {

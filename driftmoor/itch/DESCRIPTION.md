@@ -113,7 +113,7 @@ in the Blightlands.
   search for any item and set your own quantity and price, with offers that fill over time (and that you can modify or abort), and face-to-face trades with bots.
 - **World map**: a draggable, zoomable map of the whole continent with labels, service and
   quest icons, a Key, a place search and a route guide that dots the way to any spot.
-- **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks and levers, and
+- **Blightlands PvP zone**: levels 1 to 56 over the ditch, with obelisks (each one flings you to a random other) and levers (town to the deep keep and back), and
   bots that will attack you once your combat levels are within the Blightlands level.
 - **Overflow protection**: items that don't fit in your inventory drop at your feet
   instead of vanishing.

@@ -8146,6 +8146,100 @@ fn slayer_xp_is_hitpoints_and_tasks_pay_points() -> Outcome {
     Ok(())
 }
 
+/// Obelisks send you to a random other obelisk, with no choice; each town lever goes only to
+/// the keep in the deep Blightlands, and the keep lever back to either town.
+/// https://oldschool.runescape.wiki/w/Wilderness_Obelisk https://oldschool.runescape.wiki/w/Lever
+fn obelisks_are_random_and_levers_go_through_the_keep() -> Outcome {
+    let mut s = Sim::new();
+    let find = |s: &Sim, name: &str| -> Result<usize, String> {
+        (s.g.world.stations.iter())
+            .position(|st| st.name == name)
+            .ok_or(format!("no {name}"))
+    };
+    let obelisks: Vec<usize> = (0..s.g.world.stations.len())
+        .filter(|&i| s.g.world.stations[i].network == "Obelisks")
+        .collect();
+    check!(obelisks.len() >= 3, "too few obelisks");
+    let from = obelisks[0];
+    let mut landed = std::collections::BTreeSet::new();
+    for seed in 0..12 {
+        crate::rng::seed(seed);
+        let st = s.g.world.stations[from].clone();
+        s.tp(st.arrive);
+        s.g.use_station(st.object_id);
+        check!(
+            s.g.ui.context_menu.is_none(),
+            "an obelisk offered a choice of destination"
+        );
+        let at = (obelisks.iter().copied())
+            .find(|&o| s.g.world.stations[o].arrive == s.g.player_pos)
+            .ok_or("the obelisk didn't send the player to an obelisk")?;
+        check!(at != from, "the obelisk sent the player back to itself");
+        landed.insert(at);
+    }
+    check!(landed.len() >= 2, "every trip landed at the same obelisk");
+    check!(
+        s.g.last_trip.get("Obelisks").is_none(),
+        "an obelisk remembered a last destination"
+    );
+    // The same seed lands in the same place.
+    let trip_with = |s: &mut Sim, seed: u64| {
+        crate::rng::seed(seed);
+        let st = s.g.world.stations[from].clone();
+        s.tp(st.arrive);
+        s.g.use_station(st.object_id);
+        s.g.player_pos
+    };
+    check!(
+        trip_with(&mut s, 7) == trip_with(&mut s, 7),
+        "one seed gave two destinations"
+    );
+    // Levers: a town lever goes straight to the keep.
+    let (edge, arden, keep) = (
+        find(&s, "Edgemere lever")?,
+        find(&s, "Ardenmoor lever")?,
+        find(&s, driftmoor_core::rules::transport::KEEP_LEVER)?,
+    );
+    let st = s.g.world.stations[edge].clone();
+    s.tp(st.arrive);
+    s.g.use_station(st.object_id);
+    check!(
+        s.g.player_pos == s.g.world.stations[keep].arrive,
+        "the Edgemere lever didn't go to the keep"
+    );
+    // Asking a town lever for the other town is refused.
+    let st = s.g.world.stations[edge].clone();
+    s.tp(st.arrive);
+    s.g.travel_from = Some(edge);
+    s.act(Command::Travel(arden));
+    check!(
+        s.g.player_pos == st.arrive && s.log_has("doesn't lead there"),
+        "the Edgemere lever went straight to Ardenmoor"
+    );
+    // The keep lever offers both towns.
+    let st = s.g.world.stations[keep].clone();
+    s.tp(st.arrive);
+    s.g.use_station(st.object_id);
+    let menu = s.g.ui.context_menu.take().ok_or("the keep lever gave no choice")?;
+    let to: Vec<usize> = (menu.options.iter())
+        .filter_map(|o| match o.action {
+            Command::Travel(d) => Some(d),
+            _ => None,
+        })
+        .collect();
+    check!(
+        to.contains(&edge) && to.contains(&arden) && !to.contains(&keep),
+        "the keep lever offers {:?}",
+        menu.options.iter().map(|o| &o.target_name).collect::<Vec<_>>()
+    );
+    s.act(Command::Travel(arden));
+    check!(
+        s.g.player_pos == s.g.world.stations[arden].arrive,
+        "the keep lever didn't go to Ardenmoor"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10888,6 +10982,11 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
+    (
+        "Movement",
+        "Obelisks send you to a random other obelisk; town levers only go to the keep and back",
+        obelisks_are_random_and_levers_go_through_the_keep,
+    ),
     ("Movement", "Charters charge by distance, gliders are free after a quest, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),

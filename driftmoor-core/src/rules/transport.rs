@@ -9,6 +9,14 @@
 //! - Canoes are shaped on the spot with an axe: the Woodcutting level picks the canoe,
 //!   and the canoe sets how many stops it can go. https://oldschool.runescape.wiki/w/Canoe
 //! - Everything else charges the network's flat fare (often nothing).
+//!
+//! And where each stop leads (`destinations`):
+//!
+//! - Most networks go from any stop to any other.
+//! - Each town lever goes only to the lever in the deep Blightlands keep, and that one goes
+//!   back to any town lever. https://oldschool.runescape.wiki/w/Lever
+//! - An obelisk sends you to a random other obelisk; you don't pick (`is_random`).
+//!   https://oldschool.runescape.wiki/w/Wilderness_Obelisk
 
 use crate::quests::QuestId;
 use crate::types::ItemId;
@@ -20,6 +28,29 @@ pub fn unlock(network: &str) -> Option<QuestId> {
         "Gnome gliders" => Some(QuestId::StarCrossedLetters),
         _ => None,
     }
+}
+
+/// The lever in the deep Blightlands keep: the hub every town lever leads to.
+pub const KEEP_LEVER: &str = "Deep Blightlands lever";
+
+/// Whether a network picks the stop for you at random (the obelisks).
+pub fn is_random(network: &str) -> bool {
+    network == "Obelisks"
+}
+
+/// The stations `from` can take the player to, in station order.
+pub fn destinations(stations: &[Station], from: usize) -> Vec<usize> {
+    let Some(src) = stations.get(from) else {
+        return Vec::new();
+    };
+    (0..stations.len())
+        .filter(|&i| i != from && stations[i].network == src.network)
+        .filter(|&i| match src.network {
+            // Town levers and the keep lever only link to each other.
+            "Levers" => (src.name == KEEP_LEVER) != (stations[i].name == KEEP_LEVER),
+            _ => true,
+        })
+        .collect()
 }
 
 /// A canoe the player can shape: Woodcutting level, XP, and how many stops it goes.
@@ -141,6 +172,24 @@ mod tests {
             cost,
             requires: unlock(network),
         }
+    }
+
+    #[test]
+    fn town_levers_only_reach_the_keep() {
+        let s = [
+            st(0, "Edgemere lever", "Levers", 0),
+            st(1, "Ardenmoor lever", "Levers", 0),
+            st(2, KEEP_LEVER, "Levers", 0),
+            st(3, "Obelisk (level 13)", "Obelisks", 0),
+            st(4, "Obelisk (level 19)", "Obelisks", 0),
+            st(5, "Obelisk (level 27)", "Obelisks", 0),
+        ];
+        assert_eq!(destinations(&s, 0), vec![2]);
+        assert_eq!(destinations(&s, 1), vec![2]);
+        assert_eq!(destinations(&s, 2), vec![0, 1]);
+        // Obelisks can land on any other obelisk, chosen at random.
+        assert_eq!(destinations(&s, 4), vec![3, 5]);
+        assert!(is_random("Obelisks") && !is_random("Levers"));
     }
 
     #[test]

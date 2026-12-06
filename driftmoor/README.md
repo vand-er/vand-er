@@ -206,6 +206,8 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Getting around**: ships and charter ships, spirit trees, fairy rings, gliders, canoes,
   magic carpets, minecarts, balloons, the Blightlands obelisks and levers, ladders and cave
   entrances (click a station to pick a destination; right-click it for Last-destination).
+  An obelisk sends you to a random other obelisk, and the Edgemere and Ardenmoor levers
+  each go only to the keep lever in the deep Blightlands, which goes back to either town.
   Most gangplanks have a ship tied up alongside, with a ramp up from the quay (a smaller
   cutter where the water's tight; a river landing with no room keeps a mooring post), and
   each glider waits on its own timber launch platform. Fairy rings are dialled instead: set three dials (a sky, a tree and an element) to a

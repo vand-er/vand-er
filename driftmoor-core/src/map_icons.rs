@@ -142,7 +142,7 @@ pub fn world_icons(world: &World) -> Vec<MapIcon> {
     for shop in &world.shops {
         push(shop.keeper, IconKind::Shop, shop.store.name.clone());
     }
-    for s in &world.stations {
+    for (si, s) in world.stations.iter().enumerate() {
         let Some(obj) = world.objects.iter().find(|o| o.id == s.object_id) else {
             continue;
         };
@@ -152,9 +152,9 @@ pub fn world_icons(world: &World) -> Vec<MapIcon> {
         let Some(kind) = station_icon(t) else {
             continue;
         };
-        let to: Vec<&str> = (world.stations.iter())
-            .filter(|o| o.network == s.network && o.object_id != s.object_id)
-            .map(|o| o.name)
+        let to: Vec<&str> = crate::rules::transport::destinations(&world.stations, si)
+            .into_iter()
+            .map(|d| world.stations[d].name)
             .collect();
         let name = if to.is_empty() || to.len() > 4 {
             format!("{} ({})", s.name, t.name())

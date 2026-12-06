@@ -547,13 +547,15 @@ fn object_options(
             build_options(state, obj, options);
         }
         // A station offers to go straight back to the last stop taken on its network.
-        let last = state
-            .world
-            .stations
-            .iter()
-            .find(|st| st.object_id == obj.id)
-            .and_then(|st| state.last_trip.get(st.network))
-            .and_then(|&d| state.world.stations.get(d));
+        let stations = &state.world.stations;
+        let last = (stations.iter().position(|st| st.object_id == obj.id))
+            .and_then(|si| {
+                let d = *state.last_trip.get(stations[si].network)?;
+                // Only a stop this one leads to (a town lever only goes to the keep).
+                let to = driftmoor_core::rules::transport::destinations(stations, si);
+                to.contains(&d).then_some(d)
+            })
+            .and_then(|d| stations.get(d));
         if let Some(dest) = last {
             options.push(opt(
                 "Last-destination ",

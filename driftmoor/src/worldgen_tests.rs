@@ -37,12 +37,9 @@ pub(crate) mod reach {
     pub fn reachable(w: &World, start: TilePos) -> Vec<bool> {
         let mut by_pos: HashMap<TilePos, Vec<TilePos>> = HashMap::new();
         for (i, s) in w.stations.iter().enumerate() {
-            let dests = w
-                .stations
-                .iter()
-                .enumerate()
-                .filter(|(j, d)| *j != i && d.network == s.network)
-                .map(|(_, d)| d.arrive);
+            let dests = driftmoor_core::rules::transport::destinations(&w.stations, i)
+                .into_iter()
+                .map(|d| w.stations[d].arrive);
             by_pos.entry(s.pos).or_default().extend(dests);
         }
         // Stairs and ladders between a building's floors.

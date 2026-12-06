@@ -1,14 +1,14 @@
 //! Getting around: transport stations, travel between stops, and teleporting.
 
 use crate::assets::anim::Act;
-use crate::ui::frame;
 use crate::sim::command::Command;
 use crate::sim::state::GameState;
 use crate::types::{ItemId, Skill, TilePos};
-use driftmoor_core::rules::fairy_rings;
-use driftmoor_core::rules::transport::{self, Fare};
+use crate::ui::frame;
 use crate::ui::{MenuOption, RightClickMenu};
 use crate::world::{ObjectKind, TransportKind};
+use driftmoor_core::rules::fairy_rings;
+use driftmoor_core::rules::transport::{self, Fare};
 use macroquad::prelude::*;
 
 impl GameState {
@@ -32,10 +32,17 @@ impl GameState {
             return;
         }
         let network = self.world.stations[si].network;
-        let dests: Vec<usize> = (0..self.world.stations.len())
-            .filter(|&i| i != si && self.world.stations[i].network == network)
-            .collect();
+        let dests = transport::destinations(&self.world.stations, si);
         self.travel_from = Some(si);
+        if transport::is_random(network) && !dests.is_empty() {
+            // An obelisk picks the stop: any other obelisk, at random.
+            // https://oldschool.runescape.wiki/w/Wilderness_Obelisk
+            self.travel_last = false;
+            let d = dests[crate::rng::gen_range(0, dests.len())];
+            self.log_game("The obelisk hums, and old magic flings you across the Blightlands!");
+            self.apply_command(Command::Travel(d));
+            return;
+        }
         let travel_last = self.travel_last;
         if network == "Fairy rings" && !travel_last {
             // A ring is dialled, not picked from a list: open the dials at the last code.
@@ -241,6 +248,10 @@ impl GameState {
             self.log_game("You need to be at the departure point to travel.");
             return;
         }
+        if !transport::destinations(&self.world.stations, from).contains(&dest) {
+            self.log_game("It doesn't lead there.");
+            return;
+        }
         if src.network == "Fairy rings" {
             let wielded = (self.equipment.worn.get(&crate::types::EquipSlot::Weapon))
                 .is_some_and(|w| w.id == fairy_rings::STAFF);
@@ -254,7 +265,10 @@ impl GameState {
         if !self.station_unlocked(from) || !self.pay_fare(from, dest) {
             return;
         }
-        self.last_trip.insert(src.network, dest);
+        // A random network has no last stop to go back to.
+        if !transport::is_random(src.network) {
+            self.last_trip.insert(src.network, dest);
+        }
         let kind = self
             .world
             .objects
@@ -374,5 +388,4 @@ impl GameState {
             self.route.drain(..=i);
         }
     }
-
 }
