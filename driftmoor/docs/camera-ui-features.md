@@ -214,6 +214,9 @@ Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at ste
   screen in `src/tools/tour.rs` (including `quest-tracker`, `quest-journal`, `controls`). To add a shot,
   add its name to the list (~:36) and a match arm that stages state (~:255).
   `DRIFTMOOR_TOUR_ONLY=anim:` captures only the animation poses.
+- Before/after comparisons: add `DRIFTMOOR_TOUR_FREEZE=1`. No game ticks run on their own and
+  animation clocks stop, so two runs of the same code give byte-identical PNGs (`cmp` them). Steps
+  that need ticks to pass (walk-flag, combat) look different frozen.
 - Shots at given tiles: `DRIFTMOOR_SHOTS="x,y,name[,cam_dist[,yaw]];..."` with `DRIFTMOOR_TOUR`.
   Adding `DRIFTMOOR_CREATIVE=1` turns on the coordinate overlay. See `CREATIVE.md` §2.
   `src/tools/tour.rs:387` clamps `cam_dist` to 6..50 and sets the target to the same value, so a shot

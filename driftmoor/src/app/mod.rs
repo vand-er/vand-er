@@ -270,6 +270,9 @@ impl App {
 
     /// Runs every game tick that is due; returns how far through the next tick we are (0..1).
     fn advance_ticks(&mut self, dt: f32) -> f32 {
+        if self.tour.as_ref().is_some_and(|t| t.freeze) {
+            return 0.0;
+        }
         self.tick_accumulator += dt;
         while self.tick_accumulator >= TICK_DURATION {
             self.tick_accumulator -= TICK_DURATION;

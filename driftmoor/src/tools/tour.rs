@@ -28,6 +28,9 @@ pub struct Tour {
     /// `DRIFTMOOR_TOUR_LAYOUT=resizable`: every step in the Resizable client layout (with
     /// `DRIFTMOOR_WINDOW=WxH` for a bigger window).
     resizable: bool,
+    /// `DRIFTMOOR_TOUR_FREEZE=1`: no game ticks run on their own and animation clocks stop, so
+    /// two runs of the same code give the same pictures (for before/after comparisons).
+    pub freeze: bool,
 }
 
 /// Animation steps take longer so the character has turned to face its target.
@@ -60,6 +63,9 @@ const STEPS: &[&str] = &[
     "music",
     "settings",
     "settings-display",
+    "settings-media",
+    "settings-keys",
+    "xp-globes",
     "friends",
     "logout",
     "loot-tracker",
@@ -210,6 +216,7 @@ impl Tour {
             frame: 0,
             done: Vec::new(),
             resizable: std::env::var("DRIFTMOOR_TOUR_LAYOUT").is_ok_and(|v| v == "resizable"),
+            freeze: std::env::var("DRIFTMOOR_TOUR_FREEZE").is_ok_and(|v| v == "1"),
         })
     }
 
@@ -369,7 +376,7 @@ impl Tour {
             t.cancel(&mut g.inventory);
         }
         let home = crate::legacy::legacy(34, 107);
-        crate::assets::anim::freeze_time(None);
+        crate::assets::anim::freeze_time(self.freeze.then_some(0.0));
         let step = self.current().to_string();
         if let Some(anim_step) = step.strip_prefix("anim:") {
             crate::tools::anim_tour::setup(g, anim_step);
@@ -479,6 +486,22 @@ impl Tour {
             "settings-display" => {
                 g.ui.active_tab = SidebarTab::Settings;
                 g.ui.settings_page = 1;
+            }
+            "settings-media" => {
+                g.ui.active_tab = SidebarTab::Settings;
+                g.ui.settings_page = 2;
+            }
+            "settings-keys" => {
+                g.ui.active_tab = SidebarTab::Settings;
+                g.ui.settings_page = 3;
+            }
+            "xp-globes" => {
+                g.settings.display.xp_globes = true;
+                // Known XP first, so the gains below light globes.
+                g.xp_globes.reset(&g.skills);
+                for skill in [Skill::Mining, Skill::Smithing, Skill::Attack] {
+                    g.skills.add_xp(skill, 300);
+                }
             }
             "friends" => g.ui.active_tab = SidebarTab::Friends,
             "logout" => g.ui.active_tab = SidebarTab::Logout,
