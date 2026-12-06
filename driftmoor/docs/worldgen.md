@@ -7,7 +7,9 @@ Place names and positions are in `driftmoor/WORLD.md`; the town polish plan is s
 
 `worldgen::generate()` runs, in order: paint the base terrain, stamp the old map's sites,
 build each kingdom (`worldgen/regions/<kingdom>.rs`), build transport, decorate, place
-waystones. Later passes can't build over tiles an earlier pass `reserve`d or `protect`ed,
+waystones. Each town is its own unit, `worldgen/regions/<kingdom>/<town>.rs`, whose `build`
+the kingdom file calls; the kingdom file keeps the places that are not towns and the shared
+helpers. Later passes can't build over tiles an earlier pass `reserve`d or `protect`ed,
 so if something you place doesn't appear, look for a reservation first.
 
 ## The Builder
@@ -56,3 +58,6 @@ site breaks those references. Named anchors (spec #284) replace them.
 - `tests.rs`: cow-pen bots can reach the bank.
 - `legacy.rs`: old-map sites don't overlap.
 - Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.
+- `world_fingerprint` (ignored) prints a hash of the whole generated world. Run it before
+  and after a change that should move nothing (a refactor, a file split) and compare:
+  `cargo test -p driftmoor-core world_fingerprint -- --ignored --nocapture`.
