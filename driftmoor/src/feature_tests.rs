@@ -130,6 +130,17 @@ impl Sim {
             .ok_or_else(|| format!("no {:?} in the world", kind))
     }
 
+    /// The object of `kind` on the named anchor `name` (panics if no place declared it).
+    fn anchored(&self, name: &str, kind: ObjectKind) -> Result<(usize, TilePos), String> {
+        let p = self.g.world.anchor(name);
+        self.g
+            .world
+            .object_at(p)
+            .filter(|o| o.kind == kind)
+            .map(|o| (o.id, o.pos))
+            .ok_or_else(|| format!("no {kind:?} on the anchor {name:?} at {p:?}"))
+    }
+
     fn npc(&self, kind: NpcKind) -> Result<(usize, TilePos), String> {
         let me = self.g.player_pos;
         self.g
@@ -4514,17 +4525,15 @@ fn follow_a_bot() -> Outcome {
 fn millbrook_has_a_bank() -> Outcome {
     let s = Sim::new();
     let spawn = legacy(25, 107);
-    let booth =
-        s.g.world
-            .objects
-            .iter()
-            .filter(|o| o.kind == ObjectKind::BankBooth)
-            .map(|o| o.pos.chebyshev_distance(spawn))
-            .min()
-            .ok_or("no bank booths")?;
+    let bank = s.g.world.anchor("Millbrook bank");
+    check!(
+        s.g.world.object_at(bank).map(|o| o.kind) == Some(ObjectKind::BankBooth),
+        "the Millbrook bank anchor {bank:?} isn't a bank booth"
+    );
+    let booth = bank.chebyshev_distance(spawn);
     check!(
         booth <= 40,
-        "nearest bank booth is {booth} tiles from the spawn"
+        "Millbrook bank is {booth} tiles from the spawn"
     );
     let names: Vec<&str> = s.g.shops.iter().map(|sh| sh.name.as_str()).collect();
     let mut sorted = names.clone();
@@ -9613,7 +9622,7 @@ fn crypt_chest() -> Outcome {
 
 fn keep_door_and_warlord() -> Outcome {
     let mut s = Sim::new();
-    let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
+    let (door, dpos) = s.anchored("Keep door", ObjectKind::KeepDoor)?;
     s.tp_next_to(dpos)?;
     s.act(Command::InteractObject(door));
     s.tick(1);
@@ -11466,7 +11475,7 @@ fn keep_door_while_grukk_dead() -> Outcome {
         n.current_hp = 0;
         n.respawn_timer = 200;
     }
-    let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
+    let (door, dpos) = s.anchored("Keep door", ObjectKind::KeepDoor)?;
     s.tp_next_to(dpos)?;
     s.act(Command::InteractObject(door));
     s.tick(1);
@@ -11487,7 +11496,7 @@ fn keep_door_while_grukk_dead() -> Outcome {
 fn keep_throne_room_has_an_exit() -> Outcome {
     let mut s = Sim::new();
     s.g.keep.keep_kc = 10;
-    let (door, dpos) = s.obj(ObjectKind::KeepDoor)?;
+    let (door, dpos) = s.anchored("Keep door", ObjectKind::KeepDoor)?;
     s.tp_next_to(dpos)?;
     s.act(Command::InteractObject(door));
     s.tick(1);

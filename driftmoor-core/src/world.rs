@@ -477,6 +477,8 @@ pub struct World {
     pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
     /// One roof per building (see `roofs`), shared by every copy of the world.
     pub roofs: std::sync::Arc<Vec<crate::roofs::Roof>>,
+    /// Named points other rules refer to (see `anchors`), shared by every copy of the world.
+    pub anchors: std::sync::Arc<crate::anchors::Anchors>,
 }
 
 /// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
@@ -524,39 +526,54 @@ const PLAYER_DIRS: [(i32, i32); 8] = [
 impl World {
     /// The world, generated once and cloned for each new game.
     pub fn new() -> Self {
-        TEMPLATE
-            .get_or_init(|| {
-                let built = crate::worldgen::generate();
-                let mut world = Self {
-                    tiles: built.tiles,
-                    heights: std::sync::Arc::new(built.heights),
-                    objects: built.objects,
-                    ground_items: Vec::new(),
-                    next_ground_id: 1,
-                    region_names: built.regions,
-                    collision: built.walls,
-                    door_ttl: HashMap::new(),
-                    fire_ttl: std::collections::HashMap::new(),
-                    spot_timers: Vec::new(),
-                    moved_spots: Vec::new(),
-                    next_fire_id: 10_000_000.max(built.next_obj + 1),
-                    stations: built.stations,
-                    climbs: built.climbs,
-                    item_spawns: built.item_spawns,
-                    labels: built.labels,
-                    npc_spawns: built.spawns,
-                    shops: built.shops,
-                    signposts: built.signposts,
-                    shortcuts: built.shortcuts,
-                    moorings: Vec::new(),
-                    roofs: std::sync::Arc::new(built.roofs),
-                };
-                world.moorings = crate::moorings::moor_all(&world);
-                world.rebuild_collision();
-                world.tick_item_spawns(true);
-                world
-            })
-            .clone()
+        Self::template().clone()
+    }
+
+    /// The generated world every game starts from, built on first use.
+    pub fn template() -> &'static World {
+        TEMPLATE.get_or_init(|| {
+            let built = crate::worldgen::generate();
+            let mut world = Self {
+                tiles: built.tiles,
+                heights: std::sync::Arc::new(built.heights),
+                objects: built.objects,
+                ground_items: Vec::new(),
+                next_ground_id: 1,
+                region_names: built.regions,
+                collision: built.walls,
+                door_ttl: HashMap::new(),
+                fire_ttl: std::collections::HashMap::new(),
+                spot_timers: Vec::new(),
+                moved_spots: Vec::new(),
+                next_fire_id: 10_000_000.max(built.next_obj + 1),
+                stations: built.stations,
+                climbs: built.climbs,
+                item_spawns: built.item_spawns,
+                labels: built.labels,
+                npc_spawns: built.spawns,
+                shops: built.shops,
+                signposts: built.signposts,
+                shortcuts: built.shortcuts,
+                moorings: Vec::new(),
+                roofs: std::sync::Arc::new(built.roofs),
+                anchors: std::sync::Arc::new(built.anchors),
+            };
+            world.moorings = crate::moorings::moor_all(&world);
+            world.rebuild_collision();
+            world.tick_item_spawns(true);
+            world
+        })
+    }
+
+    /// Where the named anchor `name` is (see `anchors`). Panics, naming it, when no place
+    /// declared it.
+    pub fn anchor(&self, name: &str) -> TilePos {
+        self.anchors.get(name)
+    }
+
+    /// Where the named anchor `name` is, or `None` when no place declared it.
+    pub fn find_anchor(&self, name: &str) -> Option<TilePos> {
+        self.anchors.find(name)
     }
 
     /// The original map: terrain (LEGACY_W x LEGACY_H), objects and region names, in
