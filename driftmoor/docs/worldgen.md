@@ -89,7 +89,17 @@ that keeps its bots or respawn point must declare these names.
 - `loop_sheet_tests`: both read the loop sheets in `driftmoor-core/src/data/loop_sheets.rs`.
   Seam 1 checks every loop point's anchor holds its station or source, every leg walks
   within its tolerance of the sheet, and every steward is placed and reachable. Seam 2 has a
-  bot run each loop once within its tick limit. A town is added to both by adding its row.
+  bot run each loop once within its tick limit, going wherever the bots' own loop logic
+  (`driftmoor-core/src/bot_loops.rs`, `LoopRun`) sends it: nearest source, then nearest
+  station, then nearest store (it banks all but its kit), then back. Object points work;
+  NPC points (drops, shops) still fail with "can't use ... yet". A town is added to both by
+  adding its row. A level-3 character dies to aggressive monsters on the way ("died ...");
+  `run_with` lets a test give it combat levels.
+- In-game skilling bots (`bots.rs`) run their town's loops from the same table: a bot
+  whose role trains a skill takes the loops gaining that skill's XP in the town whose loop
+  points lie nearest its spawn (within `bot_loops::HOME_REACH`); with none, it keeps its
+  old gather-and-bank routine. A row is all a town needs for loop bots. `tests.rs`:
+  `marsh_fishers_run_millbrooks_fishing_loop`.
 - `tests.rs`: cow-pen bots can reach the bank.
 - `legacy.rs`: old-map sites don't overlap.
 - Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.
