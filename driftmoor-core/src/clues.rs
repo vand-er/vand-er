@@ -1,35 +1,42 @@
 use crate::items::Inventory;
-use crate::legacy::legacy;
 use crate::rng::gen_range;
 use crate::types::{ItemId, TilePos};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClueStep {
     pub hint: &'static str,
-    pub target: TilePos,
+    /// The named anchor of the spot to dig (see `anchors`).
+    pub spot: &'static str,
+}
+
+impl ClueStep {
+    /// Where to dig.
+    pub fn target(&self) -> TilePos {
+        crate::anchors::anchor(self.spot)
+    }
 }
 
 pub const CLUE_STEPS: [ClueStep; 5] = [
     ClueStep {
         hint: "Dig in the center of Millbrook Castle courtyard.",
-        target: legacy(34, 107),
+        spot: "Millbrook courtyard dig spot",
     },
     ClueStep {
         hint: "Dig beside the Fenwick Village willow trees.",
-        target: legacy(20, 136),
+        spot: "Fenwick willows dig spot",
     },
     ClueStep {
         hint: "Dig near the Ashford Square anvil.",
-        target: legacy(84, 65),
+        spot: "Ashford anvil dig spot",
     },
     ClueStep {
         hint: "Dig in the Raiders' Camp longhouse.",
-        target: legacy(29, 60),
+        spot: "Raiders' camp longhouse dig spot",
     },
     ClueStep {
         hint: "Dig near the Edgemere Bank booths.",
-        target: legacy(33, 33),
+        spot: "Edgemere bank dig spot",
     },
 ];
 
@@ -51,7 +58,7 @@ impl Default for ClueState {
 impl ClueState {
     /// Where the current clue says to dig.
     pub fn current_target(&self) -> TilePos {
-        CLUE_STEPS[self.current_step_idx % CLUE_STEPS.len()].target
+        CLUE_STEPS[self.current_step_idx % CLUE_STEPS.len()].target()
     }
 
     pub fn current_hint(&self) -> &'static str {
@@ -63,7 +70,7 @@ impl ClueState {
             return "You dig a hole in the ground with your spade, but find nothing.".to_string();
         }
         let step = CLUE_STEPS[self.current_step_idx % CLUE_STEPS.len()];
-        if player_pos.chebyshev_distance(step.target) <= 2 {
+        if player_pos.chebyshev_distance(step.target()) <= 2 {
             if self.steps_remaining > 1 {
                 self.steps_remaining -= 1;
                 self.current_step_idx = (self.current_step_idx + 1) % CLUE_STEPS.len();

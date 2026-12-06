@@ -119,13 +119,11 @@ fn doorway(g: &Grid, p: TilePos, (dx, dy): (i32, i32)) -> bool {
 pub(super) fn convert(b: &mut Builder) {
     let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
     let pos = |i: usize| TilePos::new(i as i32 % MAP_WIDTH, i as i32 / MAP_WIDTH);
-    let keeps: Vec<crate::roofs::Roof> = (b.roofs.iter())
+    let keeps: Vec<crate::roofs::Roof> = (b.roofs().into_iter())
         .filter(|r| r.style == RoofStyle::Keep)
-        .copied()
         .collect();
-    let houses: Vec<crate::roofs::Roof> = (b.roofs.iter())
+    let houses: Vec<crate::roofs::Roof> = (b.roofs().into_iter())
         .filter(|r| r.style != RoofStyle::Keep)
-        .copied()
         .collect();
     let solid_at =
         |tiles: &[Terrain], p: TilePos| in_map(p.x, p.y) && solid(tiles[tile_index(p.x, p.y)]);
@@ -499,9 +497,16 @@ mod tests {
         for x in 20..=30 {
             b.set_raw(t(x, 20), Terrain::Fence);
         }
-        let roofs = crate::roofs::tile_houses(&b.tiles, MAP_WIDTH, MAP_HEIGHT, &b.roofs);
+        let roofs = crate::roofs::tile_houses(&b.tiles, MAP_WIDTH, MAP_HEIGHT, &b.roofs());
         assert_eq!(roofs.len(), 1);
-        b.roofs.extend(roofs);
+        for r in roofs {
+            b.record(crate::buildings::Building::new(
+                r.min,
+                r.max,
+                r.style,
+                Vec::new(),
+            ));
+        }
         convert(&mut b);
         // Every tile of the house is floor (the doorway stays as it was); the walls stand
         // on its outer edges.

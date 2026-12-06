@@ -4,7 +4,6 @@
 
 use crate::GameState;
 use crate::assets::anim::Act;
-use crate::legacy::legacy;
 use crate::rules::{multi, teleport};
 use crate::types::TilePos;
 
@@ -59,14 +58,15 @@ impl GameState {
 
     pub(crate) fn cast_home_teleport(&mut self) {
         if self.can_channel(self.home_teleport_cooldown) {
-            self.start_teleport(legacy(32, 107), teleport::HOME_TICKS, Channel::Home);
+            let home = self.world.anchor("Millbrook home teleport");
+            self.start_teleport(home, teleport::HOME_TICKS, Channel::Home);
             self.log_game("You begin to cast Home Teleport.");
         }
     }
 
-    /// Minigame Teleport to the `which`th minigame (`rules::teleport::MINIGAMES`).
+    /// Minigame Teleport to the `which`th minigame (`rules::teleport::minigames`).
     pub(crate) fn cast_minigame_teleport(&mut self, which: usize) {
-        let Some(&(name, dest)) = teleport::MINIGAMES.get(which) else {
+        let Some(&(name, dest)) = teleport::minigames().get(which) else {
             return;
         };
         if self.can_channel(self.minigame_teleport_cooldown) {

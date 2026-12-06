@@ -3,7 +3,6 @@
 use crate::assets::anim::{self, Act};
 use crate::combat::NpcKind;
 use crate::event::{Event, Sfx};
-use crate::legacy::legacy;
 use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rules::{accuracy, hit_delay, max_hit, multi, teleport};
 use crate::sim::hits::HitTarget;
@@ -86,7 +85,7 @@ impl GameState {
                 })
             })
             .find(|p| self.world.is_tile_walkable(*p))
-            .unwrap_or(legacy(32, 107));
+            .unwrap_or_else(|| self.world.anchor("Millbrook home teleport"));
         self.start_teleport(dest, teleport::CITY_TICKS, Channel::City);
         self.grant_xp(Skill::Magic, spell.xp);
         self.log_game(format!("You cast {}.", spell.name));

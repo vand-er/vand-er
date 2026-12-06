@@ -279,7 +279,8 @@ which is how wall corners stop corner cutting), and so do the player's BFS, the 
 NPCs' A*, `npc_step`, `has_line_of_sight` (`sight_crosses`), `melee_reach`, `touches` and
 `can_use_object`. `Builder::building` (houses, halls, banks, pens) floors the whole
 rectangle and puts walls on its outer edges, with an `ObjectKind::Door(side, state)` in
-each doorway: `Closed` for houses, `Fixed` (open for good) for stone halls and banks.
+each doorway: `Closed` for houses, `Fixed` (open for good) for stone halls and banks, and for the doorways
+found in the older tile-walled houses, spire towers and the keep (see `buildings`).
 `World::toggle_door` opens and closes one; an opened door swings shut after
 `DOOR_RESET_TICKS`. The route guide (`long_route`) and the reachability test pass closed
 doors (they can be opened); nothing else does. `render::walls` draws edge walls as thin
@@ -301,12 +302,15 @@ anything are joined by the move.
 
 ### Roofs and the camera cutaway
 
-`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire,
-Keep) per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
-one for every house, hall and bank (pens get none; a room inside a roofed hall shares its
-roof, `roofs::add`), `Builder::tower` caps rings of radius 3 or less with a spire, and
-`Builder::finish` finds the older tile-walled houses with `roofs::tile_houses` (a floor
-room ringed by `HouseWall`, stopping at doorways) before their walls move onto edges. `Roof::shown(player, hide_all)` is the
+`driftmoor_core::buildings` records every building (`World::buildings`, an `Arc`, never
+saved): its footprint, doors, `RoofStyle` and regional `Style`. `driftmoor_core::roofs`
+holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire, Keep) per building,
+in `World::roofs`, made from the buildings. `Builder::building` records every house, hall
+and bank (pens are not buildings; a room inside a hall is part of the hall,
+`buildings::add`), `Builder::tower` records rings of radius 3 or less with a spire,
+`Builder::keep` the Millbrook keep, and `Builder::finish` finds the older tile-walled
+houses with `roofs::tile_houses` (a floor room ringed by `HouseWall`, stopping at
+doorways) before their walls move onto edges, then doors their doorways. `Roof::shown(player, hide_all)` is the
 rule: hidden while the player stands under it, or always with Settings > Display > Hide
 roofs (`Display::hide_roofs`), as OSRS's selective/always option. `render::roofs` draws
 them as `palette::roof_look` says: a house's gable takes its region's `RoofKind` and colours

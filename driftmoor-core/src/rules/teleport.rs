@@ -16,16 +16,13 @@ pub const HOME_COOLDOWN: u32 = 3000;
 pub const MINIGAME_COOLDOWN: u32 = 2000;
 
 /// Where Minigame Teleport can go: the Banner Clash lobby and beside the Ember Pits' mouth.
-pub const MINIGAMES: [(&str, crate::types::TilePos); 2] = [
-    ("Banner Clash", crate::banner_clash::LOBBY_POS),
-    (
-        "Ember Pits",
-        crate::types::TilePos {
-            x: crate::pvm::EMBER_PIT_ENTRANCE.x,
-            y: crate::pvm::EMBER_PIT_ENTRANCE.y + 1,
-        },
-    ),
-];
+pub fn minigames() -> [(&'static str, crate::types::TilePos); 2] {
+    let pits = crate::pvm::ember_pit_entrance();
+    [
+        ("Banner Clash", crate::banner_clash::lobby()),
+        ("Ember Pits", crate::types::TilePos::new(pits.x, pits.y + 1)),
+    ]
+}
 
 /// The deepest Blightlands level a teleport works from.
 pub const MAX_BLIGHT_LEVEL: u32 = 20;

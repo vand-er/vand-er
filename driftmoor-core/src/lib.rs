@@ -10,6 +10,7 @@ pub mod banner_clash;
 pub mod bot_gear;
 pub mod bot_loops;
 pub mod bots;
+pub mod buildings;
 pub mod buy_offer;
 pub mod chat_effects;
 pub mod clues;

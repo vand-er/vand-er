@@ -475,7 +475,10 @@ pub struct World {
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     /// The ship moored at each gangplank that has water to float one (see `moorings`).
     pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
-    /// One roof per building (see `roofs`), shared by every copy of the world.
+    /// Every building, with its footprint, doors and style (see `buildings`), shared by
+    /// every copy of the world.
+    pub buildings: std::sync::Arc<Vec<crate::buildings::Building>>,
+    /// One roof per building, in the same order as `buildings` (see `roofs`).
     pub roofs: std::sync::Arc<Vec<crate::roofs::Roof>>,
     /// Named points other rules refer to (see `anchors`), shared by every copy of the world.
     pub anchors: std::sync::Arc<crate::anchors::Anchors>,
@@ -494,7 +497,7 @@ pub const LEGACY_H: i32 = 160;
 static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
 
 /// How far a fishing spot can wander from where it started, on each axis.
-const SPOT_ROAM: i32 = 4;
+pub const SPOT_ROAM: i32 = 4;
 
 /// Ticks a lit fire burns: about one to two minutes, whatever the logs.
 /// https://oldschool.runescape.wiki/w/Fire
@@ -555,7 +558,8 @@ impl World {
                 signposts: built.signposts,
                 shortcuts: built.shortcuts,
                 moorings: Vec::new(),
-                roofs: std::sync::Arc::new(built.roofs),
+                roofs: std::sync::Arc::new(built.buildings.iter().map(|b| b.roof()).collect()),
+                buildings: std::sync::Arc::new(built.buildings),
                 anchors: std::sync::Arc::new(built.anchors),
             };
             world.moorings = crate::moorings::moor_all(&world);

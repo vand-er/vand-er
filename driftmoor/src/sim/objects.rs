@@ -24,8 +24,9 @@ const MINE_INTERVAL_BRONZE: u8 = 8;
 const MINE_INTERVAL_STARMETAL: u8 = 3;
 /// Starmetal axes and pickaxes (the rune tier) need level 41 in their skill.
 const STARMETAL_TOOL_LEVEL: u32 = 41;
-/// Small-net shrimps: one roll every 6 ticks. https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
-const NET_INTERVAL: u8 = 5;
+/// Small-net shrimps and anchovies: one roll every 6 ticks.
+/// https://oldschool.runescape.wiki/w/Game_tick/Action_lengths
+const NET_INTERVAL: u8 = 6;
 /// Shrimps at a small net. https://oldschool.runescape.wiki/w/Raw_shrimps
 const SHRIMP_CATCH: SuccessCurve = SuccessCurve::new(48, 256);
 /// Anchovies at the same net, from Fishing 15 (40 XP); tried before shrimps on each roll.
@@ -851,7 +852,7 @@ impl GameState {
             self.log_game("You're already fighting in the Ember Pits.");
             return;
         }
-        self.teleport_player(pvm::EMBER_PIT_ARENA);
+        self.teleport_player(pvm::ember_pit_arena());
         self.action.play(Act::Climb, None, 3);
         self.pvm.ember_pit_wave = 1;
         self.spawn_ember_wave();
@@ -863,7 +864,7 @@ impl GameState {
     fn use_keep_door(&mut self) {
         self.action.play(Act::Push, None, 2);
         if keep::in_throne_room(self.player_pos) {
-            self.teleport_player(keep::KEEP_EXIT);
+            self.teleport_player(keep::exit());
             self.log_game("You leave Warlord Grukk's Stronghold.");
             return;
         }

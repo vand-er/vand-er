@@ -1,9 +1,10 @@
+use crate::anchors::anchor;
 use crate::bots::SimBot;
 use crate::items::Inventory;
-use crate::legacy::legacy;
 use crate::rng::gen_range;
 use crate::types::{ItemId, TilePos};
 use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CwTeam {
@@ -23,13 +24,31 @@ pub struct BannerClashMatch {
     pub crimson_flag_pos: TilePos,
 }
 
-pub const AZURE_BASE_POS: TilePos = legacy(10, 10);
-pub const CRIMSON_BASE_POS: TilePos = legacy(26, 22);
+/// Azure's base, where its standard stands.
+pub fn azure_base() -> TilePos {
+    anchor("Banner Clash Azure base")
+}
+
+/// Crimson's base, where its standard stands.
+pub fn crimson_base() -> TilePos {
+    anchor("Banner Clash Crimson base")
+}
+
 /// Where players go when a match ends.
-pub const LOBBY_POS: TilePos = legacy(31, 106);
+pub fn lobby() -> TilePos {
+    anchor("Millbrook Banner Clash lobby")
+}
+
+/// The field's corners (inclusive), looked up once: the Blightlands check asks per tile.
+static ARENA: LazyLock<(TilePos, TilePos)> = LazyLock::new(|| {
+    (
+        anchor("Banner Clash arena north-west corner"),
+        anchor("Banner Clash arena south-east corner"),
+    )
+});
 
 pub fn in_arena(pos: TilePos) -> bool {
-    let (a, b) = (legacy(8, 8), legacy(28, 24));
+    let (a, b) = *ARENA;
     (a.x..=b.x).contains(&pos.x) && (a.y..=b.y).contains(&pos.y)
 }
 
@@ -42,8 +61,8 @@ impl Default for BannerClashMatch {
             crimson_score: 0,
             ticks_remaining: 0,
             player_has_enemy_flag: false,
-            azure_flag_pos: AZURE_BASE_POS,
-            crimson_flag_pos: CRIMSON_BASE_POS,
+            azure_flag_pos: azure_base(),
+            crimson_flag_pos: crimson_base(),
         }
     }
 }
@@ -56,12 +75,12 @@ impl BannerClashMatch {
         self.crimson_score = 0;
         self.ticks_remaining = 300; // 3-minute fast-paced Banner Clash round
         self.player_has_enemy_flag = false;
-        self.azure_flag_pos = AZURE_BASE_POS;
-        self.crimson_flag_pos = CRIMSON_BASE_POS;
+        self.azure_flag_pos = azure_base();
+        self.crimson_flag_pos = crimson_base();
 
         let spawn = match team {
-            CwTeam::Azure => AZURE_BASE_POS,
-            CwTeam::Crimson => CRIMSON_BASE_POS,
+            CwTeam::Azure => azure_base(),
+            CwTeam::Crimson => crimson_base(),
         };
         (
             spawn,
@@ -117,11 +136,10 @@ impl BannerClashMatch {
                             .to_string(),
                     );
                 }
-                if self.player_has_enemy_flag && player_pos.chebyshev_distance(AZURE_BASE_POS) <= 1
-                {
+                if self.player_has_enemy_flag && player_pos.chebyshev_distance(azure_base()) <= 1 {
                     self.player_has_enemy_flag = false;
                     self.azure_score += 1;
-                    self.crimson_flag_pos = CRIMSON_BASE_POS;
+                    self.crimson_flag_pos = crimson_base();
                     return Some(format!(
                         "Azure scores! Score is now Azure {} - {} Crimson.",
                         self.azure_score, self.crimson_score
@@ -138,12 +156,11 @@ impl BannerClashMatch {
                             .to_string(),
                     );
                 }
-                if self.player_has_enemy_flag
-                    && player_pos.chebyshev_distance(CRIMSON_BASE_POS) <= 1
+                if self.player_has_enemy_flag && player_pos.chebyshev_distance(crimson_base()) <= 1
                 {
                     self.player_has_enemy_flag = false;
                     self.crimson_score += 1;
-                    self.azure_flag_pos = AZURE_BASE_POS;
+                    self.azure_flag_pos = azure_base();
                     return Some(format!(
                         "Crimson scores! Score is now Azure {} - {} Crimson.",
                         self.azure_score, self.crimson_score

@@ -9,7 +9,6 @@
 use crate::GameState;
 use crate::assets::anim::Act;
 use crate::banner_clash::BannerClashMatch;
-use crate::legacy::legacy;
 use crate::rules::death::{
     DYING_TICKS, GRAVE_TICKS, Grave, ITEMS_KEPT, grave_fee, kept_counts, merge_into, storage_fee,
 };
@@ -166,15 +165,15 @@ impl GameState {
             .get(point)
             .filter(|_| point != 0)
         else {
-            return legacy(25, 107);
+            return self.world.anchor("Millbrook respawn");
         };
-        let a = rp.anchor;
+        let a = rp.at(&self.world);
         (1..10i32)
             .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (r, dx, dy))))
             .filter(|&(r, dx, dy)| dx.abs() == r || dy.abs() == r)
             .map(|(_, dx, dy)| crate::types::TilePos::new(a.x + dx, a.y + dy))
             .find(|&p| self.world.is_tile_walkable(p))
-            .unwrap_or(legacy(25, 107))
+            .unwrap_or_else(|| self.world.anchor("Millbrook respawn"))
     }
 
     /// Keeps the 3 most valuable items where they are (worn items stay worn) and sends the

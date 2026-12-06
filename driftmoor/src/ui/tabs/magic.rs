@@ -187,7 +187,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
 
 /// Minigame Teleport's list of places, as a menu at the mouse.
 fn minigame_menu(ui: &mut UiState, input: &Input) {
-    let options = driftmoor_core::rules::teleport::MINIGAMES
+    let options = driftmoor_core::rules::teleport::minigames()
         .iter()
         .enumerate()
         .map(|(i, (name, _))| MenuOption {

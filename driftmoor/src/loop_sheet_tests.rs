@@ -2,8 +2,8 @@
 //! spec #284). They live in the game crate because they build a whole game.
 //!
 //! - `world` (Seam 1, no ticks): every loop point's named anchor exists and holds its station
-//!   or source, every leg walks as far as the sheet says, and every steward is placed and
-//!   reachable.
+//!   or source, every leg walks as far as the sheet says, every steward is placed and
+//!   reachable, and every building door opens onto a walkable tile.
 //! - `bots` (Seam 2, Commands and ticks): a bot runs each loop once, within its tick limit,
 //!   and gains what the sheet expects.
 
@@ -115,7 +115,7 @@ mod world {
     /// Every town steward placed, and reachable from Millbrook.
     fn steward_problems(g: &GameState) -> Vec<String> {
         let seen =
-            crate::worldgen_tests::reach::reachable(&g.world, crate::legacy::legacy(34, 107));
+            crate::worldgen_tests::reach::reachable(&g.world, g.world.anchor("Millbrook start"));
         let reached = |p: TilePos| {
             (-1..=1).any(|dx| {
                 (-1..=1).any(|dy| {
@@ -139,11 +139,63 @@ mod world {
         bad
     }
 
+    /// Every building's doors (#292): each is a door object on its building's rim, in an
+    /// edge with no wall, opening onto a walkable tile reachable from Millbrook. A building
+    /// with no door must have no way inside (a closed turret).
+    fn door_problems(w: &World) -> Vec<String> {
+        use crate::world::ObjectKind;
+        let seen = crate::worldgen_tests::reach::reachable(w, w.anchor("Millbrook start"));
+        let reached = |p: TilePos| in_map(p.x, p.y) && seen[tile_index(p.x, p.y)];
+        let mut bad = Vec::new();
+        if w.buildings.len() < 300 {
+            bad.push(format!("only {} buildings recorded", w.buildings.len()));
+        }
+        for b in w.buildings.iter() {
+            let open_inside = (b.min.y..=b.max.y)
+                .flat_map(|y| (b.min.x..=b.max.x).map(move |x| TilePos::new(x, y)))
+                .any(|p| b.covers(p) && !b.on_rim(p) && reached(p));
+            if b.doors.is_empty() && open_inside {
+                bad.push(format!(
+                    "building {:?}..{:?} has a way in but no door",
+                    b.min, b.max
+                ));
+            }
+            for d in &b.doors {
+                let out = d.outside();
+                let object = w.object_at(d.pos).map(|o| o.kind);
+                let ok = matches!(object, Some(ObjectKind::Door(s, _)) if s == d.side)
+                    && b.on_rim(d.pos)
+                    && !b.covers(out)
+                    && w.get_terrain(d.pos).is_walkable()
+                    && w.is_tile_walkable(out)
+                    && w.can_step_opening_doors(d.pos, out)
+                    && reached(out);
+                if !ok {
+                    bad.push(format!(
+                        "building {:?}..{:?}: door at {:?} ({:?}, object {:?}) opens onto {:?} \
+                         (walkable {}, steps {}, reached {})",
+                        b.min,
+                        b.max,
+                        d.pos,
+                        d.side,
+                        object,
+                        w.get_terrain(out),
+                        w.is_tile_walkable(out),
+                        w.can_step_opening_doors(d.pos, out),
+                        reached(out)
+                    ));
+                }
+            }
+        }
+        bad
+    }
+
     #[test]
     fn the_generated_world_matches_every_loop_sheet() {
         let g = GameState::new_headless();
         let mut bad = sheet_problems(&g, TOWN_SHEETS);
         bad.extend(steward_problems(&g));
+        bad.extend(door_problems(&g.world));
         assert!(
             bad.is_empty(),
             "the generated world disagrees with the loop sheets:\n{}",
@@ -242,17 +294,27 @@ mod bots {
         }
 
         /// Clicks a target and does its point's work there: gathers until the pack is full
-        /// at a source, makes all at a station, banks all but the kit at a store.
-        fn work(&mut self, t: &Target) -> Result<(), String> {
+        /// at a source (clicking the spot again where it moved to, as a player does), makes
+        /// all at a station, banks all but the kit at a store.
+        fn work(&mut self, run: &LoopRun, t: &Target) -> Result<(), String> {
             let p = t.point;
             let id = t.object.ok_or_else(|| {
                 format!("'{}': the loop bot can't use {:?} yet", p.anchor, p.holds)
             })?;
             self.g.apply_command(Command::InteractObject(id));
             match p.role {
-                Role::Source => self.until(&format!("gathering at '{}'", p.anchor), |g| {
-                    g.inventory.is_full() || Self::idle(g)
-                }),
+                Role::Source => loop {
+                    self.until(&format!("gathering at '{}'", p.anchor), |g| {
+                        g.inventory.is_full() || Self::idle(g)
+                    })?;
+                    if self.g.inventory.is_full() {
+                        return Ok(());
+                    }
+                    // The spot moved: the bot looks for the nearest one again.
+                    let t = self.target(run)?;
+                    let id = t.object.ok_or(format!("'{}': nothing to use", p.anchor))?;
+                    self.g.apply_command(Command::InteractObject(id));
+                },
                 Role::Station => {
                     let walking = format!("walking to '{}'", p.anchor);
                     self.until(&walking, |g| g.ui.make_menu.is_some() || Self::idle(g))?;
@@ -288,23 +350,35 @@ mod bots {
         }
 
         /// Walks back beside the source the bot logic picks for the next trip, ending the
-        /// round trip. A long walk can stop short (a door on the way, or a fishing spot that
-        /// moved); the bot looks again and clicks again from there, as a player does.
+        /// round trip. A walk beyond the player's click range goes leg by leg, clicking a
+        /// tile along the way as a player clicks the minimap; a walk can also stop short (a
+        /// door, or a fishing spot that moved), so the bot looks again and clicks again.
         fn walk_back(&mut self, run: &LoopRun) -> Result<(), String> {
-            for _ in 0..8 {
+            /// How far along the route each click reaches (inside the player's 128x128
+            /// search square).
+            const CLICK_REACH: usize = 40;
+            for _ in 0..16 {
                 let t = self.target(run)?;
                 let what = format!("walking back to '{}'", t.point.anchor);
                 let stands = stand_tiles(&self.g.world, t.pos);
                 let from = self.g.player_pos;
-                let home = (stands.iter().copied())
-                    .filter_map(|s| {
-                        let route = self.g.world.long_route(from, s);
-                        (!route.is_empty() || s == from).then_some((route.len(), s))
+                if stands.contains(&from) {
+                    return Ok(());
+                }
+                let route = (stands.iter())
+                    .map(|&s| match self.g.world.long_route(from, s) {
+                        // The route guide stops beside its goal; the bot steps on.
+                        mut r if r.back().is_some_and(|&e| e != s) || from.is_adjacent(s) => {
+                            r.push_back(s);
+                            r
+                        }
+                        r => r,
                     })
-                    .min_by_key(|&(n, _)| n)
-                    .map(|(_, s)| s)
-                    .ok_or(format!("{what}: nowhere to stand by {:?}", t.pos))?;
-                self.g.apply_command(Command::WalkHere(home));
+                    .filter(|r| !r.is_empty())
+                    .min_by_key(|r| r.len())
+                    .ok_or(format!("{what}: no way to stand by {:?}", t.pos))?;
+                let click = route[(route.len() - 1).min(CLICK_REACH)];
+                self.g.apply_command(Command::WalkHere(click));
                 self.until(&what, |g| stands.contains(&g.player_pos) || Self::idle(g))?;
                 if stands.contains(&self.g.player_pos) {
                     return Ok(());
@@ -361,7 +435,7 @@ mod bots {
         let mut plan = LoopRun::on_loops(town, [l]);
         loop {
             let t = bot.target(&plan)?;
-            bot.work(&t)?;
+            bot.work(&plan, &t)?;
             if plan.done_with(&t) {
                 break;
             }

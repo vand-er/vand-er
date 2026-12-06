@@ -25,9 +25,11 @@ use crate::world::World;
 /// bot to count it as its town.
 pub const HOME_REACH: i32 = 100;
 
-/// How far from its anchor a point's object may stand: a fishing spot that moved, or the
-/// next rock or tree of a cluster while the anchored one is depleted.
+/// How far from its anchor a point's object may stand: a fishing spot that moved (they roam
+/// `world::SPOT_ROAM` around their home), or the next rock or tree of a cluster while the
+/// anchored one is depleted.
 pub const POINT_SPREAD: i32 = 8;
+const _: () = assert!(POINT_SPREAD >= crate::world::SPOT_ROAM);
 
 /// Where a bot goes next: a loop point and the thing it uses there.
 #[derive(Debug, Clone, Copy)]
