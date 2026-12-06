@@ -205,6 +205,34 @@ const TRADING_POST_BOTS: &[LegacyAnchor] = &[
     spot("Trading Post doubling_money's spot", 69, 43),
 ];
 
+/// Millbrook: where new players start and the home teleport lands.
+const MILLBROOK_HOME: &[LegacyAnchor] = &[
+    spot("Millbrook home teleport", 32, 107),
+    spot("Millbrook start", 34, 107),
+];
+
+/// The fields east of Millbrook's river (site "Farm strip").
+const FARM_STRIP_FIELDS: &[LegacyAnchor] = &[
+    spot("Millbrook farm strip", 60, 100),
+    spot("Millbrook goblin field", 53, 107),
+    spot("Millbrook open field", 62, 101),
+];
+
+/// Millbrook's cow field (site "Cow field").
+const COW_FIELD_PASTURE: &[LegacyAnchor] = &[spot("Millbrook cow field", 64, 90)];
+
+/// Ashford's square and west bank (site "Ashford").
+const ASHFORD_SQUARE: &[LegacyAnchor] = &[
+    spot("Ashford square", 85, 60),
+    on("Ashford west bank", 80, 56, ObjectKind::BankBooth),
+];
+
+/// Edgemere's open-air bank (site "Edgemere").
+const EDGEMERE_BANK: &[LegacyAnchor] = &[on("Edgemere bank", 33, 31, ObjectKind::BankBooth)];
+
+/// The lesser demons' ground in the Blightlands (site "Demons").
+const DEMONS_GROUND: &[LegacyAnchor] = &[spot("Blightlands demons", 60, 10)];
+
 const SITES: &[&[LegacyAnchor]] = &[
     THRONE_KEEP,
     ASHFORD_BOTS,
@@ -234,6 +262,12 @@ const SITES: &[&[LegacyAnchor]] = &[
     MARSH_QUESTS,
     RAIDERS_CLUES,
     EDGEMERE_CLUES,
+    MILLBROOK_HOME,
+    FARM_STRIP_FIELDS,
+    COW_FIELD_PASTURE,
+    ASHFORD_SQUARE,
+    EDGEMERE_BANK,
+    DEMONS_GROUND,
 ];
 
 /// Declare every old-map anchor. Runs after the stamp has placed the old map's objects.
@@ -248,5 +282,36 @@ pub fn declare(b: &mut Builder) {
             );
         }
         b.anchor(a.name, p);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::world::{ObjectKind, World};
+
+    #[test]
+    fn old_map_banks_are_bank_booths() {
+        let w = World::template();
+        for name in ["Ashford west bank", "Edgemere bank"] {
+            let kind = w.object_at(w.anchor(name)).map(|o| o.kind);
+            assert_eq!(kind, Some(ObjectKind::BankBooth), "{name}");
+        }
+    }
+
+    #[test]
+    fn old_map_standing_spots_are_walkable() {
+        let w = World::template();
+        for name in [
+            "Millbrook home teleport",
+            "Millbrook start",
+            "Millbrook farm strip",
+            "Millbrook goblin field",
+            "Millbrook open field",
+            "Millbrook cow field",
+            "Ashford square",
+            "Blightlands demons",
+        ] {
+            assert!(w.is_tile_walkable(w.anchor(name)), "{name} isn't walkable");
+        }
     }
 }
