@@ -80,10 +80,10 @@ pub enum Command {
     /// Save what is worn and carried as a new loadout.
     SaveLoadout,
     DeleteLoadout(usize),
-    /// Show a loadout in the bank (its items only, mismatched pack slots outlined), or none.
+    /// Show a loadout in the bank (its items only, mismatched pack slots outlined, what is
+    /// missing listed), or none. Items are then withdrawn and worn by hand, as with OSRS's
+    /// bank tag layouts; nothing comes out or goes on by itself.
     ShowLoadout(Option<usize>),
-    /// Take what a loadout is missing out of the bank, wearing its gear.
-    WithdrawLoadout(usize),
     DepositAll,
     /// Put everything worn into the bank.
     DepositWorn,

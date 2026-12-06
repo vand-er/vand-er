@@ -6600,10 +6600,14 @@ fn fairy_rings_are_dialled() -> Outcome {
     Ok(())
 }
 
-fn loadouts_restore_gear_and_pack() -> Outcome {
+/// Loadouts work like OSRS's bank tag layouts: showing one filters the bank and outlines what
+/// differs, but nothing is withdrawn or worn by itself (one-click presets are RS3).
+/// https://oldschool.runescape.wiki/w/Bank (17 June 2026: bank tags)
+fn loadouts_show_but_never_withdraw() -> Outcome {
     use crate::types::EquipSlot;
     let mut s = Sim::new();
     s.g.bank.clear();
+    s.g.equipment.worn.clear();
     s.g.inventory = crate::items::Inventory::default();
     s.give(ItemId::BronzeSword, 1);
     let slot = s.slot(ItemId::BronzeSword)?;
@@ -6615,28 +6619,40 @@ fn loadouts_restore_gear_and_pack() -> Outcome {
     s.g.ui.bank_open = true;
     s.act(Command::SaveLoadout);
     check!(s.g.settings.loadouts.len() == 1, "no loadout saved");
-    let saved = s.g.inventory.slots.clone();
-    // Bank everything, worn gear too, then withdraw the loadout.
+    // Bank everything, worn gear too, then show the loadout.
     s.act(Command::DepositAll);
     s.act(Command::DepositWorn);
     s.give(ItemId::Logs, 1);
     s.act(Command::ShowLoadout(Some(0)));
+    check!(s.g.ui.bank_loadout == Some(0), "the loadout isn't shown");
     let l = s.g.settings.loadouts[0].clone();
     check!(
         l.mismatched(&s.g.inventory).contains(&0),
         "the stray logs aren't outlined as a mismatch"
     );
-    let slot = s.slot(ItemId::Logs)?;
-    s.act(Command::DepositInventorySlot(slot, u32::MAX));
-    s.act(Command::WithdrawLoadout(0));
     check!(
-        s.g.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(ItemId::BronzeSword),
-        "the sword wasn't worn again"
+        l.missing(&s.g.bank, &s.g.equipment, &s.g.inventory).is_empty(),
+        "everything is banked, yet something is listed as missing"
+    );
+    // Showing it took nothing out and put nothing on.
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).is_none(),
+        "showing the loadout wore the sword"
     );
     check!(
-        s.g.inventory.slots == saved,
-        "the pack doesn't match the loadout: {:?}",
-        s.g.inventory.slots.iter().flatten().collect::<Vec<_>>()
+        s.count(ItemId::Shrimps) == 0 && s.count(ItemId::Coins) == 0,
+        "showing the loadout withdrew items"
+    );
+    // Withdrawing by hand clears the outline for that slot.
+    let line = (s.g.bank.iter())
+        .position(|b| b.id == ItemId::Shrimps)
+        .ok_or("no shrimps in the bank")?;
+    let slot = s.slot(ItemId::Logs)?;
+    s.act(Command::DepositInventorySlot(slot, u32::MAX));
+    s.act(Command::WithdrawBankIndex(line, 1));
+    check!(
+        !l.mismatched(&s.g.inventory).contains(&0),
+        "the hand-withdrawn shrimps in slot 0 are still outlined"
     );
     // Loadouts are kept with the character.
     let data = s.g.save_data();
@@ -10633,8 +10649,8 @@ const SCENARIOS: &[Scenario] = &[
     ),
     (
         "Core",
-        "Loadouts save, show and withdraw gear and pack",
-        loadouts_restore_gear_and_pack,
+        "Loadouts filter the bank and never withdraw or equip by themselves",
+        loadouts_show_but_never_withdraw,
     ),
     (
         "Core",

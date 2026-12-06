@@ -102,7 +102,6 @@ impl GameState {
                 }
             }
             Command::ShowLoadout(i) => self.ui.bank_loadout = i,
-            Command::WithdrawLoadout(i) => self.withdraw_loadout(i),
             Command::SetLeftClick(target, option) => {
                 self.settings.set_left_click(&target, option.as_deref());
                 self.log_game(match option {

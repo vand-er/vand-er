@@ -1,7 +1,8 @@
 //! Loadouts: named snapshots of what is worn and carried, saved at the bank. Showing one
-//! filters the bank to its items and outlines pack slots that don't match; withdrawing one
-//! takes out what is missing and wears the gear.
-//! https://github.com/dillydill123/inventory-setups
+//! filters the bank to its items, outlines pack slots that don't match and lists what is
+//! missing. Items are then withdrawn and worn by hand: OSRS has bank tags and tag layouts,
+//! not one-click presets that withdraw and equip (that is RS3).
+//! https://oldschool.runescape.wiki/w/Bank (17 June 2026: bank tags)
 
 use crate::items::{Equipment, Inventory};
 use crate::types::{ItemId, ItemStack};
@@ -44,6 +45,27 @@ impl Loadout {
             })
             .collect()
     }
+
+    /// The loadout's items that are neither worn, carried nor in `bank`, in loadout order,
+    /// each named once: what the bank view says is missing.
+    pub fn missing(
+        &self,
+        bank: &[ItemStack],
+        equipment: &Equipment,
+        inv: &Inventory,
+    ) -> Vec<ItemId> {
+        let mut out: Vec<ItemId> = Vec::new();
+        let wanted = self.worn.iter().chain(self.pack.iter().flatten());
+        for s in wanted {
+            let here = bank.iter().any(|b| b.id == s.id && b.amount > 0)
+                || equipment.worn.values().any(|w| w.id == s.id)
+                || inv.slots.iter().flatten().any(|c| c.id == s.id);
+            if !here && !out.contains(&s.id) {
+                out.push(s.id);
+            }
+        }
+        out
+    }
 }
 
 /// A free "Loadout N" name.
@@ -80,5 +102,32 @@ mod tests {
         inv.slots.swap(0, 1);
         assert_eq!(l.mismatched(&inv), vec![0, 1]);
         assert_eq!(next_name(&[l]), "Loadout 2");
+    }
+
+    #[test]
+    fn a_loadout_lists_what_is_nowhere() {
+        let mut inv = Inventory::default();
+        inv.add(ItemId::Shrimps, 1);
+        inv.add(ItemId::Logs, 1);
+        let mut eq = Equipment::default();
+        let sword = ItemStack {
+            id: ItemId::BronzeSword,
+            amount: 1,
+            noted: false,
+        };
+        eq.worn.insert(EquipSlot::Weapon, sword);
+        let l = Loadout::capture(next_name(&[]), &eq, &inv);
+        assert!(l.missing(&[], &eq, &inv).is_empty());
+        // The sword went into the bank, the logs were dropped: only the logs are missing.
+        let bank = vec![sword];
+        eq.worn.clear();
+        inv.slots[1] = None;
+        assert_eq!(l.missing(&bank, &eq, &inv), vec![ItemId::Logs]);
+        // An empty placeholder line doesn't count as having it.
+        let bank = vec![ItemStack { amount: 0, ..sword }];
+        assert_eq!(
+            l.missing(&bank, &eq, &inv),
+            vec![ItemId::BronzeSword, ItemId::Logs]
+        );
     }
 }

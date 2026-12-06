@@ -93,7 +93,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank X amount | Right-click an item > Withdraw-X or Deposit-X and type an amount (`25k` and `2m` work), then Enter; the amount becomes your last X, offered on every item after. The X quantity button makes left-clicks move it (right-click it to set a new one) |
 | Bank Search | Type part of a name to show only matching items; click Search again or press Esc to clear |
 | Bank tabs | Right-click an item > Move to new tab / Move to tab N / Take out of tab; click a tab at the top to see only it, or All |
-| Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank (pack slots that differ are outlined red); Withdraw takes out what is missing and wears the gear |
+| Bank Loadouts | Save what you wear and carry; Show one to see only its items in the bank, with pack slots that differ outlined red and anything not banked, worn or carried listed as missing. You withdraw and wear the items yourself (like OSRS bank tag layouts, not one-click presets) |
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
 | Bank Note/Item switch | On Note, unstackable items come out as one stack of bank notes. Notes can be dropped, traded or sold but not eaten, worn or used; deposit them, or use them on a bank booth, to get the items back |
 | Chat tabs | Right-click Game, Public or Trade (or click the shown tab again) to step its mode: Game On / Filtered (hides skilling spam) / Off; Public On / Friends / Off / Hide (overhead only); Trade On / Friends / Off. Wheel or the scrollbar scrolls back; Times shows `[h:mm]` play-time stamps |
