@@ -1196,6 +1196,8 @@ impl Builder {
                 Some(to) => {
                     self.occupant[tile_index(to.x, to.y)] = id;
                     self.objects[i].pos = to;
+                    // A named anchor on the spot moves with it.
+                    self.anchors.follow(from, to);
                 }
                 None => keep[i] = false,
             }
