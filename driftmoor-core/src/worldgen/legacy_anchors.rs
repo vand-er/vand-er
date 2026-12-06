@@ -43,7 +43,15 @@ const THRONE_KEEP: &[LegacyAnchor] = &[
     spot("Keep throne room", 116, 16),
 ];
 
-const SITES: &[&[LegacyAnchor]] = &[THRONE_KEEP];
+/// Millbrook's castle (site "Millbrook").
+const MILLBROOK: &[LegacyAnchor] = &[on(
+    crate::data::loop_sheets::MILLBROOK_CASTLE_RANGE,
+    20,
+    113,
+    ObjectKind::CookingRange,
+)];
+
+const SITES: &[&[LegacyAnchor]] = &[THRONE_KEEP, MILLBROOK];
 
 /// Declare every old-map anchor. Runs after the stamp has placed the old map's objects.
 pub fn declare(b: &mut Builder) {
