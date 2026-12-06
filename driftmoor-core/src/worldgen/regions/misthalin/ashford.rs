@@ -5,6 +5,7 @@
 use super::*;
 
 pub(super) fn build(b: &mut Builder) {
+    core(b);
     b.label("Ashford", t(842, 450), L::City);
     // The square's fountain, where the old town had a plain pool.
     b.fountain(t(841, 454), 3, 2);
@@ -261,4 +262,26 @@ pub(super) fn build(b: &mut Builder) {
     // ---- roads out of the gates
     path(b, &[(886, 384), (886, 378)], 3);
     path(b, &[(806, 417), (812, 417)], 3);
+}
+
+/// The square and the west bank at the city's heart: still the old town's block of the
+/// original map (`old_town`, not reserved), with the named places in it.
+fn core(b: &mut Builder) {
+    old_town(b, "Ashford");
+    open_air_bank(b, 829, 835, 442);
+    b.anchor_on("Ashford west bank", t(832, 442), O::BankBooth);
+    b.anchor("Ashford square", t(837, 446));
+    b.anchor("Ashford respawn", t(836, 451));
+    // Quest givers and the clue spot.
+    b.anchor("Ashford Mirela", t(844, 450));
+    b.anchor("Ashford Tomas", t(840, 446));
+    b.anchor("Ashford anvil dig spot", t(836, 451));
+    // The bots in the square.
+    b.anchor("Ashford AshfordKing99's spot", t(837, 446));
+    b.anchor("Ashford TrimmingStars's spot", t(832, 444));
+    // NPCs the game's own NPC list puts here (`GameState`).
+    b.anchor("Ashford dark wizard", t(837, 460));
+    b.anchor("Ashford square guard 1", t(834, 446));
+    b.anchor("Ashford square guard 2", t(844, 448));
+    b.anchor("Ashford square guard 3", t(848, 444));
 }

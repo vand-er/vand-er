@@ -10,7 +10,6 @@ use crate::economy::{GeneralStore, TradingPost};
 use crate::event::{Event, Sfx, Shot};
 use crate::items::{Equipment, Inventory};
 use crate::keep::KeepState;
-use crate::legacy::legacy;
 use crate::projectiles::Projectile;
 use crate::pvm::PvmState;
 use crate::quests::QuestLog;
@@ -293,38 +292,62 @@ impl GameState {
             (NpcKind::Cook, world.anchor("Millbrook cook")),
             (NpcKind::Guildmaster, world.anchor("Millbrook guildmaster")),
             (NpcKind::Pell, world.anchor("Millbrook Pell")),
-            (NpcKind::Shopkeeper, legacy(36, 104)),
-            (NpcKind::Tailor, legacy(31, 109)),
-            (NpcKind::Man, legacy(34, 105)),
-            (NpcKind::Woman, legacy(36, 109)),
-            (NpcKind::Man, legacy(38, 103)),
-            (NpcKind::Goblin, legacy(53, 105)),
-            (NpcKind::Goblin, legacy(55, 109)),
-            (NpcKind::Goblin, legacy(58, 106)),
-            (NpcKind::Goblin, legacy(54, 112)),
-            (NpcKind::Cow, legacy(62, 86)),
-            (NpcKind::Cow, legacy(66, 88)),
-            (NpcKind::Cow, legacy(71, 87)),
-            (NpcKind::Cow, legacy(68, 93)),
-            (NpcKind::Cow, legacy(61, 94)),
-            (NpcKind::Chicken, legacy(51, 95)),
-            (NpcKind::Chicken, legacy(53, 97)),
-            (NpcKind::GiantFrog, legacy(31, 140)),
-            (NpcKind::GiantFrog, legacy(35, 141)),
+            (NpcKind::Shopkeeper, world.anchor("Millbrook shopkeeper")),
+            (NpcKind::Tailor, world.anchor("Millbrook tailor")),
+            (NpcKind::Man, world.anchor("Millbrook man 1")),
+            (NpcKind::Woman, world.anchor("Millbrook woman")),
+            (NpcKind::Man, world.anchor("Millbrook man 2")),
+            (
+                NpcKind::Goblin,
+                world.anchor("Millbrook goblin field goblin 1"),
+            ),
+            (
+                NpcKind::Goblin,
+                world.anchor("Millbrook goblin field goblin 2"),
+            ),
+            (
+                NpcKind::Goblin,
+                world.anchor("Millbrook goblin field goblin 3"),
+            ),
+            (
+                NpcKind::Goblin,
+                world.anchor("Millbrook goblin field goblin 4"),
+            ),
+            (NpcKind::Cow, world.anchor("Millbrook cow field cow 1")),
+            (NpcKind::Cow, world.anchor("Millbrook cow field cow 2")),
+            (NpcKind::Cow, world.anchor("Millbrook cow field cow 3")),
+            (NpcKind::Cow, world.anchor("Millbrook cow field cow 4")),
+            (NpcKind::Cow, world.anchor("Millbrook cow field cow 5")),
+            (
+                NpcKind::Chicken,
+                world.anchor("Millbrook farm strip chicken 1"),
+            ),
+            (
+                NpcKind::Chicken,
+                world.anchor("Millbrook farm strip chicken 2"),
+            ),
+            (NpcKind::GiantFrog, world.anchor("Millbrook marsh frog 1")),
+            (NpcKind::GiantFrog, world.anchor("Millbrook marsh frog 2")),
             // Raiders' Camp, Edgemere, Ashford Square & Trading Post
-            (NpcKind::Orrin, legacy(35, 33)),
-            (NpcKind::Raider, legacy(26, 58)),
-            (NpcKind::Raider, legacy(30, 62)),
-            (NpcKind::Raider, legacy(28, 63)),
-            (NpcKind::Guard, legacy(82, 60)),
-            (NpcKind::Guard, legacy(92, 62)),
-            (NpcKind::Guard, legacy(96, 58)),
-            (NpcKind::MarketClerk, legacy(64, 39)),
-            (NpcKind::MarketClerk, legacy(70, 39)),
-            (NpcKind::DarkWizard, legacy(85, 74)),
+            (NpcKind::Orrin, world.anchor("Edgemere Orrin")),
+            (NpcKind::Raider, world.anchor("Raiders' camp raider 1")),
+            (NpcKind::Raider, world.anchor("Raiders' camp raider 2")),
+            (NpcKind::Raider, world.anchor("Raiders' camp raider 3")),
+            (NpcKind::Guard, world.anchor("Ashford square guard 1")),
+            (NpcKind::Guard, world.anchor("Ashford square guard 2")),
+            (NpcKind::Guard, world.anchor("Ashford square guard 3")),
+            (NpcKind::MarketClerk, world.anchor("Trading Post clerk 1")),
+            (NpcKind::MarketClerk, world.anchor("Trading Post clerk 2")),
+            (NpcKind::DarkWizard, world.anchor("Ashford dark wizard")),
             // Blightlands, Cinder Isle Lair, & Warlord's Keep
-            (NpcKind::LesserDemon, legacy(62, 10)),
-            (NpcKind::LesserDemon, legacy(72, 12)),
+            (
+                NpcKind::LesserDemon,
+                world.anchor("Blightlands lesser demon 1"),
+            ),
+            (
+                NpcKind::LesserDemon,
+                world.anchor("Blightlands lesser demon 2"),
+            ),
             (NpcKind::Vyrnax, world.anchor("Vyrnax lair Vyrnax")),
             (NpcKind::WarlordGrukk, world.anchor("Keep Warlord Grukk")),
             // Crypt Lords Crypts & Ember Pits
@@ -340,15 +363,15 @@ impl GameState {
                 world.anchor("Millbrook marsh Night Stalker"),
             ),
             (NpcKind::Ada, world.anchor("Millbrook sheep farm Ada")),
-            (NpcKind::Sheep, legacy(57, 100)),
-            (NpcKind::Sheep, legacy(59, 99)),
-            (NpcKind::Sheep, legacy(58, 102)),
-            (NpcKind::Sheep, legacy(55, 101)),
+            (NpcKind::Sheep, world.anchor("Millbrook sheep farm sheep 1")),
+            (NpcKind::Sheep, world.anchor("Millbrook sheep farm sheep 2")),
+            (NpcKind::Sheep, world.anchor("Millbrook sheep farm sheep 3")),
+            (NpcKind::Sheep, world.anchor("Millbrook sheep farm sheep 4")),
             (NpcKind::Tomas, world.anchor("Ashford Tomas")),
             (NpcKind::Elsie, world.anchor("Millbrook Elsie")),
             (NpcKind::Aldwin, world.anchor("Millbrook Aldwin")),
             (NpcKind::Mirela, world.anchor("Ashford Mirela")),
-            (NpcKind::Hollis, driftmoor_core::essence_mine::MAGE),
+            (NpcKind::Hollis, driftmoor_core::essence_mine::mage()),
             (
                 NpcKind::Grubfoot,
                 world.anchor("Millbrook goblin field Grubfoot"),
@@ -362,6 +385,8 @@ impl GameState {
         }
 
         let (inventory, equipment, bank) = starter_kit();
+        let start = world.anchor("Millbrook start");
+        let shopkeeper = world.anchor("Millbrook shopkeeper");
 
         let chat_log = vec![
             ChatMessage {
@@ -393,8 +418,8 @@ impl GameState {
             cw: BannerClashMatch::default(),
             keep: KeepState::default(),
             active_trade: None,
-            player_pos: legacy(34, 107),
-            player_prev_pos: legacy(34, 107),
+            player_pos: start,
+            player_prev_pos: start,
             player_mid_pos: None,
             route: Vec::new(),
             player_path: VecDeque::new(),
@@ -411,7 +436,7 @@ impl GameState {
             shops: std::iter::once(GeneralStore::default())
                 .chain(world_shops.iter().map(|s| s.store.clone()))
                 .collect(),
-            shop_keepers: std::iter::once(legacy(36, 104))
+            shop_keepers: std::iter::once(shopkeeper)
                 .chain(world_shops.iter().map(|s| s.keeper))
                 .collect(),
             shop_index: 0,

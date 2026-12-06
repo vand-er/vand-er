@@ -219,6 +219,39 @@ mod tests {
         }
     }
 
+    /// Bots that train a skill run their town's loop from the loop sheet data (#344): the
+    /// marsh fishers net at Millbrook's marsh spot and carry the catch to the castle range,
+    /// the station on Millbrook's loop, and cook it there.
+    #[test]
+    fn marsh_fishers_run_millbrooks_fishing_loop() {
+        use driftmoor_core::data::loop_sheets::{
+            MILLBROOK_CASTLE_RANGE, MILLBROOK_MARSH_FISHING_SPOT,
+        };
+        crate::rng::seed(344);
+        let mut g = crate::GameState::new_headless();
+        let range = g.world.anchor(MILLBROOK_CASTLE_RANGE);
+        let spot = g.world.anchor(MILLBROOK_MARSH_FISHING_SPOT);
+        let fishers: Vec<usize> = (g.bots.iter())
+            .filter(|b| b.role == crate::bots::BotRole::SwampFisher)
+            .map(|b| b.id)
+            .collect();
+        assert!(!fishers.is_empty());
+        let (mut fished_by_spot, mut cooked) = (false, false);
+        for _ in 0..1_500 {
+            g.game_tick();
+            for b in g.bots.iter().filter(|b| fishers.contains(&b.id)) {
+                let town = b.loop_run.as_ref().map(|r| r.town);
+                assert_eq!(town, Some("Millbrook"), "{} has no town loop", b.name);
+                fished_by_spot |= b.pos.chebyshev_distance(spot) <= 10;
+                cooked |= b.pos.chebyshev_distance(range) <= 1;
+            }
+            if fished_by_spot && cooked {
+                return;
+            }
+        }
+        panic!("marsh fishers: by the loop's fishing spot {fished_by_spot}, at its range {cooked}");
+    }
+
     #[test]
     fn banner_clash_arena_is_not_blightlands() {
         let world = World::new();

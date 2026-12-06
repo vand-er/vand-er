@@ -8,6 +8,9 @@
 //! once within its tick limit and gains what the sheet expects). A town agent adds its town as
 //! a row here; the research notes behind each row are in `driftmoor/docs/towns/`.
 //!
+//! The in-game skilling bots train on these loops too (`bot_loops`): a row is all a town
+//! needs for its bots to fish, cook, smith and bank where the loop says.
+//!
 //! Sheets may name the OSRS counterpart (they are design notes); chatter lines are in-game
 //! text and stay original (`driftmoor/docs/bot-chatter.md`).
 

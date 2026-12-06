@@ -5,6 +5,7 @@
 use super::*;
 
 pub(super) fn build(b: &mut Builder) {
+    old_village(b);
     b.label("Fenwick", t(745, 598), L::Town);
 
     // ---- the market square east of the old village
@@ -97,4 +98,20 @@ pub(super) fn build(b: &mut Builder) {
     b.region("Fenwick market", t(773, 590));
     b.group(N::Man, t(772, 588), 3, 8);
     b.group(N::Woman, t(770, 590), 3, 8);
+}
+
+/// The old village west of the market: still the old town's block of the original map
+/// (`old_town`, not reserved), with its open-air bank and the named places in it.
+fn old_village(b: &mut Builder) {
+    old_town(b, "Fenwick");
+    open_air_bank(b, 742, 750, 594);
+    // The tile in front of the bank counter ("Fenwick bank" is left free for a booth).
+    b.anchor("Fenwick bank front", t(746, 596));
+    b.anchor("Fenwick Corwin", t(748, 599));
+    b.anchor("Fenwick respawn", t(752, 607));
+    b.anchor("Fenwick willows dig spot", t(752, 607));
+    // The woodcutters and the miner.
+    b.anchor("Fenwick OreMinerX's spot", t(756, 610));
+    b.anchor("Fenwick aldric_fan99's spot", t(750, 607));
+    b.anchor("Fenwick wc_lvl_78_plz's spot", t(750, 610));
 }

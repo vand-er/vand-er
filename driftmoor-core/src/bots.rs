@@ -1,4 +1,6 @@
+use crate::bot_loops::{LoopRun, Target};
 use crate::combat::{Npc, NpcKind};
+use crate::data::loop_sheets::{Role, TOWN_SHEETS};
 use crate::items::EquipmentBonus;
 use crate::rng::gen_range;
 use crate::rules::attack_type::MeleeType;
@@ -58,6 +60,28 @@ pub struct SimBot {
     /// Build, skin, hair and beard under the gear, fixed by the bot's name
     /// (`Appearance::for_bot`). Its clothes colours are the two above.
     pub appearance: crate::appearance::Appearance,
+    /// The town loop this bot trains on (`bot_loops`), found on its first tick from the
+    /// loop sheet data; None for bots with no loop near home.
+    pub loop_run: Option<LoopRun>,
+    /// Where on the loop it is heading or working now.
+    pub loop_target: Option<Target>,
+    /// Whether it has looked for its town's loop yet.
+    pub joined_loop: bool,
+    /// Items processed at the current station visit.
+    pub processed: u8,
+}
+
+impl BotRole {
+    /// The gathering skill a skilling bot trains, what it gathers when it has no town loop,
+    /// and its XP per catch.
+    fn skill_work(self) -> Option<(Skill, ObjectKind, u32)> {
+        match self {
+            BotRole::FenwickWoodcutter => Some((Skill::Woodcutting, ObjectKind::WillowTree, 68)),
+            BotRole::SwampFisher => Some((Skill::Fishing, ObjectKind::FishingSpotNet, 10)),
+            BotRole::SwampMiner => Some((Skill::Mining, ObjectKind::CopperRock, 18)),
+            _ => None,
+        }
+    }
 }
 
 impl SimBot {
@@ -393,6 +417,10 @@ impl SimBot {
                         legs_color: legs,
                         worn,
                         appearance: crate::appearance::Appearance::for_bot(name),
+                        loop_run: None,
+                        loop_target: None,
+                        joined_loop: false,
+                        processed: 0,
                     }
                 },
             )
@@ -523,6 +551,17 @@ impl SimBot {
                 self.path.clear();
             }
         }
+        // A skilling bot trains on its town's loop when the loop sheets give it one.
+        if !self.joined_loop {
+            self.joined_loop = true;
+            self.loop_run = (self.role.skill_work()).and_then(|(skill, _, _)| {
+                LoopRun::for_bot(TOWN_SHEETS, world, skill, self.spawn_pos)
+            });
+        }
+        if self.loop_run.is_some() {
+            self.behave_on_loop(world, chat_log);
+            return false;
+        }
         // Full inventory -> bank at the nearest bank booth (else in front of Fenwick's counter).
         if self.inventory_count >= 28 {
             let bank_tile = world
@@ -541,26 +580,10 @@ impl SimBot {
             return false;
         }
         match self.role {
-            BotRole::FenwickWoodcutter => {
-                self.behave_skiller(
-                    world,
-                    ObjectKind::WillowTree,
-                    Skill::Woodcutting,
-                    68,
-                    chat_log,
-                );
-            }
-            BotRole::SwampFisher => {
-                self.behave_skiller(
-                    world,
-                    ObjectKind::FishingSpotNet,
-                    Skill::Fishing,
-                    10,
-                    chat_log,
-                );
-            }
-            BotRole::SwampMiner => {
-                self.behave_skiller(world, ObjectKind::CopperRock, Skill::Mining, 18, chat_log);
+            BotRole::FenwickWoodcutter | BotRole::SwampFisher | BotRole::SwampMiner => {
+                if let Some((skill, kind, xp)) = self.role.skill_work() {
+                    self.behave_skiller(world, kind, skill, xp, chat_log);
+                }
             }
             BotRole::MillbrookCowSlayer => {
                 self.behave_combat(world, npcs, NpcKind::Cow, chat_log);
@@ -651,6 +674,83 @@ impl SimBot {
             player_warded,
         )
     }
+    /// One tick on the town loop (`bot_loops`): gather at the nearest source until the pack
+    /// is full, cook or smelt it all at the nearest station (4 ticks an item, as OSRS's
+    /// cooking: https://oldschool.runescape.wiki/w/Cooking), bank at the nearest store, and
+    /// head back. With no store on the loop the bot drops what it made, as players
+    /// power-training do.
+    fn behave_on_loop(&mut self, world: &mut World, chat_log: &mut Vec<ChatMessage>) {
+        let Some(mut run) = self.loop_run.take() else {
+            return;
+        };
+        self.loop_step(&mut run, world, chat_log);
+        self.loop_run = Some(run);
+    }
+
+    fn loop_step(&mut self, run: &mut LoopRun, world: &mut World, chat_log: &mut Vec<ChatMessage>) {
+        if run.phase == Role::Source && self.inventory_count >= 28 {
+            if let Some(t) = (self.loop_target.take()).or_else(|| run.target(world, self.pos)) {
+                run.done_with(&t);
+            }
+            self.target_obj_id = None;
+            self.processed = 0;
+            return;
+        }
+        let Some(t) = self.loop_target.or_else(|| run.target(world, self.pos)) else {
+            return; // nothing usable right now (a depleted rock): wait
+        };
+        self.loop_target = Some(t);
+        if run.phase == Role::Source {
+            let Some((skill, _, xp)) = self.role.skill_work() else {
+                return;
+            };
+            let kind = match t.point.holds {
+                crate::data::loop_sheets::Holds::Object(k) => k,
+                crate::data::loop_sheets::Holds::Npc(_) => return,
+            };
+            self.target_obj_id = self.target_obj_id.or(t.object);
+            self.behave_skiller(world, kind, skill, xp, chat_log);
+            if self.target_obj_id.is_none() {
+                // Used up or moved: the next tick picks the nearest one again.
+                self.loop_target = None;
+            }
+            return;
+        }
+        if self.pos.chebyshev_distance(t.pos) > 1 {
+            if self.path.is_empty() {
+                self.path = world.find_path(self.pos, t.pos, true);
+                if self.path.is_empty() {
+                    self.loop_target = None;
+                }
+            }
+            return;
+        }
+        if self.action_cooldown > 0 {
+            return;
+        }
+        let finished = match run.phase {
+            Role::Station if self.processed < self.inventory_count => {
+                self.processed += 1;
+                self.action_cooldown = 4;
+                false
+            }
+            Role::Station => true,
+            _ => {
+                self.inventory_count = 0;
+                self.action_cooldown = 3;
+                true
+            }
+        };
+        if finished {
+            let banks = run.banks();
+            if run.done_with(&t) && !banks {
+                self.inventory_count = 0;
+            }
+            self.loop_target = None;
+            self.processed = 0;
+        }
+    }
+
     fn behave_skiller(
         &mut self,
         world: &mut World,

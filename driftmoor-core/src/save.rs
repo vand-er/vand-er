@@ -5,7 +5,7 @@ use crate::clues::ClueState;
 use crate::economy::{GeneralStore, TradingPost};
 use crate::items::{Equipment, Inventory};
 use crate::keep::KeepState;
-use crate::legacy::{legacy, site_of};
+use crate::legacy::site_of;
 use crate::pvm::PvmState;
 use crate::quests::QuestLog;
 use crate::settings::Settings;
@@ -192,7 +192,7 @@ fn onto_the_continent(d: &mut SaveData) {
     let (x, y) = (d.pos.x, d.pos.y);
     d.pos = site_of(x, y)
         .map(|s| TilePos::new(x + s.dx, y + s.dy))
-        .unwrap_or(legacy(34, 107));
+        .unwrap_or_else(|| crate::anchors::anchor("Millbrook start"));
 }
 
 /// The three old Tower of Torment floor halls in Morytania's underground block, from
