@@ -134,11 +134,7 @@ pub fn npc_look(
     let shape = body_for(kind);
     let variant = (id.wrapping_mul(7) % 251) as u8;
     let (shirt, legs, hair) = match shape {
-        Body::Human => (
-            body,
-            crate::render::palette::TROUSERS,
-            Some(pal::NPC_HAIR),
-        ),
+        Body::Human => (body, crate::render::palette::TROUSERS, Some(pal::NPC_HAIR)),
         Body::Goblin => (RAGS[variant as usize % RAGS.len()], DARK_CLOTH, None),
         Body::Skeleton => (body, DARK_CLOTH, None),
         Body::Giant => (
@@ -680,9 +676,11 @@ mod tests {
             .map(|l| (l.shirt.r.to_bits(), l.shirt.g.to_bits()))
             .collect();
         assert!(rags.len() > 1, "goblins all wear the same rags");
-        assert!(looks
-            .iter()
-            .all(|l| l.body == Body::Goblin && l.hair.is_none()));
+        assert!(
+            looks
+                .iter()
+                .all(|l| l.body == Body::Goblin && l.hair.is_none())
+        );
         // The same NPC always looks the same.
         assert_eq!(
             npc_look(NpcKind::Goblin, 3, WHITE, GREEN, None, 1.0).variant,

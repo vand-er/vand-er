@@ -4,8 +4,8 @@
 use std::collections::VecDeque;
 
 use crate::assets::anim::Act;
-use crate::types::TilePos;
 use crate::tools::creative;
+use crate::types::TilePos;
 use crate::{GameState, PendingInteraction};
 
 impl GameState {

@@ -192,7 +192,8 @@ pub(super) fn draw_world_map(
     icons.extend(quest_icons);
     draw_route(route, view, &to_screen);
     let map = ui.world_map.as_mut().unwrap();
-    let on_key = map.key_open || Rect::new(view.x, view.y + view.h - 36.0, 72.0, 36.0).contains(mouse);
+    let on_key =
+        map.key_open || Rect::new(view.x, view.y + view.h - 36.0, 72.0, 36.0).contains(mouse);
     let flash = draw_key(map, mouse, clicked);
     draw_icons(&icons, map.hidden, flash, view, zoom, mouse, &to_screen);
     // The carried clue's dig spot.

@@ -1,6 +1,6 @@
 //! Procedural retro sound effects, synthesised into in-memory WAV buffers at startup.
 
-use macroquad::audio::{load_sound_from_bytes, play_sound, PlaySoundParams, Sound};
+use macroquad::audio::{PlaySoundParams, Sound, load_sound_from_bytes, play_sound};
 
 pub struct SoundBank {
     pop: Option<Sound>,
@@ -27,7 +27,13 @@ impl SoundBank {
 
     fn play(sound: &Option<Sound>) {
         if let Some(s) = sound {
-            play_sound(s, PlaySoundParams { looped: false, volume: 0.6 });
+            play_sound(
+                s,
+                PlaySoundParams {
+                    looped: false,
+                    volume: 0.6,
+                },
+            );
         }
     }
 
@@ -50,7 +56,13 @@ impl SoundBank {
 
 /// Square wave sweeping from `start_freq` to `end_freq`, optionally mixed with white noise,
 /// with a decaying envelope. Returns a complete 16-bit mono PCM WAV file.
-fn synth_wav(duration: f32, start_freq: f32, end_freq: f32, noise_mix: bool, volume: f32) -> Vec<u8> {
+fn synth_wav(
+    duration: f32,
+    start_freq: f32,
+    end_freq: f32,
+    noise_mix: bool,
+    volume: f32,
+) -> Vec<u8> {
     let sample_rate: u32 = 22050;
     let num_samples = (sample_rate as f32 * duration) as usize;
     let data_size = (num_samples * 2) as u32;
@@ -80,7 +92,11 @@ fn synth_wav(duration: f32, start_freq: f32, end_freq: f32, noise_mix: bool, vol
         rng = rng.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let white = ((rng >> 16) as f32 / 32768.0) - 1.0;
 
-        let raw = if noise_mix { sq * 0.45 + white * 0.55 } else { sq };
+        let raw = if noise_mix {
+            sq * 0.45 + white * 0.55
+        } else {
+            sq
+        };
         let env = (1.0 - t).powf(1.4);
         let sample = (raw * env * volume * 32767.0).clamp(-32767.0, 32767.0) as i16;
         buf.extend_from_slice(&sample.to_le_bytes());

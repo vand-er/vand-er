@@ -2,12 +2,12 @@
 //! banner shown when entering an area, the active-quest tracker, and examine texts.
 
 use crate::combat::NpcKind;
-use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK};
 use crate::items::Inventory;
 use crate::quests::{QuestId, QuestLog, QuestStatus};
-use crate::types::{ItemId, Skill};
-use crate::world::ObjectKind;
 use crate::render::text::{centred_shadow, measure, shadow_text, text as plain_text};
+use crate::types::{ItemId, Skill};
+use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK};
+use crate::world::ObjectKind;
 use macroquad::prelude::*;
 
 /// Seconds the area name stays on screen after entering an area.
@@ -121,27 +121,42 @@ const CONTROLS: &[(&str, &str)] = &[
 fn button(label: &str, r: Rect, mouse: Vec2, clicked: bool) -> bool {
     let hover = r.contains(mouse);
     frame::button(r.x, r.y, r.w, r.h, false, hover);
-    centred_shadow(label, r.x + r.w / 2.0, r.y + r.h / 2.0 + 5.0, 16.0, if hover { HIGHLIGHT } else { INK });
+    centred_shadow(
+        label,
+        r.x + r.w / 2.0,
+        r.y + r.h / 2.0 + 5.0,
+        16.0,
+        if hover { HIGHLIGHT } else { INK },
+    );
     hover && clicked
 }
 
 fn guide_rect() -> Rect {
     let free = frame::layout().free;
     let (w, h) = (540.0, 176.0);
-    Rect::new(free.x + (free.w - w) / 2.0, free.y + free.h - h - 12.0, w, h)
+    Rect::new(
+        free.x + (free.w - w) / 2.0,
+        free.y + free.h - h - 12.0,
+        w,
+        h,
+    )
 }
 
 fn controls_rect() -> Rect {
     let free = frame::layout().free;
     let (w, h) = (440.0, 424.0);
-    Rect::new(free.x + (free.w - w) / 2.0, free.y + (free.h - h) / 2.0, w, h)
+    Rect::new(
+        free.x + (free.w - w) / 2.0,
+        free.y + (free.h - h) / 2.0,
+        w,
+        h,
+    )
 }
 
 impl HelpState {
     /// True when the mouse is over a help window, so clicks don't reach the world.
     pub fn blocks_mouse(&self, mouse: Vec2) -> bool {
-        self.controls_open
-            || (self.guide_page.is_some() && guide_rect().contains(mouse))
+        self.controls_open || (self.guide_page.is_some() && guide_rect().contains(mouse))
     }
 
     pub fn toggle_controls(&mut self) {
@@ -202,10 +217,35 @@ impl HelpState {
                 } else {
                     free.y + 70.0
                 };
-                draw_rectangle(cx - w / 2.0 - 16.0, y - 30.0, w + 32.0, 44.0, Color::new(0.0, 0.0, 0.0, 0.35 * alpha));
-                plain_text(name, cx - w / 2.0 + 2.0, y + 2.0, size, Color::new(0.0, 0.0, 0.0, 0.8 * alpha));
-                plain_text(name, cx - w / 2.0, y, size, Color::new(1.0, 0.86, 0.45, alpha));
-                draw_line(cx - w / 2.0, y + 8.0, cx + w / 2.0, y + 8.0, 1.0, Color::new(BRASS.r, BRASS.g, BRASS.b, alpha));
+                draw_rectangle(
+                    cx - w / 2.0 - 16.0,
+                    y - 30.0,
+                    w + 32.0,
+                    44.0,
+                    Color::new(0.0, 0.0, 0.0, 0.35 * alpha),
+                );
+                plain_text(
+                    name,
+                    cx - w / 2.0 + 2.0,
+                    y + 2.0,
+                    size,
+                    Color::new(0.0, 0.0, 0.0, 0.8 * alpha),
+                );
+                plain_text(
+                    name,
+                    cx - w / 2.0,
+                    y,
+                    size,
+                    Color::new(1.0, 0.86, 0.45, alpha),
+                );
+                draw_line(
+                    cx - w / 2.0,
+                    y + 8.0,
+                    cx + w / 2.0,
+                    y + 8.0,
+                    1.0,
+                    Color::new(BRASS.r, BRASS.g, BRASS.b, alpha),
+                );
                 if *t <= 0.0 {
                     self.banner = None;
                 }
@@ -216,10 +256,22 @@ impl HelpState {
             let r = guide_rect();
             frame::wood(r.x - 4.0, r.y - 4.0, r.w + 8.0, r.h + 8.0);
             frame::brass_border(r.x - 4.0, r.y - 4.0, r.w + 8.0, r.h + 8.0);
-            draw_rectangle(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 8.0, Color::new(0.87, 0.80, 0.62, 1.0));
+            draw_rectangle(
+                r.x + 4.0,
+                r.y + 4.0,
+                r.w - 8.0,
+                r.h - 8.0,
+                Color::new(0.87, 0.80, 0.62, 1.0),
+            );
             let p = &GUIDE[page.min(GUIDE.len() - 1)];
             let ink = Color::new(0.18, 0.11, 0.05, 1.0);
-            plain_text(p.title, r.x + 14.0, r.y + 26.0, 22.0, Color::new(0.45, 0.12, 0.05, 1.0));
+            plain_text(
+                p.title,
+                r.x + 14.0,
+                r.y + 26.0,
+                22.0,
+                Color::new(0.45, 0.12, 0.05, 1.0),
+            );
             let step = format!("{} / {}", page + 1, GUIDE.len());
             let sw = measure(&step, 15.0);
             plain_text(&step, r.x + r.w - sw - 14.0, r.y + 24.0, 15.0, ink);
@@ -229,22 +281,47 @@ impl HelpState {
             }
             let by = r.y + r.h - 32.0;
             let last = page + 1 >= GUIDE.len();
-            if button(if last { "Done" } else { "Next" }, Rect::new(r.x + r.w - 96.0, by, 84.0, 24.0), mouse, clicked) {
+            if button(
+                if last { "Done" } else { "Next" },
+                Rect::new(r.x + r.w - 96.0, by, 84.0, 24.0),
+                mouse,
+                clicked,
+            ) {
                 if last {
                     self.finish_guide();
                 } else {
                     self.guide_page = Some(page + 1);
                 }
-            } else if page > 0 && button("Back", Rect::new(r.x + r.w - 186.0, by, 84.0, 24.0), mouse, clicked) {
+            } else if page > 0
+                && button(
+                    "Back",
+                    Rect::new(r.x + r.w - 186.0, by, 84.0, 24.0),
+                    mouse,
+                    clicked,
+                )
+            {
                 self.guide_page = Some(page - 1);
-            } else if !last && button("Skip guide", Rect::new(r.x + 12.0, by, 100.0, 24.0), mouse, clicked) {
+            } else if !last
+                && button(
+                    "Skip guide",
+                    Rect::new(r.x + 12.0, by, 100.0, 24.0),
+                    mouse,
+                    clicked,
+                )
+            {
                 self.finish_guide();
             }
         }
 
         if self.controls_open {
             let r = controls_rect();
-            draw_rectangle(free.x, free.y, free.w, free.h, Color::new(0.0, 0.0, 0.0, 0.35));
+            draw_rectangle(
+                free.x,
+                free.y,
+                free.w,
+                free.h,
+                Color::new(0.0, 0.0, 0.0, 0.35),
+            );
             frame::wood(r.x - 6.0, r.y - 6.0, r.w + 12.0, r.h + 12.0);
             frame::brass_border(r.x - 6.0, r.y - 6.0, r.w + 12.0, r.h + 12.0);
             frame::slate(r.x, r.y + 28.0, r.w, r.h - 28.0);
@@ -255,10 +332,20 @@ impl HelpState {
                 shadow_text(what, r.x + 150.0, y, 17.0, INK);
             }
             let by = r.y + r.h - 34.0;
-            if button("Getting started guide", Rect::new(r.x + 14.0, by, 190.0, 26.0), mouse, clicked) {
+            if button(
+                "Getting started guide",
+                Rect::new(r.x + 14.0, by, 190.0, 26.0),
+                mouse,
+                clicked,
+            ) {
                 self.controls_open = false;
                 self.guide_page = Some(0);
-            } else if button("Close", Rect::new(r.x + r.w - 100.0, by, 86.0, 26.0), mouse, clicked) {
+            } else if button(
+                "Close",
+                Rect::new(r.x + r.w - 100.0, by, 86.0, 26.0),
+                mouse,
+                clicked,
+            ) {
                 self.controls_open = false;
             }
         }
@@ -281,13 +368,26 @@ fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
     let w = 250.0;
     let x = free.x + free.w - w - 8.0;
     let mut y = free.y + 8.0;
-    let wrapped: Vec<(QuestId, Vec<String>)> = active.into_iter().map(|(q, s)| (q, wrap(&s, 14.0, w - 12.0))).collect();
-    let h = 8.0 + wrapped.iter().map(|(_, l)| 18.0 + l.len() as f32 * 15.0 + 4.0).sum::<f32>();
+    let wrapped: Vec<(QuestId, Vec<String>)> = active
+        .into_iter()
+        .map(|(q, s)| (q, wrap(&s, 14.0, w - 12.0)))
+        .collect();
+    let h = 8.0
+        + wrapped
+            .iter()
+            .map(|(_, l)| 18.0 + l.len() as f32 * 15.0 + 4.0)
+            .sum::<f32>();
     draw_rectangle(x, y, w, h, Color::new(0.06, 0.05, 0.04, 0.62));
     draw_rectangle_lines(x, y, w, h, 1.0, Color::new(BRASS.r, BRASS.g, BRASS.b, 0.7));
     y += 4.0;
     for (q, lines) in wrapped {
-        shadow_text(q.name(), x + 6.0, y + 14.0, 16.0, Color::new(1.0, 0.9, 0.3, 1.0));
+        shadow_text(
+            q.name(),
+            x + 6.0,
+            y + 14.0,
+            16.0,
+            Color::new(1.0, 0.9, 0.3, 1.0),
+        );
         y += 18.0;
         for l in lines {
             shadow_text(&l, x + 6.0, y + 12.0, 14.0, INK);
@@ -308,7 +408,11 @@ pub fn wrap_by(s: &str, max_w: f32, width: impl Fn(&str) -> f32) -> Vec<String> 
     let mut lines = Vec::new();
     let mut cur = String::new();
     for word in s.split_whitespace() {
-        let candidate = if cur.is_empty() { word.to_string() } else { format!("{} {}", cur, word) };
+        let candidate = if cur.is_empty() {
+            word.to_string()
+        } else {
+            format!("{} {}", cur, word)
+        };
         if !cur.is_empty() && width(&candidate) > max_w {
             lines.push(std::mem::replace(&mut cur, word.to_string()));
         } else {
@@ -386,7 +490,10 @@ pub fn next_step(quests: &QuestLog, q: QuestId, inv: &Inventory) -> Option<Strin
             if have >= 3 {
                 "Bring the goblin mail to Chief Grubfoot.".to_string()
             } else {
-                format!("Goblins drop goblin mail: bring 3 to Chief Grubfoot ({}/3).", have)
+                format!(
+                    "Goblins drop goblin mail: bring 3 to Chief Grubfoot ({}/3).",
+                    have
+                )
             }
         }
     })
@@ -415,16 +522,20 @@ pub fn quest_target(quests: &QuestLog, q: QuestId, inv: &Inventory) -> Option<Np
         } else {
             NpcKind::Sheep
         }),
-        QuestId::StarCrossedLetters => Some(if has(ItemId::LoveLetter) && !has(ItemId::ReplyLetter) {
-            NpcKind::Elsie
-        } else {
-            NpcKind::Tomas
-        }),
-        QuestId::TheSealedLetter => Some(if has(ItemId::StrangeTalisman) && !has(ItemId::ResearchNotes) {
-            NpcKind::Mirela
-        } else {
-            NpcKind::Aldwin
-        }),
+        QuestId::StarCrossedLetters => {
+            Some(if has(ItemId::LoveLetter) && !has(ItemId::ReplyLetter) {
+                NpcKind::Elsie
+            } else {
+                NpcKind::Tomas
+            })
+        }
+        QuestId::TheSealedLetter => Some(
+            if has(ItemId::StrangeTalisman) && !has(ItemId::ResearchNotes) {
+                NpcKind::Mirela
+            } else {
+                NpcKind::Aldwin
+            },
+        ),
         QuestId::GoblinTruce => Some(if inv.count(ItemId::GoblinMail) >= 3 {
             NpcKind::Grubfoot
         } else {
@@ -436,7 +547,11 @@ pub fn quest_target(quests: &QuestLog, q: QuestId, inv: &Inventory) -> Option<Np
 /// The items a quest asks you to bring, with how many (the journal's checklist).
 pub fn quest_items(q: QuestId) -> &'static [(ItemId, u32)] {
     match q {
-        QuestId::HarvestFeast => &[(ItemId::Egg, 1), (ItemId::BucketOfMilk, 1), (ItemId::PotOfFlour, 1)],
+        QuestId::HarvestFeast => &[
+            (ItemId::Egg, 1),
+            (ItemId::BucketOfMilk, 1),
+            (ItemId::PotOfFlour, 1),
+        ],
         QuestId::Wyrmbane => &[(ItemId::AntiDragonShield, 1)],
         QuestId::NightWatch => &[(ItemId::Stake, 1), (ItemId::Hammer, 1)],
         QuestId::WoolForTheWeaver => &[(ItemId::Wool, 10)],
@@ -466,10 +581,13 @@ pub fn object_requirement(kind: ObjectKind) -> Option<(Skill, u32)> {
 
 pub fn object_examine(kind: ObjectKind) -> String {
     let tool = match kind {
-        ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => " You need an axe to chop it.",
-        ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock => {
-            " You need a pickaxe to mine it."
+        ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => {
+            " You need an axe to chop it."
         }
+        ObjectKind::CopperRock
+        | ObjectKind::TinRock
+        | ObjectKind::IronRock
+        | ObjectKind::CoalRock => " You need a pickaxe to mine it.",
         ObjectKind::FishingSpotNet => " Fish here with a small fishing net.",
         ObjectKind::CookingRange | ObjectKind::Fire => " Use it to cook raw food.",
         ObjectKind::BankBooth => " Store your items here safely.",
@@ -485,7 +603,9 @@ pub fn object_examine(kind: ObjectKind) -> String {
         ObjectKind::MarketStall(_) => " A counter under a striped awning. Browse the wares.",
         ObjectKind::Signpost(_) => " Roads meet here. Read it to see where they go.",
         ObjectKind::ArenaProp(prop) => prop.examine(),
-        ObjectKind::EssenceRock => " A pale outcrop that never runs dry. You need a pickaxe to mine it.",
+        ObjectKind::EssenceRock => {
+            " A pale outcrop that never runs dry. You need a pickaxe to mine it."
+        }
         ObjectKind::EssencePortal => " A shimmering way back to Magus Hollis.",
         _ => "",
     };
@@ -503,10 +623,17 @@ pub fn npc_examine(kind: NpcKind) -> String {
             s.name,
             s.combat_level,
             s.max_hp,
-            if s.aggressive { " Aggressive: it will attack you on sight." } else { "" }
+            if s.aggressive {
+                " Aggressive: it will attack you on sight."
+            } else {
+                ""
+            }
         )
     } else {
-        format!("{}. Try talking to them - they may need help or have something to sell.", s.name)
+        format!(
+            "{}. Try talking to them - they may need help or have something to sell.",
+            s.name
+        )
     }
 }
 
@@ -515,14 +642,18 @@ pub fn item_examine(id: ItemId) -> String {
     let mut parts = vec![format!("{}.", d.name)];
     let use_text = match id {
         ItemId::BronzeAxe | ItemId::StarmetalAxe => "Used to chop down trees (carry or wield it).",
-        ItemId::BronzePickaxe | ItemId::StarmetalPickaxe => "Used to mine rocks (carry or wield it).",
+        ItemId::BronzePickaxe | ItemId::StarmetalPickaxe => {
+            "Used to mine rocks (carry or wield it)."
+        }
         ItemId::SmallFishingNet => "Used to catch shrimps at a fishing spot.",
         ItemId::Tinderbox => "Keep it in your pack, then click logs to light a fire.",
         ItemId::Hammer => "Used for smithing at an anvil.",
         ItemId::Spade => "Dig with it - handy for clue scrolls.",
         ItemId::Coins => "Spend them in shops, on transport and at the Trading Post.",
         ItemId::Bones | ItemId::BigBones | ItemId::DragonBones => "Click to bury for Prayer XP.",
-        ItemId::Logs | ItemId::OakLogs | ItemId::WillowLogs => "Click to light a fire (needs a tinderbox), or fletch with a knife.",
+        ItemId::Logs | ItemId::OakLogs | ItemId::WillowLogs => {
+            "Click to light a fire (needs a tinderbox), or fletch with a knife."
+        }
         ItemId::RawShrimps | ItemId::RawBeef => "Cook it on a fire or range before eating.",
         _ => "",
     };
@@ -537,7 +668,10 @@ pub fn item_examine(id: ItemId) -> String {
             .req_skill
             .map(|(s, l)| format!(" (needs level {} {})", l, s.name()))
             .unwrap_or_default();
-        parts.push(format!("Worn in the {:?} slot{}.", slot, req).replace("Worn in the Weapon slot", "Wielded as a weapon"));
+        parts.push(
+            format!("Worn in the {:?} slot{}.", slot, req)
+                .replace("Worn in the Weapon slot", "Wielded as a weapon"),
+        );
     }
     if id != ItemId::Coins && d.value > 0 {
         parts.push(format!("Worth about {} coins.", d.value));

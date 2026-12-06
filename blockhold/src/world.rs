@@ -89,7 +89,8 @@ fn gen_overworld(cx: i32, cz: i32, perlin: &Perlin, blocks: &mut Blocks) {
                 let wy = y as f64;
                 let cave_a = perlin.get([wx * 0.055, wy * 0.075, wz * 0.055]);
                 let cave_b = perlin.get([wx * 0.055 + 100.0, wy * 0.075, wz * 0.055 + 100.0]);
-                let is_cave = y > 2 && y < height - 2 && (cave_a * cave_a + cave_b * cave_b) < 0.018;
+                let is_cave =
+                    y > 2 && y < height - 2 && (cave_a * cave_a + cave_b * cave_b) < 0.018;
 
                 let b = if y == 0 {
                     Block::Bedrock
@@ -132,7 +133,8 @@ fn gen_overworld(cx: i32, cz: i32, perlin: &Perlin, blocks: &mut Blocks) {
                     for lx in (x - 2)..=(x + 2) {
                         for lz in (z - 2)..=(z + 2) {
                             for ly in (h + 3)..=(h + 6) {
-                                let edge = (lx as i32 - x as i32).abs() == 2 && (lz as i32 - z as i32).abs() == 2;
+                                let edge = (lx as i32 - x as i32).abs() == 2
+                                    && (lz as i32 - z as i32).abs() == 2;
                                 let top = ly >= h + 5;
                                 let r = if top { 1 } else { 2 };
                                 if (lx as i32 - x as i32).abs() <= r
@@ -171,7 +173,11 @@ fn gen_underworld(cx: i32, cz: i32, perlin: &Perlin, blocks: &mut Blocks) {
                 let cavern = perlin.get([wx * 0.04, wy * 0.06, wz * 0.04]) + bias;
                 blocks[x][y as usize][z] = if cavern > -0.05 {
                     let glow = perlin.get([wx * 0.18, wy * 0.18, wz * 0.18]);
-                    if y > 40 && glow > 0.55 { Block::Glowshard } else { Block::Cinderrock }
+                    if y > 40 && glow > 0.55 {
+                        Block::Glowshard
+                    } else {
+                        Block::Cinderrock
+                    }
                 } else if y <= lava_sea {
                     Block::Lava
                 } else {
@@ -183,12 +189,36 @@ fn gen_underworld(cx: i32, cz: i32, perlin: &Perlin, blocks: &mut Blocks) {
 }
 
 const FACES: [([i32; 3], [[f32; 3]; 4], f32); 6] = [
-    ([0, 1, 0], [[0., 1., 1.], [1., 1., 1.], [1., 1., 0.], [0., 1., 0.]], 1.0),
-    ([0, -1, 0], [[0., 0., 0.], [1., 0., 0.], [1., 0., 1.], [0., 0., 1.]], 0.5),
-    ([0, 0, 1], [[0., 0., 1.], [1., 0., 1.], [1., 1., 1.], [0., 1., 1.]], 0.8),
-    ([0, 0, -1], [[1., 0., 0.], [0., 0., 0.], [0., 1., 0.], [1., 1., 0.]], 0.8),
-    ([1, 0, 0], [[1., 0., 1.], [1., 0., 0.], [1., 1., 0.], [1., 1., 1.]], 0.65),
-    ([-1, 0, 0], [[0., 0., 0.], [0., 0., 1.], [0., 1., 1.], [0., 1., 0.]], 0.65),
+    (
+        [0, 1, 0],
+        [[0., 1., 1.], [1., 1., 1.], [1., 1., 0.], [0., 1., 0.]],
+        1.0,
+    ),
+    (
+        [0, -1, 0],
+        [[0., 0., 0.], [1., 0., 0.], [1., 0., 1.], [0., 0., 1.]],
+        0.5,
+    ),
+    (
+        [0, 0, 1],
+        [[0., 0., 1.], [1., 0., 1.], [1., 1., 1.], [0., 1., 1.]],
+        0.8,
+    ),
+    (
+        [0, 0, -1],
+        [[1., 0., 0.], [0., 0., 0.], [0., 1., 0.], [1., 1., 0.]],
+        0.8,
+    ),
+    (
+        [1, 0, 0],
+        [[1., 0., 1.], [1., 0., 0.], [1., 1., 0.], [1., 1., 1.]],
+        0.65,
+    ),
+    (
+        [-1, 0, 0],
+        [[0., 0., 0.], [0., 0., 1.], [0., 1., 1.], [0., 1., 0.]],
+        0.65,
+    ),
 ];
 const FACE_UVS: [[f32; 2]; 4] = [[0., 1.], [1., 1.], [1., 0.], [0., 0.]];
 
@@ -201,7 +231,11 @@ struct MeshBuilder {
 
 impl MeshBuilder {
     fn new() -> Self {
-        Self { meshes: Vec::new(), vertices: Vec::new(), indices: Vec::new() }
+        Self {
+            meshes: Vec::new(),
+            vertices: Vec::new(),
+            indices: Vec::new(),
+        }
     }
 
     fn quad(&mut self, corners: [Vec3; 4], uv_min: Vec2, uv_max: Vec2, color: Color) {
@@ -210,11 +244,21 @@ impl MeshBuilder {
         }
         let start = self.vertices.len() as u16;
         for i in 0..4 {
-            let u = if FACE_UVS[i][0] == 0.0 { uv_min.x } else { uv_max.x };
-            let v = if FACE_UVS[i][1] == 0.0 { uv_min.y } else { uv_max.y };
-            self.vertices.push(Vertex::new2(corners[i], vec2(u, v), color));
+            let u = if FACE_UVS[i][0] == 0.0 {
+                uv_min.x
+            } else {
+                uv_max.x
+            };
+            let v = if FACE_UVS[i][1] == 0.0 {
+                uv_min.y
+            } else {
+                uv_max.y
+            };
+            self.vertices
+                .push(Vertex::new2(corners[i], vec2(u, v), color));
         }
-        self.indices.extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
+        self.indices
+            .extend_from_slice(&[start, start + 1, start + 2, start, start + 2, start + 3]);
     }
 
     fn flush(&mut self) {
@@ -284,7 +328,9 @@ impl World {
         }
         let key = chunk_of(wx, wz);
         let (lx, lz) = local(wx, wz);
-        let Some(chunk) = self.chunks.get_mut(&key) else { return false };
+        let Some(chunk) = self.chunks.get_mut(&key) else {
+            return false;
+        };
         chunk.blocks[lx][wy as usize][lz] = block;
         chunk.dirty = true;
         let mut neighbours = Vec::new();
@@ -336,14 +382,18 @@ impl World {
             let nb = self.get_block(wx + dx, wy + dy, wz + dz);
             if nb.is_fluid() {
                 let spread = if nb == Block::Water { 5 } else { 3 };
-                self.fluid_queue.push_back((wx + dx, wy + dy, wz + dz, nb, spread));
+                self.fluid_queue
+                    .push_back((wx + dx, wy + dy, wz + dz, nb, spread));
             }
         }
     }
 
     /// Removes and returns a chest's contents (used when the chest is broken).
     pub fn take_chest_contents(&mut self, pos: (i32, i32, i32)) -> Vec<ItemStack> {
-        self.chests.remove(&pos).map(|inv| inv.iter().flatten().copied().collect()).unwrap_or_default()
+        self.chests
+            .remove(&pos)
+            .map(|inv| inv.iter().flatten().copied().collect())
+            .unwrap_or_default()
     }
 
     pub fn surface_height(&self, wx: i32, wz: i32) -> i32 {
@@ -383,11 +433,17 @@ impl World {
         let mut touched: HashSet<(i32, i32)> = HashSet::new();
         let batch = self.fluid_queue.len().min(96);
         for _ in 0..batch {
-            let Some((x, y, z, fluid, steps)) = self.fluid_queue.pop_front() else { break };
+            let Some((x, y, z, fluid, steps)) = self.fluid_queue.pop_front() else {
+                break;
+            };
             if self.get_block(x, y, z) != fluid {
                 continue;
             }
-            let other = if fluid == Block::Water { Block::Lava } else { Block::Water };
+            let other = if fluid == Block::Water {
+                Block::Lava
+            } else {
+                Block::Water
+            };
 
             if y > 1 {
                 let below = self.get_block(x, y - 1, z);
@@ -398,7 +454,16 @@ impl World {
                     }
                     continue;
                 } else if below == other {
-                    self.set_block_raw(x, y - 1, z, if below == Block::Lava { Block::Obsidian } else { Block::Stone });
+                    self.set_block_raw(
+                        x,
+                        y - 1,
+                        z,
+                        if below == Block::Lava {
+                            Block::Obsidian
+                        } else {
+                            Block::Stone
+                        },
+                    );
                     touched.insert(chunk_of(x, z));
                     continue;
                 }
@@ -434,7 +499,10 @@ impl World {
             for lz in (wz - 2)..=(wz + 2) {
                 for ly in (wy + 2)..=(wy + 5) {
                     let r = if ly >= wy + 4 { 1 } else { 2 };
-                    if (lx - wx).abs() <= r && (lz - wz).abs() <= r && self.get_block(lx, ly, lz) == Block::Air {
+                    if (lx - wx).abs() <= r
+                        && (lz - wz).abs() <= r
+                        && self.get_block(lx, ly, lz) == Block::Air
+                    {
                         self.set_block_raw(lx, ly, lz, Block::Leaves);
                     }
                 }
@@ -469,7 +537,11 @@ impl World {
                         let (x, y, z) = (cx + dx, cy + dy, cz + dz);
                         let b = self.get_block(x, y, z);
                         match b {
-                            Block::Air | Block::Bedrock | Block::Obsidian | Block::Water | Block::Lava => {}
+                            Block::Air
+                            | Block::Bedrock
+                            | Block::Obsidian
+                            | Block::Water
+                            | Block::Lava => {}
                             _ => {
                                 if b == Block::Tnt && (x, y, z) != (cx, cy, cz) {
                                     pending.push((x, y, z));
@@ -489,9 +561,19 @@ impl World {
                 for dz in -radius - 1..=radius + 1 {
                     for dy in -radius - 1..=radius + 1 {
                         let (x, y, z) = (cx + dx, cy + dy, cz + dz);
-                        if self.get_block(x, y, z).is_fluid() && (dx.abs() > radius - 1 || dy.abs() > radius - 1 || dz.abs() > radius - 1) {
+                        if self.get_block(x, y, z).is_fluid()
+                            && (dx.abs() > radius - 1
+                                || dy.abs() > radius - 1
+                                || dz.abs() > radius - 1)
+                        {
                             let b = self.get_block(x, y, z);
-                            self.fluid_queue.push_back((x, y, z, b, if b == Block::Water { 5 } else { 3 }));
+                            self.fluid_queue.push_back((
+                                x,
+                                y,
+                                z,
+                                b,
+                                if b == Block::Water { 5 } else { 3 },
+                            ));
                         }
                     }
                 }
@@ -518,7 +600,11 @@ impl World {
         for axis_x in [true, false] {
             for off_h in [0, -1] {
                 for off_v in [0, -1, -2] {
-                    let (ox, oy, oz) = if axis_x { (wx + off_h, wy + off_v, wz) } else { (wx, wy + off_v, wz + off_h) };
+                    let (ox, oy, oz) = if axis_x {
+                        (wx + off_h, wy + off_v, wz)
+                    } else {
+                        (wx, wy + off_v, wz + off_h)
+                    };
                     if self.portal_frame_ok(ox, oy, oz, axis_x) {
                         for h in 0..2 {
                             for v in 0..3 {
@@ -538,7 +624,11 @@ impl World {
 
     fn portal_frame_ok(&self, ox: i32, oy: i32, oz: i32, axis_x: bool) -> bool {
         let at = |h: i32, v: i32| {
-            if axis_x { self.get_block(ox + h, oy + v, oz) } else { self.get_block(ox, oy + v, oz + h) }
+            if axis_x {
+                self.get_block(ox + h, oy + v, oz)
+            } else {
+                self.get_block(ox, oy + v, oz + h)
+            }
         };
         for h in 0..2 {
             for v in 0..3 {
@@ -573,7 +663,16 @@ impl World {
         for h in -1..=2 {
             for v in -1..=3 {
                 let frame = h == -1 || h == 2 || v == -1 || v == 3;
-                self.set_block_raw(wx + h, base_y + v, wz, if frame { Block::Obsidian } else { Block::Portal });
+                self.set_block_raw(
+                    wx + h,
+                    base_y + v,
+                    wz,
+                    if frame {
+                        Block::Obsidian
+                    } else {
+                        Block::Portal
+                    },
+                );
             }
         }
         let (cx, cz) = chunk_of(wx, wz);
@@ -607,7 +706,10 @@ impl World {
             return 15;
         }
         let (lx, lz) = local(wx, wz);
-        self.chunks.get(&chunk_of(wx, wz)).map(|c| c.light[lx][wy as usize][lz] >> 4).unwrap_or(15)
+        self.chunks
+            .get(&chunk_of(wx, wz))
+            .map(|c| c.light[lx][wy as usize][lz] >> 4)
+            .unwrap_or(15)
     }
 
     /// Changes the time-of-day light level; all meshes are rebuilt gradually.
@@ -633,10 +735,18 @@ impl World {
     /// Recomputes sky and block light from scratch for the given chunks, seeding the
     /// flood fill with light that bleeds in from loaded neighbours.
     pub fn relight_chunks(&mut self, region: &[(i32, i32)]) {
-        let set: HashSet<(i32, i32)> = region.iter().copied().filter(|k| self.chunks.contains_key(k)).collect();
+        let set: HashSet<(i32, i32)> = region
+            .iter()
+            .copied()
+            .filter(|k| self.chunks.contains_key(k))
+            .collect();
         let mut sun_q: VecDeque<(i32, i32, i32, u8)> = VecDeque::new();
         let mut blk_q: VecDeque<(i32, i32, i32, u8)> = VecDeque::new();
-        let base_sun: u8 = if self.dimension == Dimension::Underworld { 7 } else { 0 };
+        let base_sun: u8 = if self.dimension == Dimension::Underworld {
+            7
+        } else {
+            0
+        };
         let open_sky = self.dimension == Dimension::Overworld;
 
         for &(cx, cz) in &set {
@@ -657,13 +767,17 @@ impl World {
                         let wz = cz * CS + z as i32;
                         if exposed {
                             // Only cells next to something darker need to spread sunlight.
-                            let edge = x == 0 || z == 0 || x == CHUNK_SIZE - 1 || z == CHUNK_SIZE - 1;
+                            let edge =
+                                x == 0 || z == 0 || x == CHUNK_SIZE - 1 || z == CHUNK_SIZE - 1;
                             let shaded = edge
-                                || [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)].iter().any(|(dx, dz)| {
-                                    let nx = (x as i32 + dx) as usize;
-                                    let nz = (z as i32 + dz) as usize;
-                                    (y..CHUNK_HEIGHT).any(|yy| !chunk.blocks[nx][yy][nz].is_transparent())
-                                });
+                                || [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)].iter().any(
+                                    |(dx, dz)| {
+                                        let nx = (x as i32 + dx) as usize;
+                                        let nz = (z as i32 + dz) as usize;
+                                        (y..CHUNK_HEIGHT)
+                                            .any(|yy| !chunk.blocks[nx][yy][nz].is_transparent())
+                                    },
+                                );
                             if shaded || y == 0 {
                                 sun_q.push_back((wx, y as i32, wz, 15));
                             }
@@ -683,7 +797,9 @@ impl World {
                 if set.contains(&nk) {
                     continue;
                 }
-                let Some(nc) = self.chunks.get(&nk) else { continue };
+                let Some(nc) = self.chunks.get(&nk) else {
+                    continue;
+                };
                 for i in 0..CHUNK_SIZE {
                     let (lx, lz) = match (dx, dz) {
                         (1, 0) => (0, i),
@@ -711,7 +827,14 @@ impl World {
     }
 
     fn flood(&mut self, q: &mut VecDeque<(i32, i32, i32, u8)>, sky: bool) {
-        const DIRS: [(i32, i32, i32); 6] = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)];
+        const DIRS: [(i32, i32, i32); 6] = [
+            (1, 0, 0),
+            (-1, 0, 0),
+            (0, 1, 0),
+            (0, -1, 0),
+            (0, 0, 1),
+            (0, 0, -1),
+        ];
         while let Some((x, y, z, level)) = q.pop_front() {
             if level <= 1 {
                 continue;
@@ -722,17 +845,27 @@ impl World {
                     continue;
                 }
                 let (lx, lz) = local(nx, nz);
-                let Some(c) = self.chunks.get_mut(&chunk_of(nx, nz)) else { continue };
+                let Some(c) = self.chunks.get_mut(&chunk_of(nx, nz)) else {
+                    continue;
+                };
                 let b = c.blocks[lx][ny as usize][lz];
                 if !b.is_transparent() {
                     continue;
                 }
-                let atten = if sky && (b == Block::Leaves || b == Block::Water) { 2 } else { 1 };
+                let atten = if sky && (b == Block::Leaves || b == Block::Water) {
+                    2
+                } else {
+                    1
+                };
                 let next = level.saturating_sub(atten);
                 let cur = c.light[lx][ny as usize][lz];
                 let cur_v = if sky { cur >> 4 } else { cur & 0x0F };
                 if next > cur_v {
-                    c.light[lx][ny as usize][lz] = if sky { (next << 4) | (cur & 0x0F) } else { (cur & 0xF0) | next };
+                    c.light[lx][ny as usize][lz] = if sky {
+                        (next << 4) | (cur & 0x0F)
+                    } else {
+                        (cur & 0xF0) | next
+                    };
                     c.dirty = true;
                     q.push_back((nx, ny, nz, next));
                 }
@@ -750,7 +883,8 @@ impl World {
             for dz in -radius..=radius {
                 let k = (pcx + dx, pcz + dz);
                 if !self.chunks.contains_key(&k) {
-                    self.chunks.insert(k, Chunk::generate(k.0, k.1, &self.perlin, self.dimension));
+                    self.chunks
+                        .insert(k, Chunk::generate(k.0, k.1, &self.perlin, self.dimension));
                     new.push(k);
                 }
             }
@@ -786,9 +920,14 @@ impl World {
             }
         }
         missing.sort_unstable();
-        let new: Vec<(i32, i32)> = missing.into_iter().take(GEN_PER_FRAME).map(|(_, k)| k).collect();
+        let new: Vec<(i32, i32)> = missing
+            .into_iter()
+            .take(GEN_PER_FRAME)
+            .map(|(_, k)| k)
+            .collect();
         for &k in &new {
-            self.chunks.insert(k, Chunk::generate(k.0, k.1, &self.perlin, self.dimension));
+            self.chunks
+                .insert(k, Chunk::generate(k.0, k.1, &self.perlin, self.dimension));
         }
         if !new.is_empty() {
             self.after_generate(&new);
@@ -797,7 +936,9 @@ impl World {
         let mut dirty: Vec<(i32, (i32, i32))> = self
             .chunks
             .iter()
-            .filter(|&(&(cx, cz), c)| c.dirty && (cx - pcx).abs() <= view_distance && (cz - pcz).abs() <= view_distance)
+            .filter(|&(&(cx, cz), c)| {
+                c.dirty && (cx - pcx).abs() <= view_distance && (cz - pcz).abs() <= view_distance
+            })
             .map(|(&(cx, cz), _)| ((cx - pcx).pow(2) + (cz - pcz).pow(2), (cx, cz)))
             .collect();
         dirty.sort_unstable();
@@ -827,7 +968,9 @@ impl World {
     }
 
     fn build_mesh(&self, cx: i32, cz: i32) -> (Vec<Mesh>, Vec<Mesh>) {
-        let Some(chunk) = self.chunks.get(&(cx, cz)) else { return (Vec::new(), Vec::new()) };
+        let Some(chunk) = self.chunks.get(&(cx, cz)) else {
+            return (Vec::new(), Vec::new());
+        };
         let mut opaque = MeshBuilder::new();
         let mut translucent = MeshBuilder::new();
         let ox = (cx * CS) as f32;
@@ -850,8 +993,18 @@ impl World {
                         let (uv0, uv1) = TextureAtlas::uv_rect(block.texture_slot(2));
                         let (a, b) = (0.15, 0.85);
                         let quads = [
-                            [vec3(a, 0., a), vec3(b, 0., b), vec3(b, 1., b), vec3(a, 1., a)],
-                            [vec3(a, 0., b), vec3(b, 0., a), vec3(b, 1., a), vec3(a, 1., b)],
+                            [
+                                vec3(a, 0., a),
+                                vec3(b, 0., b),
+                                vec3(b, 1., b),
+                                vec3(a, 1., a),
+                            ],
+                            [
+                                vec3(a, 0., b),
+                                vec3(b, 0., a),
+                                vec3(b, 1., a),
+                                vec3(a, 1., b),
+                            ],
                         ];
                         for q in quads {
                             opaque.quad(q.map(|c| base + c), uv0, uv1, col);
@@ -860,11 +1013,15 @@ impl World {
                     }
 
                     for (face_idx, (normal, corners, shade)) in FACES.iter().enumerate() {
-                        let (nb, nl) = self.sample(chunk, cx, cz, x + normal[0], y + normal[1], z + normal[2]);
+                        let (nb, nl) =
+                            self.sample(chunk, cx, cz, x + normal[0], y + normal[1], z + normal[2]);
                         let visible = if block.is_fluid() || block.is_translucent() {
                             nb != block && nb.is_transparent()
                         } else {
-                            nb.is_transparent() && !(block == Block::Leaves && nb == Block::Leaves && face_idx % 2 == 1)
+                            nb.is_transparent()
+                                && !(block == Block::Leaves
+                                    && nb == Block::Leaves
+                                    && face_idx % 2 == 1)
                         };
                         if !visible {
                             continue;
@@ -877,7 +1034,10 @@ impl World {
                         // Water surfaces sit slightly below the block top.
                         if block == Block::Water && nb != Block::Water {
                             for v in quad.iter_mut() {
-                                if v.y > base.y + 0.5 && self.get_block(cx * CS + x, y + 1, cz * CS + z) != Block::Water {
+                                if v.y > base.y + 0.5
+                                    && self.get_block(cx * CS + x, y + 1, cz * CS + z)
+                                        != Block::Water
+                                {
                                     v.y -= 0.12;
                                 }
                             }
@@ -898,7 +1058,11 @@ impl World {
 
     /// Voxel DDA raycast. Returns (hit block, face normal) for the first targetable block.
     pub fn raycast(&self, origin: Vec3, dir: Vec3, max_dist: f32) -> Option<([i32; 3], [i32; 3])> {
-        let mut cell = [origin.x.floor() as i32, origin.y.floor() as i32, origin.z.floor() as i32];
+        let mut cell = [
+            origin.x.floor() as i32,
+            origin.y.floor() as i32,
+            origin.z.floor() as i32,
+        ];
         let d = [dir.x, dir.y, dir.z];
         let o = [origin.x, origin.y, origin.z];
         let mut step = [0i32; 3];
@@ -937,13 +1101,23 @@ impl World {
         }
     }
 
-    pub fn draw(&self, player_pos: Vec3, view_distance: i32, texture: &Texture2D, translucent_pass: bool) {
+    pub fn draw(
+        &self,
+        player_pos: Vec3,
+        view_distance: i32,
+        texture: &Texture2D,
+        translucent_pass: bool,
+    ) {
         let (pcx, pcz) = chunk_of(player_pos.x.floor() as i32, player_pos.z.floor() as i32);
         for (&(cx, cz), chunk) in &self.chunks {
             if (cx - pcx).abs() > view_distance || (cz - pcz).abs() > view_distance {
                 continue;
             }
-            let meshes = if translucent_pass { &chunk.translucent } else { &chunk.opaque };
+            let meshes = if translucent_pass {
+                &chunk.translucent
+            } else {
+                &chunk.opaque
+            };
             for mesh in meshes {
                 draw_mesh_textured(mesh, texture);
             }
@@ -1007,7 +1181,11 @@ mod tests {
             w.set_block(5, y, 5, Block::Air);
         }
         w.set_block(5, 30, 5, Block::Stone);
-        assert!(w.get_light(5, 25, 5) < 4, "pit light {}", w.get_light(5, 25, 5));
+        assert!(
+            w.get_light(5, 25, 5) < 4,
+            "pit light {}",
+            w.get_light(5, 25, 5)
+        );
         w.set_block(5, 25, 5, Block::Torch);
         assert!(w.get_light(5, 27, 5) >= 12);
         // Night caps sky light but not block light.
@@ -1036,7 +1214,12 @@ mod tests {
                 for v in -1..=3 {
                     let frame = h == -1 || h == 2 || v == -1 || v == 3;
                     let (x, z) = at(h);
-                    w.set_block(x, 31 + v, z, if frame { Block::Obsidian } else { Block::Air });
+                    w.set_block(
+                        x,
+                        31 + v,
+                        z,
+                        if frame { Block::Obsidian } else { Block::Air },
+                    );
                 }
             }
             let (x, z) = at(1);
@@ -1051,7 +1234,10 @@ mod tests {
         let mut w = World::new(9, Dimension::Underworld);
         let p = w.create_arrival_portal(0, 0);
         assert!(!crate::player::Player::aabb_hits(&w, p));
-        assert!(w.get_block(p.x.floor() as i32, p.y as i32 - 1, p.z.floor() as i32).is_solid());
+        assert!(
+            w.get_block(p.x.floor() as i32, p.y as i32 - 1, p.z.floor() as i32)
+                .is_solid()
+        );
         assert_eq!(w.get_block(0, 24, 0), Block::Portal);
     }
 
@@ -1061,7 +1247,8 @@ mod tests {
         w.set_block(0, 29, 0, Block::Tnt);
         w.set_block(3, 29, 0, Block::Tnt);
         w.set_block(1, 29, 0, Block::Chest);
-        w.chests.get_mut(&(1, 29, 0)).unwrap()[0] = Some(ItemStack::new(crate::item::Item::Coal, 5));
+        w.chests.get_mut(&(1, 29, 0)).unwrap()[0] =
+            Some(ItemStack::new(crate::item::Item::Coal, 5));
         let (centres, spilled) = w.explode((0, 29, 0), 3);
         assert_eq!(centres.len(), 2, "second TNT should chain");
         assert_eq!(w.get_block(0, 29, 0), Block::Air);
@@ -1084,7 +1271,12 @@ mod tests {
         for _ in 0..20 {
             w.tick_simulation(0.3);
         }
-        let mixed = (2..8).any(|x| matches!(w.get_block(x, 31, 0), Block::Cobblestone | Block::Obsidian | Block::Stone));
+        let mixed = (2..8).any(|x| {
+            matches!(
+                w.get_block(x, 31, 0),
+                Block::Cobblestone | Block::Obsidian | Block::Stone
+            )
+        });
         assert!(mixed);
     }
 
@@ -1103,7 +1295,10 @@ mod tests {
         let w = flat_world();
         let hit = w.raycast(vec3(2.5, 33.0, 2.5), vec3(0.0, -1.0, 0.0), 5.0);
         assert_eq!(hit, Some(([2, 30, 2], [0, 1, 0])));
-        assert_eq!(w.raycast(vec3(2.5, 40.0, 2.5), vec3(0.0, 1.0, 0.0), 5.0), None);
+        assert_eq!(
+            w.raycast(vec3(2.5, 40.0, 2.5), vec3(0.0, 1.0, 0.0), 5.0),
+            None
+        );
     }
 
     #[test]

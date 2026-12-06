@@ -3,10 +3,10 @@
 
 pub(crate) mod alerts;
 mod chat_commands;
-pub(crate) mod command;
-mod crafting;
 pub(crate) mod combat;
+pub(crate) mod command;
 mod commands;
+mod crafting;
 mod death;
 mod essence;
 pub(crate) mod hits;

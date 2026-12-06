@@ -74,7 +74,12 @@ pub(super) fn draw_minimap(
     for p in v.route.iter().step_by(2) {
         let d = at(*p);
         if d.length() < map_r - 4.0 && crate::worldgen::same_area(*p, player_pos) {
-            draw_circle(map_cx + d.x, map_cy + d.y, 1.6, Color::new(1.0, 0.85, 0.25, 1.0));
+            draw_circle(
+                map_cx + d.x,
+                map_cy + d.y,
+                1.6,
+                Color::new(1.0, 0.85, 0.25, 1.0),
+            );
         }
     }
     if let Some(dest) = v.destination {
@@ -335,7 +340,13 @@ fn draw_disc(v: &HudView) {
 fn map_dot(p: Vec2, half: f32, col: Color) {
     let (x, y) = (p.x.round(), p.y.round());
     let s = half * 2.0;
-    draw_rectangle(x - half - 1.0, y - half - 1.0, s + 2.0, s + 2.0, MAP_DOT_OUTLINE);
+    draw_rectangle(
+        x - half - 1.0,
+        y - half - 1.0,
+        s + 2.0,
+        s + 2.0,
+        MAP_DOT_OUTLINE,
+    );
     draw_rectangle(x - half, y - half, s, s, col);
 }
 

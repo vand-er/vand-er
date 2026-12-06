@@ -3,17 +3,17 @@
 use crate::GameState;
 use crate::assets;
 use crate::assets::anim::{Act, Animator};
+use crate::assets::creature_models::darker;
 use crate::combat::NpcKind;
 use crate::creatures;
 use crate::render;
 use crate::render::camera::world_to_screen;
 use crate::render::camera::{interp_tile_vec3, on_ground, tile_ground};
 use crate::render::effects::draw_firework;
-use crate::assets::creature_models::darker;
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
-use crate::render::text as font;
 use crate::render::scene::Scene;
+use crate::render::text as font;
 use crate::tools::demo::Demo;
 use crate::types::{EquipSlot, HitSplat, Skill, SplatKind, TICK_DURATION};
 use crate::ui::in_game_view;
@@ -64,7 +64,11 @@ fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, sca
             b.cube(vec3(0.0, 0.72, 0.0), vec3(1.15, 0.55, 0.6), body);
             b.cube(vec3(0.15, 0.73, 0.0), vec3(0.35, 0.56, 0.61), patch);
             b.cube(vec3(0.72, 0.85, 0.0), vec3(0.36, 0.36, 0.36), body);
-            b.cube(vec3(0.92, 0.78, 0.0), vec3(0.08, 0.18, 0.26), pal::COW_MUZZLE);
+            b.cube(
+                vec3(0.92, 0.78, 0.0),
+                vec3(0.08, 0.18, 0.26),
+                pal::COW_MUZZLE,
+            );
             b.cube(vec3(0.7, 1.08, 0.14), vec3(0.06, 0.12, 0.06), pal::HORN);
             b.cube(vec3(0.7, 1.08, -0.14), vec3(0.06, 0.12, 0.06), pal::HORN);
             for (x, z) in [(0.42, 0.2), (0.42, -0.2), (-0.42, 0.2), (-0.42, -0.2)] {
@@ -77,7 +81,11 @@ fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, sca
             b.cube(vec3(0.0, 0.32, 0.0) * s, vec3(0.38, 0.28, 0.26) * s, body);
             b.cube(vec3(0.2, 0.52, 0.0) * s, vec3(0.16, 0.18, 0.16) * s, body);
             b.cube(vec3(0.21, 0.64, 0.0) * s, vec3(0.1, 0.07, 0.05) * s, head);
-            b.cube(vec3(0.3, 0.5, 0.0) * s, vec3(0.07, 0.04, 0.05) * s, pal::BEAK);
+            b.cube(
+                vec3(0.3, 0.5, 0.0) * s,
+                vec3(0.07, 0.04, 0.05) * s,
+                pal::BEAK,
+            );
             b.cube(vec3(-0.22, 0.42, 0.0) * s, vec3(0.1, 0.18, 0.18) * s, body);
             leg(b, 0.04 * s, 0.07 * s, 0.18 * s, 0.03 * s, pal::BEAK);
             leg(b, 0.04 * s, -0.07 * s, 0.18 * s, 0.03 * s, pal::BEAK);
@@ -144,7 +152,11 @@ fn build_creature(b: &mut LitBatch, kind: NpcKind, body: Color, head: Color, sca
             b.cube(vec3(1.15, 1.45, 0.0) * s, vec3(0.6, 0.35, 0.35) * s, body);
             b.cube(vec3(1.55, 1.6, 0.0) * s, vec3(0.6, 0.45, 0.5) * s, head);
             for z in [0.15, -0.15] {
-                b.cube(vec3(1.85, 1.75, z) * s, vec3(0.08, 0.08, 0.08) * s, pal::EYE_AMBER);
+                b.cube(
+                    vec3(1.85, 1.75, z) * s,
+                    vec3(0.08, 0.08, 0.08) * s,
+                    pal::EYE_AMBER,
+                );
             }
             b.cube(vec3(-1.4, 0.8, 0.0) * s, vec3(1.2, 0.3, 0.3) * s, body);
             // Wings a shade darker than the head, so they read apart from the body.
@@ -298,7 +310,10 @@ impl Animators {
 /// Where an NPC is drawn: the centre of its footprint, between ticks, on the ground.
 pub(crate) fn npc_world(world: &World, npc: &crate::combat::Npc, tick_alpha: f32) -> Vec3 {
     let (dx, dz) = crate::types::Footprint::centre_offset(npc.kind.size());
-    on_ground(world, interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha) + vec3(dx, 0.0, dz))
+    on_ground(
+        world,
+        interp_tile_vec3(npc.prev_pos, npc.pos, tick_alpha) + vec3(dx, 0.0, dz),
+    )
 }
 
 /// Where a bot is drawn between ticks, on the ground.
@@ -405,7 +420,8 @@ pub(crate) fn draw_npcs(state: &GameState, npc_anims: &mut HashMap<usize, Animat
             scale,
         ) {
             let weapon = npc_weapon(npc.kind);
-            let look = assets::bodies::npc_look(npc.kind, npc.id, body_color, head_color, weapon, scale);
+            let look =
+                assets::bodies::npc_look(npc.kind, npc.id, body_color, head_color, weapon, scale);
             let swing = weapon.map_or(assets::anim::Swing::Punch, |(shape, _)| swing_for(shape));
             let talk = if talking_to { Act::Talk } else { Act::None };
             let pose = assets::anim::npc_pose(
@@ -472,12 +488,19 @@ pub(crate) fn draw_bots(
             obj.map_or(0, |o| o.id as u32 + 1)
         };
         ba.update(dt, seq, bp, face, &bot.hitsplats, state.tick_count);
-        let weapon = bot.worn.iter().find(|w| w.0 == EquipSlot::Weapon).map(|w| w.1);
+        let weapon = bot
+            .worn
+            .iter()
+            .find(|w| w.0 == EquipSlot::Weapon)
+            .map(|w| w.1);
         let attack = foe.map(|_| {
             let s = (4.0 - bot.action_cooldown as f32 + tick_alpha) * TICK_DURATION;
             (assets::anim::swing_for(weapon), s.min(0.9))
         });
-        let clothes = (render::palette::rgb(bot.shirt_color), render::palette::rgb(bot.legs_color));
+        let clothes = (
+            render::palette::rgb(bot.shirt_color),
+            render::palette::rgb(bot.legs_color),
+        );
         let look = assets::appearance::bot_look(&bot.appearance, clothes, bot.worn.iter().copied());
         let pose = assets::anim::npc_pose(ba, act, attack, None, weapon.is_some(), dt);
         let rig = assets::anim::draw_humanoid(bp, ba.yaw, &look, &pose);
@@ -534,7 +557,9 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         // A monster that just died keeps its killing hitsplat (and an empty bar) until the
         // splat fades.
         let dying = !npc.is_alive() && !npc.hitsplats.is_empty();
-        if (!npc.is_alive() && !dying) || !crate::render::scene::within_view(npc.pos, state.player_pos, view_r) {
+        if (!npc.is_alive() && !dying)
+            || !crate::render::scene::within_view(npc.pos, state.player_pos, view_r)
+        {
             continue;
         }
         let stats = npc.kind.stats();
@@ -550,7 +575,9 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
             np,
             npc_head_height(npc.kind),
             None,
-            npc.overhead_text.as_ref().map(|(s, left)| (s.as_str(), said(*left))),
+            npc.overhead_text
+                .as_ref()
+                .map(|(s, left)| (s.as_str(), said(*left))),
             &npc.hitsplats,
             hp_r,
             trim,
@@ -604,7 +631,10 @@ pub(crate) fn draw_labels(state: &GameState, s: &Scene) {
         player_world,
         PERSON_HEIGHT,
         None,
-        state.player_overhead.as_ref().map(|(s, left)| (s.as_str(), said(*left))),
+        state
+            .player_overhead
+            .as_ref()
+            .map(|(s, left)| (s.as_str(), said(*left))),
         &state.player_hitsplats,
         player_hp_bar,
         trim,
@@ -676,7 +706,10 @@ pub(crate) fn layout_overheads(lines: &mut [(f32, f32, f32)], left: f32, right: 
     let mut placed: Vec<usize> = Vec::new();
     for i in order {
         let (mut x, mut y, w) = lines[i];
-        x = x.clamp(left + w / 2.0 + 2.0, (right - w / 2.0 - 2.0).max(left + w / 2.0 + 2.0));
+        x = x.clamp(
+            left + w / 2.0 + 2.0,
+            (right - w / 2.0 - 2.0).max(left + w / 2.0 + 2.0),
+        );
         let hits = |x: f32, y: f32, p: &(f32, f32, f32)| {
             (y - p.1).abs() < LINE && (x - p.0).abs() < (w + p.2) / 2.0
         };
@@ -698,7 +731,11 @@ mod overhead_tests {
     #[test]
     fn overhead_lines_stay_in_view_and_apart() {
         // Two speakers side by side and one hanging off the left edge.
-        let mut lines = [(200.0, 300.0, 120.0), (230.0, 302.0, 100.0), (5.0, 100.0, 80.0)];
+        let mut lines = [
+            (200.0, 300.0, 120.0),
+            (230.0, 302.0, 100.0),
+            (5.0, 100.0, 80.0),
+        ];
         layout_overheads(&mut lines, 0.0, 600.0);
         let [a, b, c] = lines;
         assert!((a.1 - b.1).abs() >= 16.0, "overlapping lines: {a:?} {b:?}");
@@ -767,7 +804,10 @@ mod creature_tests {
             // Faces of one base colour, keyed by its hue: (brightest top, brightest underside).
             let mut tones: Vec<([i32; 3], f32, f32)> = Vec::new();
             for (pts, col) in b.triangles() {
-                assert!(pts.iter().all(|p| p.distance(at) < 8.0), "{name} drawn away from its frame");
+                assert!(
+                    pts.iter().all(|p| p.distance(at) < 8.0),
+                    "{name} drawn away from its frame"
+                );
                 let n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalize_or_zero();
                 let k = col.r.max(col.g).max(col.b);
                 if k < 0.05 || n.y.abs() < 0.9 {
@@ -788,9 +828,15 @@ mod creature_tests {
                 }
             }
             let both: Vec<_> = tones.iter().filter(|t| t.1 > 0.0 && t.2 > 0.0).collect();
-            assert!(!both.is_empty(), "{name} has no part with a top and an underside");
+            assert!(
+                !both.is_empty(),
+                "{name} has no part with a top and an underside"
+            );
             for (hue, top, under) in both {
-                assert!(*top > under * 1.4, "{name} {hue:?}: top {top} vs underside {under}");
+                assert!(
+                    *top > under * 1.4,
+                    "{name} {hue:?}: top {top} vs underside {under}"
+                );
             }
         }
         for humanoid in [Shape::Humanoid, Shape::Giant, Shape::Skeleton] {
@@ -830,7 +876,12 @@ fn draw_ward_overhead(cam: &Camera3D, world_pos: Vec3, ward: crate::types::Praye
         Prayer::WardMissiles => {
             draw_circle(x, y, 9.0, pal::UI_WARD_MISSILES_BACK);
             let c = pal::UI_WARD_MISSILES;
-            draw_triangle(vec2(x, y - 8.0), vec2(x - 6.0, y + 1.0), vec2(x + 6.0, y + 1.0), c);
+            draw_triangle(
+                vec2(x, y - 8.0),
+                vec2(x - 6.0, y + 1.0),
+                vec2(x + 6.0, y + 1.0),
+                c,
+            );
             draw_line(x, y, x, y + 8.0, 2.5, c);
         }
         _ => {

@@ -244,12 +244,16 @@ mod store {
 
     pub fn write(name: &str, json: &str) -> Result<(), String> {
         set(&format!("{}{}", PROFILE_PREFIX, name), json)?;
-        let _ = set(&format!("{}{}", SAVED_PREFIX, name), &format!("{}", now_secs()));
+        let _ = set(
+            &format!("{}{}", SAVED_PREFIX, name),
+            &format!("{}", now_secs()),
+        );
         Ok(())
     }
 
     pub fn read(name: &str) -> Result<String, String> {
-        get(&format!("{}{}", PROFILE_PREFIX, name)).ok_or_else(|| format!("no saved character called {}", name))
+        get(&format!("{}{}", PROFILE_PREFIX, name))
+            .ok_or_else(|| format!("no saved character called {}", name))
     }
 
     pub fn remove(name: &str) -> Result<(), String> {
@@ -325,7 +329,13 @@ pub fn migrate_legacy_save() -> Option<String> {
     let base = validate_new_name(&data.player_name, &[]).unwrap_or_else(|_| "Player".to_string());
     let stem: String = base.chars().take(MAX_NAME_LEN - 2).collect();
     let name = (1..100)
-        .map(|n| if n == 1 { base.clone() } else { format!("{}{}", stem, n) })
+        .map(|n| {
+            if n == 1 {
+                base.clone()
+            } else {
+                format!("{}{}", stem, n)
+            }
+        })
         .find(|n| validate_new_name(n, &existing).is_ok())?;
     data.player_name = name.clone();
     data.guide_seen = true;
@@ -354,7 +364,10 @@ mod profile_tests {
     #[test]
     fn names_are_validated() {
         let taken = vec!["Zezima".to_string()];
-        assert_eq!(validate_new_name("  Bob 2 ", &taken), Ok("Bob 2".to_string()));
+        assert_eq!(
+            validate_new_name("  Bob 2 ", &taken),
+            Ok("Bob 2".to_string())
+        );
         assert!(validate_new_name("", &taken).is_err());
         assert!(validate_new_name("   ", &taken).is_err());
         assert!(validate_new_name("abcdefghijklm", &taken).is_err());

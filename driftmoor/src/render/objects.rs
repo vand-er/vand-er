@@ -1,12 +1,12 @@
 //! World objects with their own models: ladders, ships, spirit trees and other transports.
 
 use crate::banner_clash::{self, BannerClashMatch, CwTeam};
-use crate::ui::clash_hud;
 use crate::render::camera::tile_ground;
 use crate::render::lit::LitBatch;
 use crate::render::palette as pal;
 use crate::render::trees::{self, TreeLook};
 use crate::types::TilePos;
+use crate::ui::clash_hud;
 use crate::world::{ObjectKind, Terrain, TransportKind, TrapState, World};
 use macroquad::prelude::*;
 
@@ -18,7 +18,11 @@ pub(crate) fn draw_transport(b: &mut LitBatch, kind: TransportKind, p: Vec3) {
                 b.cube(p + vec3(0.0, 1.0, z), vec3(0.08, 2.0, 0.08), pal::WOOD);
             }
             for k in 0..6 {
-                b.cube(p + vec3(0.0, 0.2 + k as f32 * 0.32, 0.0), vec3(0.06, 0.05, 0.5), pal::WOOD);
+                b.cube(
+                    p + vec3(0.0, 0.2 + k as f32 * 0.32, 0.0),
+                    vec3(0.06, 0.05, 0.5),
+                    pal::WOOD,
+                );
             }
         }
         TransportKind::Trapdoor => {
@@ -28,33 +32,61 @@ pub(crate) fn draw_transport(b: &mut LitBatch, kind: TransportKind, p: Vec3) {
         TransportKind::StairsDown | TransportKind::StairsUp => {
             for k in 0..4 {
                 let h = 0.25 * (k + 1) as f32;
-                b.cube(p + vec3(-0.35 + k as f32 * 0.23, h / 2.0, 0.0), vec3(0.23, h, 0.9), pal::STONE);
+                b.cube(
+                    p + vec3(-0.35 + k as f32 * 0.23, h / 2.0, 0.0),
+                    vec3(0.23, h, 0.9),
+                    pal::STONE,
+                );
             }
         }
         TransportKind::CaveEntrance | TransportKind::CaveExit => {
             b.cube(p + vec3(0.0, 0.9, 0.0), vec3(1.0, 1.8, 1.0), pal::CAVE_ROCK);
-            b.cube(p + vec3(0.0, 0.6, 0.0), vec3(1.02, 1.2, 0.6), pal::CAVE_MOUTH);
+            b.cube(
+                p + vec3(0.0, 0.6, 0.0),
+                vec3(1.02, 1.2, 0.6),
+                pal::CAVE_MOUTH,
+            );
         }
         // Ships need the world to find their water: see `draw_objects`.
         TransportKind::Gangplank => crate::render::vessels::draw_landing(b, p),
         TransportKind::SpiritTree => {
             b.cylinder(p, 0.3, 0.35, 2.0, pal::SPIRIT_TREE_BARK);
             b.sphere(p + vec3(0.0, 2.4, 0.0), 1.0, pal::SPIRIT_TREE_LEAVES);
-            b.cube(p + vec3(0.32, 1.3, 0.0), vec3(0.05, 0.12, 0.3), pal::SPIRIT_TREE_MOUTH);
-            b.cube(p + vec3(0.32, 1.55, 0.12), vec3(0.05, 0.08, 0.08), pal::SPIRIT_TREE_EYES);
-            b.cube(p + vec3(0.32, 1.55, -0.12), vec3(0.05, 0.08, 0.08), pal::SPIRIT_TREE_EYES);
+            b.cube(
+                p + vec3(0.32, 1.3, 0.0),
+                vec3(0.05, 0.12, 0.3),
+                pal::SPIRIT_TREE_MOUTH,
+            );
+            b.cube(
+                p + vec3(0.32, 1.55, 0.12),
+                vec3(0.05, 0.08, 0.08),
+                pal::SPIRIT_TREE_EYES,
+            );
+            b.cube(
+                p + vec3(0.32, 1.55, -0.12),
+                vec3(0.05, 0.08, 0.08),
+                pal::SPIRIT_TREE_EYES,
+            );
         }
         TransportKind::FairyRing => {
             for k in 0..10 {
                 let a = k as f32 * std::f32::consts::TAU / 10.0;
-                b.sphere(p + vec3(a.cos() * 0.45, 0.1, a.sin() * 0.45), 0.1, pal::FAIRY_RING_MUSHROOM);
+                b.sphere(
+                    p + vec3(a.cos() * 0.45, 0.1, a.sin() * 0.45),
+                    0.1,
+                    pal::FAIRY_RING_MUSHROOM,
+                );
             }
             b.cylinder(p, 0.4, 0.4, 0.02, pal::FAIRY_RING_GLOW);
         }
         TransportKind::Glider => crate::render::vessels::draw_glider(b, p),
         TransportKind::Canoe => {
             b.cube(p + vec3(0.0, 0.15, 0.0), vec3(1.6, 0.25, 0.4), pal::WOOD);
-            b.cube(p + vec3(0.0, 0.25, 0.0), vec3(1.4, 0.06, 0.28), pal::CANOE_INSIDE);
+            b.cube(
+                p + vec3(0.0, 0.25, 0.0),
+                vec3(1.4, 0.06, 0.28),
+                pal::CANOE_INSIDE,
+            );
         }
         TransportKind::Carpet => {
             b.cube(p + vec3(0.0, 0.05, 0.0), vec3(1.0, 0.04, 0.7), pal::CARPET);
@@ -75,11 +107,19 @@ pub(crate) fn draw_transport(b: &mut LitBatch, kind: TransportKind, p: Vec3) {
         }
         TransportKind::Obelisk => {
             b.cube(p + vec3(0.0, 1.3, 0.0), vec3(0.45, 2.6, 0.45), pal::OBELISK);
-            b.cube(p + vec3(0.0, 2.7, 0.0), vec3(0.25, 0.25, 0.25), pal::OBELISK_GEM);
+            b.cube(
+                p + vec3(0.0, 2.7, 0.0),
+                vec3(0.25, 0.25, 0.25),
+                pal::OBELISK_GEM,
+            );
         }
         TransportKind::Lever => {
             b.cube(p + vec3(0.0, 0.2, 0.0), vec3(0.4, 0.4, 0.3), pal::STONE);
-            b.cube(p + vec3(0.1, 0.6, 0.0), vec3(0.06, 0.6, 0.06), pal::IRON_DARK);
+            b.cube(
+                p + vec3(0.1, 0.6, 0.0),
+                vec3(0.06, 0.6, 0.06),
+                pal::IRON_DARK,
+            );
         }
         TransportKind::Portal => {
             b.cube(p + vec3(0.0, 1.1, 0.0), vec3(0.2, 2.2, 1.2), pal::STONE);
@@ -139,7 +179,13 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
             crate::render::walls::draw_door(&mut b, world, obj.pos, side, state);
         } else if matches!(obj.kind, ObjectKind::GateClosed | ObjectKind::GateOpen) {
             let (east_west, stubs) = gate_line(world, obj.pos);
-            draw_gate(&mut b, p, east_west, obj.kind == ObjectKind::GateOpen, stubs);
+            draw_gate(
+                &mut b,
+                p,
+                east_west,
+                obj.kind == ObjectKind::GateOpen,
+                stubs,
+            );
         } else {
             draw_object_at(&mut b, obj.kind, p, t);
         }
@@ -156,7 +202,10 @@ fn draw_fire(b: &mut LitBatch, p: Vec3) {
     b.cylinder(p + vec3(0.0, 0.012, 0.0), 0.62, 0.62, 0.01, pal::FIRE_GLOW);
     let t = get_time() as f32 + p.x * 1.7 + p.z * 2.3;
     let flick = |speed: f32, phase: f32| 0.82 + 0.18 * (t * speed + phase).sin();
-    for (i, (dx, dz)) in [(0.0, 0.0), (0.12, 0.07), (-0.1, -0.08)].into_iter().enumerate() {
+    for (i, (dx, dz)) in [(0.0, 0.0), (0.12, 0.07), (-0.1, -0.08)]
+        .into_iter()
+        .enumerate()
+    {
         let k = i as f32;
         let h = (0.75 - k * 0.18) * flick(9.0 + k * 3.0, k * 2.1);
         let base = p + vec3(dx, 0.18, dz);
@@ -171,16 +220,34 @@ fn draw_essence_portal(b: &mut LitBatch, p: Vec3, t: f32) {
     for k in 0..3 {
         let a = k as f32 * std::f32::consts::TAU / 3.0 + 0.4;
         let at = p + vec3(a.cos() * 0.42, 0.0, a.sin() * 0.42);
-        b.cube(at + vec3(0.0, 0.8, 0.0), vec3(0.18, 1.6, 0.18), pal::CAVE_ROCK);
+        b.cube(
+            at + vec3(0.0, 0.8, 0.0),
+            vec3(0.18, 1.6, 0.18),
+            pal::CAVE_ROCK,
+        );
     }
     let spin = t * 0.8;
     for k in 0..4 {
         let a = spin + k as f32 * std::f32::consts::FRAC_PI_2;
         let r = 0.22 + 0.04 * k as f32;
-        b.sphere(p + vec3(a.cos() * r, 0.9 + 0.12 * k as f32, a.sin() * r), 0.13, pal::ESSENCE_PORTAL);
+        b.sphere(
+            p + vec3(a.cos() * r, 0.9 + 0.12 * k as f32, a.sin() * r),
+            0.13,
+            pal::ESSENCE_PORTAL,
+        );
     }
-    b.ellipsoid(p + vec3(0.0, 1.0, 0.0), vec3(0.18, 0.6, 0.18), pal::ESSENCE_PORTAL);
-    b.cylinder(p + vec3(0.0, 0.01, 0.0), 0.5, 0.5, 0.02, pal::ESSENCE_PORTAL);
+    b.ellipsoid(
+        p + vec3(0.0, 1.0, 0.0),
+        vec3(0.18, 0.6, 0.18),
+        pal::ESSENCE_PORTAL,
+    );
+    b.cylinder(
+        p + vec3(0.0, 0.01, 0.0),
+        0.5,
+        0.5,
+        0.02,
+        pal::ESSENCE_PORTAL,
+    );
 }
 
 /// A building plot: a pegged-out square of boards with a sawhorse on it.
@@ -256,7 +323,13 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
         ObjectKind::CryptChest => crate::render::arenas::draw_crypt_chest(b, p),
         ObjectKind::ArenaProp(prop) => crate::render::arenas::draw_prop(b, prop, p, t),
         ObjectKind::EmberPitEntrance => {
-            b.cylinder(p + vec3(0.0, 0.02, 0.0), 0.5, 0.5, 0.05, pal::EMBER_PIT_GLOW);
+            b.cylinder(
+                p + vec3(0.0, 0.02, 0.0),
+                0.5,
+                0.5,
+                0.05,
+                pal::EMBER_PIT_GLOW,
+            );
             boxy(b, p, 0.3, vec3(0.9, 0.6, 0.9), pal::EMBER_PIT_RIM);
         }
         ObjectKind::KeepDoor => boxy(b, p, 0.95, vec3(0.95, 1.9, 0.25), pal::KEEP_DOOR),
@@ -288,9 +361,13 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
         // Signposts need their arms from the world: `draw_objects` draws them.
         ObjectKind::Signpost(_) => crate::render::signposts::draw_signpost(b, None, p),
         // `draw_objects` turns them to face across; alone, they face east.
-        ObjectKind::Shortcut(kind, _) => crate::render::shortcuts::draw_shortcut(b, kind, Vec2::X, p),
+        ObjectKind::Shortcut(kind, _) => {
+            crate::render::shortcuts::draw_shortcut(b, kind, Vec2::X, p)
+        }
         ObjectKind::AgilityLogBalance => boxy(b, p, 0.14, vec3(0.35, 0.24, 0.98), pal::WOOD),
-        ObjectKind::FarmingHerbPatch => boxy(b, p, 0.06, vec3(0.92, 0.12, 0.92), pal::HERB_PATCH_SOIL),
+        ObjectKind::FarmingHerbPatch => {
+            boxy(b, p, 0.06, vec3(0.92, 0.12, 0.92), pal::HERB_PATCH_SOIL)
+        }
         ObjectKind::BuildingPlot => draw_building_plot(b, p),
         ObjectKind::Anvil => draw_anvil(b, p),
         ObjectKind::BoxTrap(state) => {
@@ -298,13 +375,37 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
             boxy(b, p, 0.12, vec3(0.42, 0.24, 0.30), pal::BOX_TRAP);
             match state {
                 TrapState::Set => {
-                    boxy(b, p + vec3(0.0, 0.0, -0.12), 0.38, vec3(0.42, 0.04, 0.26), pal::BOX_TRAP_LID);
-                    boxy(b, p + vec3(0.0, 0.0, 0.04), 0.30, vec3(0.03, 0.16, 0.03), pal::BOX_TRAP_STICK);
+                    boxy(
+                        b,
+                        p + vec3(0.0, 0.0, -0.12),
+                        0.38,
+                        vec3(0.42, 0.04, 0.26),
+                        pal::BOX_TRAP_LID,
+                    );
+                    boxy(
+                        b,
+                        p + vec3(0.0, 0.0, 0.04),
+                        0.30,
+                        vec3(0.03, 0.16, 0.03),
+                        pal::BOX_TRAP_STICK,
+                    );
                 }
                 TrapState::Caught => {
                     // Something moves inside: the closed lid sits askew.
-                    boxy(b, p + vec3(0.03, 0.0, 0.0), 0.26, vec3(0.44, 0.04, 0.32), pal::BOX_TRAP_LID_SHUT);
-                    boxy(b, p + vec3(0.0, 0.0, 0.17), 0.18, vec3(0.08, 0.06, 0.04), pal::BOX_TRAP_CATCH);
+                    boxy(
+                        b,
+                        p + vec3(0.03, 0.0, 0.0),
+                        0.26,
+                        vec3(0.44, 0.04, 0.32),
+                        pal::BOX_TRAP_LID_SHUT,
+                    );
+                    boxy(
+                        b,
+                        p + vec3(0.0, 0.0, 0.17),
+                        0.18,
+                        vec3(0.08, 0.06, 0.04),
+                        pal::BOX_TRAP_CATCH,
+                    );
                 }
                 TrapState::Sprung => {
                     boxy(b, p, 0.26, vec3(0.44, 0.04, 0.32), pal::BOX_TRAP_LID);
@@ -341,14 +442,26 @@ fn stump_of(kind: ObjectKind) -> Option<(f32, Color)> {
 fn draw_stump(b: &mut LitBatch, p: Vec3, r: f32, ring: Color) {
     b.cylinder(p, r * 1.15, r, 0.32, pal::STUMP);
     b.cylinder(p + vec3(0.0, 0.32, 0.0), r * 0.88, r * 0.88, 0.01, ring);
-    b.cylinder(p + vec3(0.0, 0.33, 0.0), r * 0.35, r * 0.35, 0.008, pal::STUMP);
+    b.cylinder(
+        p + vec3(0.0, 0.33, 0.0),
+        r * 0.35,
+        r * 0.35,
+        0.008,
+        pal::STUMP,
+    );
 }
 
 /// A net fishing spot: a patch of churned water with rings of foam spreading out and
 /// bubbles rising, each spot out of step with the others. `t` is the clock in seconds.
 fn draw_fishing_spot(b: &mut LitBatch, p: Vec3, t: f32) {
     let t = t + p.x * 1.3 + p.z * 0.7;
-    b.cylinder(p + vec3(0.0, 0.01, 0.0), 0.28, 0.28, 0.02, pal::FISHING_FOAM);
+    b.cylinder(
+        p + vec3(0.0, 0.01, 0.0),
+        0.28,
+        0.28,
+        0.02,
+        pal::FISHING_FOAM,
+    );
     // Three staggered rings of foam flecks, each growing and breaking up as it spreads.
     for k in 0..3 {
         let f = (t * 0.55 + k as f32 / 3.0).fract();
@@ -361,7 +474,10 @@ fn draw_fishing_spot(b: &mut LitBatch, p: Vec3, t: f32) {
         }
     }
     // Bubbles that rise a little and pop.
-    for (i, (dx, dz)) in [(0.08, -0.05), (-0.12, 0.06), (0.02, 0.14)].into_iter().enumerate() {
+    for (i, (dx, dz)) in [(0.08, -0.05), (-0.12, 0.06), (0.02, 0.14)]
+        .into_iter()
+        .enumerate()
+    {
         let f = (t * 0.9 + i as f32 * 0.37).fract();
         let at = p + vec3(dx, 0.04 + f * 0.14, dz);
         b.sphere(at, 0.045 * (1.0 - f * f), pal::FISHING_FOAM);
@@ -386,9 +502,17 @@ fn draw_furnace(b: &mut LitBatch, p: Vec3, t: f32) {
     let f = pal::FLAME_OUTER;
     // palette: computed (flickering furnace glow)
     let fire = Color::new(f.r * glow, f.g * glow, f.b, 1.0);
-    b.cube(p + vec3(0.0, 0.42, 0.43), vec3(0.5, 0.46, 0.02), pal::IRON_DARK);
+    b.cube(
+        p + vec3(0.0, 0.42, 0.43),
+        vec3(0.5, 0.46, 0.02),
+        pal::IRON_DARK,
+    );
     b.cube(p + vec3(0.0, 0.38, 0.44), vec3(0.4, 0.3, 0.02), fire);
-    b.cube(p + vec3(0.0, 0.3, 0.445), vec3(0.3, 0.12, 0.02), pal::FLAME_INNER);
+    b.cube(
+        p + vec3(0.0, 0.3, 0.445),
+        vec3(0.3, 0.12, 0.02),
+        pal::FLAME_INNER,
+    );
 }
 
 /// A cooking range: a low iron stove with two hobs on top, an oven door and a stove pipe.
@@ -397,15 +521,41 @@ fn draw_range(b: &mut LitBatch, p: Vec3) {
     boxy(b, p, 0.74, vec3(0.96, 0.05, 0.74), pal::IRON_DARK);
     for dx in [-0.22, 0.22] {
         b.cylinder(p + vec3(dx, 0.765, 0.06), 0.15, 0.15, 0.02, pal::HOB);
-        b.cylinder(p + vec3(dx, 0.785, 0.06), 0.07, 0.07, 0.01, pal::FLAME_OUTER);
+        b.cylinder(
+            p + vec3(dx, 0.785, 0.06),
+            0.07,
+            0.07,
+            0.01,
+            pal::FLAME_OUTER,
+        );
     }
     // The oven door, with a slot of firelight and a brass handle.
-    b.cube(p + vec3(0.0, 0.32, 0.355), vec3(0.6, 0.38, 0.02), pal::IRON_DARK);
-    b.cube(p + vec3(0.0, 0.2, 0.365), vec3(0.4, 0.06, 0.02), pal::FLAME_OUTER);
-    boxy(b, p + vec3(0.0, 0.0, 0.37), 0.45, vec3(0.18, 0.04, 0.04), pal::BRASS);
+    b.cube(
+        p + vec3(0.0, 0.32, 0.355),
+        vec3(0.6, 0.38, 0.02),
+        pal::IRON_DARK,
+    );
+    b.cube(
+        p + vec3(0.0, 0.2, 0.365),
+        vec3(0.4, 0.06, 0.02),
+        pal::FLAME_OUTER,
+    );
+    boxy(
+        b,
+        p + vec3(0.0, 0.0, 0.37),
+        0.45,
+        vec3(0.18, 0.04, 0.04),
+        pal::BRASS,
+    );
     // The stove pipe at the back, with a cap.
     b.cylinder(p + vec3(0.3, 0.765, -0.24), 0.07, 0.07, 1.0, pal::IRON_DARK);
-    b.cylinder(p + vec3(0.3, 1.765, -0.24), 0.11, 0.11, 0.06, pal::IRON_DARK);
+    b.cylinder(
+        p + vec3(0.3, 1.765, -0.24),
+        0.11,
+        0.11,
+        0.06,
+        pal::IRON_DARK,
+    );
 }
 
 /// An anvil: a dark footing, a narrow waist, a wide face and a horn tapering to a point.
@@ -421,7 +571,13 @@ fn draw_anvil(b: &mut LitBatch, p: Vec3) {
     for (i, (len, w, h)) in steps.into_iter().enumerate() {
         let x = 0.32 + i as f32 * 0.09;
         let y = 0.52 - i as f32 * 0.008;
-        boxy(b, p + vec3(x, 0.0, 0.0), y, vec3(len, h, w), pal::ANVIL_IRON);
+        boxy(
+            b,
+            p + vec3(x, 0.0, 0.0),
+            y,
+            vec3(len, h, w),
+            pal::ANVIL_IRON,
+        );
     }
 }
 
@@ -463,7 +619,11 @@ fn draw_gate(b: &mut LitBatch, p: Vec3, east_west: bool, open: bool, stubs: [boo
     let side = if east_west { Vec3::Z } else { Vec3::X };
     // The posts at the tile edges on the fence line, with rails out to the fence.
     for (k, s) in [-1.0f32, 1.0].into_iter().enumerate() {
-        b.cube(p + line * (0.44 * s) + vec3(0.0, 0.65, 0.0), vec3(0.15, 1.3, 0.15), wood);
+        b.cube(
+            p + line * (0.44 * s) + vec3(0.0, 0.65, 0.0),
+            vec3(0.15, 1.3, 0.15),
+            wood,
+        );
         if stubs[k] {
             let rail = line * 0.5 + side * 0.08 + vec3(0.0, 0.09, 0.0);
             for y in [0.4, 0.75] {
@@ -475,12 +635,27 @@ fn draw_gate(b: &mut LitBatch, p: Vec3, east_west: bool, open: bool, stubs: [boo
     const LEN: f32 = 0.8;
     let (lo, hi) = (0.3, 1.0);
     for y in [lo, hi] {
-        b.cube_in(&m, vec3(0.08 + LEN / 2.0, y, 0.0), vec3(LEN, 0.1, 0.06), wood);
+        b.cube_in(
+            &m,
+            vec3(0.08 + LEN / 2.0, y, 0.0),
+            vec3(LEN, 0.1, 0.06),
+            wood,
+        );
         // An iron strap round the rail at the hinge.
-        b.cube_in(&m, vec3(0.12, y, 0.0), vec3(0.16, 0.12, 0.08), pal::IRON_DARK);
+        b.cube_in(
+            &m,
+            vec3(0.12, y, 0.0),
+            vec3(0.16, 0.12, 0.08),
+            pal::IRON_DARK,
+        );
     }
     for x in [0.12, 0.04 + LEN] {
-        b.cube_in(&m, vec3(x, (lo + hi) / 2.0, 0.0), vec3(0.08, hi - lo + 0.1, 0.06), wood);
+        b.cube_in(
+            &m,
+            vec3(x, (lo + hi) / 2.0, 0.0),
+            vec3(0.08, hi - lo + 0.1, 0.06),
+            wood,
+        );
     }
     // The brace, from low by the hinge up to the latch end.
     b.rod_in(&m, vec3(0.16, lo, 0.0), vec3(LEN, hi, 0.0), 0.06, wood);
@@ -515,7 +690,11 @@ pub(crate) fn draw_standards(
         } else {
             continue;
         };
-        b.cube(at + vec3(0.0, 1.2, 0.0), vec3(0.08, 2.4, 0.08), pal::STANDARD_POLE);
+        b.cube(
+            at + vec3(0.0, 1.2, 0.0),
+            vec3(0.08, 2.4, 0.08),
+            pal::STANDARD_POLE,
+        );
         b.cube(at + vec3(0.32, 1.95, 0.0), vec3(0.6, 0.75, 0.04), col);
         b.cube(at + vec3(0.0, 2.43, 0.0), vec3(0.14, 0.1, 0.14), pal::BRASS);
     }
@@ -571,7 +750,10 @@ pub(crate) fn loot_color(tier: u8, highlighted: bool) -> Color {
 }
 
 /// The colour a pile is labelled and listed in.
-pub(crate) fn pile_color(g: &driftmoor_core::world::GroundItem, settings: &driftmoor_core::settings::Settings) -> Color {
+pub(crate) fn pile_color(
+    g: &driftmoor_core::world::GroundItem,
+    settings: &driftmoor_core::settings::Settings,
+) -> Color {
     let lit = settings.loot_highlight.contains(&g.stack.id);
     loot_color(driftmoor_core::world::value_tier(g.value()), lit)
 }
@@ -681,9 +863,11 @@ mod tests {
             // doors are hung in their doorway by render::walls.
             let own = matches!(
                 o.kind,
-                ObjectKind::Fire | ObjectKind::Well | ObjectKind::Fountain(_) | ObjectKind::Door(..)
-            )
-                || crate::render::market_stalls::wares_of(o.kind).is_some();
+                ObjectKind::Fire
+                    | ObjectKind::Well
+                    | ObjectKind::Fountain(_)
+                    | ObjectKind::Door(..)
+            ) || crate::render::market_stalls::wares_of(o.kind).is_some();
             if !own && !kinds.contains(&o.kind) {
                 kinds.push(o.kind);
             }
@@ -702,10 +886,18 @@ mod tests {
     /// A felled tree leaves its own stump, with a cut face tinted per tree (#48).
     #[test]
     fn each_tree_leaves_its_own_stump() {
-        let trees = [ObjectKind::Tree, ObjectKind::OakTree, ObjectKind::WillowTree];
+        let trees = [
+            ObjectKind::Tree,
+            ObjectKind::OakTree,
+            ObjectKind::WillowTree,
+        ];
         let rings: Vec<Color> = trees
             .into_iter()
-            .map(|k| stump_of(k).unwrap_or_else(|| panic!("{k:?} leaves no stump")).1)
+            .map(|k| {
+                stump_of(k)
+                    .unwrap_or_else(|| panic!("{k:?} leaves no stump"))
+                    .1
+            })
             .collect();
         for i in 0..rings.len() {
             for j in i + 1..rings.len() {
@@ -726,11 +918,17 @@ mod tests {
             let open = gate_frame(Vec3::ZERO, east_west, true);
             let hinge = shut.transform_point3(Vec3::ZERO);
             assert!(hinge.distance(open.transform_point3(Vec3::ZERO)) < 1e-5);
-            let (a, b) = (shut.transform_vector3(Vec3::X), open.transform_vector3(Vec3::X));
+            let (a, b) = (
+                shut.transform_vector3(Vec3::X),
+                open.transform_vector3(Vec3::X),
+            );
             assert!(a.dot(b).abs() < 1e-5, "open is at right angles to shut");
             let line = fence_line(east_west);
             assert!(a.dot(line) > 0.999, "shut, the leaf lies along the fence");
-            assert!(hinge.dot(line) < -0.4, "hung on the post at one end of the gap");
+            assert!(
+                hinge.dot(line) < -0.4,
+                "hung on the post at one end of the gap"
+            );
             // The latch end of a shut leaf reaches across the gap to the other post.
             let latch = shut.transform_point3(vec3(0.84, 0.0, 0.0));
             assert!(latch.dot(line) > 0.35);

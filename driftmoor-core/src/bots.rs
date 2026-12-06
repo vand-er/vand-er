@@ -733,7 +733,8 @@ impl SimBot {
                         let max_hit = (self.skills.get_level(Skill::Strength) / 8 + 2).min(11);
                         let dmg = gen_range(0, max_hit + 1);
                         npc.current_hp = npc.current_hp.saturating_sub(dmg);
-                        npc.hitsplats.push(HitSplat::by_other(dmg, SplatKind::Damage));
+                        npc.hitsplats
+                            .push(HitSplat::by_other(dmg, SplatKind::Damage));
                         npc.target_bot_id = Some(self.id);
                         if dmg > 0 {
                             if let Some(new_lvl) = self.skills.add_xp(Skill::Strength, dmg * 4) {

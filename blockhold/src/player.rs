@@ -77,7 +77,12 @@ impl Player {
     }
 
     pub fn forward(&self) -> Vec3 {
-        vec3(self.yaw.cos() * self.pitch.cos(), self.pitch.sin(), self.yaw.sin() * self.pitch.cos()).normalize()
+        vec3(
+            self.yaw.cos() * self.pitch.cos(),
+            self.pitch.sin(),
+            self.yaw.sin() * self.pitch.cos(),
+        )
+        .normalize()
     }
 
     pub fn held(&self) -> Option<ItemStack> {
@@ -134,7 +139,11 @@ impl Player {
         if let Some(mut stack) = self.inventory[self.selected_slot] {
             if stack.durability > 0 {
                 stack.durability -= 1;
-                self.inventory[self.selected_slot] = if stack.durability == 0 { None } else { Some(stack) };
+                self.inventory[self.selected_slot] = if stack.durability == 0 {
+                    None
+                } else {
+                    Some(stack)
+                };
             }
         }
     }
@@ -142,7 +151,11 @@ impl Player {
     pub fn armor_defense(&self) -> i32 {
         let mut total = 0;
         for (idx, piece) in self.armor.iter().enumerate() {
-            if let Some(ItemStack { item: Item::Armor(slot, tier), .. }) = piece {
+            if let Some(ItemStack {
+                item: Item::Armor(slot, tier),
+                ..
+            }) = piece
+            {
                 if *slot as usize == idx {
                     total += slot.defense_points(*tier);
                 }
@@ -217,8 +230,16 @@ impl Player {
             move_dir -= right;
         }
 
-        let feet = world.get_block(self.pos.x.floor() as i32, (self.pos.y + 0.2).floor() as i32, self.pos.z.floor() as i32);
-        let body = world.get_block(self.pos.x.floor() as i32, (self.pos.y + 0.9).floor() as i32, self.pos.z.floor() as i32);
+        let feet = world.get_block(
+            self.pos.x.floor() as i32,
+            (self.pos.y + 0.2).floor() as i32,
+            self.pos.z.floor() as i32,
+        );
+        let body = world.get_block(
+            self.pos.x.floor() as i32,
+            (self.pos.y + 0.9).floor() as i32,
+            self.pos.z.floor() as i32,
+        );
         let in_water = feet == Block::Water || body == Block::Water;
         let in_lava = feet == Block::Lava || body == Block::Lava;
 
@@ -251,7 +272,11 @@ impl Player {
         }
 
         // Horizontal velocity eases toward input so knockback carries a little.
-        let blend = if self.on_ground || in_water || in_lava { 1.0 - (-14.0 * dt).exp() } else { 1.0 - (-3.0 * dt).exp() };
+        let blend = if self.on_ground || in_water || in_lava {
+            1.0 - (-14.0 * dt).exp()
+        } else {
+            1.0 - (-3.0 * dt).exp()
+        };
         self.vel.x += (move_dir.x - self.vel.x) * blend;
         self.vel.z += (move_dir.z - self.vel.z) * blend;
 
@@ -296,7 +321,11 @@ impl Player {
                 self.fall_distance = 0.0;
                 // Snap feet onto the top of the block we landed in.
                 let snapped = self.pos.y.floor() + 1.0;
-                self.pos.y = if snapped <= prev_y + 1e-3 { snapped } else { prev_y };
+                self.pos.y = if snapped <= prev_y + 1e-3 {
+                    snapped
+                } else {
+                    prev_y
+                };
                 if self.collides(world) {
                     self.pos.y = prev_y;
                 }
@@ -330,8 +359,20 @@ impl Player {
 
     fn supported(&self, world: &World) -> bool {
         let y = (self.pos.y - 0.05).floor() as i32;
-        for (dx, dz) in [(-PLAYER_RADIUS, -PLAYER_RADIUS), (PLAYER_RADIUS, -PLAYER_RADIUS), (-PLAYER_RADIUS, PLAYER_RADIUS), (PLAYER_RADIUS, PLAYER_RADIUS)] {
-            if world.get_block((self.pos.x + dx).floor() as i32, y, (self.pos.z + dz).floor() as i32).is_solid() {
+        for (dx, dz) in [
+            (-PLAYER_RADIUS, -PLAYER_RADIUS),
+            (PLAYER_RADIUS, -PLAYER_RADIUS),
+            (-PLAYER_RADIUS, PLAYER_RADIUS),
+            (PLAYER_RADIUS, PLAYER_RADIUS),
+        ] {
+            if world
+                .get_block(
+                    (self.pos.x + dx).floor() as i32,
+                    y,
+                    (self.pos.z + dz).floor() as i32,
+                )
+                .is_solid()
+            {
                 return true;
             }
         }

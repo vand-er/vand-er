@@ -262,9 +262,11 @@ mod tests {
         };
         let tiles: Vec<_> = b.hull_tiles(TilePos::new(0, 0)).collect();
         assert_eq!(tiles.len(), (BEAM * (2 * SHIP_HALF_LENGTH + 1)) as usize);
-        assert!(tiles
-            .iter()
-            .all(|p| (-5..=-3).contains(&p.y) && p.x.abs() <= SHIP_HALF_LENGTH));
+        assert!(
+            tiles
+                .iter()
+                .all(|p| (-5..=-3).contains(&p.y) && p.x.abs() <= SHIP_HALF_LENGTH)
+        );
         assert_eq!(b.hull_centre(TilePos::new(0, 0)), TilePos::new(0, -4));
     }
 }

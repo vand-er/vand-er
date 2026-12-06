@@ -6,19 +6,19 @@
 //!     cargo test -p driftmoor feature_report -- --nocapture
 //! The report is also written to `target/driftmoor-feature-report.md`.
 
-use crate::legacy::legacy;
-use crate::{GameState, PendingInteraction};
 use crate::banner_clash;
 use crate::combat::NpcKind;
 use crate::keep;
+use crate::legacy::legacy;
 use crate::quests::QuestStatus;
-use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use crate::sim::command::Command;
-use driftmoor_core::settings::{ChatFilter, Settings};
-use driftmoor_core::walls::{DoorState, Side};
-use driftmoor_core::spells::CombatSpell;
+use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use crate::world::{ObjectKind, TrapState};
+use crate::{GameState, PendingInteraction};
 use driftmoor_core::rules::smithing::Job;
+use driftmoor_core::settings::{ChatFilter, Settings};
+use driftmoor_core::spells::CombatSpell;
+use driftmoor_core::walls::{DoorState, Side};
 
 type Outcome = Result<(), String>;
 
@@ -175,8 +175,18 @@ impl Sim {
 
     /// Copies a bot's melee levels onto the player, so the two are in Blightlands range.
     fn match_bot(&mut self, bot_id: usize) {
-        let bot = self.g.bots.iter().find(|b| b.id == bot_id).map(|b| b.skills.clone());
-        for k in [Skill::Attack, Skill::Strength, Skill::Defence, Skill::Hitpoints] {
+        let bot = self
+            .g
+            .bots
+            .iter()
+            .find(|b| b.id == bot_id)
+            .map(|b| b.skills.clone());
+        for k in [
+            Skill::Attack,
+            Skill::Strength,
+            Skill::Defence,
+            Skill::Hitpoints,
+        ] {
             let lvl = bot.as_ref().map_or(1, |b| b.get_level(k));
             self.set_level(k, lvl);
         }
@@ -187,7 +197,14 @@ impl Sim {
     }
 
     fn equip(&mut self, slot: EquipSlot, id: ItemId, amount: u32) {
-        self.g.equipment.worn.insert(slot, ItemStack { id, amount, noted: false });
+        self.g.equipment.worn.insert(
+            slot,
+            ItemStack {
+                id,
+                amount,
+                noted: false,
+            },
+        );
     }
 
     /// Makes the player sturdy enough that unrelated monsters can't end a scenario.
@@ -323,7 +340,10 @@ fn walking_over_a_raised_bridge() -> Outcome {
             g.player_pos,
             1.0,
         );
-        (g.player_pos, crate::render::camera::on_ground(&g.world, p).y)
+        (
+            g.player_pos,
+            crate::render::camera::on_ground(&g.world, p).y,
+        )
     };
     let mut walk = vec![ground(&s.g)];
     for _ in 0..(east.x - west.x + 6) {
@@ -766,7 +786,10 @@ fn firemaking() -> Outcome {
         "couldn't cook on the fire"
     );
     // It burns for 100 to 198 ticks from lighting (a seeded roll): wait out what's left.
-    let left = s.g.world.fire_left(here).ok_or("the first fire is already out")?;
+    let left =
+        s.g.world
+            .fire_left(here)
+            .ok_or("the first fire is already out")?;
     check!(
         s.until(left + 1, |g| !g
             .world
@@ -860,7 +883,11 @@ fn fletching() -> Outcome {
     // The knife offers shafts and the (greyed) bow; one batch of shafts is picked.
     let knife = s.slot(ItemId::Knife)?;
     s.act(Command::UseInventorySlot(knife));
-    let menu = s.g.ui.make_menu.clone().ok_or("the knife didn't open the menu")?;
+    let menu =
+        s.g.ui
+            .make_menu
+            .clone()
+            .ok_or("the knife didn't open the menu")?;
     check!(
         menu.len() == 2 && menu[0].can && !menu[1].can,
         "the knife's menu at level 1 is {menu:?}"
@@ -899,7 +926,10 @@ fn fletching() -> Outcome {
     let knife = s.slot(ItemId::Knife)?;
     s.act(Command::UseInventorySlot(knife));
     check!(
-        s.g.ui.make_menu.as_ref().is_some_and(|m| m.iter().filter(|c| c.can).count() == 2)
+        s.g.ui
+            .make_menu
+            .as_ref()
+            .is_some_and(|m| m.iter().filter(|c| c.can).count() == 2)
             && s.count(ItemId::Logs) == 1,
         "with two choices the knife should ask, not pick"
     );
@@ -1085,19 +1115,34 @@ fn construction() -> Outcome {
         "a bookshelf was built below its level"
     );
     s.act(Command::InteractObject(id));
-    check!(s.until(10, |g| g.inventory.count(ItemId::Plank) == 4), "no stool was built");
+    check!(
+        s.until(10, |g| g.inventory.count(ItemId::Plank) == 4),
+        "no stool was built"
+    );
     check!(
         s.count(ItemId::Nails) == 1 && s.xp(Skill::Construction) == PIECES[0].xp,
         "the stool should take 2 nails and give {} XP",
         PIECES[0].xp
     );
-    let built = |s: &Sim| s.g.world.objects.iter().any(|o| o.id == id && o.depleted_ticks > 0);
+    let built = |s: &Sim| {
+        s.g.world
+            .objects
+            .iter()
+            .any(|o| o.id == id && o.depleted_ticks > 0)
+    };
     check!(built(&s), "the plot doesn't show the stool");
     // While the stool stands nothing more is built there.
     s.act(Command::InteractObject(id));
     s.tick(2);
     check!(s.count(ItemId::Plank) == 4, "built on an occupied plot");
-    check!(s.until(STANDS_FOR + 5, |g| !g.world.objects.iter().any(|o| o.id == id && o.depleted_ticks > 0)), "the stool was never carted away");
+    check!(
+        s.until(STANDS_FOR + 5, |g| !g
+            .world
+            .objects
+            .iter()
+            .any(|o| o.id == id && o.depleted_ticks > 0)),
+        "the stool was never carted away"
+    );
     // One nail short: nothing is built.
     s.act(Command::InteractObject(id));
     s.tick(3);
@@ -1596,20 +1641,36 @@ fn worn_gear_shows() -> Outcome {
     use crate::assets::armour::gear_of;
     let mut s = Sim::new();
     let shown = |s: &Sim| gear_of(s.g.equipment.worn.values().map(|w| w.id));
-    check!(shown(&s).helm.is_none() && shown(&s).gloves.is_none(), "a fresh player already wears a helm or gloves");
-    for id in [ItemId::BronzeFullHelm, ItemId::LeatherGloves, ItemId::LeatherBoots, ItemId::AmberAmulet] {
+    check!(
+        shown(&s).helm.is_none() && shown(&s).gloves.is_none(),
+        "a fresh player already wears a helm or gloves"
+    );
+    for id in [
+        ItemId::BronzeFullHelm,
+        ItemId::LeatherGloves,
+        ItemId::LeatherBoots,
+        ItemId::AmberAmulet,
+    ] {
         s.give(id, 1);
         let slot = s.slot(id)?;
         s.act(Command::UseInventorySlot(slot));
     }
     let g = shown(&s);
     check!(g.helm.is_some(), "the helm doesn't show");
-    check!(g.gloves.is_some() && g.boots.is_some(), "gloves or boots don't show");
+    check!(
+        g.gloves.is_some() && g.boots.is_some(),
+        "gloves or boots don't show"
+    );
     check!(g.amulet.is_some(), "the amulet doesn't show");
     s.act(Command::UnequipSlot(EquipSlot::Head));
-    check!(shown(&s).helm.is_none(), "the helm still shows after taking it off");
     check!(
-        s.g.bots.iter().all(|b| !gear_of(b.worn.iter().map(|w| w.1)).eq(&crate::assets::armour::Gear::NONE)),
+        shown(&s).helm.is_none(),
+        "the helm still shows after taking it off"
+    );
+    check!(
+        s.g.bots
+            .iter()
+            .all(|b| !gear_of(b.worn.iter().map(|w| w.1)).eq(&crate::assets::armour::Gear::NONE)),
         "a bot wears nothing that shows"
     );
     Ok(())
@@ -1622,10 +1683,19 @@ fn tailor_makeover_is_saved() -> Outcome {
     let mut s = Sim::new();
     s.g.start_session("Dressed".to_string(), None);
     let old = s.g.appearance;
-    let new = Appearance { build: Build::Slight, hair_style: 4, beard: 2, top: 3, ..old };
+    let new = Appearance {
+        build: Build::Slight,
+        hair_style: 4,
+        beard: 2,
+        top: 3,
+        ..old
+    };
     // Only the open makeover window can change the look.
     s.act(Command::SetAppearance(new));
-    check!(s.g.appearance == old, "the look changed without visiting the tailor");
+    check!(
+        s.g.appearance == old,
+        "the look changed without visiting the tailor"
+    );
     let (id, pos) = s.npc(NpcKind::Tailor)?;
     check!(
         pos.chebyshev_distance(crate::legacy::legacy(34, 107)) <= 8,
@@ -1634,24 +1704,39 @@ fn tailor_makeover_is_saved() -> Outcome {
     s.tp_next_to(pos)?;
     let coins = s.count(ItemId::Coins);
     s.act(Command::TalkNpc(id));
-    check!(s.until(10, |g| g.ui.makeover.is_some()), "talking to the tailor didn't open the makeover");
+    check!(
+        s.until(10, |g| g.ui.makeover.is_some()),
+        "talking to the tailor didn't open the makeover"
+    );
     check!(
         s.g.ui.makeover.as_ref().is_some_and(|c| c.look == old),
         "the makeover doesn't start from the current look"
     );
     s.act(Command::SetAppearance(new));
     check!(s.g.appearance == new, "the new look wasn't taken");
-    check!(s.g.ui.makeover.is_none(), "the window stayed open after Done");
+    check!(
+        s.g.ui.makeover.is_none(),
+        "the window stayed open after Done"
+    );
     check!(s.count(ItemId::Coins) == coins, "the makeover cost coins");
     // Closing without Done keeps the look.
     s.act(Command::TalkNpc(id));
-    check!(s.until(10, |g| g.ui.makeover.is_some()), "the makeover didn't reopen");
+    check!(
+        s.until(10, |g| g.ui.makeover.is_some()),
+        "the makeover didn't reopen"
+    );
     s.act(Command::CloseMakeover);
-    check!(s.g.appearance == new && s.g.ui.makeover.is_none(), "closing changed the look");
+    check!(
+        s.g.appearance == new && s.g.ui.makeover.is_none(),
+        "closing changed the look"
+    );
     // Kept with the character.
     let data = s.g.save_data();
     s.g.start_session("Other".to_string(), None);
-    check!(s.g.appearance == Appearance::default(), "a new character took the old look");
+    check!(
+        s.g.appearance == Appearance::default(),
+        "a new character took the old look"
+    );
     s.g.start_session("Dressed".to_string(), Some(data));
     check!(s.g.appearance == new, "the look wasn't restored on login");
     Ok(())
@@ -2946,7 +3031,12 @@ fn styles_pick_attack_types() -> Outcome {
         s.act(Command::SetCombatStyle(style));
         s.tick(1);
         let got = s.g.melee_attack_type();
-        check!(got == want, "a scimitar on {:?} attacks with {:?}", style, got);
+        check!(
+            got == want,
+            "a scimitar on {:?} attacks with {:?}",
+            style,
+            got
+        );
     }
     s.g.equipment.worn.remove(&EquipSlot::Weapon);
     check!(
@@ -5525,9 +5615,15 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
     );
     check!(!s.g.settings.hides_pile(&g), "bones start hidden");
     s.act(Command::ToggleLootHidden(ItemId::Bones));
-    check!(s.g.settings.hides_pile(&g), "the hide list didn't hide bones");
+    check!(
+        s.g.settings.hides_pile(&g),
+        "the hide list didn't hide bones"
+    );
     s.act(Command::ToggleLootHidden(ItemId::Bones));
-    check!(!s.g.settings.hides_pile(&g), "Unhide didn't bring them back");
+    check!(
+        !s.g.settings.hides_pile(&g),
+        "Unhide didn't bring them back"
+    );
     s.act(Command::LootThreshold(1));
     check!(s.g.settings.hides_pile(&g), "1-coin bones show under 10 gp");
     s.act(Command::ToggleLootHighlight(ItemId::Bones));
@@ -5558,7 +5654,11 @@ fn use_item_on_items_and_objects() -> Outcome {
         "Use didn't pick the logs"
     );
     s.act(Command::UseItemOn(logs, knife));
-    let menu = s.g.ui.make_menu.clone().ok_or("logs on a knife opened no menu")?;
+    let menu =
+        s.g.ui
+            .make_menu
+            .clone()
+            .ok_or("logs on a knife opened no menu")?;
     s.act(Command::Make(menu[0].job, 1));
     check!(
         s.count(ItemId::ArrowShaft) == shafts + 15 && s.count(ItemId::Logs) == 0,
@@ -5603,7 +5703,10 @@ fn use_item_on_items_and_objects() -> Outcome {
     let tin = s.slot(ItemId::TinOre)?;
     s.act(Command::UseItemOnObject(tin, furnace));
     s.tick(2);
-    check!(s.count(ItemId::BronzeBar) == 1, "tin on a furnace made no bar");
+    check!(
+        s.count(ItemId::BronzeBar) == 1,
+        "tin on a furnace made no bar"
+    );
     s.give(ItemId::Logs, 1);
     let logs = s.slot(ItemId::Logs)?;
     s.act(Command::UseItemOnObject(logs, furnace));
@@ -5635,13 +5738,24 @@ fn market_stalls_are_mixed_and_face_the_square() -> Outcome {
         (370..=402).contains(&p.x) && (542..=562).contains(&p.y)
     });
     let market: Vec<_> = all.iter().filter(|(p, _)| square(p)).collect();
-    check!((4..=6).contains(&market.len()), "{} stalls in Ardenmoor", market.len());
+    check!(
+        (4..=6).contains(&market.len()),
+        "{} stalls in Ardenmoor",
+        market.len()
+    );
     let kinds: std::collections::HashSet<_> = market.iter().map(|(_, w)| *w).collect();
-    check!(kinds.len() >= 4, "only {} kinds of stall in Ardenmoor", kinds.len());
+    check!(
+        kinds.len() >= 4,
+        "only {} kinds of stall in Ardenmoor",
+        kinds.len()
+    );
     for (p, w) in &market {
         let (dx, dy) = stalls::front(&s.g.world, *p).offset();
         let inward = dx * (centre.x - p.x) + dy * (centre.y - p.y);
-        check!(inward > 0, "the {w:?} stall at {p:?} turns its back on the square");
+        check!(
+            inward > 0,
+            "the {w:?} stall at {p:?} turns its back on the square"
+        );
     }
 
     // Everywhere: a stall's front is open ground, and no town lines up three of a kind.
@@ -5664,8 +5778,14 @@ fn market_stalls_are_mixed_and_face_the_square() -> Outcome {
     let before = format!("{:?}", s.g.inventory);
     s.act(Command::InteractObject(id));
     s.tick(2);
-    check!(s.log_has(Wares::Fish.browse_line()), "browsing the fish stall said nothing");
-    check!(format!("{:?}", s.g.inventory) == before, "browsing changed the inventory");
+    check!(
+        s.log_has(Wares::Fish.browse_line()),
+        "browsing the fish stall said nothing"
+    );
+    check!(
+        format!("{:?}", s.g.inventory) == before,
+        "browsing changed the inventory"
+    );
     check!(s.g.pending_interaction.is_none(), "browsing kept going");
     Ok(())
 }
@@ -5688,15 +5808,27 @@ fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
         );
         // On the verge, touching the road, close to the junction.
         let t = world.get_terrain(sign.pos);
-        check!(t.is_walkable() && !is_road(t), "signpost on {t:?} at {:?}", sign.pos);
-        let by_road = [(0, -1), (1, 0), (0, 1), (-1, 0)]
-            .iter()
-            .any(|&(dx, dy)| is_road(world.get_terrain(TilePos::new(sign.pos.x + dx, sign.pos.y + dy))));
+        check!(
+            t.is_walkable() && !is_road(t),
+            "signpost on {t:?} at {:?}",
+            sign.pos
+        );
+        let by_road = [(0, -1), (1, 0), (0, 1), (-1, 0)].iter().any(|&(dx, dy)| {
+            is_road(world.get_terrain(TilePos::new(sign.pos.x + dx, sign.pos.y + dy)))
+        });
         check!(by_road, "signpost at {:?} isn't beside a road", sign.pos);
-        check!(sign.pos.chebyshev_distance(sign.junction) <= 5, "signpost far from its junction");
+        check!(
+            sign.pos.chebyshev_distance(sign.junction) <= 5,
+            "signpost far from its junction"
+        );
         // Two or more arms, each to a different place that isn't where the post stands.
         let names: Vec<&str> = sign.named_arms().map(|(_, a)| a.to).collect();
-        check!(names.len() >= 2, "signpost at {:?} has {} arms", sign.pos, names.len());
+        check!(
+            names.len() >= 2,
+            "signpost at {:?} has {} arms",
+            sign.pos,
+            names.len()
+        );
         let distinct: std::collections::HashSet<_> = names.iter().collect();
         check!(distinct.len() == names.len(), "repeated arms {names:?}");
         check!(
@@ -5715,7 +5847,9 @@ fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
     }
     for town in ["Ardenmoor", "Seer's Rest", "Fenwick", "Sandport"] {
         check!(
-            signs.iter().any(|g| g.named_arms().any(|(_, a)| a.to == town)),
+            signs
+                .iter()
+                .any(|g| g.named_arms().any(|(_, a)| a.to == town)),
             "no signpost points to {town}"
         );
     }
@@ -5723,15 +5857,27 @@ fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
     // Reading one: its arms in the chat, nothing else changes.
     let sign = signs.iter().find(|g| g.named_arms().count() >= 3).cloned();
     let sign = sign.ok_or("no three-armed signpost")?;
-    let id = (s.g.world.object_at(sign.pos)).map(|o| o.id).ok_or("no post")?;
+    let id = (s.g.world.object_at(sign.pos))
+        .map(|o| o.id)
+        .ok_or("no post")?;
     s.tp_next_to(sign.pos)?;
     let before = format!("{:?}", s.g.inventory);
     s.act(Command::InteractObject(id));
     s.tick(3);
-    check!(s.log_has(&sign.reading()), "reading the signpost said nothing");
+    check!(
+        s.log_has(&sign.reading()),
+        "reading the signpost said nothing"
+    );
     let first = sign.named_arms().next().map(|(_, a)| a.to).unwrap_or("");
-    check!(sign.reading().contains(&format!(": {first}.")), "{}", sign.reading());
-    check!(format!("{:?}", s.g.inventory) == before, "reading changed the inventory");
+    check!(
+        sign.reading().contains(&format!(": {first}.")),
+        "{}",
+        sign.reading()
+    );
+    check!(
+        format!("{:?}", s.g.inventory) == before,
+        "reading changed the inventory"
+    );
     check!(s.g.pending_interaction.is_none(), "reading kept going");
     Ok(())
 }
@@ -5747,40 +5893,88 @@ fn ships_moor_at_the_gangplanks() -> Outcome {
     let planks: Vec<_> = world
         .stations
         .iter()
-        .filter(|st| world.object_at(st.pos).map(|o| o.kind) == Some(ObjectKind::Transport(TransportKind::Gangplank)))
+        .filter(|st| {
+            world.object_at(st.pos).map(|o| o.kind)
+                == Some(ObjectKind::Transport(TransportKind::Gangplank))
+        })
         .collect();
     check!(planks.len() >= 20, "only {} gangplanks", planks.len());
     let mut hulls: Vec<(TilePos, Vec<TilePos>)> = Vec::new();
     for st in &planks {
-        let Some(b) = berth(world, st.pos) else { continue };
+        let Some(b) = berth(world, st.pos) else {
+            continue;
+        };
         let tiles: Vec<TilePos> = b.hull_tiles(st.pos).collect();
-        let wet = tiles.iter().filter(|&&p| world.get_terrain(p) == Terrain::Water).count();
-        check!(wet * 7 >= tiles.len() * 6, "{} ship at {:?} is aground", st.name, st.pos);
+        let wet = tiles
+            .iter()
+            .filter(|&&p| world.get_terrain(p) == Terrain::Water)
+            .count();
+        check!(
+            wet * 7 >= tiles.len() * 6,
+            "{} ship at {:?} is aground",
+            st.name,
+            st.pos
+        );
         for &p in &tiles {
-            check!(world.object_at(p).is_none(), "{} ship covers {:?} at {p:?}", st.name, world.object_at(p).map(|o| o.kind));
+            check!(
+                world.object_at(p).is_none(),
+                "{} ship covers {:?} at {p:?}",
+                st.name,
+                world.object_at(p).map(|o| o.kind)
+            );
         }
         // The ramp crosses only quay to reach the hull: nothing is in the way.
         let (dx, dy) = b.side.offset();
         for g in 1..=b.gap {
             let p = TilePos::new(st.pos.x + dx * g, st.pos.y + dy * g);
-            check!(world.get_terrain(p) != Terrain::Water && world.object_at(p).is_none(), "{} ramp blocked at {p:?}", st.name);
+            check!(
+                world.get_terrain(p) != Terrain::Water && world.object_at(p).is_none(),
+                "{} ramp blocked at {p:?}",
+                st.name
+            );
         }
         for (other, theirs) in &hulls {
-            check!(!tiles.iter().any(|p| theirs.contains(p)), "ships at {:?} and {other:?} overlap", st.pos);
+            check!(
+                !tiles.iter().any(|p| theirs.contains(p)),
+                "ships at {:?} and {other:?} overlap",
+                st.pos
+            );
         }
         hulls.push((st.pos, tiles));
     }
-    check!(hulls.len() >= 15, "only {} of {} gangplanks have a ship", hulls.len(), planks.len());
-    for port in ["Hearthcoast", "Palmreach", "Brimharbour", "Corsair Isle", "Saltmouth ferry"] {
+    check!(
+        hulls.len() >= 15,
+        "only {} of {} gangplanks have a ship",
+        hulls.len(),
+        planks.len()
+    );
+    for port in [
+        "Hearthcoast",
+        "Palmreach",
+        "Brimharbour",
+        "Corsair Isle",
+        "Saltmouth ferry",
+    ] {
         let st = planks.iter().find(|st| st.name == port);
-        check!(st.is_some_and(|st| berth(world, st.pos).is_some()), "no ship at {port}");
+        check!(
+            st.is_some_and(|st| berth(world, st.pos).is_some()),
+            "no ship at {port}"
+        );
     }
     // Fishing spots roam the shore water, but never in under a moored hull.
     let mut world = world.clone();
     for _ in 0..2_000 {
         world.tick();
-        for o in world.objects.iter().filter(|o| o.kind == ObjectKind::FishingSpotNet) {
-            check!(!driftmoor_core::moorings::under_hull(&world, o.pos), "fishing spot under a ship at {:?}", o.pos);
+        for o in world
+            .objects
+            .iter()
+            .filter(|o| o.kind == ObjectKind::FishingSpotNet)
+        {
+            check!(
+                !driftmoor_core::moorings::under_hull(&world, o.pos),
+                "fishing spot under a ship at {:?}",
+                o.pos
+            );
         }
     }
     Ok(())
@@ -5813,12 +6007,19 @@ fn music_tracks_unlock_as_you_explore() -> Outcome {
         .ok_or("no open moor")?;
     s.g.player_pos = moor;
     s.tick(1);
-    check!(s.g.music.count() == 1, "{} tracks unlocked at the start", s.g.music.count());
+    check!(
+        s.g.music.count() == 1,
+        "{} tracks unlocked at the start",
+        s.g.music.count()
+    );
     check!(
         s.g.events.contains(&Event::Track(MOOR)),
         "the moor's track didn't start"
     );
-    check!(!s.log_has("unlocked a new music track"), "the starting track was announced");
+    check!(
+        !s.log_has("unlocked a new music track"),
+        "the starting track was announced"
+    );
 
     // Into a town: its kingdom's track unlocks, once.
     let town = place(&s, "Sandport");
@@ -5828,8 +6029,14 @@ fn music_tracks_unlock_as_you_explore() -> Outcome {
     s.tick(1);
     let line = format!("You have unlocked a new music track: {}.", TRACKS[t].name);
     check!(s.log_has(&line), "no unlock message for {}", TRACKS[t].name);
-    check!(s.g.events.contains(&Event::Track(t)), "the music didn't follow the player");
-    check!(s.g.music.is_unlocked(t) && s.g.music.count() == 2, "the track didn't unlock");
+    check!(
+        s.g.events.contains(&Event::Track(t)),
+        "the music didn't follow the player"
+    );
+    check!(
+        s.g.music.is_unlocked(t) && s.g.music.count() == 2,
+        "the track didn't unlock"
+    );
     s.g.player_pos = moor;
     s.tick(1);
     s.g.player_pos = town;
@@ -5842,24 +6049,37 @@ fn music_tracks_unlock_as_you_explore() -> Outcome {
     check!(s.g.music_pick.is_none(), "a locked track was picked");
     s.g.events.clear();
     s.act(Command::PlayTrack(Some(MOOR)));
-    check!(s.g.events.contains(&Event::Track(MOOR)), "the picked track didn't play");
+    check!(
+        s.g.events.contains(&Event::Track(MOOR)),
+        "the picked track didn't play"
+    );
     s.g.events.clear();
     s.g.player_pos = TilePos::new(town.x, crate::worldgen::DUNGEON_Y + 40);
     s.tick(1);
-    check!(s.g.music.is_unlocked(CAVES), "going underground didn't unlock the caves");
+    check!(
+        s.g.music.is_unlocked(CAVES),
+        "going underground didn't unlock the caves"
+    );
     check!(
         !s.g.events.iter().any(|e| matches!(e, Event::Track(_))),
         "Manual mode changed track"
     );
     s.act(Command::PlayTrack(None));
-    check!(s.g.events.contains(&Event::Track(CAVES)), "Area mode didn't return");
+    check!(
+        s.g.events.contains(&Event::Track(CAVES)),
+        "Area mode didn't return"
+    );
 
     // Saved and loaded with the character.
     let data = s.g.save_data();
     s.g.start_session("Other".to_string(), None);
     check!(s.g.music.count() == 1, "a new character kept the unlocks");
     s.g.start_session("Again".to_string(), Some(data));
-    check!(s.g.music.count() == 3, "{} tracks after loading", s.g.music.count());
+    check!(
+        s.g.music.count() == 3,
+        "{} tracks after loading",
+        s.g.music.count()
+    );
     Ok(())
 }
 
@@ -5879,11 +6099,19 @@ fn boss_arenas_are_enclosed() -> Outcome {
         for &p in tiles.iter().filter(|&&p| open(p)) {
             for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let n = TilePos::new(p.x + dx, p.y + dy);
-                check!(a.contains(n) || !step(p, n) || a.in_gate(p), "{}: a way out at {p:?} -> {n:?}", a.name);
+                check!(
+                    a.contains(n) || !step(p, n) || a.in_gate(p),
+                    "{}: a way out at {p:?} -> {n:?}",
+                    a.name
+                );
             }
             // Stone walls stand on the edges, so their tiles are floor; rock stays rock.
             let on_edges = a.wall == crate::world::Terrain::CastleWall;
-            check!(a.in_floor(p) || a.in_gate(p) || on_edges, "{}: open wall tile {p:?}", a.name);
+            check!(
+                a.in_floor(p) || a.in_gate(p) || on_edges,
+                "{}: open wall tile {p:?}",
+                a.name
+            );
         }
         // From the first kept spot, the whole floor and every gate can be reached.
         let start = a.keep_clear[0];
@@ -5900,7 +6128,11 @@ fn boss_arenas_are_enclosed() -> Outcome {
             }
         }
         for &p in tiles.iter().filter(|&&p| open(p)) {
-            check!(seen.contains(&p), "{}: {p:?} is cut off from the middle", a.name);
+            check!(
+                seen.contains(&p),
+                "{}: {p:?} is cut off from the middle",
+                a.name
+            );
         }
         for &k in a.keep_clear {
             check!(open(k), "{}: kept spot {k:?} is blocked", a.name);
@@ -5909,33 +6141,86 @@ fn boss_arenas_are_enclosed() -> Outcome {
         check!(gate_reached, "{}: no gate reachable from inside", a.name);
         // Dressed with its props, and lava (or none) as written.
         for &(prop, p) in a.props {
-            check!(world.object_at(p).map(|o| o.kind) == Some(ObjectKind::ArenaProp(prop)), "{}: no {prop:?} at {p:?}", a.name);
+            check!(
+                world.object_at(p).map(|o| o.kind) == Some(ObjectKind::ArenaProp(prop)),
+                "{}: no {prop:?} at {p:?}",
+                a.name
+            );
         }
-        let lava = tiles.iter().filter(|&&p| world.get_terrain(p) == crate::world::Terrain::Lava).count();
+        let lava = tiles
+            .iter()
+            .filter(|&&p| world.get_terrain(p) == crate::world::Terrain::Lava)
+            .count();
         check!((lava > 0) == (a.lava > 0), "{}: {lava} lava tiles", a.name);
     }
     // The bosses stand on their arena floors, and nothing else is shut in with them.
-    let bosses = [NpcKind::Vyrnax, NpcKind::Morvane, NpcKind::Ulrich, NpcKind::Kessa, NpcKind::Brannoc, NpcKind::Sylas, NpcKind::Ezrin];
+    let bosses = [
+        NpcKind::Vyrnax,
+        NpcKind::Morvane,
+        NpcKind::Ulrich,
+        NpcKind::Kessa,
+        NpcKind::Brannoc,
+        NpcKind::Sylas,
+        NpcKind::Ezrin,
+    ];
     for n in &s.g.npcs {
-        let Some(a) = arena_at(n.spawn_pos) else { continue };
-        check!(bosses.contains(&n.kind), "a {:?} is shut in {}", n.kind, a.name);
-        check!(a.in_floor(n.spawn_pos), "{:?} spawns in the wall of {}", n.kind, a.name);
+        let Some(a) = arena_at(n.spawn_pos) else {
+            continue;
+        };
+        check!(
+            bosses.contains(&n.kind),
+            "a {:?} is shut in {}",
+            n.kind,
+            a.name
+        );
+        check!(
+            a.in_floor(n.spawn_pos),
+            "{:?} spawns in the wall of {}",
+            n.kind,
+            a.name
+        );
     }
     for kind in bosses {
         let n = s.g.npcs.iter().find(|n| n.kind == kind);
-        check!(n.is_some_and(|n| arena_at(n.spawn_pos).is_some()), "{kind:?} has no arena");
+        check!(
+            n.is_some_and(|n| arena_at(n.spawn_pos).is_some()),
+            "{kind:?} has no arena"
+        );
     }
     // The crypt chest stands at the head of the hall and can be reached.
     let (_, chest) = s.obj(ObjectKind::CryptChest)?;
-    check!(arena_at(chest).is_some_and(|a| a.name == "the Crypts"), "the chest is outside the Crypts");
+    check!(
+        arena_at(chest).is_some_and(|a| a.name == "the Crypts"),
+        "the chest is outside the Crypts"
+    );
     // Every Ember Pits wave stands on the crater floor, not bunched on the middle.
     s.tp_next_to(crate::pvm::EMBER_PIT_ENTRANCE)?;
-    s.act(Command::InteractObject(world.object_at(crate::pvm::EMBER_PIT_ENTRANCE).map(|o| o.id).ok_or("no pit entrance")?));
-    check!(s.until(60, |g| g.pvm.ember_pit_wave > 0), "the Ember Pits never started");
+    s.act(Command::InteractObject(
+        world
+            .object_at(crate::pvm::EMBER_PIT_ENTRANCE)
+            .map(|o| o.id)
+            .ok_or("no pit entrance")?,
+    ));
+    check!(
+        s.until(60, |g| g.pvm.ember_pit_wave > 0),
+        "the Ember Pits never started"
+    );
     let pit = arena_at(crate::pvm::EMBER_PIT_ARENA).ok_or("no Ember Pits arena")?;
-    let wave: Vec<TilePos> = s.g.npcs.iter().filter(|n| s.g.pvm.ember_wave_npcs.contains(&n.id)).map(|n| n.pos).collect();
-    check!(wave.len() >= 2 && wave.iter().all(|&p| pit.in_floor(p)), "wave at {wave:?}");
-    check!(wave[0] != wave[1], "the wave is bunched up at {:?}", wave[0]);
+    let wave: Vec<TilePos> =
+        s.g.npcs
+            .iter()
+            .filter(|n| s.g.pvm.ember_wave_npcs.contains(&n.id))
+            .map(|n| n.pos)
+            .collect();
+    check!(
+        wave.len() >= 2 && wave.iter().all(|&p| pit.in_floor(p)),
+        "wave at {wave:?}"
+    );
+    check!(
+        wave[0] != wave[1],
+        "the wave is bunched up at {:?}",
+        wave[0]
+    );
     s.g.end_ember_pits();
     // Searching a sarcophagus says something; a pillar offers only Examine.
     let (id, pos) = (s.g.world.objects.iter())
@@ -5945,8 +6230,16 @@ fn boss_arenas_are_enclosed() -> Outcome {
     s.tp_next_to(pos)?;
     s.act(Command::InteractObject(id));
     s.tick(3);
-    check!(s.log_has(Prop::Sarcophagus.search_line()), "searching the sarcophagus said nothing");
-    check!(ObjectKind::ArenaProp(Prop::Pillar).default_action().is_empty(), "a pillar has a click action");
+    check!(
+        s.log_has(Prop::Sarcophagus.search_line()),
+        "searching the sarcophagus said nothing"
+    );
+    check!(
+        ObjectKind::ArenaProp(Prop::Pillar)
+            .default_action()
+            .is_empty(),
+        "a pillar has a click action"
+    );
     Ok(())
 }
 
@@ -5961,10 +6254,15 @@ fn wells_and_fountains_fill_containers() -> Outcome {
         .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
         .map(|o| o.pos)
         .collect();
-    check!(fountains.len() >= 4 * 4, "only {} fountain tiles", fountains.len());
+    check!(
+        fountains.len() >= 4 * 4,
+        "only {} fountain tiles",
+        fountains.len()
+    );
     for &f in &fountains {
         let mut open = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)));
-        let reachable = open.any(|(dx, dy)| world.is_tile_walkable(TilePos::new(f.x + dx, f.y + dy)));
+        let reachable =
+            open.any(|(dx, dy)| world.is_tile_walkable(TilePos::new(f.x + dx, f.y + dy)));
         check!(reachable, "fountain tile {f:?} can't be reached");
     }
 
@@ -5975,10 +6273,19 @@ fn wells_and_fountains_fill_containers() -> Outcome {
     s.give(ItemId::Bucket, 2);
     s.give(ItemId::Vial, 1);
     s.act(Command::InteractObject(well));
-    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) >= 1), "the well filled nothing");
-    check!(full(&s.g, ItemId::BucketOfWater) == 1, "both buckets filled in one tick");
+    check!(
+        s.until(4, |g| full(g, ItemId::BucketOfWater) >= 1),
+        "the well filled nothing"
+    );
+    check!(
+        full(&s.g, ItemId::BucketOfWater) == 1,
+        "both buckets filled in one tick"
+    );
     s.tick(1);
-    check!(full(&s.g, ItemId::BucketOfWater) == 2, "the second bucket didn't fill next tick");
+    check!(
+        full(&s.g, ItemId::BucketOfWater) == 2,
+        "the second bucket didn't fill next tick"
+    );
     s.tick(2);
     check!(
         s.count(ItemId::Vial) == 1 && s.g.pending_interaction.is_none(),
@@ -6004,17 +6311,29 @@ fn wells_and_fountains_fill_containers() -> Outcome {
     s.give(ItemId::Bucket, 1);
     let vial = s.slot(ItemId::Vial)?;
     s.act(Command::UseItemOnObject(vial, fountain));
-    check!(s.until(6, |g| full(g, ItemId::VialOfWater) == 2), "the fountain didn't fill both vials");
-    check!(s.count(ItemId::Bucket) == 1, "a vial used on the fountain filled the bucket too");
+    check!(
+        s.until(6, |g| full(g, ItemId::VialOfWater) == 2),
+        "the fountain didn't fill both vials"
+    );
+    check!(
+        s.count(ItemId::Bucket) == 1,
+        "a vial used on the fountain filled the bucket too"
+    );
     s.tick(2);
     check!(s.g.pending_interaction.is_none(), "filling didn't stop");
     s.act(Command::InteractObject(fountain));
-    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) == 1), "Fill at the fountain skipped the bucket");
+    check!(
+        s.until(4, |g| full(g, ItemId::BucketOfWater) == 1),
+        "Fill at the fountain skipped the bucket"
+    );
     // With nothing left to fill, a fresh click says so.
     s.tick(2);
     s.act(Command::InteractObject(fountain));
     s.tick(2);
-    check!(s.log_has("nothing to fill"), "an empty-handed Fill said nothing");
+    check!(
+        s.log_has("nothing to fill"),
+        "an empty-handed Fill said nothing"
+    );
     Ok(())
 }
 
@@ -6029,7 +6348,11 @@ fn make_x_cooks_a_batch() -> Outcome {
     s.tp_next_to(pos)?;
     s.act(Command::InteractObject(range));
     s.tick(2);
-    let menu = s.g.ui.make_menu.clone().ok_or("ten shrimps opened no menu")?;
+    let menu =
+        s.g.ui
+            .make_menu
+            .clone()
+            .ok_or("ten shrimps opened no menu")?;
     check!(
         menu.len() == 1 && menu[0].product == ItemId::Shrimps,
         "the menu is {menu:?}"
@@ -6052,7 +6375,10 @@ fn make_x_cooks_a_batch() -> Outcome {
     s.act(Command::Make(menu[0].job, 0));
     s.tick(5);
     let partway = s.count(ItemId::RawShrimps);
-    check!(partway < 5 && partway > 0, "All cooked {partway} left after 5 ticks");
+    check!(
+        partway < 5 && partway > 0,
+        "All cooked {partway} left after 5 ticks"
+    );
     let at = s.g.player_pos;
     s.act(Command::WalkHere(TilePos::new(at.x + 3, at.y)));
     s.tick(12);
@@ -6079,40 +6405,69 @@ fn big_monsters_fill_several_tiles() -> Outcome {
     let (id, _) = s.npc(NpcKind::Vyrnax)?;
     let fp = |g: &GameState| g.npcs.iter().find(|n| n.id == id).map(|n| n.footprint());
     let f = fp(&s.g).ok_or("no dragon")?;
-    check!(f.size == 3, "Vyrnax should stand on 3x3 tiles, got {}", f.size);
+    check!(
+        f.size == 3,
+        "Vyrnax should stand on 3x3 tiles, got {}",
+        f.size
+    );
     // Start under the dragon: attacking steps out first, then melee lands from an edge.
     s.tp(TilePos::new(f.sw.x + 1, f.sw.y - 1));
     s.set_level(Skill::Attack, 99);
     s.set_level(Skill::Strength, 99);
     s.set_level(Skill::Hitpoints, 99);
     s.g.player_hp = 99;
-    let hp0 = s.g.npcs.iter().find(|n| n.id == id).map(|n| n.current_hp).unwrap();
+    let hp0 =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == id)
+            .map(|n| n.current_hp)
+            .unwrap();
     s.act(Command::AttackNpc(id));
     let mut hit_from_edge = false;
     for _ in 0..40 {
         s.tick(1);
         let Some(f) = fp(&s.g) else { break };
         let me = s.g.player_pos;
-        let hp = s.g.npcs.iter().find(|n| n.id == id).map(|n| n.current_hp).unwrap_or(0);
+        let hp =
+            s.g.npcs
+                .iter()
+                .find(|n| n.id == id)
+                .map(|n| n.current_hp)
+                .unwrap_or(0);
         if hp < hp0 {
-            check!(f.in_melee_reach(me), "hit landed from {:?}, not beside {:?}", me, f);
+            check!(
+                f.in_melee_reach(me),
+                "hit landed from {:?}, not beside {:?}",
+                me,
+                f
+            );
             hit_from_edge = true;
             break;
         }
         if s.g.player_path.is_empty() {
-            check!(!f.contains(me), "player stood still under the dragon at {:?}", me);
+            check!(
+                !f.contains(me),
+                "player stood still under the dragon at {:?}",
+                me
+            );
         }
     }
     check!(hit_from_edge, "no melee hit landed on the dragon");
     // A ranged hit lands from a distance on the nearest edge, and a click on any of its
     // tiles is the dragon.
-    check!(f.contains(TilePos::new(f.sw.x + 2, f.sw.y - 2)), "far corner not in footprint");
-    check!(!f.contains(TilePos::new(f.sw.x + 3, f.sw.y)), "tile east of it in footprint");
+    check!(
+        f.contains(TilePos::new(f.sw.x + 2, f.sw.y - 2)),
+        "far corner not in footprint"
+    );
+    check!(
+        !f.contains(TilePos::new(f.sw.x + 3, f.sw.y)),
+        "tile east of it in footprint"
+    );
     Ok(())
 }
 
 fn player_paths_take_fewest_ticks() -> Outcome {
-    use driftmoor_core::types::{tile_index, MAP_WIDTH};
+    use driftmoor_core::types::{MAP_WIDTH, tile_index};
     use driftmoor_core::world::Terrain;
     let mut s = Sim::new();
     // A maze where weighting diagonals (14/10) picks a 15-tile route though 14 will do.
@@ -6143,7 +6498,11 @@ fn player_paths_take_fewest_ticks() -> Outcome {
     for (y, row) in MAZE.iter().enumerate() {
         for (x, c) in row.chars().enumerate() {
             let i = tile_index(o.x + x as i32, o.y + y as i32);
-            s.g.world.tiles[i] = if c == '.' { Terrain::Grass } else { Terrain::Water };
+            s.g.world.tiles[i] = if c == '.' {
+                Terrain::Grass
+            } else {
+                Terrain::Water
+            };
             s.g.world.collision[i] &= !driftmoor_core::walls::OBJECT;
         }
     }
@@ -6161,22 +6520,36 @@ fn player_paths_take_fewest_ticks() -> Outcome {
     // Every step is to a neighbour the player can walk onto.
     let mut at = o;
     for &t in &route {
-        check!(s.g.world.can_step(at, t), "illegal step {:?} -> {:?}", at, t);
+        check!(
+            s.g.world.can_step(at, t),
+            "illegal step {:?} -> {:?}",
+            at,
+            t
+        );
         at = t;
     }
     // Neighbours are tried west, east, south, north first: two east and one south goes
     // east, then south-east.
     let open = TilePos::new(o.x + 4, o.y + 7);
-    let r: Vec<_> = s.g.world.player_path(open, TilePos::new(open.x + 2, open.y + 1), false).into();
+    let r: Vec<_> =
+        s.g.world
+            .player_path(open, TilePos::new(open.x + 2, open.y + 1), false)
+            .into();
     check!(
-        r == vec![TilePos::new(open.x + 1, open.y), TilePos::new(open.x + 2, open.y + 1)],
+        r == vec![
+            TilePos::new(open.x + 1, open.y),
+            TilePos::new(open.x + 2, open.y + 1)
+        ],
         "open-ground route took {:?}",
         r
     );
     // Walking it takes one tick a step.
     s.tp(o);
     s.act(Command::WalkHere(goal));
-    check!(s.until(14, |g| g.player_pos == goal), "walking the maze took more than 14 ticks");
+    check!(
+        s.until(14, |g| g.player_pos == goal),
+        "walking the maze took more than 14 ticks"
+    );
     Ok(())
 }
 
@@ -6189,8 +6562,14 @@ fn direct_chat_sends_without_opening() -> Outcome {
     check!(s.g.ui.typing_chat, "Enter didn't open the chat line");
     s.g.ui.typing_chat = false;
     s.act(Command::ToggleDirectChat);
-    check!(s.g.settings.direct_chat, "the toggle didn't turn direct chat on");
-    check!(s.g.ui.chat_input.is_empty(), "turning it on kept a half-typed line");
+    check!(
+        s.g.settings.direct_chat,
+        "the toggle didn't turn direct chat on"
+    );
+    check!(
+        s.g.ui.chat_input.is_empty(),
+        "turning it on kept a half-typed line"
+    );
     // On: what was typed goes out on the first Enter, and the line stays open.
     s.g.ui.chat_input = "anyone fishing?".into();
     crate::input::chat::enter_pressed(&mut s.g);
@@ -6206,7 +6585,10 @@ fn direct_chat_sends_without_opening() -> Outcome {
         "the chat line wasn't cleared after sending"
     );
     s.act(Command::ToggleDirectChat);
-    check!(!s.g.settings.direct_chat, "the toggle didn't turn it back off");
+    check!(
+        !s.g.settings.direct_chat,
+        "the toggle didn't turn it back off"
+    );
     Ok(())
 }
 
@@ -6223,24 +6605,51 @@ fn markers_tag_tiles_objects_and_monsters() -> Outcome {
     let said = s.g.chat_log.len();
     crate::input::chat::enter_pressed(&mut s.g);
     check!(s.g.chat_log.len() == said, "the label went out as chat");
-    let t = s.g.settings.markers.tile(tile).cloned().ok_or("tile not marked")?;
-    check!(t.colour == 1 && t.label == "bank run", "tile marker is {:?}", t);
+    let t =
+        s.g.settings
+            .markers
+            .tile(tile)
+            .cloned()
+            .ok_or("tile not marked")?;
+    check!(
+        t.colour == 1 && t.label == "bank run",
+        "tile marker is {:?}",
+        t
+    );
     let (_, tree) = s.obj(ObjectKind::Tree)?;
     s.act(Command::MarkObject(tree));
-    check!(s.g.settings.markers.object_marked(tree), "the tree wasn't marked");
+    check!(
+        s.g.settings.markers.object_marked(tree),
+        "the tree wasn't marked"
+    );
     // Typing "!tag gob*" highlights goblins by pattern; the menu's Untag clears it.
     s.g.ui.typing_chat = true;
     s.g.ui.chat_input = "!tag gob*".into();
     crate::input::chat::enter_pressed(&mut s.g);
-    check!(s.g.settings.markers.npc_tagged("Goblin"), "'gob*' didn't highlight goblins");
-    check!(!s.g.settings.markers.npc_tagged("Cow"), "'gob*' highlighted cows");
-    check!(s.log_has("Highlighting monsters matching 'gob*'."), "no note for !tag");
+    check!(
+        s.g.settings.markers.npc_tagged("Goblin"),
+        "'gob*' didn't highlight goblins"
+    );
+    check!(
+        !s.g.settings.markers.npc_tagged("Cow"),
+        "'gob*' highlighted cows"
+    );
+    check!(
+        s.log_has("Highlighting monsters matching 'gob*'."),
+        "no note for !tag"
+    );
     s.act(Command::TagNpc("Cow".to_string()));
-    check!(s.g.settings.markers.npc_tagged("Cow"), "Tag Cow didn't highlight cows");
+    check!(
+        s.g.settings.markers.npc_tagged("Cow"),
+        "Tag Cow didn't highlight cows"
+    );
     // They are kept with the character.
     let data = s.g.save_data();
     s.g.start_session("Other".to_string(), None);
-    check!(s.g.settings.markers.tiles.is_empty(), "markers leaked to another character");
+    check!(
+        s.g.settings.markers.tiles.is_empty(),
+        "markers leaked to another character"
+    );
     s.g.start_session("Marker".to_string(), Some(data));
     let m = &s.g.settings.markers;
     check!(
@@ -6250,7 +6659,10 @@ fn markers_tag_tiles_objects_and_monsters() -> Outcome {
     s.act(Command::TagNpc("Goblin".to_string()));
     s.act(Command::MarkTile(tile));
     let m = &s.g.settings.markers;
-    check!(!m.npc_tagged("Goblin") && m.tile(tile).is_none(), "untag/unmark didn't clear");
+    check!(
+        !m.npc_tagged("Goblin") && m.tile(tile).is_none(),
+        "untag/unmark didn't clear"
+    );
     Ok(())
 }
 
@@ -6259,7 +6671,10 @@ fn inventory_items_take_colour_tags() -> Outcome {
     s.g.start_session("Tagger".to_string(), None);
     s.act(Command::TagItem(ItemId::Shrimps, Some(3)));
     s.act(Command::TagItem(ItemId::Logs, Some(1)));
-    check!(s.g.settings.markers.item_tag(ItemId::Shrimps) == Some(3), "shrimps not tagged red");
+    check!(
+        s.g.settings.markers.item_tag(ItemId::Shrimps) == Some(3),
+        "shrimps not tagged red"
+    );
     // A new colour replaces the old one rather than adding a second tag.
     s.act(Command::TagItem(ItemId::Shrimps, Some(0)));
     check!(
@@ -6270,9 +6685,15 @@ fn inventory_items_take_colour_tags() -> Outcome {
     );
     let data = s.g.save_data();
     s.g.start_session("Tagger".to_string(), Some(data));
-    check!(s.g.settings.markers.item_tag(ItemId::Logs) == Some(1), "tags not kept on login");
+    check!(
+        s.g.settings.markers.item_tag(ItemId::Logs) == Some(1),
+        "tags not kept on login"
+    );
     s.act(Command::TagItem(ItemId::Logs, None));
-    check!(s.g.settings.markers.item_tag(ItemId::Logs).is_none(), "untag didn't clear");
+    check!(
+        s.g.settings.markers.item_tag(ItemId::Logs).is_none(),
+        "untag didn't clear"
+    );
     Ok(())
 }
 
@@ -6280,15 +6701,24 @@ fn minigame_teleport_has_its_own_cooldown() -> Outcome {
     use crate::rules::teleport::{HOME_TICKS, MINIGAME_COOLDOWN, MINIGAMES};
     let mut s = Sim::new();
     for (name, dest) in MINIGAMES {
-        check!(s.g.world.is_tile_walkable(dest), "{name} teleport lands on a blocked tile");
+        check!(
+            s.g.world.is_tile_walkable(dest),
+            "{name} teleport lands on a blocked tile"
+        );
     }
     let start = s.g.player_pos;
     let (name, pits) = MINIGAMES[1];
     s.act(Command::CastMinigameTeleport(1));
-    check!(s.log_has(&format!("You begin to teleport to {name}.")), "no cast message");
+    check!(
+        s.log_has(&format!("You begin to teleport to {name}.")),
+        "no cast message"
+    );
     s.tick(HOME_TICKS - 1);
     check!(s.g.player_pos == start, "minigame teleport landed early");
-    check!(s.until(2, |g| g.player_pos == pits), "didn't land at the Ember Pits");
+    check!(
+        s.until(2, |g| g.player_pos == pits),
+        "didn't land at the Ember Pits"
+    );
     check!(
         s.g.minigame_teleport_cooldown + 2 >= MINIGAME_COOLDOWN,
         "no 20-minute cooldown after landing"
@@ -6300,7 +6730,10 @@ fn minigame_teleport_has_its_own_cooldown() -> Outcome {
         "minigame teleport worked again straight away"
     );
     s.act(Command::CastHomeTeleport);
-    check!(s.g.teleporting.is_some(), "Home Teleport shared the minigame cooldown");
+    check!(
+        s.g.teleporting.is_some(),
+        "Home Teleport shared the minigame cooldown"
+    );
     s.g.teleporting = None;
     // A step cancels it, like Home Teleport, and it survives a save.
     s.g.minigame_teleport_cooldown = 0;
@@ -6310,11 +6743,17 @@ fn minigame_teleport_has_its_own_cooldown() -> Outcome {
     let step = tile_in_line(&s, start, 2)?;
     s.act(Command::WalkHere(step));
     s.tick(HOME_TICKS);
-    check!(s.log_has("teleport was interrupted"), "walking didn't cancel it");
+    check!(
+        s.log_has("teleport was interrupted"),
+        "walking didn't cancel it"
+    );
     s.g.minigame_teleport_cooldown = 1234;
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
-    check!(s.g.minigame_teleport_cooldown == 1234, "the cooldown wasn't saved");
+    check!(
+        s.g.minigame_teleport_cooldown == 1234,
+        "the cooldown wasn't saved"
+    );
     Ok(())
 }
 
@@ -6335,23 +6774,37 @@ fn screenshots_are_asked_for_at_big_moments() -> Outcome {
     s.g.skills.add_xp(Skill::Fishing, 100);
     s.g.skills.add_xp(Skill::Cooking, 100);
     s.tick(1);
-    check!(shots(&s.g) == vec![Shot::LevelUp], "level-ups asked for {:?}", shots(&s.g));
+    check!(
+        shots(&s.g) == vec![Shot::LevelUp],
+        "level-ups asked for {:?}",
+        shots(&s.g)
+    );
     s.g.events.clear();
     // A finished quest (its points go up).
     s.g.quests.harvest_feast = crate::quests::QuestStatus::Completed;
     s.tick(1);
-    check!(shots(&s.g) == vec![Shot::Quest], "a finished quest asked for {:?}", shots(&s.g));
+    check!(
+        shots(&s.g) == vec![Shot::Quest],
+        "a finished quest asked for {:?}",
+        shots(&s.g)
+    );
     s.g.events.clear();
     // A boss kill.
     let at = s.g.player_pos;
     s.g.handle_npc_death(NpcKind::Vyrnax, at);
-    check!(shots(&s.g).contains(&Shot::BossKill), "a boss kill asked for no shot");
+    check!(
+        shots(&s.g).contains(&Shot::BossKill),
+        "a boss kill asked for no shot"
+    );
     // Loading a character doesn't count its quests as new.
     s.g.events.clear();
     let data = s.g.save_data();
     s.g.start_session("Shots".to_string(), Some(data));
     s.tick(1);
-    check!(!shots(&s.g).contains(&Shot::Quest), "a load counted as a finished quest");
+    check!(
+        !shots(&s.g).contains(&Shot::Quest),
+        "a load counted as a finished quest"
+    );
     // All three are off until switched on, one at a time.
     check!(
         !s.g.settings.auto_shots.wants(Shot::LevelUp),
@@ -6371,7 +6824,10 @@ fn keys_rebind_and_follow_the_character() -> Outcome {
     let mut s = Sim::new();
     s.g.start_session("Keys".to_string(), None);
     let b = |g: &GameState, id: &str| g.settings.keybinds.key(id).to_string();
-    check!(b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4", "odd defaults");
+    check!(
+        b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4",
+        "odd defaults"
+    );
     // Taking help's key moves it: help is left unbound rather than sharing it.
     s.act(Command::BindKey("tab_inventory".into(), "F1".into()));
     check!(b(&s.g, "tab_inventory") == "F1", "inventory didn't take F1");
@@ -6385,7 +6841,10 @@ fn keys_rebind_and_follow_the_character() -> Outcome {
         "bindings weren't kept with the character"
     );
     s.act(Command::ResetKeys);
-    check!(b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4", "reset failed");
+    check!(
+        b(&s.g, "help") == "F1" && b(&s.g, "tab_inventory") == "Shift+F4",
+        "reset failed"
+    );
     Ok(())
 }
 
@@ -6413,9 +6872,9 @@ fn region_names_have_bounds() -> Outcome {
         .find(|&p| {
             w.is_tile_walkable(p)
                 && !w.is_blightlands(p)
-                && w.region_names.iter().all(|r| {
-                    (r.pos.x - p.x).abs().max((r.pos.y - p.y).abs()) > r.reach + 20
-                })
+                && w.region_names
+                    .iter()
+                    .all(|r| (r.pos.x - p.x).abs().max((r.pos.y - p.y).abs()) > r.reach + 20)
         });
     let Some(far) = far else {
         return Err("no open country found".into());
@@ -6436,7 +6895,10 @@ fn region_names_have_bounds() -> Outcome {
             last = name;
         }
     }
-    check!(changes <= 2, "the name changed {changes} times crossing the river");
+    check!(
+        changes <= 2,
+        "the name changed {changes} times crossing the river"
+    );
     Ok(())
 }
 
@@ -6444,7 +6906,11 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank] {
-        s.g.bank.push(ItemStack { id, amount: 3, noted: false });
+        s.g.bank.push(ItemStack {
+            id,
+            amount: 3,
+            noted: false,
+        });
     }
     let free = s.g.inventory.free_slots();
     check!(free >= 6, "the pack needs room ({free} free)");
@@ -6457,7 +6923,13 @@ fn bank_placeholders_keep_slots() -> Outcome {
     // The Placeholder option keeps the slot even with the switch off.
     s.act(Command::WithdrawPlaceholder(0));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0, noted: false } && s.count(ItemId::Needle) == 3,
+        s.g.bank[0]
+            == ItemStack {
+                id: ItemId::Needle,
+                amount: 0,
+                noted: false
+            }
+            && s.count(ItemId::Needle) == 3,
         "Placeholder should withdraw all and leave an empty line: {:?}",
         s.g.bank[0]
     );
@@ -6470,11 +6942,19 @@ fn bank_placeholders_keep_slots() -> Outcome {
     // With the switch on, emptying a line always leaves one; deposits fill them in place.
     s.act(Command::ToggleBankPlaceholders);
     s.act(Command::WithdrawBankIndex(1, u32::MAX));
-    check!(s.g.bank.len() == 2 && s.g.bank[1].amount == 0, "planks left no placeholder");
+    check!(
+        s.g.bank.len() == 2 && s.g.bank[1].amount == 0,
+        "planks left no placeholder"
+    );
     let slot = s.slot(ItemId::Needle)?;
     s.act(Command::DepositInventorySlot(slot, u32::MAX));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3, noted: false },
+        s.g.bank[0]
+            == ItemStack {
+                id: ItemId::Needle,
+                amount: 3,
+                noted: false
+            },
         "the deposit should fill the needle placeholder, not append: {:?}",
         s.g.bank
     );
@@ -6489,15 +6969,28 @@ fn bank_placeholders_keep_slots() -> Outcome {
     s.act(Command::ReleasePlaceholders(Some(1)));
     check!(s.g.bank.len() == 1, "Release should remove one placeholder");
     s.act(Command::ReleasePlaceholders(None));
-    check!(s.g.bank.is_empty(), "Release all should leave an empty bank");
+    check!(
+        s.g.bank.is_empty(),
+        "Release all should leave an empty bank"
+    );
     Ok(())
 }
 
 fn bank_tabs_sort_the_bank() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
-    for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank, ItemId::Hammer, ItemId::Knife] {
-        s.g.bank.push(ItemStack { id, amount: 2, noted: false });
+    for id in [
+        ItemId::Wool,
+        ItemId::Needle,
+        ItemId::Plank,
+        ItemId::Hammer,
+        ItemId::Knife,
+    ] {
+        s.g.bank.push(ItemStack {
+            id,
+            amount: 2,
+            noted: false,
+        });
     }
     for id in [ItemId::Needle, ItemId::Hammer, ItemId::Knife] {
         s.act(Command::SetBankTab(id, 1));
@@ -6520,17 +7013,27 @@ fn bank_tabs_sort_the_bank() -> Outcome {
         names(&s, 0)
     );
     // A withdrawn item keeps its tab, so depositing it puts it back there.
-    let idx = s.g.bank.iter().position(|l| l.id == ItemId::Hammer).ok_or("no hammer")?;
+    let idx =
+        s.g.bank
+            .iter()
+            .position(|l| l.id == ItemId::Hammer)
+            .ok_or("no hammer")?;
     s.act(Command::WithdrawBankIndex(idx, u32::MAX));
     let slot = s.slot(ItemId::Hammer)?;
     s.act(Command::DepositInventorySlot(slot, u32::MAX));
-    check!(names(&s, 1).contains(&ItemId::Hammer), "the hammer lost its tab");
+    check!(
+        names(&s, 1).contains(&ItemId::Hammer),
+        "the hammer lost its tab"
+    );
     // Tabs are saved with the character.
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
     check!(names(&s, 1).len() == 3, "tabs were lost on load");
     s.act(Command::SetBankTab(ItemId::Knife, 0));
-    check!(names(&s, 1).len() == 2, "taking the knife out of its tab failed");
+    check!(
+        names(&s, 1).len() == 2,
+        "taking the knife out of its tab failed"
+    );
     Ok(())
 }
 
@@ -6540,7 +7043,12 @@ fn chat_effect_prefixes() -> Outcome {
     s.g.ui.typing_chat = true;
     s.g.ui.chat_input = "red:wave:anyone for the crypts?".to_string();
     crate::input::chat::enter_pressed(&mut s.g);
-    let said = s.g.chat_log.iter().rev().find(|m| m.sender.is_some()).ok_or("nothing said")?;
+    let said =
+        s.g.chat_log
+            .iter()
+            .rev()
+            .find(|m| m.sender.is_some())
+            .ok_or("nothing said")?;
     check!(
         said.text == "anyone for the crypts?",
         "the chat box shows the prefixes: {}",
@@ -6556,7 +7064,10 @@ fn chat_effect_prefixes() -> Outcome {
     // Bots use effects too, and their chat-box lines are plain as well.
     let mut log = Vec::new();
     s.g.bots[0].say("glow1:scroll:selling logs", &mut log, true);
-    check!(log[0].text == "selling logs", "a bot's chat line kept its prefixes");
+    check!(
+        log[0].text == "selling logs",
+        "a bot's chat line kept its prefixes"
+    );
     Ok(())
 }
 
@@ -6572,7 +7083,10 @@ fn fairy_rings_are_dialled() -> Outcome {
     let (obj, pos, _) = ring(&s, "Ring of the castle swamp")?;
     s.tp_next_to(pos)?;
     s.act(Command::InteractObject(obj));
-    check!(s.until(5, |g| g.ui.fairy_dial.is_some()), "the dial window didn't open");
+    check!(
+        s.until(5, |g| g.ui.fairy_dial.is_some()),
+        "the dial window didn't open"
+    );
     let jungle = code_of("Ring of the jungle").ok_or("no jungle code")?;
     let here = s.g.player_pos;
     // No staff in hand: the ring doesn't stir.
@@ -6588,17 +7102,25 @@ fn fairy_rings_are_dialled() -> Outcome {
     s.act(Command::InteractObject(obj));
     s.tick(2);
     s.act(Command::DialFairyRing([3, 3, 3]));
-    check!(s.g.player_pos == here && s.log_has("nothing answers"), "a dead code went somewhere");
+    check!(
+        s.g.player_pos == here && s.log_has("nothing answers"),
+        "a dead code went somewhere"
+    );
     s.act(Command::InteractObject(obj));
     s.tick(2);
     s.act(Command::DialFairyRing(jungle));
     let (_, _, arrive) = ring(&s, "Ring of the jungle")?;
-    check!(s.g.player_pos == arrive, "the jungle code didn't lead to the jungle ring");
+    check!(
+        s.g.player_pos == arrive,
+        "the jungle code didn't lead to the jungle ring"
+    );
     // Both rings are in the travel log, which is saved.
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
     check!(
-        s.g.fairy_log.iter().any(|n| n == "Ring of the castle swamp")
+        s.g.fairy_log
+            .iter()
+            .any(|n| n == "Ring of the castle swamp")
             && s.g.fairy_log.iter().any(|n| n == "Ring of the jungle"),
         "the travel log has {:?}",
         s.g.fairy_log
@@ -6637,7 +7159,8 @@ fn loadouts_show_but_never_withdraw() -> Outcome {
         "the stray logs aren't outlined as a mismatch"
     );
     check!(
-        l.missing(&s.g.bank, &s.g.equipment, &s.g.inventory).is_empty(),
+        l.missing(&s.g.bank, &s.g.equipment, &s.g.inventory)
+            .is_empty(),
         "everything is banked, yet something is listed as missing"
     );
     // Showing it took nothing out and put nothing on.
@@ -6663,7 +7186,10 @@ fn loadouts_show_but_never_withdraw() -> Outcome {
     // Loadouts are kept with the character.
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
-    check!(s.g.settings.loadouts.len() == 1, "the loadout was lost on load");
+    check!(
+        s.g.settings.loadouts.len() == 1,
+        "the loadout was lost on load"
+    );
     s.act(Command::DeleteLoadout(0));
     check!(s.g.settings.loadouts.is_empty(), "Delete left the loadout");
     Ok(())
@@ -6671,15 +7197,18 @@ fn loadouts_show_but_never_withdraw() -> Outcome {
 
 fn left_click_swaps_persist() -> Outcome {
     let mut s = Sim::new();
-    let orrin = s
-        .g
-        .npcs
-        .iter()
-        .find(|n| n.kind == crate::combat::NpcKind::Orrin)
-        .map(|n| n.pos)
-        .expect("Orrin");
+    let orrin =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind == crate::combat::NpcKind::Orrin)
+            .map(|n| n.pos)
+            .expect("Orrin");
     let menu = |s: &Sim, shift| crate::input::menus::labels_at(&s.g, orrin, shift);
-    check!(menu(&s, false)[0] == "Talk-to Orrin (Slayer Master)", "Talk-to is not the default: {:?}", menu(&s, false));
+    check!(
+        menu(&s, false)[0] == "Talk-to Orrin (Slayer Master)",
+        "Talk-to is not the default: {:?}",
+        menu(&s, false)
+    );
     check!(
         menu(&s, true).contains(&"Left-click Assignment Orrin (Slayer Master)".to_string()),
         "Shift + right-click offers no swap: {:?}",
@@ -6698,7 +7227,10 @@ fn left_click_swaps_persist() -> Outcome {
         menu(&s, true).contains(&"Reset left-click Orrin (Slayer Master)".to_string()),
         "no reset offered"
     );
-    s.act(Command::SetLeftClick("Shrimps".to_string(), Some("Drop".to_string())));
+    s.act(Command::SetLeftClick(
+        "Shrimps".to_string(),
+        Some("Drop".to_string()),
+    ));
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
     check!(
@@ -6709,14 +7241,23 @@ fn left_click_swaps_persist() -> Outcome {
         s.g.settings.left_click_for("Shrimps") == Some("Drop"),
         "the item swap was lost on load"
     );
-    s.act(Command::SetLeftClick("Orrin (Slayer Master)".to_string(), None));
-    check!(menu(&s, false)[0] == "Talk-to Orrin (Slayer Master)", "reset did not put Talk-to back");
+    s.act(Command::SetLeftClick(
+        "Orrin (Slayer Master)".to_string(),
+        None,
+    ));
+    check!(
+        menu(&s, false)[0] == "Talk-to Orrin (Slayer Master)",
+        "reset did not put Talk-to back"
+    );
     Ok(())
 }
 
 fn quest_guidance_points_at_the_next_step() -> Outcome {
     let mut s = Sim::new();
-    check!(s.g.quest_target().is_none(), "a target with no quest started");
+    check!(
+        s.g.quest_target().is_none(),
+        "a target with no quest started"
+    );
     let kind_of = |s: &Sim| {
         let (pos, id) = s.g.quest_target()?;
         let n = s.g.npcs.iter().find(|n| n.id == id)?;
@@ -6735,17 +7276,32 @@ fn quest_guidance_points_at_the_next_step() -> Outcome {
         kind_of(&s)
     );
     s.g.settings.display.quest_guidance = false;
-    check!(s.g.quest_target().is_none(), "Quest guidance off still points");
+    check!(
+        s.g.quest_target().is_none(),
+        "Quest guidance off still points"
+    );
     s.g.settings.display.quest_guidance = true;
     talk_to(&mut s, NpcKind::Tomas)?;
-    check!(s.g.quest_target().is_none(), "a finished quest still points");
+    check!(
+        s.g.quest_target().is_none(),
+        "a finished quest still points"
+    );
     // Gathering steps point at what drops the items, then at who wants them.
     s.g.quests.goblin_truce = QuestStatus::InProgress;
-    check!(kind_of(&s) == Some(NpcKind::Goblin), "not pointing at goblins");
+    check!(
+        kind_of(&s) == Some(NpcKind::Goblin),
+        "not pointing at goblins"
+    );
     s.give(ItemId::GoblinMail, 3);
-    check!(kind_of(&s) == Some(NpcKind::Grubfoot), "not pointing at Grubfoot");
+    check!(
+        kind_of(&s) == Some(NpcKind::Grubfoot),
+        "not pointing at Grubfoot"
+    );
     let items = crate::ui::help::quest_items(crate::quests::QuestId::GoblinTruce);
-    check!(items == [(ItemId::GoblinMail, 3)], "checklist wrong: {items:?}");
+    check!(
+        items == [(ItemId::GoblinMail, 3)],
+        "checklist wrong: {items:?}"
+    );
     Ok(())
 }
 
@@ -6789,14 +7345,20 @@ fn map_icons_mark_services_and_quests() -> Outcome {
         tomas(&s)
     );
     talk_to(&mut s, NpcKind::Tomas)?;
-    check!(tomas(&s) == Some(QuestStatus::InProgress), "the icon did not change");
+    check!(
+        tomas(&s) == Some(QuestStatus::InProgress),
+        "the icon did not change"
+    );
     // Search finds places by part of their name, any case.
     let found = search(&s.g.world, &icons, "MILLB", 8);
     check!(
         found.first().is_some_and(|(n, _)| n == "Millbrook"),
         "search for MILLB: {found:?}"
     );
-    check!(search(&s.g.world, &icons, "  ", 8).is_empty(), "blank search matched");
+    check!(
+        search(&s.g.world, &icons, "  ", 8).is_empty(),
+        "blank search matched"
+    );
     Ok(())
 }
 
@@ -6809,7 +7371,12 @@ fn route_guide_leads_to_the_goal() -> Outcome {
         .map(|l| l.pos)
         .filter(|p| start.manhattan_distance(*p) > 150)
         // Not inside a building, whose door would have to be opened on the way.
-        .filter(|p| !matches!(s.g.world.get_terrain(*p), crate::world::Terrain::WoodFloor | crate::world::Terrain::StoneFloor))
+        .filter(|p| {
+            !matches!(
+                s.g.world.get_terrain(*p),
+                crate::world::Terrain::WoodFloor | crate::world::Terrain::StoneFloor
+            )
+        })
         .find(|p| s.g.world.is_tile_walkable(*p))
         .ok_or("no far walkable label")?;
     s.act(Command::SetRoute(Some(far)));
@@ -6817,7 +7384,9 @@ fn route_guide_leads_to_the_goal() -> Outcome {
     let first = s.g.route.len();
     check!(first > 100, "a route of only {first} tiles");
     check!(
-        s.g.route.last().is_some_and(|g| g.manhattan_distance(far) <= 2),
+        s.g.route
+            .last()
+            .is_some_and(|g| g.manhattan_distance(far) <= 2),
         "the route does not end at the goal"
     );
     // Walking along it eats the route up, and arriving clears it.
@@ -6829,7 +7398,11 @@ fn route_guide_leads_to_the_goal() -> Outcome {
         s.act(Command::WalkHere(next));
         s.tick(6);
     }
-    check!(s.g.route.is_empty(), "the route never finished: {} left", s.g.route.len());
+    check!(
+        s.g.route.is_empty(),
+        "the route never finished: {} left",
+        s.g.route.len()
+    );
     check!(
         s.g.player_pos.manhattan_distance(far) <= 3,
         "the walk ended at {:?}, not {far:?}",
@@ -6853,25 +7426,55 @@ fn bank_notes_withdraw_as_one_stack() -> Outcome {
     s.tp_next_to(bpos)?;
     s.g.inventory = crate::items::Inventory::default();
     s.g.bank = vec![
-        ItemStack { id: ItemId::Shrimps, amount: 40, noted: false },
-        ItemStack { id: ItemId::BronzeSword, amount: 2, noted: false },
-        ItemStack { id: ItemId::Coins, amount: 100, noted: false },
+        ItemStack {
+            id: ItemId::Shrimps,
+            amount: 40,
+            noted: false,
+        },
+        ItemStack {
+            id: ItemId::BronzeSword,
+            amount: 2,
+            noted: false,
+        },
+        ItemStack {
+            id: ItemId::Coins,
+            amount: 100,
+            noted: false,
+        },
     ];
-    let line = |s: &Sim, id| s.g.bank.iter().position(|l| l.id == id).unwrap_or(usize::MAX);
+    let line = |s: &Sim, id| {
+        s.g.bank
+            .iter()
+            .position(|l| l.id == id)
+            .unwrap_or(usize::MAX)
+    };
     s.g.ui.bank_open = true;
     s.act(Command::ToggleBankNoted);
-    check!(s.g.settings.bank_withdraw_noted, "the Note switch didn't turn on");
-    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    check!(
+        s.g.settings.bank_withdraw_noted,
+        "the Note switch didn't turn on"
+    );
+    s.act(Command::WithdrawBankIndex(
+        line(&s, ItemId::Shrimps),
+        u32::MAX,
+    ));
     let held: Vec<ItemStack> = s.g.inventory.slots.iter().flatten().copied().collect();
     check!(
-        held == vec![ItemStack { id: ItemId::Shrimps, amount: 40, noted: true }],
+        held == vec![ItemStack {
+            id: ItemId::Shrimps,
+            amount: 40,
+            noted: true
+        }],
         "40 shrimps didn't come out as one stack of notes: {held:?}"
     );
     check!(s.count(ItemId::Shrimps) == 0, "notes count as shrimps");
     // Each withdrawal joins the same note stack; coins have no note and come as coins.
     s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
     s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
-    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Coins), u32::MAX));
+    s.act(Command::WithdrawBankIndex(
+        line(&s, ItemId::Coins),
+        u32::MAX,
+    ));
     check!(
         s.g.inventory.count_noted(ItemId::BronzeSword) == 2 && s.g.inventory.free_slots() == 25,
         "two sword notes didn't share a slot: {:?}",
@@ -6895,11 +7498,19 @@ fn bank_notes_withdraw_as_one_stack() -> Outcome {
         "a sword note was wielded"
     );
     s.act(Command::UseItemOn(shrimp, sword));
-    check!(s.g.inventory.count_noted(ItemId::BronzeSword) == 2, "a note was used on another");
+    check!(
+        s.g.inventory.count_noted(ItemId::BronzeSword) == 2,
+        "a note was used on another"
+    );
     // Depositing turns notes back into items in the bank.
     s.act(Command::DepositInventorySlot(shrimp, u32::MAX));
     check!(
-        s.g.bank.iter().any(|l| *l == ItemStack { id: ItemId::Shrimps, amount: 40, noted: false }),
+        s.g.bank.iter().any(|l| *l
+            == ItemStack {
+                id: ItemId::Shrimps,
+                amount: 40,
+                noted: false
+            }),
         "the deposited notes aren't 40 shrimps in the bank: {:?}",
         s.g.bank
     );
@@ -6912,10 +7523,16 @@ fn bank_notes_withdraw_as_one_stack() -> Outcome {
         "the booth didn't swap the sword notes back"
     );
     // The switch and any notes carried are kept with the character.
-    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    s.act(Command::WithdrawBankIndex(
+        line(&s, ItemId::Shrimps),
+        u32::MAX,
+    ));
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
-    check!(s.g.settings.bank_withdraw_noted, "the Note switch was lost on load");
+    check!(
+        s.g.settings.bank_withdraw_noted,
+        "the Note switch was lost on load"
+    );
     check!(
         s.g.inventory.count_noted(ItemId::Shrimps) == 40,
         "the shrimp notes were lost on load"
@@ -7031,7 +7648,10 @@ fn pkers_respect_combat_range() -> Outcome {
             .map(|b| (b.id, b.pos, b.skills.combat_level()))
             .ok_or("no PKer")?;
     let gap = s.g.skills.combat_level() - bot_cb;
-    check!(gap > 56, "test needs a gap past the deepest level, got {gap}");
+    check!(
+        gap > 56,
+        "test needs a gap past the deepest level, got {gap}"
+    );
     s.tp_next_to(bpos)?;
     let hp = s.g.player_hp;
     check!(
@@ -7050,7 +7670,12 @@ fn pkers_respect_combat_range() -> Outcome {
     for k in [Skill::Prayer, Skill::Ranged, Skill::Magic] {
         s.set_level(k, 1);
     }
-    let bpos = s.g.bots.iter().find(|b| b.id == bid).ok_or("PKer gone")?.pos;
+    let bpos =
+        s.g.bots
+            .iter()
+            .find(|b| b.id == bid)
+            .ok_or("PKer gone")?
+            .pos;
     s.tp_next_to(bpos)?;
     let hp = s.g.player_hp;
     check!(
@@ -7083,15 +7708,24 @@ fn no_random_events_in_boss_lairs() -> Outcome {
     s.g.random_events.ticks_until_next_roll = 1;
     let n = s.g.chat_log.len();
     s.tick(5);
-    check!(!event_since(&s.g, n), "a random event turned up in a boss lair");
+    check!(
+        !event_since(&s.g, n),
+        "a random event turned up in a boss lair"
+    );
     check!(s.g.visitor.is_none(), "a visitor spawned in a boss lair");
     // A visitor met in town leaves when the player walks into the lair.
     s.tp(home);
     s.g.random_events.ticks_until_next_roll = 1;
-    check!(s.until(5, |g| g.visitor.is_some()), "no random event in town");
+    check!(
+        s.until(5, |g| g.visitor.is_some()),
+        "no random event in town"
+    );
     s.tp(TilePos::new(lair.x, lair.y + 6));
     s.tick(1);
-    check!(s.g.visitor.is_none(), "the visitor followed the player into a boss lair");
+    check!(
+        s.g.visitor.is_none(),
+        "the visitor followed the player into a boss lair"
+    );
     Ok(())
 }
 
@@ -7121,7 +7755,10 @@ fn no_run_energy_on_obstacles() -> Outcome {
     }
     check!(ticks >= 3, "the crossing took only {ticks} ticks");
     s.tick(2);
-    check!(s.g.run_energy > 5000, "run energy didn't come back after the log");
+    check!(
+        s.g.run_energy > 5000,
+        "run energy didn't come back after the log"
+    );
     Ok(())
 }
 
@@ -7135,26 +7772,59 @@ fn bank_x_amounts() -> Outcome {
     s.tp_next_to(bpos)?;
     s.g.inventory = crate::items::Inventory::default();
     s.g.bank = vec![
-        ItemStack { id: ItemId::Coins, amount: 5000, noted: false },
-        ItemStack { id: ItemId::Logs, amount: 30, noted: false },
+        ItemStack {
+            id: ItemId::Coins,
+            amount: 5000,
+            noted: false,
+        },
+        ItemStack {
+            id: ItemId::Logs,
+            amount: 30,
+            noted: false,
+        },
     ];
     s.g.ui.bank_open = true;
     s.act(Command::BankAskX(BankX::Withdraw(0)));
-    check!(s.g.ui.bank_x == Some((BankX::Withdraw(0), String::new())), "no X prompt opened");
+    check!(
+        s.g.ui.bank_x == Some((BankX::Withdraw(0), String::new())),
+        "no X prompt opened"
+    );
     let typed = driftmoor_core::buy_offer::parse_amount("2k");
     check!(typed == Some(2000), "2k didn't read as 2,000: {typed:?}");
     s.act(Command::BankEnterX(BankX::Withdraw(0), 2000));
     check!(s.g.ui.bank_x.is_none(), "the prompt stayed open");
-    check!(s.count(ItemId::Coins) == 2000, "Withdraw-X 2k took {} coins", s.count(ItemId::Coins));
-    check!(s.g.bank[0].amount == 3000, "the bank kept {} coins", s.g.bank[0].amount);
-    check!(s.g.settings.bank_last_x == 2000, "the X amount wasn't remembered");
+    check!(
+        s.count(ItemId::Coins) == 2000,
+        "Withdraw-X 2k took {} coins",
+        s.count(ItemId::Coins)
+    );
+    check!(
+        s.g.bank[0].amount == 3000,
+        "the bank kept {} coins",
+        s.g.bank[0].amount
+    );
+    check!(
+        s.g.settings.bank_last_x == 2000,
+        "the X amount wasn't remembered"
+    );
     // Deposit-X: 7 logs out with Withdraw-X, then 3 back with Deposit-X.
     s.act(Command::BankEnterX(BankX::Withdraw(1), 7));
-    check!(s.count(ItemId::Logs) == 7, "Withdraw-X 7 took {} logs", s.count(ItemId::Logs));
+    check!(
+        s.count(ItemId::Logs) == 7,
+        "Withdraw-X 7 took {} logs",
+        s.count(ItemId::Logs)
+    );
     let logs = s.slot(ItemId::Logs)?;
     s.act(Command::BankEnterX(BankX::Deposit(logs), 3));
-    check!(s.count(ItemId::Logs) == 4, "Deposit-X 3 left {} logs", s.count(ItemId::Logs));
-    check!(s.g.settings.bank_last_x == 3, "the last X isn't the newest amount");
+    check!(
+        s.count(ItemId::Logs) == 4,
+        "Deposit-X 3 left {} logs",
+        s.count(ItemId::Logs)
+    );
+    check!(
+        s.g.settings.bank_last_x == 3,
+        "the last X isn't the newest amount"
+    );
     // The X button: left-clicks then move the last X.
     s.act(Command::BankEnterX(BankX::LeftClick, 5));
     check!(
@@ -7164,7 +7834,11 @@ fn bank_x_amounts() -> Outcome {
     // Withdraw-All with 28 free slots and 30 logs moves 28.
     s.act(Command::DepositAll);
     s.act(Command::WithdrawBankIndex(1, u32::MAX));
-    check!(s.count(ItemId::Logs) == 28, "Withdraw-All moved {} logs", s.count(ItemId::Logs));
+    check!(
+        s.count(ItemId::Logs) == 28,
+        "Withdraw-All moved {} logs",
+        s.count(ItemId::Logs)
+    );
     // The last X is kept with the character.
     let data = s.g.save_data();
     s.g.start_session("Tester".to_string(), Some(data));
@@ -7205,7 +7879,11 @@ fn npc_hp_bar_only_in_combat() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     let (id, pos) = s.npc(NpcKind::Goblin)?;
-    let idx = s.g.npcs.iter().position(|n| n.id == id).ok_or("no goblin")?;
+    let idx =
+        s.g.npcs
+            .iter()
+            .position(|n| n.id == id)
+            .ok_or("no goblin")?;
     s.g.npcs[idx].current_hp = s.g.npcs[idx].kind.stats().max_hp - 1;
     s.tick(1);
     check!(
@@ -7286,7 +7964,11 @@ fn trading_post_modify_offer() -> Outcome {
     // Clicking an unfilled offer collects nothing and keeps it.
     s.act(Command::MarketCollectSlot(0));
     check!(
-        s.g.market.offers.first().map(|o| (o.quantity_filled, o.quantity_total)) == Some((0, 10)),
+        s.g.market
+            .offers
+            .first()
+            .map(|o| (o.quantity_filled, o.quantity_total))
+            == Some((0, 10)),
         "a click on a fresh offer changed it: {:?}",
         s.g.market.offers.first()
     );
@@ -7368,22 +8050,43 @@ fn chat_public_and_trade_modes() -> Outcome {
         "public chat and trade offers are not shown by default"
     );
     s.act(Command::CyclePublicFilter);
-    check!(s.g.settings.public_filter == PublicFilter::Friends, "Public did not step to friends");
-    check!(!shows(&s, ChatFilter::Public, &public), "a stranger's line shows on friends");
-    check!(!s.g.settings.overhead_shows(name), "a stranger's overhead shows on friends");
+    check!(
+        s.g.settings.public_filter == PublicFilter::Friends,
+        "Public did not step to friends"
+    );
+    check!(
+        !shows(&s, ChatFilter::Public, &public),
+        "a stranger's line shows on friends"
+    );
+    check!(
+        !s.g.settings.overhead_shows(name),
+        "a stranger's overhead shows on friends"
+    );
     s.act(Command::ToggleFriend(name.to_string()));
-    check!(shows(&s, ChatFilter::Public, &public), "a friend's line is hidden on friends");
+    check!(
+        shows(&s, ChatFilter::Public, &public),
+        "a friend's line is hidden on friends"
+    );
     s.act(Command::CyclePublicFilter);
     s.act(Command::CyclePublicFilter);
-    check!(s.g.settings.public_filter == PublicFilter::Hide, "Public did not reach hide");
+    check!(
+        s.g.settings.public_filter == PublicFilter::Hide,
+        "Public did not reach hide"
+    );
     check!(
         !shows(&s, ChatFilter::All, &public) && s.g.settings.overhead_shows(name),
         "hide should keep chat overhead only"
     );
     s.act(Command::CycleTradeFilter);
     s.act(Command::CycleTradeFilter);
-    check!(s.g.settings.trade_filter == TradeFilter::Off, "Trade did not reach off");
-    check!(!shows(&s, ChatFilter::Trade, &offer), "trade offers show with Trade off");
+    check!(
+        s.g.settings.trade_filter == TradeFilter::Off,
+        "Trade did not reach off"
+    );
+    check!(
+        !shows(&s, ChatFilter::Trade, &offer),
+        "trade offers show with Trade off"
+    );
     // The modes and the friend are kept with the character.
     let data = s.g.save_data();
     s.g.start_session(me.clone(), Some(data));
@@ -7402,22 +8105,47 @@ fn hide_bots_except_your_foe() -> Outcome {
     let (id, tile, name) = (s.g.bots[0].id, s.g.bots[0].pos, s.g.bots[0].name);
     let menu = |s: &Sim| crate::input::menus::labels_at(&s.g, tile, false);
     let trade = format!("Trade with {name}");
-    check!(menu(&s).contains(&trade), "no Trade with on the bot: {:?}", menu(&s));
-    check!(menu(&s).contains(&format!("Add friend {name}")), "no Add friend: {:?}", menu(&s));
+    check!(
+        menu(&s).contains(&trade),
+        "no Trade with on the bot: {:?}",
+        menu(&s)
+    );
+    check!(
+        menu(&s).contains(&format!("Add friend {name}")),
+        "no Add friend: {:?}",
+        menu(&s)
+    );
     s.act(Command::ToggleFriend(name.to_string()));
-    check!(menu(&s).contains(&format!("Remove friend {name}")), "no Remove friend: {:?}", menu(&s));
+    check!(
+        menu(&s).contains(&format!("Remove friend {name}")),
+        "no Remove friend: {:?}",
+        menu(&s)
+    );
     // Hidden bots are neither drawn nor clickable.
     s.act(Command::ToggleHideBots);
     check!(s.g.bot_hidden(id), "Hide bots did not hide the bot");
-    check!(!menu(&s).contains(&trade), "a hidden bot still has a menu: {:?}", menu(&s));
+    check!(
+        !menu(&s).contains(&trade),
+        "a hidden bot still has a menu: {:?}",
+        menu(&s)
+    );
     // ...except one fighting the player.
     s.g.fighting = Some((PendingInteraction::AttackBot(id), s.g.tick_count));
     check!(!s.g.bot_hidden(id), "the bot fighting you was hidden");
-    check!(menu(&s).contains(&trade), "the bot fighting you has no menu");
+    check!(
+        menu(&s).contains(&trade),
+        "the bot fighting you has no menu"
+    );
     s.tick(crate::sim::opponent::OPPONENT_SHOW_TICKS as u32 + 2);
-    check!(s.g.bot_hidden(id), "the bot stayed shown after the fight ended");
+    check!(
+        s.g.bot_hidden(id),
+        "the bot stayed shown after the fight ended"
+    );
     // Name labels: off, friends, all.
-    check!(s.g.settings.bot_names == NameLabels::Off, "bot names are on by default");
+    check!(
+        s.g.settings.bot_names == NameLabels::Off,
+        "bot names are on by default"
+    );
     s.act(Command::CycleBotNames);
     check!(
         s.g.settings.bot_names == NameLabels::Friends
@@ -7426,7 +8154,10 @@ fn hide_bots_except_your_foe() -> Outcome {
         "Friends mode does not name only friends"
     );
     s.act(Command::CycleBotNames);
-    check!(s.g.settings.bot_names == NameLabels::All, "names did not step to all");
+    check!(
+        s.g.settings.bot_names == NameLabels::All,
+        "names did not step to all"
+    );
     Ok(())
 }
 
@@ -7434,13 +8165,23 @@ fn tile_outlines_and_destination_colour() -> Outcome {
     use driftmoor_core::settings::{DisplayToggle, TileColour};
     let mut s = Sim::new();
     let d = s.g.settings.display;
-    check!(!d.hovered_tile && !d.true_tile, "tile outlines are on by default");
+    check!(
+        !d.hovered_tile && !d.true_tile,
+        "tile outlines are on by default"
+    );
     s.act(Command::ToggleDisplay(DisplayToggle::HoveredTile));
     s.act(Command::ToggleDisplay(DisplayToggle::TrueTile));
     s.act(Command::CycleDestinationColour);
     let d = s.g.settings.display;
-    check!(d.hovered_tile && d.true_tile, "the outlines did not switch on");
-    check!(d.destination_colour == TileColour::Red, "the colour did not step: {:?}", d.destination_colour);
+    check!(
+        d.hovered_tile && d.true_tile,
+        "the outlines did not switch on"
+    );
+    check!(
+        d.destination_colour == TileColour::Red,
+        "the colour did not step: {:?}",
+        d.destination_colour
+    );
     let data = s.g.save_data();
     let me = s.g.profile.clone();
     s.g.start_session(me, Some(data));
@@ -7533,36 +8274,68 @@ fn spellbook_shows_what_you_can_cast() -> Outcome {
     let can = |s: &Sim, spell: CombatSpell| {
         spell.castable(s.g.skills.get_level(Skill::Magic), &s.g.inventory)
     };
-    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable with no runes");
+    check!(
+        !can(&s, CombatSpell::GustBolt),
+        "Gust Bolt castable with no runes"
+    );
     s.give(ItemId::AirRune, 1);
-    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable without a Mind rune");
+    check!(
+        !can(&s, CombatSpell::GustBolt),
+        "Gust Bolt castable without a Mind rune"
+    );
     s.give(ItemId::MindRune, 1);
-    check!(can(&s, CombatSpell::GustBolt), "Gust Bolt not castable with its runes");
+    check!(
+        can(&s, CombatSpell::GustBolt),
+        "Gust Bolt not castable with its runes"
+    );
     for &(id, n) in CombatSpell::FlameBolt.runes() {
         s.give(id, n);
     }
-    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt castable below its level");
+    check!(
+        !can(&s, CombatSpell::FlameBolt),
+        "Flame Bolt castable below its level"
+    );
     s.set_level(Skill::Magic, CombatSpell::FlameBolt.level());
-    check!(can(&s, CombatSpell::FlameBolt), "Flame Bolt not castable with level and runes");
+    check!(
+        can(&s, CombatSpell::FlameBolt),
+        "Flame Bolt not castable with level and runes"
+    );
     // A cast takes exactly the runes the book shows.
     s.act(Command::ToggleAutoRetaliate);
     let (cow, pos) = s.npc(NpcKind::Cow)?;
     s.tp_next_to(pos)?;
-    let before: Vec<u32> = CombatSpell::FlameBolt.runes().iter().map(|&(id, _)| s.count(id)).collect();
+    let before: Vec<u32> = CombatSpell::FlameBolt
+        .runes()
+        .iter()
+        .map(|&(id, _)| s.count(id))
+        .collect();
     s.cast(CombatSpell::FlameBolt, cow);
     for (&(id, n), had) in CombatSpell::FlameBolt.runes().iter().zip(before) {
-        check!(s.count(id) + n == had, "Flame Bolt took {} of {id:?}, not {n}", had - s.count(id));
+        check!(
+            s.count(id) + n == had,
+            "Flame Bolt took {} of {id:?}, not {n}",
+            had - s.count(id)
+        );
     }
-    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt still castable after using its runes");
+    check!(
+        !can(&s, CombatSpell::FlameBolt),
+        "Flame Bolt still castable after using its runes"
+    );
     // The filter is a saved setting.
     check!(!s.g.settings.spell_filter, "the spell filter starts on");
     s.act(Command::ToggleSpellFilter);
     check!(s.g.settings.spell_filter, "the filter didn't turn on");
     let data = s.g.save_data();
     s.g.start_session("Other".to_string(), None);
-    check!(!s.g.settings.spell_filter, "a new character has the filter on");
+    check!(
+        !s.g.settings.spell_filter,
+        "a new character has the filter on"
+    );
     s.g.start_session("Caster".to_string(), Some(data));
-    check!(s.g.settings.spell_filter, "the filter wasn't kept with the save");
+    check!(
+        s.g.settings.spell_filter,
+        "the filter wasn't kept with the save"
+    );
     Ok(())
 }
 
@@ -7593,9 +8366,18 @@ fn edge_walls_block_but_keep_their_tiles() -> Outcome {
         Side::E | Side::W => TilePos::new(door.x, door.y + 1),
     };
     let outside = side.beyond(along);
-    check!(w.is_tile_walkable(along), "the tile inside the wall at {along:?} is not floor");
-    check!(w.is_tile_walkable(outside), "the tile outside the wall at {outside:?} is blocked");
-    check!(w.wall_between(along, outside), "no wall between {along:?} and {outside:?}");
+    check!(
+        w.is_tile_walkable(along),
+        "the tile inside the wall at {along:?} is not floor"
+    );
+    check!(
+        w.is_tile_walkable(outside),
+        "the tile outside the wall at {outside:?} is blocked"
+    );
+    check!(
+        w.wall_between(along, outside),
+        "no wall between {along:?} and {outside:?}"
+    );
     check!(!w.can_step(outside, along), "walked through the wall");
     check!(!w.can_step(along, outside), "walked out through the wall");
     check!(!w.has_line_of_sight(outside, along), "saw through the wall");
@@ -7605,12 +8387,18 @@ fn edge_walls_block_but_keep_their_tiles() -> Outcome {
     check!(!w.can_step(door_out, along), "cut the corner of the wall");
     // Inside, the tiles along the wall join up as one room.
     let inner = side.opposite().beyond(along);
-    check!(w.can_step(along, inner), "the border tile is cut off from the room");
+    check!(
+        w.can_step(along, inner),
+        "the border tile is cut off from the room"
+    );
     // And the player's route in goes round to the door, never through the wall.
     let path = w.find_path(outside, inner, false);
     check!(path.is_empty(), "a route in with the door shut: {path:?}");
     let path = w.long_route(outside, inner);
-    check!(path.contains(&door), "the route guide doesn't go in by the door: {path:?}");
+    check!(
+        path.contains(&door),
+        "the route guide doesn't go in by the door: {path:?}"
+    );
     Ok(())
 }
 
@@ -7627,7 +8415,11 @@ fn doors_open_close_and_block() -> Outcome {
     s.tick(5);
     check!(s.g.player_pos != door, "walked through a closed door");
     let state = |s: &Sim| {
-        s.g.world.objects.iter().find(|o| o.id == id).map(|o| o.kind)
+        s.g.world
+            .objects
+            .iter()
+            .find(|o| o.id == id)
+            .map(|o| o.kind)
     };
     // Open it (Open is its first option), then walk in.
     check!(
@@ -7643,7 +8435,10 @@ fn doors_open_close_and_block() -> Outcome {
         state(&s)
     );
     s.act(Command::WalkHere(door));
-    check!(s.until(5, |g| g.player_pos == door), "couldn't walk through the open door");
+    check!(
+        s.until(5, |g| g.player_pos == door),
+        "couldn't walk through the open door"
+    );
     // Close it behind you, from inside: now you can't walk out.
     s.act(Command::InteractObject(id));
     s.tick(2);
@@ -7653,7 +8448,10 @@ fn doors_open_close_and_block() -> Outcome {
     );
     s.act(Command::WalkHere(outside));
     s.tick(5);
-    check!(s.g.player_pos != outside, "walked out through the closed door");
+    check!(
+        s.g.player_pos != outside,
+        "walked out through the closed door"
+    );
     // Opened and left alone, it swings shut after 500 ticks.
     s.act(Command::InteractObject(id));
     s.tick(2);
@@ -7671,18 +8469,26 @@ fn doors_open_close_and_block() -> Outcome {
         state(&s) == Some(ObjectKind::Door(side, DoorState::Closed)),
         "the door never swung shut"
     );
-    check!(!s.g.world.can_step(door, outside), "a swung-shut door doesn't block");
+    check!(
+        !s.g.world.can_step(door, outside),
+        "a swung-shut door doesn't block"
+    );
     // A bank's door stands open for good.
     let (bank_id, bank_door, bank_side) = find_door(&s, DoorState::Fixed)?;
     s.tp(bank_side.beyond(bank_door));
     s.act(Command::InteractObject(bank_id));
     s.tick(2);
     check!(
-        s.g.world.objects.iter().any(|o| o.id == bank_id
-            && o.kind == ObjectKind::Door(bank_side, DoorState::Fixed)),
+        s.g.world
+            .objects
+            .iter()
+            .any(|o| o.id == bank_id && o.kind == ObjectKind::Door(bank_side, DoorState::Fixed)),
         "the bank door moved"
     );
-    check!(s.log_has("can't be closed"), "no word that the bank door won't close");
+    check!(
+        s.log_has("can't be closed"),
+        "no word that the bank door won't close"
+    );
     check!(
         s.g.world.can_step(bank_side.beyond(bank_door), bank_door),
         "the bank's doorway is blocked"
@@ -7705,7 +8511,11 @@ fn agility_shortcuts() -> Outcome {
         placed.len(),
         SPOTS.len()
     );
-    for kind in [ShortcutKind::Climb, ShortcutKind::Ledge, ShortcutKind::Squeeze] {
+    for kind in [
+        ShortcutKind::Climb,
+        ShortcutKind::Ledge,
+        ShortcutKind::Squeeze,
+    ] {
         let (i, sc) = placed
             .iter()
             .enumerate()
@@ -7763,13 +8573,13 @@ fn agility_shortcuts() -> Outcome {
         for _ in 1..CROSSING_TICKS {
             s.tick(1);
             if s.g.agility_ticks > 0 {
-                check!(s.g.player_pos == b, "walked off mid-way across the {kind:?}");
+                check!(
+                    s.g.player_pos == b,
+                    "walked off mid-way across the {kind:?}"
+                );
             }
         }
-        check!(
-            s.xp(Skill::Agility) > xp0,
-            "no Agility XP for the {kind:?}"
-        );
+        check!(s.xp(Skill::Agility) > xp0, "no Agility XP for the {kind:?}");
         // And back the other way.
         s.tick(3);
         s.tp(b);
@@ -7809,11 +8619,17 @@ fn collision_grid_follows_doors_gates_and_trees() -> Outcome {
     s.tp(outside);
     s.act(Command::InteractObject(id));
     s.tick(2);
-    check!(s.g.world.can_step(outside, door), "the opened door still blocks");
+    check!(
+        s.g.world.can_step(outside, door),
+        "the opened door still blocks"
+    );
     fresh(&s, "opening a door")?;
     s.act(Command::InteractObject(id));
     s.tick(2);
-    check!(!s.g.world.can_step(outside, door), "the closed door lets you through");
+    check!(
+        !s.g.world.can_step(outside, door),
+        "the closed door lets you through"
+    );
     fresh(&s, "closing a door")?;
     // A gate: an open one leaves its tile free; swung shut, it fills it.
     let (gate, at) = s.obj(ObjectKind::GateOpen)?;
@@ -7832,11 +8648,13 @@ fn collision_grid_follows_doors_gates_and_trees() -> Outcome {
     let (tree, pos) = s.obj(ObjectKind::Tree)?;
     s.tp_next_to(pos)?;
     s.act(Command::InteractObject(tree));
-    let felled = |g: &GameState| {
-        (g.world.objects.iter()).any(|o| o.id == tree && o.depleted_ticks > 0)
-    };
+    let felled =
+        |g: &GameState| (g.world.objects.iter()).any(|o| o.id == tree && o.depleted_ticks > 0);
     check!(s.until(60, felled), "the tree never fell");
-    check!(!s.g.world.is_tile_walkable(pos), "a stump can be walked through");
+    check!(
+        !s.g.world.is_tile_walkable(pos),
+        "a stump can be walked through"
+    );
     fresh(&s, "felling a tree")?;
     // A fire lit and burnt out leaves the grid as it found it.
     let here = s.g.player_pos;
@@ -8055,13 +8873,12 @@ fn bank_counters_are_unbroken() -> Outcome {
     check!(booths.len() > 50, "only {} bank booths", booths.len());
     let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
     let reached = |p: TilePos| seen[crate::types::tile_index(p.x, p.y)];
-    let bankers: Vec<TilePos> = s
-        .g
-        .npcs
-        .iter()
-        .filter(|n| n.kind == NpcKind::Banker)
-        .map(|n| n.pos)
-        .collect();
+    let bankers: Vec<TilePos> =
+        s.g.npcs
+            .iter()
+            .filter(|n| n.kind == NpcKind::Banker)
+            .map(|n| n.pos)
+            .collect();
     for &b in &booths {
         // No one-tile gap you could step through between two booths of a counter.
         for (dx, dy) in [(1, 0), (0, 1)] {
@@ -8084,17 +8901,19 @@ fn bank_counters_are_unbroken() -> Outcome {
     // behind each, and you bank across it.
     for x in 30..=36 {
         let booth = crate::legacy::legacy(x, 31);
-        check!(booths.contains(&booth), "Edgemere's counter breaks at {booth:?}");
+        check!(
+            booths.contains(&booth),
+            "Edgemere's counter breaks at {booth:?}"
+        );
         let staff = crate::legacy::legacy(x, 30);
         check!(bankers.contains(&staff), "no banker behind {booth:?}");
     }
-    let (banker, bpos) = s
-        .g
-        .npcs
-        .iter()
-        .find(|n| n.kind == NpcKind::Banker && n.pos == crate::legacy::legacy(33, 30))
-        .map(|n| (n.id, n.pos))
-        .ok_or("no banker in Edgemere")?;
+    let (banker, bpos) =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind == NpcKind::Banker && n.pos == crate::legacy::legacy(33, 30))
+            .map(|n| (n.id, n.pos))
+            .ok_or("no banker in Edgemere")?;
     s.tp(TilePos::new(bpos.x, bpos.y + 2));
     s.act(Command::TalkNpc(banker));
     s.tick(1);
@@ -8226,7 +9045,11 @@ fn obelisks_are_random_and_levers_go_through_the_keep() -> Outcome {
     let st = s.g.world.stations[keep].clone();
     s.tp(st.arrive);
     s.g.use_station(st.object_id);
-    let menu = s.g.ui.context_menu.take().ok_or("the keep lever gave no choice")?;
+    let menu =
+        s.g.ui
+            .context_menu
+            .take()
+            .ok_or("the keep lever gave no choice")?;
     let to: Vec<usize> = (menu.options.iter())
         .filter_map(|o| match o.action {
             Command::Travel(d) => Some(d),
@@ -8236,7 +9059,10 @@ fn obelisks_are_random_and_levers_go_through_the_keep() -> Outcome {
     check!(
         to.contains(&edge) && to.contains(&arden) && !to.contains(&keep),
         "the keep lever offers {:?}",
-        menu.options.iter().map(|o| &o.target_name).collect::<Vec<_>>()
+        menu.options
+            .iter()
+            .map(|o| &o.target_name)
+            .collect::<Vec<_>>()
     );
     s.act(Command::Travel(arden));
     check!(
@@ -8254,10 +9080,16 @@ fn essence_cavern_mining() -> Outcome {
     use driftmoor_core::essence_mine as ess;
     let mut s = Sim::new();
     let sells = |st: &crate::economy::GeneralStore| {
-        st.stock.iter().chain(&st.base).any(|i| i.id == ItemId::RawEssence)
+        st.stock
+            .iter()
+            .chain(&st.base)
+            .any(|i| i.id == ItemId::RawEssence)
     };
     check!(
-        !s.g.shops.iter().chain(std::iter::once(&s.g.shop)).any(sells)
+        !s.g.shops
+            .iter()
+            .chain(std::iter::once(&s.g.shop))
+            .any(sells)
             && !s.g.world.shops.iter().any(|d| sells(&d.store)),
         "a shop still sells raw essence"
     );
@@ -8289,7 +9121,8 @@ fn essence_cavern_mining() -> Outcome {
     let xp = s.g.skills.get_xp_tenths(Skill::Mining);
     s.act(Command::InteractObject(rock));
     check!(
-        s.until(free * 8 + 40, |g| g.inventory.is_full() && g.pending_interaction.is_none()),
+        s.until(free * 8 + 40, |g| g.inventory.is_full()
+            && g.pending_interaction.is_none()),
         "mining stopped early with {} essence",
         s.count(ItemId::RawEssence)
     );
@@ -8305,9 +9138,15 @@ fn essence_cavern_mining() -> Outcome {
         s.g.skills.get_xp_tenths(Skill::Mining) - xp,
         free
     );
-    check!(s.log_has("too full to hold any more essence"), "no full-pack message");
     check!(
-        s.g.world.objects.iter().any(|o| o.id == rock && o.depleted_ticks == 0),
+        s.log_has("too full to hold any more essence"),
+        "no full-pack message"
+    );
+    check!(
+        s.g.world
+            .objects
+            .iter()
+            .any(|o| o.id == rock && o.depleted_ticks == 0),
         "the essence rock ran out"
     );
     let (portal, _) = s.obj(ObjectKind::EssencePortal)?;
@@ -8345,7 +9184,10 @@ fn slayer_rewards_shop() -> Outcome {
     s.g.pvm.slayer_points = 300;
     s.g.pvm.slayer_streak = 12;
     s.act(Command::SlayerCancelTask);
-    check!(s.g.pvm.slayer_points == 300, "cancelling no task took points");
+    check!(
+        s.g.pvm.slayer_points == 300,
+        "cancelling no task took points"
+    );
     talk_to(&mut s, NpcKind::Orrin)?;
     check!(s.g.pvm.slayer_task.is_some(), "Orrin gave no task");
     s.act(Command::SlayerCancelTask);
@@ -8370,7 +9212,10 @@ fn slayer_rewards_shop() -> Outcome {
     for _ in 0..12 {
         talk_to(&mut s, NpcKind::Orrin)?;
         let got = s.g.pvm.slayer_task.as_ref().map(|t| t.target_kind);
-        check!(got.is_some() && got != Some(blocked), "Orrin assigned {got:?}");
+        check!(
+            got.is_some() && got != Some(blocked),
+            "Orrin assigned {got:?}"
+        );
         s.g.pvm.slayer_task = None;
     }
 
@@ -8383,7 +9228,10 @@ fn slayer_rewards_shop() -> Outcome {
     );
     let gem = s.slot(ItemId::TrackingGem)?;
     s.act(Command::UseInventorySlot(gem));
-    check!(s.log_has("Streak: 12"), "the gem's check didn't tell the streak");
+    check!(
+        s.log_has("Streak: 12"),
+        "the gem's check didn't tell the streak"
+    );
 
     // An unlock: tasks half as long again.
     s.act(Command::SlayerUnlock(Unlock::LongerHunts));
@@ -8583,7 +9431,10 @@ fn bot_trading() -> Outcome {
     let slot = s.slot(ItemId::Coins)?;
     s.act(Command::TradeOfferInvSlot(slot, 100));
     let (mine, theirs) = s.g.active_trade.as_ref().unwrap().values();
-    check!(mine >= theirs, "the value line says {mine} gp against {theirs} gp");
+    check!(
+        mine >= theirs,
+        "the value line says {mine} gp against {theirs} gp"
+    );
     // The first Accept opens the second screen; nothing changes hands yet.
     let coins = s.count(ItemId::Coins);
     s.act(Command::TradeAccept);
@@ -9153,10 +10004,7 @@ fn save_and_load() -> Outcome {
         t.xp(Skill::Mining) == s.xp(Skill::Mining),
         "skills not restored"
     );
-    check!(
-        t.g.player_pos == legacy(60, 100),
-        "position not restored"
-    );
+    check!(t.g.player_pos == legacy(60, 100), "position not restored");
     check!(
         t.g.quests.harvest_feast == QuestStatus::Completed,
         "quests not restored"
@@ -9204,9 +10052,14 @@ fn profiles_are_separate() -> Outcome {
     b.g.start_session("Bob".to_string(), None);
     b.give(ItemId::Logs, 2);
     b.act(Command::SaveGame);
-    let names: Vec<String> = crate::save::list_profiles().into_iter().map(|p| p.name).collect();
+    let names: Vec<String> = crate::save::list_profiles()
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
     check!(
-        names.len() == 2 && names.contains(&"Alice".to_string()) && names.contains(&"Bob".to_string()),
+        names.len() == 2
+            && names.contains(&"Alice".to_string())
+            && names.contains(&"Bob".to_string()),
         "profile list is {:?}",
         names
     );
@@ -9219,16 +10072,25 @@ fn profiles_are_separate() -> Outcome {
     let alice = crate::save::load_profile("Alice")?;
     let mut c = Sim::new();
     c.g.start_session("Alice".to_string(), Some(alice));
-    check!(c.count(ItemId::IronOre) == 5, "Alice's inventory not restored");
+    check!(
+        c.count(ItemId::IronOre) == 5,
+        "Alice's inventory not restored"
+    );
     check!(c.xp(Skill::Mining) == 2000, "Alice's skills not restored");
-    check!(c.g.help.guide_page.is_some(), "an unfinished guide should reopen");
+    check!(
+        c.g.help.guide_page.is_some(),
+        "an unfinished guide should reopen"
+    );
     // Autosave writes the current profile without chat noise.
     c.give(ItemId::Coins, 100);
     let lines = c.g.chat_log.len();
     c.g.autosave();
     check!(c.g.chat_log.len() == lines, "autosave spammed the chat");
     check!(
-        crate::save::load_profile("Alice")?.inventory.count(ItemId::Coins) == 125,
+        crate::save::load_profile("Alice")?
+            .inventory
+            .count(ItemId::Coins)
+            == 125,
         "autosave didn't write the profile"
     );
     check!(
@@ -9251,15 +10113,24 @@ fn settings_follow_the_character() -> Outcome {
     s.act(Command::ToggleMuteMusic);
     s.act(Command::SetChatFilter(ChatFilter::Trade));
     check!(s.g.settings.music_muted, "the music button didn't mute");
-    check!(s.g.settings.chat_filter == ChatFilter::Trade, "the filter button didn't stick");
+    check!(
+        s.g.settings.chat_filter == ChatFilter::Trade,
+        "the filter button didn't stick"
+    );
     let alice = s.g.save_data();
     // A new character starts with the default settings...
     s.g.start_session("Bob".to_string(), None);
-    check!(s.g.settings == Settings::default(), "Bob got Alice's settings");
+    check!(
+        s.g.settings == Settings::default(),
+        "Bob got Alice's settings"
+    );
     // ...and logging back in as Alice brings hers back.
     s.g.start_session("Alice".to_string(), Some(alice));
     check!(s.g.settings.music_muted, "music mute not restored");
-    check!(s.g.settings.chat_filter == ChatFilter::Trade, "chat filter not restored");
+    check!(
+        s.g.settings.chat_filter == ChatFilter::Trade,
+        "chat filter not restored"
+    );
     Ok(())
 }
 
@@ -9284,8 +10155,14 @@ fn legacy_save_migrates() -> Outcome {
         "old save should be renamed so it migrates once"
     );
     let loaded = crate::save::load_profile("Player")?;
-    check!(loaded.inventory.count(ItemId::Coal) == 7, "migrated save lost items");
-    check!(loaded.guide_seen, "veterans shouldn't get the new-player guide");
+    check!(
+        loaded.inventory.count(ItemId::Coal) == 7,
+        "migrated save lost items"
+    );
+    check!(
+        loaded.guide_seen,
+        "veterans shouldn't get the new-player guide"
+    );
     check!(crate::save::list_profiles().len() == 1, "migrated twice");
     std::fs::remove_dir_all(&dir).ok();
     Ok(())
@@ -9298,12 +10175,26 @@ fn new_character_starts_fresh() -> Outcome {
         if skill == Skill::Hitpoints {
             check!(lvl == 10, "Hitpoints starts at {}", lvl);
         } else {
-            check!(lvl == 1 && xp == 0, "{:?} starts at level {} ({} XP)", skill, lvl, xp);
+            check!(
+                lvl == 1 && xp == 0,
+                "{:?} starts at level {} ({} XP)",
+                skill,
+                lvl,
+                xp
+            );
         }
     }
-    check!(s.g.player_hp == 10, "player starts with {} HP", s.g.player_hp);
+    check!(
+        s.g.player_hp == 10,
+        "player starts with {} HP",
+        s.g.player_hp
+    );
     check!(s.g.bank.is_empty(), "the bank should start empty");
-    check!(s.count(ItemId::Coins) == 25, "starting coins: {}", s.count(ItemId::Coins));
+    check!(
+        s.count(ItemId::Coins) == 25,
+        "starting coins: {}",
+        s.count(ItemId::Coins)
+    );
     for tool in [
         ItemId::BronzeAxe,
         ItemId::BronzePickaxe,
@@ -9906,11 +10797,22 @@ fn npc_poison_cleared_on_death() -> Outcome {
     let mut s = Sim::new();
     s.tank();
     let (id, _) = s.npc(NpcKind::Goblin)?;
-    s.g.npcs.iter_mut().find(|n| n.id == id).unwrap().poison.inflict(6);
+    s.g.npcs
+        .iter_mut()
+        .find(|n| n.id == id)
+        .unwrap()
+        .poison
+        .inflict(6);
     s.kill_id(id, 200)?;
     let kc = s.g.keep.keep_kc;
     s.tp(legacy(32, 107));
-    let poison_after_death = s.g.npcs.iter().find(|n| n.id == id).unwrap().poison.severity;
+    let poison_after_death =
+        s.g.npcs
+            .iter()
+            .find(|n| n.id == id)
+            .unwrap()
+            .poison
+            .severity;
     s.tick(200);
     check!(
         poison_after_death == 0 && s.g.keep.keep_kc == kc,
@@ -11031,19 +11933,39 @@ const SCENARIOS: &[Scenario] = &[
         firemaking,
     ),
     ("Skills", "Smithing at the furnace", smithing),
-    ("Skills", "Fletching in stages: shafts, headless arrows, arrows, bows", fletching),
-    ("Skills", "Crafting: tan cowhide, sew leather with needle and thread by level", crafting),
+    (
+        "Skills",
+        "Fletching in stages: shafts, headless arrows, arrows, bows",
+        fletching,
+    ),
+    (
+        "Skills",
+        "Crafting: tan cowhide, sew leather with needle and thread by level",
+        crafting,
+    ),
     (
         "Skills",
         "Herblore (clean herb, mix and drink a potion)",
         herblore_and_potions,
     ),
     ("Skills", "Hunter (box trap)", hunter),
-    ("Skills", "Construction: furniture on a building plot", construction),
-    ("Skills", "Thieving: silk stall at level 20, guards catch thieves", thieving),
+    (
+        "Skills",
+        "Construction: furniture on a building plot",
+        construction,
+    ),
+    (
+        "Skills",
+        "Thieving: silk stall at level 20, guards catch thieves",
+        thieving,
+    ),
     ("Skills", "Agility (log balance)", agility),
     ("Skills", "Runebinding (air altar)", runebinding),
-    ("Skills", "Farming: herb patches grow in 4 stages and are picked by harvest lives", farming),
+    (
+        "Skills",
+        "Farming: herb patches grow in 4 stages and are picked by harvest lives",
+        farming,
+    ),
     (
         "Skills",
         "Prayer: bury bones, prayers drain, altar recharges",
@@ -11078,7 +12000,11 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Gust Bolt and Flame Bolt", magic_spells),
     ("Combat", "Frost Storm and Crimson Drain", elder_spells),
-    ("Combat", "The spellbook dims and filters spells you can't cast", spellbook_shows_what_you_can_cast),
+    (
+        "Combat",
+        "The spellbook dims and filters spells you can't cast",
+        spellbook_shows_what_you_can_cast,
+    ),
     (
         "Combat",
         "Special attack (Venomfang dagger)",
@@ -11095,136 +12021,560 @@ const SCENARIOS: &[Scenario] = &[
         "Worn helm, gloves, boots and amulet show on the player; bots wear gear too",
         worn_gear_shows,
     ),
-    ("World", "The tailor changes your look for free; it is saved", tailor_makeover_is_saved),
+    (
+        "World",
+        "The tailor changes your look for free; it is saved",
+        tailor_makeover_is_saved,
+    ),
     ("Combat", "Eating heals", eating_heals),
-    ("Combat", "Death plays out where you fell", death_plays_in_place),
-    ("Combat", "Death keeps the 3 most valuable items", death_keeps_three_most_valuable),
-    ("Combat", "A grave gives items back, for a fee over 100k", grave_reclaim),
-    ("Combat", "An unvisited grave sends items to storage", grave_expires_to_storage),
-    ("Combat", "A Blightlands death drops items on the floor", blightlands_death_drops_items),
+    (
+        "Combat",
+        "Death plays out where you fell",
+        death_plays_in_place,
+    ),
+    (
+        "Combat",
+        "Death keeps the 3 most valuable items",
+        death_keeps_three_most_valuable,
+    ),
+    (
+        "Combat",
+        "A grave gives items back, for a fee over 100k",
+        grave_reclaim,
+    ),
+    (
+        "Combat",
+        "An unvisited grave sends items to storage",
+        grave_expires_to_storage,
+    ),
+    (
+        "Combat",
+        "A Blightlands death drops items on the floor",
+        blightlands_death_drops_items,
+    ),
     ("Combat", "Minigame deaths are safe", minigame_death_is_safe),
-    ("Combat", "Respawning restores prayer, special and run", respawn_restores_stats),
-    ("Combat", "Bots play their death before going home", bot_death_plays_in_place),
-    ("Combat", "Poison hits every 30 ticks and fades", poison_hits_every_30_ticks_and_fades),
+    (
+        "Combat",
+        "Respawning restores prayer, special and run",
+        respawn_restores_stats,
+    ),
+    (
+        "Combat",
+        "Bots play their death before going home",
+        bot_death_plays_in_place,
+    ),
+    (
+        "Combat",
+        "Poison hits every 30 ticks and fades",
+        poison_hits_every_30_ticks_and_fades,
+    ),
     ("Combat", "Poison can kill", poison_can_kill),
     ("Combat", "Poison splats are green", poison_splats_are_green),
     ("Combat", "Wizards cast from range", wizards_cast_from_range),
-    ("Combat", "Ward against Magic blocks wizards", ward_against_magic_blocks_wizards),
-    ("Combat", "Ward against Missiles blocks archers", ward_against_missiles_blocks_archers),
-    ("Combat", "Loot drops after the death animation", loot_after_death_animation),
-    ("Combat", "Frost Storm freezes for 32 ticks", frost_storm_freeze),
-    ("Combat", "Each special-attack hit has its own hitsplat", spec_hits_splat_separately),
-    ("Combat", "Weak monsters ignore strong players", strong_players_are_ignored),
-    ("Combat", "Monsters grow tolerant after 10 minutes", monsters_grow_tolerant),
-    ("Combat", "Combat styles pick stab, slash or crush", styles_pick_attack_types),
-    ("Combat", "Longrange reaches 9 tiles and trains Defence", longrange_bow),
+    (
+        "Combat",
+        "Ward against Magic blocks wizards",
+        ward_against_magic_blocks_wizards,
+    ),
+    (
+        "Combat",
+        "Ward against Missiles blocks archers",
+        ward_against_missiles_blocks_archers,
+    ),
+    (
+        "Combat",
+        "Loot drops after the death animation",
+        loot_after_death_animation,
+    ),
+    (
+        "Combat",
+        "Frost Storm freezes for 32 ticks",
+        frost_storm_freeze,
+    ),
+    (
+        "Combat",
+        "Each special-attack hit has its own hitsplat",
+        spec_hits_splat_separately,
+    ),
+    (
+        "Combat",
+        "Weak monsters ignore strong players",
+        strong_players_are_ignored,
+    ),
+    (
+        "Combat",
+        "Monsters grow tolerant after 10 minutes",
+        monsters_grow_tolerant,
+    ),
+    (
+        "Combat",
+        "Combat styles pick stab, slash or crush",
+        styles_pick_attack_types,
+    ),
+    (
+        "Combat",
+        "Longrange reaches 9 tiles and trains Defence",
+        longrange_bow,
+    ),
     ("Combat", "Rapid shoots a tick faster", rapid_bow),
-    ("Combat", "Controlled XP is shared, and only on some weapons", controlled_xp),
-    ("Skilling", "Trees fall by the woodcutting rules", trees_fall_by_the_rules),
+    (
+        "Combat",
+        "Controlled XP is shared, and only on some weapons",
+        controlled_xp,
+    ),
+    (
+        "Skilling",
+        "Trees fall by the woodcutting rules",
+        trees_fall_by_the_rules,
+    ),
     ("Skilling", "Rocks respawn by ore", rock_respawn_times),
     (
         "Skilling",
         "Essence cavern: Magus Hollis sends you in, outcrops never run dry, no shop sells essence",
         essence_cavern_mining,
     ),
-    ("Skilling", "Tools need their skill level", tools_need_their_level),
-    ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
-    ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),
-    ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
-    ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
-    ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
-    ("Movement", "No run energy back while crossing an obstacle", no_run_energy_on_obstacles),
-    ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
-    ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
-    ("Economy", "Trades close when the traders move apart", trade_closes_when_apart),
-    ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
-    ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
-    ("Content", "Messages and hints use original wording", original_wording),
+    (
+        "Skilling",
+        "Tools need their skill level",
+        tools_need_their_level,
+    ),
+    (
+        "Minigames",
+        "A lamp lets you pick the skill",
+        lamp_lets_you_pick_the_skill,
+    ),
+    (
+        "Minigames",
+        "Random events are visitors you can talk to or dismiss",
+        random_event_visitors,
+    ),
+    (
+        "Combat",
+        "Only one attacker at a time outside multicombat areas",
+        single_way_combat,
+    ),
+    (
+        "Combat",
+        "Spells are aimed, level-gated and can splash",
+        aimed_spells,
+    ),
+    (
+        "Movement",
+        "Run energy drains and recovers by Agility level",
+        run_energy_formulas,
+    ),
+    (
+        "Movement",
+        "No run energy back while crossing an obstacle",
+        no_run_energy_on_obstacles,
+    ),
+    (
+        "Movement",
+        "Run needs 1% energy; Ctrl+click runs or walks once",
+        run_toggle_and_ctrl_click,
+    ),
+    (
+        "Skills",
+        "Fishing spots move every 250-530 ticks",
+        fishing_spots_move,
+    ),
+    (
+        "Economy",
+        "Trades close when the traders move apart",
+        trade_closes_when_apart,
+    ),
+    (
+        "Quests",
+        "Finishing a quest restores energy and cures poison",
+        quest_completion_restores,
+    ),
+    (
+        "Combat",
+        "Leaving the Ember Pits forfeits the run",
+        ember_pits_forfeit_on_leaving,
+    ),
+    (
+        "Content",
+        "Messages and hints use original wording",
+        original_wording,
+    ),
     (
         "Skilling",
         "The axe and pickaxe in hand are the ones in use",
         held_tool_matches_the_one_used,
     ),
-    ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
-    ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
-    ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
-    ("Movement", "Talk-to walks up beside the NPC (bankers over the counter)", talk_from_beside),
+    (
+        "Combat",
+        "Prayers in the same group turn each other off",
+        prayer_groups_exclusive,
+    ),
+    (
+        "Interface",
+        "Shift-click drop can be turned off",
+        shift_drop_setting,
+    ),
+    (
+        "Economy",
+        "Eat and equip with the bank open",
+        eat_and_equip_at_the_bank,
+    ),
+    (
+        "Movement",
+        "Talk-to walks up beside the NPC (bankers over the counter)",
+        talk_from_beside,
+    ),
     ("Movement", "Follow a bot until another click", follow_a_bot),
-    ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
-    ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
-    ("Skills", "Fishing spots sit on water beside a walkable shore", fishing_spots_sit_on_water),
-    ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
-    ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
-    ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
-    ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
+    (
+        "World",
+        "Millbrook has a bank, and no two shops share a name",
+        millbrook_has_a_bank,
+    ),
+    (
+        "Skills",
+        "A small net catches anchovies from level 15",
+        net_fishing_anchovies,
+    ),
+    (
+        "Skills",
+        "Fishing spots sit on water beside a walkable shore",
+        fishing_spots_sit_on_water,
+    ),
+    (
+        "Combat",
+        "Monsters aggro only near their spawn, and walk home after a chase",
+        aggression_from_spawn_and_walk_home,
+    ),
+    (
+        "Combat",
+        "The Hitpoints orb turns green when poisoned and a click drinks a cure",
+        hp_orb_cures_poison,
+    ),
+    (
+        "Combat",
+        "Each special attack plays its own move; plain weapons can't arm one",
+        special_attack_has_its_own_move,
+    ),
+    (
+        "Combat",
+        "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)",
+        max_hits_get_a_trimmed_splat,
+    ),
     (
         "Movement",
         "Obelisks send you to a random other obelisk; town levers only go to the keep and back",
         obelisks_are_random_and_levers_go_through_the_keep,
     ),
-    ("Movement", "Charters charge by distance, gliders are free after a quest, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
-    ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
-    ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
-    ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
-    ("Chat", "Public and Trade modes step from their tabs, friends get through, and they are kept", chat_public_and_trade_modes),
-    ("Bots", "Hide bots hides every bot but one fighting you, menus included; names are off, friends or all", hide_bots_except_your_foe),
-    ("Display", "Hovered and true tile outlines start off and the destination colour steps", tile_outlines_and_destination_colour),
-    ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
-    ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
-    ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
-    ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
-    ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
-    ("Economy", "Modify an open Trading Post offer's quantity and price", trading_post_modify_offer),
-    ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
-    ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
-    ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
-    ("World", "A dungeon never shows or takes the name of the surface beside it", dungeons_hide_the_surface),
-    ("Interface", "The Settings tab's view distance steps between 20 and 60 tiles", view_distance_setting),
-    ("Interface", "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low", alerts_chime_once),
-    ("Interface", "A carried clue's dig spot is marked on the minimap and world map", clue_target_is_marked),
-    ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
-    ("World", "Walls stand on tile edges: their tiles stay floor, nothing walks, sees or hits across", edge_walls_block_but_keep_their_tiles),
-    ("World", "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open", doors_open_close_and_block),
-    ("World", "Collision grid: kept up as doors, gates and trees change, never rebuilt every tick", collision_grid_follows_doors_gates_and_trees),
-    ("World", "A town steward sets where you wake after dying, for a one-time fee", steward_sets_respawn),
-    ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
-    ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
-    ("Interface", "The client layout switches between Fixed and Resizable and is saved", client_layout_switches_and_is_saved),
-    ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
-    ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
-    ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
-    ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
-    ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
-    ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
-    ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
-    ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
-    ("World", "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots", ships_moor_at_the_gangplanks),
-    ("World", "Music: an area's track unlocks on entry and the music follows; picked tracks, saved unlocks", music_tracks_unlock_as_you_explore),
-    ("Combat", "Boss arenas are enclosed: walls with one way in, bosses and waves on the floor, props to search", boss_arenas_are_enclosed),
-    ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
-    ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
-    ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
-    ("Chat", "Direct chat: Enter sends a typed line without opening the chat first", direct_chat_sends_without_opening),
-    ("Interface", "Shift-menu markers: tiles with colour and label, objects, monsters by pattern", markers_tag_tiles_objects_and_monsters),
-    ("Interface", "Inventory tags: Shift + right-click outlines an item in a colour", inventory_items_take_colour_tags),
-    ("Movement", "Minigame Teleport: a free channel to Banner Clash or the Ember Pits, 20-minute cooldown", minigame_teleport_has_its_own_cooldown),
-    ("Interface", "Screenshots: level-ups, quests and boss kills ask for one (Settings > Media)", screenshots_are_asked_for_at_big_moments),
-    ("Interface", "Keys: F-keys and tab keys rebind without sharing a key, and are saved", keys_rebind_and_follow_the_character),
-    ("Combat", "PKer hits roll against Defence, armour and Ward against Melee", pker_hits_respect_defence),
-    ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
-    ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
-    ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
-    ("World", "Roofs: hidden over the player inside, shown outside, all hidden with Hide roofs", roofs_hide_over_the_player),
-    ("Movement", "Walking away drops the old facing target", walking_away_drops_the_target),
-    ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
-    ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),
-    ("Session", "The chat log keeps its newest 500 lines", chat_log_is_capped),
-    ("Combat", "Trees block line of sight, the same both ways", trees_block_line_of_sight),
-    ("Movement", "Clicking an unreachable tile walks to the nearest reachable one", unreachable_click_walks_to_the_shore),
-    ("Minigames", "No random events while a window is open", no_random_events_in_windows),
-    ("Economy", "Shop prices follow stock", shop_prices_follow_stock),
+    (
+        "Movement",
+        "Charters charge by distance, gliders are free after a quest, balloons burn a log, canoes need an axe and level; Last-destination",
+        transport_fares,
+    ),
+    (
+        "Quests",
+        "Starting a quest names it in chat and warns below its recommended combat level",
+        quest_start_is_announced,
+    ),
+    (
+        "Combat",
+        "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line",
+        boss_kill_counts_and_valuable_drops,
+    ),
+    (
+        "Chat",
+        "Skilling spam can be filtered, lines can show timestamps, and ! commands answer",
+        chat_filter_timestamps_and_commands,
+    ),
+    (
+        "Chat",
+        "Public and Trade modes step from their tabs, friends get through, and they are kept",
+        chat_public_and_trade_modes,
+    ),
+    (
+        "Bots",
+        "Hide bots hides every bot but one fighting you, menus included; names are off, friends or all",
+        hide_bots_except_your_foe,
+    ),
+    (
+        "Display",
+        "Hovered and true tile outlines start off and the destination colour steps",
+        tile_outlines_and_destination_colour,
+    ),
+    (
+        "Combat",
+        "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen",
+        opponent_box_and_slayer_task,
+    ),
+    (
+        "Combat",
+        "The Prayer orb turns chosen quick-prayers on, or every prayer off",
+        quick_prayers_from_the_orb,
+    ),
+    (
+        "Combat",
+        "Poison and potion boosts show as timer infoboxes",
+        poison_and_boost_timers,
+    ),
+    (
+        "Interface",
+        "Loot and XP tracker tabs record drops by monster and XP rates, with resets",
+        loot_and_xp_trackers,
+    ),
+    (
+        "Interface",
+        "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank",
+        deposit_worn_and_collect_all,
+    ),
+    (
+        "Economy",
+        "Modify an open Trading Post offer's quantity and price",
+        trading_post_modify_offer,
+    ),
+    (
+        "Skills",
+        "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows",
+        level_ups_name_unlocks,
+    ),
+    (
+        "Interface",
+        "Drag an inventory item onto another slot to swap them",
+        drag_swaps_inventory_slots,
+    ),
+    (
+        "Skills",
+        "A fire burns for one to two minutes and leaves wood ash",
+        fires_burn_out_to_ashes,
+    ),
+    (
+        "World",
+        "A dungeon never shows or takes the name of the surface beside it",
+        dungeons_hide_the_surface,
+    ),
+    (
+        "Interface",
+        "The Settings tab's view distance steps between 20 and 60 tiles",
+        view_distance_setting,
+    ),
+    (
+        "Interface",
+        "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low",
+        alerts_chime_once,
+    ),
+    (
+        "Interface",
+        "A carried clue's dig spot is marked on the minimap and world map",
+        clue_target_is_marked,
+    ),
+    (
+        "World",
+        "Sandport's toll gate lets you through for 10 coins",
+        toll_gate_charges_ten_coins,
+    ),
+    (
+        "World",
+        "Walls stand on tile edges: their tiles stay floor, nothing walks, sees or hits across",
+        edge_walls_block_but_keep_their_tiles,
+    ),
+    (
+        "World",
+        "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open",
+        doors_open_close_and_block,
+    ),
+    (
+        "World",
+        "Collision grid: kept up as doors, gates and trees change, never rebuilt every tick",
+        collision_grid_follows_doors_gates_and_trees,
+    ),
+    (
+        "World",
+        "A town steward sets where you wake after dying, for a one-time fee",
+        steward_sets_respawn,
+    ),
+    (
+        "Interface",
+        "A depleted rock shows a respawn pie that empties as it grows back",
+        respawn_timer_counts_down,
+    ),
+    (
+        "Interface",
+        "Every Display switch flips its overlay, status bars included",
+        status_bars_toggle,
+    ),
+    (
+        "Interface",
+        "The client layout switches between Fixed and Resizable and is saved",
+        client_layout_switches_and_is_saved,
+    ),
+    (
+        "Interface",
+        "A dropped pile's timer runs out in two minutes; cheap piles can be hidden",
+        dropped_loot_times_out_and_hides_when_cheap,
+    ),
+    (
+        "Interface",
+        "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10",
+        two_level_ups_play_one_jingle_and_volume_steps,
+    ),
+    (
+        "Interface",
+        "Camera options: far zoom, zoom speed and inverted drag",
+        camera_options_change_zoom_and_drag,
+    ),
+    (
+        "Interface",
+        "Loot can be hidden or highlighted by item, and is tiered by value",
+        loot_lists_hide_and_highlight_piles,
+    ),
+    (
+        "Skilling",
+        "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace",
+        use_item_on_items_and_objects,
+    ),
+    (
+        "World",
+        "Wells fill buckets; fountains fill buckets and vials, one a tick",
+        wells_and_fountains_fill_containers,
+    ),
+    (
+        "World",
+        "Market stalls: mixed wares facing the square; Browse takes nothing",
+        market_stalls_are_mixed_and_face_the_square,
+    ),
+    (
+        "World",
+        "Signposts at road junctions: an arm per road, Read names where each goes",
+        signposts_stand_at_junctions_and_read_out_their_roads,
+    ),
+    (
+        "World",
+        "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots",
+        ships_moor_at_the_gangplanks,
+    ),
+    (
+        "World",
+        "Music: an area's track unlocks on entry and the music follows; picked tracks, saved unlocks",
+        music_tracks_unlock_as_you_explore,
+    ),
+    (
+        "Combat",
+        "Boss arenas are enclosed: walls with one way in, bosses and waves on the floor, props to search",
+        boss_arenas_are_enclosed,
+    ),
+    (
+        "Skilling",
+        "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking",
+        make_x_cooks_a_batch,
+    ),
+    (
+        "Combat",
+        "Big monsters stand on several tiles and are fought from an edge",
+        big_monsters_fill_several_tiles,
+    ),
+    (
+        "Movement",
+        "Player routes take the fewest tiles, trying W, E, S, N first",
+        player_paths_take_fewest_ticks,
+    ),
+    (
+        "Chat",
+        "Direct chat: Enter sends a typed line without opening the chat first",
+        direct_chat_sends_without_opening,
+    ),
+    (
+        "Interface",
+        "Shift-menu markers: tiles with colour and label, objects, monsters by pattern",
+        markers_tag_tiles_objects_and_monsters,
+    ),
+    (
+        "Interface",
+        "Inventory tags: Shift + right-click outlines an item in a colour",
+        inventory_items_take_colour_tags,
+    ),
+    (
+        "Movement",
+        "Minigame Teleport: a free channel to Banner Clash or the Ember Pits, 20-minute cooldown",
+        minigame_teleport_has_its_own_cooldown,
+    ),
+    (
+        "Interface",
+        "Screenshots: level-ups, quests and boss kills ask for one (Settings > Media)",
+        screenshots_are_asked_for_at_big_moments,
+    ),
+    (
+        "Interface",
+        "Keys: F-keys and tab keys rebind without sharing a key, and are saved",
+        keys_rebind_and_follow_the_character,
+    ),
+    (
+        "Combat",
+        "PKer hits roll against Defence, armour and Ward against Melee",
+        pker_hits_respect_defence,
+    ),
+    (
+        "Movement",
+        "Chasing re-paths when the target moves",
+        chase_repaths_to_a_moving_target,
+    ),
+    (
+        "Combat",
+        "Prayer drains by drain effect and prayer bonus",
+        prayer_drain_rates,
+    ),
+    (
+        "World",
+        "NPCs wander in their own range and never stack",
+        npcs_wander_and_never_stack,
+    ),
+    (
+        "World",
+        "Roofs: hidden over the player inside, shown outside, all hidden with Hide roofs",
+        roofs_hide_over_the_player,
+    ),
+    (
+        "Movement",
+        "Walking away drops the old facing target",
+        walking_away_drops_the_target,
+    ),
+    (
+        "Session",
+        "No logout or load in combat; loading asks first",
+        no_logout_in_combat,
+    ),
+    (
+        "Economy",
+        "Bank, shop and trade move 1/5/10/All",
+        quantities,
+    ),
+    (
+        "Session",
+        "The chat log keeps its newest 500 lines",
+        chat_log_is_capped,
+    ),
+    (
+        "Combat",
+        "Trees block line of sight, the same both ways",
+        trees_block_line_of_sight,
+    ),
+    (
+        "Movement",
+        "Clicking an unreachable tile walks to the nearest reachable one",
+        unreachable_click_walks_to_the_shore,
+    ),
+    (
+        "Minigames",
+        "No random events while a window is open",
+        no_random_events_in_windows,
+    ),
+    (
+        "Economy",
+        "Shop prices follow stock",
+        shop_prices_follow_stock,
+    ),
     ("Economy", "Shops restock and destock", shops_restock),
-    ("Economy", "No profit buying from shops for the Trading Post", no_shop_to_market_profit),
+    (
+        "Economy",
+        "No profit buying from shops for the Trading Post",
+        no_shop_to_market_profit,
+    ),
     (
         "Combat",
         "Arrows land after the bow hit delay",
@@ -11283,7 +12633,11 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),
-    ("Skills", "XP is kept to one decimal and shown whole", xp_keeps_tenths),
+    (
+        "Skills",
+        "XP is kept to one decimal and shown whole",
+        xp_keeps_tenths,
+    ),
     ("Combat", "Death and respawn", death_and_respawn),
     (
         "Economy",
@@ -11344,15 +12698,27 @@ const SCENARIOS: &[Scenario] = &[
         treasure_trails,
     ),
     ("Minigames", "Random events and genie lamp", random_events),
-    ("Minigames", "Random events are rare and harmless", random_events_are_rare),
-    ("Minigames", "No random events in boss lairs", no_random_events_in_boss_lairs),
+    (
+        "Minigames",
+        "Random events are rare and harmless",
+        random_events_are_rare,
+    ),
+    (
+        "Minigames",
+        "No random events in boss lairs",
+        no_random_events_in_boss_lairs,
+    ),
     ("MMO", "Bots move, train, and chat", bots_live_their_lives),
     (
         "MMO",
         "Blightlands PvP (safe in town, PKers attack outside)",
         blightlands_pvp,
     ),
-    ("MMO", "PKers only fight within the Blightlands level range", pkers_respect_combat_range),
+    (
+        "MMO",
+        "PKers only fight within the Blightlands level range",
+        pkers_respect_combat_range,
+    ),
     ("MMO", "Leaderboard", leaderboard),
     (
         "Saves",
@@ -11369,8 +12735,16 @@ const SCENARIOS: &[Scenario] = &[
         "An old single-file save becomes a profile",
         legacy_save_migrates,
     ),
-    ("Saves", "New characters start from scratch", new_character_starts_fresh),
-    ("Saves", "Settings are kept with each character", settings_follow_the_character),
+    (
+        "Saves",
+        "New characters start from scratch",
+        new_character_starts_fresh,
+    ),
+    (
+        "Saves",
+        "Settings are kept with each character",
+        settings_follow_the_character,
+    ),
     ("Core", "600 ms game tick", tick_engine),
     ("Core", "Run energy regenerates", run_energy_regenerates),
     ("Skills", "All 23 skills, levels 1-99", all_23_skills),
@@ -11660,4 +13034,3 @@ fn feature_report() {
         failures
     );
 }
-

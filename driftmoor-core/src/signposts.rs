@@ -12,7 +12,7 @@
 //! same signposts, and nothing about them is saved.
 
 use crate::stalls::Side;
-use crate::types::{TilePos, SURFACE_H};
+use crate::types::{SURFACE_H, TilePos};
 use crate::world::Terrain;
 use crate::worldgen::RegionName;
 use std::collections::VecDeque;

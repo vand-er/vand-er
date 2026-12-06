@@ -386,8 +386,20 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &s
         OrbGlyph::Boot => {
             // A boot facing right: shaft, heel, foot and a rounded toe, outlined in black.
             let parts = |grow: f32, c: Color| {
-                draw_rectangle(cx - 5.0 - grow, cy - 8.0 - grow, 6.0 + 2.0 * grow, 12.0 + 2.0 * grow, c);
-                draw_rectangle(cx - 5.0 - grow, cy + 2.0 - grow, 10.0 + 2.0 * grow, 5.0 + 2.0 * grow, c);
+                draw_rectangle(
+                    cx - 5.0 - grow,
+                    cy - 8.0 - grow,
+                    6.0 + 2.0 * grow,
+                    12.0 + 2.0 * grow,
+                    c,
+                );
+                draw_rectangle(
+                    cx - 5.0 - grow,
+                    cy + 2.0 - grow,
+                    10.0 + 2.0 * grow,
+                    5.0 + 2.0 * grow,
+                    c,
+                );
                 draw_circle(cx + 5.0, cy + 4.5, 2.5 + grow, c);
                 // The instep slopes from the shaft down to the toe; the heel sticks out back.
                 draw_triangle(
@@ -396,13 +408,26 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &s
                     vec2(cx + 6.0 + grow, cy + 2.0),
                     c,
                 );
-                draw_rectangle(cx - 6.5 - grow, cy + 3.0 - grow, 2.0 + grow, 4.0 + 2.0 * grow, c);
+                draw_rectangle(
+                    cx - 6.5 - grow,
+                    cy + 3.0 - grow,
+                    2.0 + grow,
+                    4.0 + 2.0 * grow,
+                    c,
+                );
             };
             parts(1.0, BLACK);
             parts(0.0, ink);
             // The cuff and the sole.
             draw_line(cx - 5.0, cy - 5.0, cx + 1.0, cy - 5.0, 1.0, BLACK);
-            draw_line(cx - 5.0, cy + 6.0, cx + 7.0, cy + 6.0, 1.0, Color::new(0.4, 0.3, 0.2, 1.0));
+            draw_line(
+                cx - 5.0,
+                cy + 6.0,
+                cx + 7.0,
+                cy + 6.0,
+                1.0,
+                Color::new(0.4, 0.3, 0.2, 1.0),
+            );
         }
         OrbGlyph::Blade => {
             // A sword point-up and to the right: outlined blade, crossguard and grip.
@@ -411,7 +436,14 @@ pub fn orb(cx: f32, cy: f32, fill: f32, color: Color, glyph: OrbGlyph, value: &s
             draw_line(base.x, base.y, tip.x, tip.y, 2.5, ink);
             draw_line(cx - 6.0, cy - 2.0, cx + 2.0, cy + 6.0, 4.0, BLACK);
             draw_line(cx - 5.0, cy - 1.0, cx + 1.0, cy + 5.0, 2.0, BRASS);
-            draw_line(cx - 2.0, cy + 2.0, cx - 7.0, cy + 7.0, 3.0, Color::new(0.45, 0.28, 0.14, 1.0));
+            draw_line(
+                cx - 2.0,
+                cy + 2.0,
+                cx - 7.0,
+                cy + 7.0,
+                3.0,
+                Color::new(0.45, 0.28, 0.14, 1.0),
+            );
         }
     }
 }
@@ -495,8 +527,19 @@ pub fn spade(x: f32, y: f32, scale: f32) {
     let steel = Color::new(0.78, 0.8, 0.84, 1.0);
     draw_line(x, y - 5.0 * k, x, y - 15.0 * k, 4.0 * k, BLACK);
     draw_line(x, y - 5.0 * k, x, y - 15.0 * k, 2.0 * k, wood);
-    draw_line(x - 3.0 * k, y - 15.0 * k, x + 3.0 * k, y - 15.0 * k, 2.0 * k, wood);
-    let (l, r, t) = (vec2(x - 4.0 * k, y - 6.0 * k), vec2(x + 4.0 * k, y - 6.0 * k), vec2(x, y));
+    draw_line(
+        x - 3.0 * k,
+        y - 15.0 * k,
+        x + 3.0 * k,
+        y - 15.0 * k,
+        2.0 * k,
+        wood,
+    );
+    let (l, r, t) = (
+        vec2(x - 4.0 * k, y - 6.0 * k),
+        vec2(x + 4.0 * k, y - 6.0 * k),
+        vec2(x, y),
+    );
     draw_triangle(l, r, t, steel);
     draw_rectangle(x - 4.0 * k, y - 8.0 * k, 8.0 * k, 2.5 * k, steel);
     draw_triangle_lines(l, r, t, 1.0, BLACK);

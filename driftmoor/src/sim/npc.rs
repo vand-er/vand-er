@@ -176,7 +176,8 @@ impl GameState {
                         }
                         total_dmg_to_player += dmg;
                         self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
-                        self.player_hitsplats.push(HitSplat::new(dmg, SplatKind::Damage));
+                        self.player_hitsplats
+                            .push(HitSplat::new(dmg, SplatKind::Damage));
                     }
                 } else if frozen {
                     // Frozen in place: can still fight back, but can't chase.
@@ -269,7 +270,8 @@ impl GameState {
                 total_dmg_to_player += bot_dmg;
                 self.attacked_by = Some(PendingInteraction::AttackBot(bot.id));
                 self.fighting = Some((PendingInteraction::AttackBot(bot.id), self.tick_count));
-                self.player_hitsplats.push(HitSplat::new(bot_dmg, SplatKind::Damage));
+                self.player_hitsplats
+                    .push(HitSplat::new(bot_dmg, SplatKind::Damage));
             }
         }
         total_dmg_to_player

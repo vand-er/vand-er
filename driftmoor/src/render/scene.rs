@@ -11,8 +11,8 @@ use crate::render::palette as pal;
 use crate::render::terrain::draw_terrain;
 use crate::tools::demo::Demo;
 use crate::types::TilePos;
+use crate::{GameState, render, ui::frame};
 use driftmoor_core::floors::{FLOOR_HEIGHT, UpperFloor};
-use crate::{GameState, ui::frame, render};
 use macroquad::prelude::*;
 
 /// What every drawing step of this frame shares.
@@ -47,36 +47,42 @@ impl Scene {
         dt: f32,
         tick_alpha: f32,
     ) -> Self {
-        let mut player_world =
-            interp_run_vec3(
-                state.player_prev_pos,
-                state.player_mid_pos,
-                state.player_pos,
-                tick_alpha,
-            );
+        let mut player_world = interp_run_vec3(
+            state.player_prev_pos,
+            state.player_mid_pos,
+            state.player_pos,
+            tick_alpha,
+        );
         let player_act = state.action.act;
         // Visual-only placement: across the log balance or a shortcut (over the rock's
         // heights, since the player stays on the ground), lie where you fell.
         let mut sidle_face = None;
         if player_act.carries_player()
-            && let Some(from) = state.action.from {
-                let secs = if player_act == Act::Agility { 2.0 } else { player_act.period() };
-                let k = (player_anim.t / secs).clamp(0.0, 1.0);
-                let (a, b) = (tile_to_world_vec3(from), tile_to_world_vec3(state.player_pos));
-                player_world = a.lerp(b, k);
-                // Side on along a ledge: look square to the way across.
-                let along = (b - a).normalize_or_zero();
-                if player_act == Act::Sidle {
-                    sidle_face = Some(vec3(-along.z, 0.0, along.x));
-                }
+            && let Some(from) = state.action.from
+        {
+            let secs = if player_act == Act::Agility {
+                2.0
+            } else {
+                player_act.period()
+            };
+            let k = (player_anim.t / secs).clamp(0.0, 1.0);
+            let (a, b) = (
+                tile_to_world_vec3(from),
+                tile_to_world_vec3(state.player_pos),
+            );
+            player_world = a.lerp(b, k);
+            // Side on along a ledge: look square to the way across.
+            let along = (b - a).normalize_or_zero();
+            if player_act == Act::Sidle {
+                sidle_face = Some(vec3(-along.z, 0.0, along.x));
             }
+        }
         // Standing on the ground: the camera, which looks at the player, follows the slope.
         player_world = on_ground(&state.world, player_world);
         let showing_death = player_act == Act::Death && state.player_prev_pos == state.player_pos;
-        if showing_death
-            && let Some(at) = state.action.target {
-                player_world = tile_ground(&state.world, at);
-            }
+        if showing_death && let Some(at) = state.action.target {
+            player_world = tile_ground(&state.world, at);
+        }
         let player_face = state
             .action
             .target
@@ -173,11 +179,15 @@ pub(crate) fn draw_world(
     );
     render::markers::draw_markers(state, view_r, s.tick_alpha);
     draw_objects(&state.world, state.player_pos, view_r, fog);
-    draw_standards(&state.world, &state.cw, s.player_world, state.player_pos, view_r);
+    draw_standards(
+        &state.world,
+        &state.cw,
+        s.player_world,
+        state.player_pos,
+        view_r,
+    );
     for g in &state.world.ground_items {
-        if !within_view(g.pos, state.player_pos, view_r)
-            || state.settings.hides_pile(g)
-        {
+        if !within_view(g.pos, state.player_pos, view_r) || state.settings.hides_pile(g) {
             continue;
         }
         let gp = tile_ground(&state.world, g.pos);
@@ -242,7 +252,10 @@ mod tests {
     fn things_past_the_drawn_terrain_are_culled() {
         let me = TilePos { x: 100, y: 100 };
         assert!(within_view(TilePos { x: 118, y: 82 }, me, 26));
-        assert!(!within_view(TilePos { x: 126, y: 80 }, me, 26), "the drawn area is round");
+        assert!(
+            !within_view(TilePos { x: 126, y: 80 }, me, 26),
+            "the drawn area is round"
+        );
         assert!(!within_view(TilePos { x: 127, y: 100 }, me, 26));
         assert!(!within_view(TilePos { x: 100, y: 60 }, me, 26));
     }

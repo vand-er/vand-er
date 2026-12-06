@@ -6,12 +6,12 @@
 //! listed tile, saves `NN-name.png`, and exits (see `CREATIVE.md`).
 
 use crate::GameState;
-use crate::combat::NpcKind;
-use crate::assets::item_models::{self, ItemModels};
 use crate::app::login::LoginScreen;
-use crate::types::{ItemId, ItemStack, SidebarTab, Skill, TilePos};
+use crate::assets::item_models::{self, ItemModels};
+use crate::combat::NpcKind;
 use crate::render::text as font;
 use crate::sim::command::Command;
+use crate::types::{ItemId, ItemStack, SidebarTab, Skill, TilePos};
 use crate::ui::{ChatFilter, MenuOption, RightClickMenu};
 use macroquad::prelude::*;
 
@@ -218,8 +218,15 @@ impl Tour {
         spec.split(';')
             .filter_map(|e| {
                 let f: Vec<&str> = e.split(',').map(str::trim).collect();
-                let (x, y) = (f.first()?.parse::<i32>().ok()?, f.get(1)?.parse::<i32>().ok()?);
-                let name = f.get(2).filter(|n| !n.is_empty()).map(|n| n.to_string()).unwrap_or(format!("{x}-{y}"));
+                let (x, y) = (
+                    f.first()?.parse::<i32>().ok()?,
+                    f.get(1)?.parse::<i32>().ok()?,
+                );
+                let name = f
+                    .get(2)
+                    .filter(|n| !n.is_empty())
+                    .map(|n| n.to_string())
+                    .unwrap_or(format!("{x}-{y}"));
                 let dist: f32 = f.get(3).and_then(|v| v.parse().ok()).unwrap_or(0.0);
                 let yaw: f32 = f.get(4).and_then(|v| v.parse().ok()).unwrap_or(f32::NAN);
                 Some(format!("shot:{x},{y},{dist},{yaw},{name}"))
@@ -246,18 +253,44 @@ impl Tour {
             Some(rest) => rest.splitn(5, ',').nth(4).unwrap_or(rest),
             None => step,
         };
-        step.replace("place:", "").replace([' ', '\'', '/', ',', ':', '@'], "-").to_lowercase()
+        step.replace("place:", "")
+            .replace([' ', '\'', '/', ',', ':', '@'], "-")
+            .to_lowercase()
     }
 
     /// Draws the whole surface, scaled to the window, with the place names.
     pub fn draw_world_map(world: &crate::world::World) {
         clear_background(Color::from_rgba(20, 40, 80, 255));
         let tex = crate::ui::build_world_map(world);
-        let s = (screen_width() / crate::types::MAP_WIDTH as f32).min(screen_height() / crate::types::SURFACE_H as f32);
-        draw_texture_ex(&tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(crate::types::MAP_WIDTH as f32 * s, crate::types::SURFACE_H as f32 * s)), ..Default::default() });
+        let s = (screen_width() / crate::types::MAP_WIDTH as f32)
+            .min(screen_height() / crate::types::SURFACE_H as f32);
+        draw_texture_ex(
+            &tex,
+            0.0,
+            0.0,
+            WHITE,
+            DrawTextureParams {
+                dest_size: Some(vec2(
+                    crate::types::MAP_WIDTH as f32 * s,
+                    crate::types::SURFACE_H as f32 * s,
+                )),
+                ..Default::default()
+            },
+        );
         for l in &world.labels {
-            if l.pos.y < crate::types::SURFACE_H && matches!(l.kind, crate::worldgen::LabelKind::City | crate::worldgen::LabelKind::Town) {
-                font::centred_hard_shadow(l.name, l.pos.x as f32 * s, l.pos.y as f32 * s, 12.0, WHITE);
+            if l.pos.y < crate::types::SURFACE_H
+                && matches!(
+                    l.kind,
+                    crate::worldgen::LabelKind::City | crate::worldgen::LabelKind::Town
+                )
+            {
+                font::centred_hard_shadow(
+                    l.name,
+                    l.pos.x as f32 * s,
+                    l.pos.y as f32 * s,
+                    12.0,
+                    WHITE,
+                );
             }
         }
     }
@@ -275,7 +308,11 @@ impl Tour {
         match step.as_str() {
             "login" => {
                 // A few characters to choose from.
-                for (name, xp) in [("Rowan", 2_000u32), ("Mira of Fen", 40_000), ("Old Tobias", 900_000)] {
+                for (name, xp) in [
+                    ("Rowan", 2_000u32),
+                    ("Mira of Fen", 40_000),
+                    ("Old Tobias", 900_000),
+                ] {
                     let mut d = g.save_data();
                     d.player_name = name.to_string();
                     for skill in crate::types::Skill::ALL {
@@ -285,7 +322,9 @@ impl Tour {
                 }
                 screen.show_list();
             }
-            "login-new-name" => screen.show_new_name("Rowan", Some("A character called Rowan already exists.")),
+            "login-new-name" => {
+                screen.show_new_name("Rowan", Some("A character called Rowan already exists."))
+            }
             "login-look" => {
                 let look = driftmoor_core::appearance::Appearance {
                     build: driftmoor_core::appearance::Build::Slight,
@@ -362,9 +401,12 @@ impl Tour {
             "walk-flag" => {
                 // A walk under way: the flag on the minimap and the outline on the ground.
                 let p = g.player_pos;
-                g.player_path = [TilePos::new(p.x + 3, p.y - 2), TilePos::new(p.x + 5, p.y - 4)]
-                    .into_iter()
-                    .collect();
+                g.player_path = [
+                    TilePos::new(p.x + 3, p.y - 2),
+                    TilePos::new(p.x + 5, p.y - 4),
+                ]
+                .into_iter()
+                .collect();
             }
             "combat" => {
                 g.player_path.clear();
@@ -387,15 +429,22 @@ impl Tour {
                     (3, crate::types::SplatKind::Poison),
                     (12, crate::types::SplatKind::Damage),
                 ] {
-                    g.player_hitsplats.push(crate::types::HitSplat { ticks_remaining: 200, ..crate::types::HitSplat::new(damage, kind) });
+                    g.player_hitsplats.push(crate::types::HitSplat {
+                        ticks_remaining: 200,
+                        ..crate::types::HitSplat::new(damage, kind)
+                    });
                 }
                 // The opponent box on the nearest monster, and a Slayer task under it.
                 let me = g.player_pos;
-                if let Some(n) = g.npcs.iter().filter(|n| n.kind.stats().attackable)
+                if let Some(n) = g
+                    .npcs
+                    .iter()
+                    .filter(|n| n.kind.stats().attackable)
                     .min_by_key(|n| n.pos.chebyshev_distance(me))
                 {
                     g.fighting = Some((crate::PendingInteraction::AttackNpc(n.id), g.tick_count));
-                }                g.pvm.assign_slayer_task(&g.skills);
+                }
+                g.pvm.assign_slayer_task(&g.skills);
                 g.skills.boost(crate::types::Skill::Attack, 4);
             }
             "skills" => {
@@ -435,13 +484,21 @@ impl Tour {
             "logout" => g.ui.active_tab = SidebarTab::Logout,
             "loot-tracker" => {
                 let at = g.player_pos;
-                for kind in [NpcKind::Goblin, NpcKind::Goblin, NpcKind::Cow, NpcKind::Vyrnax] {
+                for kind in [
+                    NpcKind::Goblin,
+                    NpcKind::Goblin,
+                    NpcKind::Cow,
+                    NpcKind::Vyrnax,
+                ] {
                     g.handle_npc_death(kind, at);
                 }
                 g.ui.active_tab = SidebarTab::Loot;
             }
             "xp-tracker" => {
-                for (skill, xp) in [(crate::types::Skill::Fishing, 40), (crate::types::Skill::Attack, 64)] {
+                for (skill, xp) in [
+                    (crate::types::Skill::Fishing, 40),
+                    (crate::types::Skill::Attack, 64),
+                ] {
                     for _ in 0..3 {
                         g.skills.add_xp(skill, xp);
                         g.game_tick();
@@ -494,11 +551,19 @@ impl Tour {
                 .into_iter()
                 .enumerate()
                 {
-                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7, noted: false });
+                    g.bank.push(ItemStack {
+                        id,
+                        amount: 1 + k as u32 * 7,
+                        noted: false,
+                    });
                 }
                 g.bank[3].amount = 0;
                 // Weapons in tab 1, shields in tab 2.
-                for id in [ItemId::BronzeSword, ItemId::IronScimitar, ItemId::SteelScimitar] {
+                for id in [
+                    ItemId::BronzeSword,
+                    ItemId::IronScimitar,
+                    ItemId::SteelScimitar,
+                ] {
                     g.bank_tabs.set(id, 1);
                 }
                 for id in [ItemId::WoodenShield, ItemId::IronKiteshield] {
@@ -507,8 +572,17 @@ impl Tour {
             }
             "bank-search" => {
                 g.ui.bank_open = true;
-                for id in [ItemId::Logs, ItemId::Coins, ItemId::OakLogs, ItemId::Shrimps] {
-                    g.bank.push(ItemStack { id, amount: 20, noted: false });
+                for id in [
+                    ItemId::Logs,
+                    ItemId::Coins,
+                    ItemId::OakLogs,
+                    ItemId::Shrimps,
+                ] {
+                    g.bank.push(ItemStack {
+                        id,
+                        amount: 20,
+                        noted: false,
+                    });
                 }
                 g.ui.bank_search = Some("log".to_string());
             }
@@ -543,7 +617,11 @@ impl Tour {
                     shoes: 2,
                     ..Default::default()
                 };
-                if let Some(n) = g.npcs.iter().find(|n| n.kind == crate::combat::NpcKind::Tailor) {
+                if let Some(n) = g
+                    .npcs
+                    .iter()
+                    .find(|n| n.kind == crate::combat::NpcKind::Tailor)
+                {
                     let p = crate::types::TilePos::new(n.pos.x + 1, n.pos.y);
                     g.teleport_player(p);
                 }
@@ -632,7 +710,14 @@ impl Tour {
                 g.teleport_player(at);
                 for (n, id) in item_models::all_items().into_iter().enumerate() {
                     let p = TilePos::new(at.x - 5 + (n % 10) as i32, at.y - 6 + (n / 10) as i32);
-                    g.world.spawn_ground_item(ItemStack { id, amount: 1, noted: false }, p);
+                    g.world.spawn_ground_item(
+                        ItemStack {
+                            id,
+                            amount: 1,
+                            noted: false,
+                        },
+                        p,
+                    );
                 }
             }
             "item-icons" => {}
@@ -641,7 +726,11 @@ impl Tour {
             }
             "world-map-zoomed" => {
                 g.teleport_player(home);
-                g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.6, center: vec2(home.x as f32, home.y as f32 - 60.0), ..crate::ui::WorldMapView::whole() });
+                g.ui.world_map = Some(crate::ui::WorldMapView {
+                    zoom: 1.6,
+                    center: vec2(home.x as f32, home.y as f32 - 60.0),
+                    ..crate::ui::WorldMapView::whole()
+                });
             }
             step if step.starts_with("place:") => {
                 g.ui.world_map = None;
@@ -649,7 +738,11 @@ impl Tour {
                 if let Some(l) = g.world.labels.iter().find(|l| l.name == name) {
                     let target = l.pos;
                     let dest = (0..15)
-                        .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| TilePos::new(target.x + dx, target.y + dy))))
+                        .flat_map(|r| {
+                            (-r..=r).flat_map(move |dy| {
+                                (-r..=r).map(move |dx| TilePos::new(target.x + dx, target.y + dy))
+                            })
+                        })
                         .find(|p| g.world.is_tile_walkable(*p));
                     if let Some(d) = dest {
                         g.teleport_player(d);
@@ -668,7 +761,11 @@ impl Tour {
             step if step.starts_with("shot:") => {
                 g.ui.world_map = None;
                 let f: Vec<&str> = step[5..].splitn(5, ',').collect();
-                let num = |i: usize| f.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(f32::NAN);
+                let num = |i: usize| {
+                    f.get(i)
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(f32::NAN)
+                };
                 g.teleport_player(TilePos::new(num(0) as i32, num(1) as i32));
                 if num(2) > 0.0 {
                     g.cam_dist = num(2).clamp(6.0, 50.0);
@@ -697,19 +794,33 @@ impl Tour {
             draw_rectangle(x, y, 48.0, 48.0, Color::from_rgba(50, 42, 36, 255));
             models.draw_icon(id, x, y, 48.0);
             // Cut to leave a gap before the next column.
-            font::text(&font::fit(id.def().name, 11.0, 74.0), x, y + 57.0, 11.0, WHITE);
+            font::text(
+                &font::fit(id.def().name, 11.0, 74.0),
+                x,
+                y + 57.0,
+                11.0,
+                WHITE,
+            );
         }
     }
 
     /// Called after everything is drawn; captures the screen when the step has settled.
     pub fn after_frame(&mut self) {
         self.frame += 1;
-        let settle = if self.current().starts_with("anim:") { ANIM_SETTLE_FRAMES } else { SETTLE_FRAMES };
+        let settle = if self.current().starts_with("anim:") {
+            ANIM_SETTLE_FRAMES
+        } else {
+            SETTLE_FRAMES
+        };
         if self.frame < settle {
             return;
         }
         let name = self.current();
-        let file = self.dir.join(format!("{:02}-{}.png", self.step + 1, Self::file_name(name)));
+        let file = self.dir.join(format!(
+            "{:02}-{}.png",
+            self.step + 1,
+            Self::file_name(name)
+        ));
         get_screen_data().export_png(&file.to_string_lossy());
         self.done
             .push(file.file_name().unwrap().to_string_lossy().to_string());

@@ -20,7 +20,13 @@ mod timing {
         for _ in 0..50 {
             g.game_tick();
         }
-        println!("generate {:?}, 10 clones {:?}, new_state {:?}, 50 ticks {:?}", took, t2 - t, new_state, t3.elapsed());
+        println!(
+            "generate {:?}, 10 clones {:?}, new_state {:?}, 50 ticks {:?}",
+            took,
+            t2 - t,
+            new_state,
+            t3.elapsed()
+        );
     }
 }
 
@@ -44,7 +50,10 @@ pub(crate) mod reach {
         }
         // Stairs and ladders between a building's floors.
         for c in &w.climbs {
-            by_pos.entry(c.pos).or_default().extend(c.up.into_iter().chain(c.down));
+            by_pos
+                .entry(c.pos)
+                .or_default()
+                .extend(c.up.into_iter().chain(c.down));
         }
         // Teleports by NPC and the portals back: Magus Hollis sends you to the essence
         // cavern (talked to from beside him), and its portal brings you back.
@@ -71,7 +80,10 @@ pub(crate) mod reach {
                             }
                         }
                     }
-                    if (dx == 0 || dy == 0) && !seen[tile_index(n.x, n.y)] && w.can_step_opening_doors(p, n) {
+                    if (dx == 0 || dy == 0)
+                        && !seen[tile_index(n.x, n.y)]
+                        && w.can_step_opening_doors(p, n)
+                    {
                         seen[tile_index(n.x, n.y)] = true;
                         q.push_back(n);
                     }
@@ -137,6 +149,11 @@ pub(crate) mod reach {
             .chain(g.bots.iter().map(|b| (b.name.to_string(), b.pos)))
             .collect();
         let bad = unreachable(&g.world, &npcs);
-        assert!(bad.is_empty(), "{} unreachable things, for example:\n{}", bad.len(), bad.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+        assert!(
+            bad.is_empty(),
+            "{} unreachable things, for example:\n{}",
+            bad.len(),
+            bad.iter().take(40).cloned().collect::<Vec<_>>().join("\n")
+        );
     }
 }

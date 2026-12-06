@@ -1,11 +1,11 @@
 #[cfg(test)]
 mod tests {
     use crate::bots::SimBot;
-    use crate::legacy::legacy;
     use crate::clues::ClueState;
     use crate::combat::calculate_melee_hit;
     use crate::economy::{GeneralStore, TradingPost};
     use crate::items::{EquipmentBonus, Inventory};
+    use crate::legacy::legacy;
     use crate::pvm::PvmState;
     use crate::random_events::RandomEventManager;
     use crate::types::{ActivePrayers, CombatStyle, ItemId, Skill, SkillSet};
@@ -258,26 +258,43 @@ mod tests {
 mod export {
     #[test]
     fn export_map_png() {
-        let Some(path) = std::env::var_os("DRIFTMOOR_MAP_PNG") else { return };
+        let Some(path) = std::env::var_os("DRIFTMOOR_MAP_PNG") else {
+            return;
+        };
         let w = crate::world::World::new();
-        let (mw, mh) = (crate::types::MAP_WIDTH as u16, crate::types::MAP_HEIGHT as u16);
+        let (mw, mh) = (
+            crate::types::MAP_WIDTH as u16,
+            crate::types::MAP_HEIGHT as u16,
+        );
         let mut img = macroquad::texture::Image::gen_image_color(mw, mh, macroquad::color::BLACK);
         for y in 0..mh as i32 {
             for x in 0..mw as i32 {
                 let (r, g, b) = w.get_terrain(crate::types::TilePos::new(x, y)).map_rgb();
-                img.set_pixel(x as u32, y as u32, macroquad::color::Color::from_rgba(r, g, b, 255));
+                img.set_pixel(
+                    x as u32,
+                    y as u32,
+                    macroquad::color::Color::from_rgba(r, g, b, 255),
+                );
             }
         }
         for o in &w.objects {
             let c = match o.kind {
-                crate::world::ObjectKind::Transport(_) => macroquad::color::Color::from_rgba(0, 255, 255, 255),
-                crate::world::ObjectKind::BankBooth => macroquad::color::Color::from_rgba(255, 220, 0, 255),
+                crate::world::ObjectKind::Transport(_) => {
+                    macroquad::color::Color::from_rgba(0, 255, 255, 255)
+                }
+                crate::world::ObjectKind::BankBooth => {
+                    macroquad::color::Color::from_rgba(255, 220, 0, 255)
+                }
                 _ => macroquad::color::Color::from_rgba(20, 55, 20, 255),
             };
             img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);
         }
         for (_, p) in &w.npc_spawns {
-            img.set_pixel(p.x as u32, p.y as u32, macroquad::color::Color::from_rgba(255, 0, 255, 255));
+            img.set_pixel(
+                p.x as u32,
+                p.y as u32,
+                macroquad::color::Color::from_rgba(255, 0, 255, 255),
+            );
         }
         img.export_png(&path.to_string_lossy());
     }

@@ -43,16 +43,16 @@ use crate::GameState;
 use crate::banner_clash::{self, CwTeam};
 use crate::combat::NpcKind;
 use crate::quests::{QuestId, QuestStatus};
-use crate::types::{EquipSlot, ItemId, ItemStack, Prayer, SidebarTab, Skill, TilePos};
 use crate::sim::command::Command;
+use crate::types::{EquipSlot, ItemId, ItemStack, Prayer, SidebarTab, Skill, TilePos};
 use crate::world::{ObjectKind, TransportKind};
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
 /// The scenes `DRIFTMOOR_DEMO` accepts.
 pub const SCENES: &[&str] = &[
-    "town", "explore", "chop", "fish", "mine", "combat", "quest", "boss", "map", "pits", "crypts", "keep", "blight",
-    "clash", "market", "skills", "lineup", "pkers", "dragon", "teams",
+    "town", "explore", "chop", "fish", "mine", "combat", "quest", "boss", "map", "pits", "crypts",
+    "keep", "blight", "clash", "market", "skills", "lineup", "pkers", "dragon", "teams",
 ];
 
 /// A bot in a staged crowd: its name, where it stands relative to the player in
@@ -119,13 +119,19 @@ const MAP_WHOLE_BUTTON: Vec2 = vec2(592.0, 18.0);
 fn tab_centre(i: usize) -> Vec2 {
     let l = crate::ui::frame::layout();
     let w = crate::ui::frame::SIDE_W / 7.0;
-    vec2(l.side_x() + (i as f32 + 0.5) * w, l.top_tabs_y() + crate::ui::frame::TAB_H / 2.0)
+    vec2(
+        l.side_x() + (i as f32 + 0.5) * w,
+        l.top_tabs_y() + crate::ui::frame::TAB_H / 2.0,
+    )
 }
 /// Centre of prayer button `i` (in the order the Prayer tab lists them).
 fn prayer_button(i: usize) -> Vec2 {
     let l = crate::ui::frame::layout();
     let cw = crate::ui::frame::PANEL_INNER_W / 3.0;
-    vec2(l.panel_inner_x() + (i % 3) as f32 * cw + cw / 2.0 - 2.0, l.panel_y() + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
+    vec2(
+        l.panel_inner_x() + (i % 3) as f32 * cw + cw / 2.0 - 2.0,
+        l.panel_y() + 36.0 + (i / 3) as f32 * 100.0 + 48.0,
+    )
 }
 
 // ------------------------------------------------------------------------- dice
@@ -164,7 +170,9 @@ impl Rng {
 }
 
 fn hash_str(s: &str) -> u64 {
-    s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+    s.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(0x100_0000_01b3)
+    })
 }
 
 // ------------------------------------------------------------------------- hand
@@ -274,7 +282,11 @@ impl Hand {
         let r = &mut self.rng;
         let size = yaw.abs() + pitch.abs() * 2.0;
         let dur = 0.18 + size * r.range(0.35, 0.85) + r.range(0.0, 0.15);
-        let overshoot = if r.chance(0.7) { r.range(0.04, 0.16) } else { 0.0 };
+        let overshoot = if r.chance(0.7) {
+            r.range(0.04, 0.16)
+        } else {
+            0.0
+        };
         self.turn = Some(Turn {
             t0: t,
             dur,
@@ -308,7 +320,11 @@ impl Hand {
                 dir = -self.yaw_total.signum();
             }
             let amount = dir * self.rng.range(0.2, 1.0);
-            let pitch = if self.rng.chance(0.35) { self.rng.range(-0.13, 0.13) } else { 0.0 };
+            let pitch = if self.rng.chance(0.35) {
+                self.rng.range(-0.13, 0.13)
+            } else {
+                0.0
+            };
             self.drag(t, amount, pitch);
             busy_until = self.turn.as_ref().map(|tr| tr.end()).unwrap_or(t);
         } else if roll < 0.85 {
@@ -321,14 +337,20 @@ impl Hand {
                 1
             } else if self.rng.chance(0.5) {
                 1
-            } else if d > mid { 1 } else { -1 };
+            } else if d > mid {
+                1
+            } else {
+                -1
+            };
             let n = self.rng.int(1, 4);
             self.wheel(t, dir * n);
             if self.rng.chance(0.3) {
-                let back = self.notches.back().map(|n| n.0).unwrap_or(t) + self.rng.range(0.25, 0.7);
+                let back =
+                    self.notches.back().map(|n| n.0).unwrap_or(t) + self.rng.range(0.25, 0.7);
                 let n = self.rng.int(1, 2);
                 self.wheel(back, -dir * n);
-                let again = self.notches.back().map(|n| n.0).unwrap_or(t) + self.rng.range(0.2, 0.6);
+                let again =
+                    self.notches.back().map(|n| n.0).unwrap_or(t) + self.rng.range(0.2, 0.6);
                 let n = self.rng.int(1, 3);
                 self.wheel(again, dir * n);
             }
@@ -347,12 +369,18 @@ impl Hand {
     fn update(&mut self, t: f32, g: &mut GameState) {
         while self.notches.front().is_some_and(|n| n.0 <= t) {
             let (_, dir) = self.notches.pop_front().unwrap();
-            let next = crate::render::camera::zoom_target(g.cam_dist_target, dir, &Default::default());
+            let next =
+                crate::render::camera::zoom_target(g.cam_dist_target, dir, &Default::default());
             if next >= self.dist.0 && next <= self.dist.1 {
                 g.cam_dist_target = next;
             }
         }
-        if !self.still && self.turn.is_none() && self.notches.is_empty() && t >= self.next_gesture && t > 0.0 {
+        if !self.still
+            && self.turn.is_none()
+            && self.notches.is_empty()
+            && t >= self.next_gesture
+            && t > 0.0
+        {
             self.gesture(t, g);
         }
         if let Some(turn) = &self.turn {
@@ -376,7 +404,9 @@ impl Hand {
         if let Some(gl) = &self.glide {
             let k = ((t - gl.t0) / (gl.t1 - gl.t0)).clamp(0.0, 1.0);
             let e = 1.0 - (1.0 - k).powi(3);
-            let side = (gl.to - gl.from).perp().normalize_or_zero() * gl.bow * (std::f32::consts::PI * e).sin();
+            let side = (gl.to - gl.from).perp().normalize_or_zero()
+                * gl.bow
+                * (std::f32::consts::PI * e).sin();
             self.cursor = gl.from.lerp(gl.to, e) + side;
             if k >= 1.0 {
                 self.glide = None;
@@ -390,7 +420,13 @@ impl Hand {
         let from = self.cursor;
         let d = from.distance(to);
         let t1 = t + 0.12 + d / self.rng.range(900.0, 1500.0) + self.rng.range(0.0, 0.12);
-        self.glide = Some(Glide { from, to, t0: t, t1, bow: self.rng.range(-0.08, 0.08) * d });
+        self.glide = Some(Glide {
+            from,
+            to,
+            t0: t,
+            t1,
+            bow: self.rng.range(-0.08, 0.08) * d,
+        });
         self.marks.push((t1, to, red));
         t1
     }
@@ -408,10 +444,23 @@ impl Hand {
         }
         // The arrow.
         let p = self.cursor.round();
-        let pressed = t < self.pressed_until || self.marks.iter().any(|m| (0.0..0.1).contains(&(t - m.0)));
-        let fill = if pressed { Color::new(0.85, 0.85, 0.85, 1.0) } else { WHITE };
+        let pressed =
+            t < self.pressed_until || self.marks.iter().any(|m| (0.0..0.1).contains(&(t - m.0)));
+        let fill = if pressed {
+            Color::new(0.85, 0.85, 0.85, 1.0)
+        } else {
+            WHITE
+        };
         let pt = |x: f32, y: f32| p + vec2(x, y);
-        let outline = [pt(0.0, 0.0), pt(0.0, 15.0), pt(4.0, 11.5), pt(7.0, 17.5), pt(9.5, 16.5), pt(6.5, 10.5), pt(11.0, 10.5)];
+        let outline = [
+            pt(0.0, 0.0),
+            pt(0.0, 15.0),
+            pt(4.0, 11.5),
+            pt(7.0, 17.5),
+            pt(9.5, 16.5),
+            pt(6.5, 10.5),
+            pt(11.0, 10.5),
+        ];
         draw_triangle(outline[0], outline[1], outline[6], fill);
         draw_triangle(outline[2], outline[3], outline[4], fill);
         draw_triangle(outline[2], outline[4], outline[5], fill);
@@ -472,21 +521,38 @@ impl Demo {
     pub fn from_env() -> Option<Self> {
         let scene = std::env::var("DRIFTMOOR_DEMO").ok()?;
         if !SCENES.contains(&scene.as_str()) {
-            eprintln!("DRIFTMOOR_DEMO: unknown scene {scene:?}; one of {}", SCENES.join(", "));
+            eprintln!(
+                "DRIFTMOOR_DEMO: unknown scene {scene:?}; one of {}",
+                SCENES.join(", ")
+            );
             std::process::exit(2);
         }
         let env = |k: &str| std::env::var(k).ok();
-        let secs = env("DRIFTMOOR_DEMO_SECS").and_then(|v| v.parse().ok()).unwrap_or(8.0);
-        let shots = env("DRIFTMOOR_DEMO_SHOTS").unwrap_or_default().split(',').filter_map(|v| v.trim().parse().ok()).collect();
-        let out = std::path::PathBuf::from(std::env::var_os("DRIFTMOOR_DEMO_OUT").unwrap_or_else(|| ".".into()));
+        let secs = env("DRIFTMOOR_DEMO_SECS")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(8.0);
+        let shots = env("DRIFTMOOR_DEMO_SHOTS")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|v| v.trim().parse().ok())
+            .collect();
+        let out = std::path::PathBuf::from(
+            std::env::var_os("DRIFTMOOR_DEMO_OUT").unwrap_or_else(|| ".".into()),
+        );
         std::fs::create_dir_all(&out).ok()?;
         // The demo character lives with the shots, never with the player's saves.
         let data = out.join("demo-data");
         let _ = std::fs::remove_dir_all(&data);
         // SAFETY: called once at startup, before the game starts any threads of its own.
         unsafe { std::env::set_var("DRIFTMOOR_DATA_DIR", &data) };
-        let zoom = env("DRIFTMOOR_DEMO_ZOOM").and_then(|v| v.parse().ok()).unwrap_or(1.0);
-        let seed = hash_str(&scene) ^ env("DRIFTMOOR_DEMO_SEED").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).wrapping_mul(0x9E37_79B9);
+        let zoom = env("DRIFTMOOR_DEMO_ZOOM")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1.0);
+        let seed = hash_str(&scene)
+            ^ env("DRIFTMOOR_DEMO_SEED")
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(0)
+                .wrapping_mul(0x9E37_79B9);
         let still = env("DRIFTMOOR_DEMO_STILL").is_some_and(|v| v != "0");
         let show_cursor = env("DRIFTMOOR_DEMO_CURSOR").is_none_or(|v| v != "0");
         let num = |k: &str| env(k).and_then(|v| v.trim().parse::<f32>().ok());
@@ -523,9 +589,15 @@ impl Demo {
             bare,
             fovy: num("DRIFTMOOR_DEMO_FOV").unwrap_or(0.78),
             title: env("DRIFTMOOR_DEMO_TITLE").filter(|t| !t.is_empty()),
-            title_scale: num("DRIFTMOOR_DEMO_TITLE_SCALE").unwrap_or(6.0).round().max(1.0),
+            title_scale: num("DRIFTMOOR_DEMO_TITLE_SCALE")
+                .unwrap_or(6.0)
+                .round()
+                .max(1.0),
             sub: env("DRIFTMOOR_DEMO_SUB").filter(|t| !t.is_empty()),
-            sub_scale: num("DRIFTMOOR_DEMO_SUB_SCALE").unwrap_or(2.0).round().max(1.0),
+            sub_scale: num("DRIFTMOOR_DEMO_SUB_SCALE")
+                .unwrap_or(2.0)
+                .round()
+                .max(1.0),
             title_lift: num("DRIFTMOOR_DEMO_TITLE_LIFT").unwrap_or(0.0),
             crop: env("DRIFTMOOR_DEMO_CROP").and_then(|v| {
                 let (y, h) = v.split_once(',')?;
@@ -559,7 +631,8 @@ impl Demo {
 
     /// In a bare frame the player, when idle, faces the camera.
     pub fn player_look(&self, at: Vec3, cam_yaw: f32) -> Option<Vec3> {
-        self.bare.then(|| at + vec3(cam_yaw.cos(), 0.0, cam_yaw.sin()) * 4.0)
+        self.bare
+            .then(|| at + vec3(cam_yaw.cos(), 0.0, cam_yaw.sin()) * 4.0)
     }
 
     /// The name the demo character logs in with.
@@ -569,7 +642,9 @@ impl Demo {
 
     /// Seconds on the scene's clock (negative during the warm-up).
     fn clock(&self) -> f32 {
-        self.staged_at.map(|s| (get_time() - s - WARMUP) as f32).unwrap_or(-1.0)
+        self.staged_at
+            .map(|s| (get_time() - s - WARMUP) as f32)
+            .unwrap_or(-1.0)
     }
 
     /// Called at the start of every in-game frame.
@@ -594,12 +669,20 @@ impl Demo {
         g.player_hp = g.player_hp.max(max_hp * 2 / 3);
         g.help.guide_page = None;
         g.run_energy = crate::rules::energy::MAX;
-        g.prayer_points = g.prayer_points.max(30.0_f32.min(g.skills.get_level(Skill::Prayer) as f32));
+        g.prayer_points = g
+            .prayer_points
+            .max(30.0_f32.min(g.skills.get_level(Skill::Prayer) as f32));
         while let Some(i) = self.says.iter().position(|s| s.0 <= t) {
             let (_, text) = self.says.remove(i);
             let ticks = (8 + text.len() / 6).min(14) as u8;
             g.player_overhead = Some((text.clone(), ticks));
-            g.chat_log.push(crate::types::ChatMessage { sender: Some(g.profile.clone()), text, is_trade: false, is_game: false, ..Default::default() });
+            g.chat_log.push(crate::types::ChatMessage {
+                sender: Some(g.profile.clone()),
+                text,
+                is_trade: false,
+                is_game: false,
+                ..Default::default()
+            });
         }
         while let Some(i) = self.later.iter().position(|l| l.0 <= t) {
             let (_, f) = self.later.remove(i);
@@ -635,7 +718,10 @@ impl Demo {
         }
         let ndc = clip.truncate() / clip.w;
         let v = crate::ui::frame::view_rect();
-        let head = vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h);
+        let head = vec2(
+            v.x + (ndc.x + 1.0) * 0.5 * v.w,
+            v.y + (1.0 - ndc.y) * 0.5 * v.h,
+        );
         // The overhead text's own yellow (macroquad YELLOW, as in draw_hitsplats_and_name).
         let mut y = head.y - 14.0 - self.title_lift;
         if let Some(sub) = &self.sub {
@@ -681,13 +767,25 @@ impl Demo {
         }
         let ndc = clip.truncate() / clip.w;
         let v = crate::ui::frame::view_rect();
-        let p = vec2(v.x + (ndc.x + 1.0) * 0.5 * v.w, v.y + (1.0 - ndc.y) * 0.5 * v.h);
+        let p = vec2(
+            v.x + (ndc.x + 1.0) * 0.5 * v.w,
+            v.y + (1.0 - ndc.y) * 0.5 * v.h,
+        );
         Hand::view().contains(p).then_some(p)
     }
 
     /// Clicks a screen spot; `f` happens when the click lands.
-    fn click_at(&mut self, t: f32, at: Vec2, red: bool, f: impl FnOnce(&mut GameState) + 'static) -> f32 {
-        let jitter = vec2(self.hand.rng.range(-3.0, 3.0), self.hand.rng.range(-3.0, 3.0));
+    fn click_at(
+        &mut self,
+        t: f32,
+        at: Vec2,
+        red: bool,
+        f: impl FnOnce(&mut GameState) + 'static,
+    ) -> f32 {
+        let jitter = vec2(
+            self.hand.rng.range(-3.0, 3.0),
+            self.hand.rng.range(-3.0, 3.0),
+        );
         let when = self.hand.click(t, at + jitter, red);
         self.later.push((when, Box::new(f)));
         when
@@ -695,7 +793,11 @@ impl Demo {
 
     /// Clicks to walk toward `goal`: a tile a few steps along the way that is on screen.
     fn walk_toward(&mut self, t: f32, g: &GameState, goal: TilePos, near: i32, far: i32) -> bool {
-        let path: Vec<TilePos> = g.world.find_path(g.player_pos, goal, false).into_iter().collect();
+        let path: Vec<TilePos> = g
+            .world
+            .find_path(g.player_pos, goal, false)
+            .into_iter()
+            .collect();
         if path.is_empty() {
             return false;
         }
@@ -704,12 +806,23 @@ impl Demo {
         loop {
             if let Some(p) = self.on_screen(path[i], 0.0) {
                 let tile = path[i];
-                self.click_at(t, p, false, move |g| g.apply_command(Command::WalkHere(tile)));
+                self.click_at(t, p, false, move |g| {
+                    g.apply_command(Command::WalkHere(tile))
+                });
                 // The camera follows a moment later, turning partly toward the walk.
-                let dir = vec2((tile.x - g.player_pos.x) as f32, (tile.y - g.player_pos.y) as f32);
-                if !self.hand.still && self.hand.turn.is_none() && dir.length() > 2.0 && self.hand.rng.chance(0.55) {
+                let dir = vec2(
+                    (tile.x - g.player_pos.x) as f32,
+                    (tile.y - g.player_pos.y) as f32,
+                );
+                if !self.hand.still
+                    && self.hand.turn.is_none()
+                    && dir.length() > 2.0
+                    && self.hand.rng.chance(0.55)
+                {
                     let behind = (-dir.y).atan2(-dir.x);
-                    let diff = (behind - g.cam_yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                    let diff = (behind - g.cam_yaw + std::f32::consts::PI)
+                        .rem_euclid(std::f32::consts::TAU)
+                        - std::f32::consts::PI;
                     self.hand.next_gesture = self.hand.next_gesture.max(t + 2.0);
                     let lag = self.hand.rng.range(0.5, 1.1);
                     let part = self.hand.rng.range(0.25, 0.55);
@@ -728,9 +841,13 @@ impl Demo {
 
     /// Clicks a monster (red cross) to attack it.
     fn click_npc(&mut self, t: f32, g: &GameState, id: usize) -> bool {
-        let Some(n) = g.npcs.iter().find(|n| n.id == id) else { return false };
+        let Some(n) = g.npcs.iter().find(|n| n.id == id) else {
+            return false;
+        };
         let h = 0.9 * npc_scale(n.kind);
-        let Some(p) = self.on_screen(n.pos, h) else { return false };
+        let Some(p) = self.on_screen(n.pos, h) else {
+            return false;
+        };
         self.click_at(t, p, true, move |g| g.apply_command(Command::AttackNpc(id)));
         true
     }
@@ -738,13 +855,20 @@ impl Demo {
     /// The nearest walkable tile to `p` (searching outwards).
     fn walkable_near(g: &GameState, p: TilePos) -> TilePos {
         (0..12)
-            .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| TilePos::new(p.x + dx, p.y + dy))))
+            .flat_map(|r| {
+                (-r..=r)
+                    .flat_map(move |dy| (-r..=r).map(move |dx| TilePos::new(p.x + dx, p.y + dy)))
+            })
             .find(|t| g.world.is_tile_walkable(*t))
             .unwrap_or(p)
     }
 
     /// The object of a kind nearest to `near`, and a walkable tile beside it.
-    fn object_near(g: &GameState, near: TilePos, want: impl Fn(ObjectKind) -> bool) -> Option<(usize, TilePos)> {
+    fn object_near(
+        g: &GameState,
+        near: TilePos,
+        want: impl Fn(ObjectKind) -> bool,
+    ) -> Option<(usize, TilePos)> {
         g.world
             .objects
             .iter()
@@ -754,11 +878,19 @@ impl Demo {
     }
 
     fn label_pos(g: &GameState, name: &str) -> TilePos {
-        g.world.labels.iter().find(|l| l.name == name).map(|l| l.pos).unwrap_or(crate::legacy::legacy(34, 107))
+        g.world
+            .labels
+            .iter()
+            .find(|l| l.name == name)
+            .map(|l| l.pos)
+            .unwrap_or(crate::legacy::legacy(34, 107))
     }
 
     fn npc_of(g: &GameState, kind: NpcKind) -> Option<(usize, TilePos)> {
-        g.npcs.iter().find(|n| n.kind == kind && n.is_alive()).map(|n| (n.id, n.pos))
+        g.npcs
+            .iter()
+            .find(|n| n.kind == kind && n.is_alive())
+            .map(|n| (n.id, n.pos))
     }
 
     /// Points the camera from the side of the line from `from` to `to`.
@@ -788,7 +920,13 @@ impl Demo {
         let names: Vec<&'static str> = g.bots.iter().map(|b| b.name).collect();
         for &(i, text) in lines {
             if let Some(name) = names.get(i) {
-                g.chat_log.push(crate::types::ChatMessage { sender: Some(name.to_string()), text: text.to_string(), is_trade: false, is_game: false, ..Default::default() });
+                g.chat_log.push(crate::types::ChatMessage {
+                    sender: Some(name.to_string()),
+                    text: text.to_string(),
+                    is_trade: false,
+                    is_game: false,
+                    ..Default::default()
+                });
             }
         }
     }
@@ -824,9 +962,21 @@ impl Demo {
             (EquipSlot::Legs, ItemId::IronPlatelegs),
             (EquipSlot::Shield, ItemId::WoodenShield),
         ] {
-            g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
+            g.equipment.worn.insert(
+                slot,
+                ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                },
+            );
         }
-        for (id, n) in [(ItemId::Shrimps, 4), (ItemId::Coins, 18_450), (ItemId::Egg, 1), (ItemId::BucketOfMilk, 1)] {
+        for (id, n) in [
+            (ItemId::Shrimps, 4),
+            (ItemId::Coins, 18_450),
+            (ItemId::Egg, 1),
+            (ItemId::BucketOfMilk, 1),
+        ] {
             g.inventory.add_or_overflow(id, n);
         }
         g.quests.harvest_feast = QuestStatus::InProgress;
@@ -838,7 +988,15 @@ impl Demo {
         g.chat_log.clear();
         g.log_game("Welcome to Driftmoor.");
         // A little of the bots' usual public chatter (their own lines, see bots.rs).
-        Self::bot_chatter(g, &[(1, "selling cowhides 100gp ea!"), (4, "anyone got food?"), (2, "selling willow logs 35gp ea"), (5, "buying wyrm bones 10k")]);
+        Self::bot_chatter(
+            g,
+            &[
+                (1, "selling cowhides 100gp ea!"),
+                (4, "anyone got food?"),
+                (2, "selling willow logs 35gp ea"),
+                (5, "buying wyrm bones 10k"),
+            ],
+        );
     }
 
     /// A maxed-out account: 99s nearly everywhere, the best gear, every quest done.
@@ -867,10 +1025,25 @@ impl Demo {
             (EquipSlot::Shield, ItemId::StarmetalKiteshield),
             (EquipSlot::Cape, ItemId::EmberCape),
         ] {
-            g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
+            g.equipment.worn.insert(
+                slot,
+                ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                },
+            );
         }
         g.inventory = crate::items::Inventory::default();
-        for (id, n) in [(ItemId::Coins, 4_812_330), (ItemId::VenomfangDagger, 1), (ItemId::Kebab, 5), (ItemId::FireRune, 2000), (ItemId::AirRune, 1500), (ItemId::MindRune, 800), (ItemId::DeathRune, 400)] {
+        for (id, n) in [
+            (ItemId::Coins, 4_812_330),
+            (ItemId::VenomfangDagger, 1),
+            (ItemId::Kebab, 5),
+            (ItemId::FireRune, 2000),
+            (ItemId::AirRune, 1500),
+            (ItemId::MindRune, 800),
+            (ItemId::DeathRune, 400),
+        ] {
             g.inventory.add_or_overflow(id, n);
         }
         g.quests.harvest_feast = QuestStatus::Completed;
@@ -887,21 +1060,49 @@ impl Demo {
 
     /// Brings `n` bots to tiles around `at`, some with something to say.
     fn gather_bots(g: &mut GameState, at: TilePos, n: usize, lines: &[&str]) {
-        let spots = [(3, 2), (-3, 3), (5, -2), (-4, -3), (1, 5), (6, 4), (-6, 1), (2, -5), (-2, 6), (7, -1)];
+        let spots = [
+            (3, 2),
+            (-3, 3),
+            (5, -2),
+            (-4, -3),
+            (1, 5),
+            (6, 4),
+            (-6, 1),
+            (2, -5),
+            (-2, 6),
+            (7, -1),
+        ];
         for i in 0..n.min(g.bots.len()).min(spots.len()) {
             let p = Self::walkable_near(g, TilePos::new(at.x + spots[i].0, at.y + spots[i].1));
             let b = &mut g.bots[i];
             b.pos = p;
             b.prev_pos = p;
             b.path.clear();
-            b.overhead_text = lines.get(i).map(|l| (l.to_string(), 12)).filter(|l| !l.0.is_empty());
+            b.overhead_text = lines
+                .get(i)
+                .map(|l| (l.to_string(), 12))
+                .filter(|l| !l.0.is_empty());
         }
     }
 
     // --------------------------------------------------------------- staging
 
     fn stage(&mut self, g: &mut GameState) {
-        let endgame = matches!(self.scene.as_str(), "boss" | "map" | "pits" | "crypts" | "keep" | "blight" | "clash" | "market" | "skills" | "pkers" | "dragon" | "teams");
+        let endgame = matches!(
+            self.scene.as_str(),
+            "boss"
+                | "map"
+                | "pits"
+                | "crypts"
+                | "keep"
+                | "blight"
+                | "clash"
+                | "market"
+                | "skills"
+                | "pkers"
+                | "dragon"
+                | "teams"
+        );
         if endgame {
             Self::maxed(g);
         } else {
@@ -914,7 +1115,8 @@ impl Demo {
             g.cam_dist = d * zoom;
             g.cam_dist_target = d * zoom;
         };
-        if std::env::var("DRIFTMOOR_DEMO_MUSIC").is_ok_and(|v| v == "0") && !g.settings.music_muted {
+        if std::env::var("DRIFTMOOR_DEMO_MUSIC").is_ok_and(|v| v == "0") && !g.settings.music_muted
+        {
             g.apply_command(Command::ToggleMuteMusic);
         }
         let hand = &mut self.hand;
@@ -923,7 +1125,23 @@ impl Demo {
                 // Millbrook's courtyard, with the town's bots about.
                 let at = Self::walkable_near(g, TilePos::new(848, 619));
                 g.teleport_player(at);
-                Self::gather_bots(g, at, 10, &["selling cowhides 100gp ea!", "", "str lvls?", "", "bank sale!", "", "almost next lvl!", "", "free armour trimming!!", "wc lvls?"]);
+                Self::gather_bots(
+                    g,
+                    at,
+                    10,
+                    &[
+                        "selling cowhides 100gp ea!",
+                        "",
+                        "str lvls?",
+                        "",
+                        "bank sale!",
+                        "",
+                        "almost next lvl!",
+                        "",
+                        "free armour trimming!!",
+                        "wc lvls?",
+                    ],
+                );
                 g.ui.active_tab = SidebarTab::Skills;
                 set_dist(g, 14.0);
                 g.cam_pitch = 0.78;
@@ -954,10 +1172,20 @@ impl Demo {
                                 Some(TilePos::new(x.parse().ok()?, y.parse().ok()?))
                             })
                             .unwrap_or(TilePos::new(745, 598)),
-                        |k| matches!(k, ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree),
+                        |k| {
+                            matches!(
+                                k,
+                                ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree
+                            )
+                        },
                     ),
                     "fish" => (TilePos::new(866, 612), |k| k == ObjectKind::FishingSpotNet),
-                    _ => (Self::label_pos(g, "Rimwick mine"), |k| matches!(k, ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock)),
+                    _ => (Self::label_pos(g, "Rimwick mine"), |k| {
+                        matches!(
+                            k,
+                            ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock
+                        )
+                    }),
                 };
                 if let Some((id, pos)) = Self::object_near(g, near, want) {
                     let stand = [(-1, 0), (0, 1), (1, 0), (0, -1)]
@@ -966,7 +1194,13 @@ impl Demo {
                         .find(|p| g.world.is_tile_walkable(*p))
                         .unwrap_or(pos);
                     // Start a couple of steps away so the clip opens with the walk up.
-                    let start = Self::walkable_near(g, TilePos::new(stand.x + (stand.x - pos.x) * 3, stand.y + (stand.y - pos.y) * 3));
+                    let start = Self::walkable_near(
+                        g,
+                        TilePos::new(
+                            stand.x + (stand.x - pos.x) * 3,
+                            stand.y + (stand.y - pos.y) * 3,
+                        ),
+                    );
                     g.teleport_player(start);
                     self.target = Some(id);
                     Self::face(g, stand, pos, 0.6);
@@ -1017,11 +1251,36 @@ impl Demo {
                 hand.show_cursor = false;
             }
             "boss" => {
-                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1, noted: false });
-                g.equipment.worn.insert(EquipSlot::Body, ItemStack { id: ItemId::StarmetalPlatebodyG, amount: 1, noted: false });
-                g.equipment.worn.insert(EquipSlot::Legs, ItemStack { id: ItemId::StarmetalPlatelegsG, amount: 1, noted: false });
+                g.equipment.worn.insert(
+                    EquipSlot::Shield,
+                    ItemStack {
+                        id: ItemId::AntiDragonShield,
+                        amount: 1,
+                        noted: false,
+                    },
+                );
+                g.equipment.worn.insert(
+                    EquipSlot::Body,
+                    ItemStack {
+                        id: ItemId::StarmetalPlatebodyG,
+                        amount: 1,
+                        noted: false,
+                    },
+                );
+                g.equipment.worn.insert(
+                    EquipSlot::Legs,
+                    ItemStack {
+                        id: ItemId::StarmetalPlatelegsG,
+                        amount: 1,
+                        noted: false,
+                    },
+                );
                 let want = std::env::var("DRIFTMOOR_DEMO_BOSS").unwrap_or_else(|_| "Vyrnax".into());
-                if let Some(n) = g.npcs.iter().find(|n| n.kind.stats().name.eq_ignore_ascii_case(&want)) {
+                if let Some(n) = g
+                    .npcs
+                    .iter()
+                    .find(|n| n.kind.stats().name.eq_ignore_ascii_case(&want))
+                {
                     let (id, pos) = (n.id, n.pos);
                     let start = Self::walkable_near(g, TilePos::new(pos.x - 7, pos.y + 1));
                     g.teleport_player(start);
@@ -1043,17 +1302,29 @@ impl Demo {
             "pits" => {
                 // Straight into a later wave of the Ember Pits.
                 g.teleport_player(crate::pvm::EMBER_PIT_ARENA);
-                let wave = std::env::var("DRIFTMOOR_DEMO_WAVE").ok().and_then(|v| v.parse().ok()).unwrap_or(4u8).clamp(1, 5);
+                let wave = std::env::var("DRIFTMOOR_DEMO_WAVE")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(4u8)
+                    .clamp(1, 5);
                 g.pvm.ember_pit_wave = wave;
                 g.spawn_ember_wave();
                 // This wave is half done already, so Magmaw turns up within the clip.
                 let ids = g.pvm.ember_wave_npcs.clone();
-                for n in g.npcs.iter_mut().filter(|n| ids.contains(&n.id) && n.kind != NpcKind::Magmaw) {
+                for n in g
+                    .npcs
+                    .iter_mut()
+                    .filter(|n| ids.contains(&n.id) && n.kind != NpcKind::Magmaw)
+                {
                     n.current_hp = (n.kind.stats().max_hp / 4).max(1);
                 }
                 g.log_game("Wave 1 of 5: Survive the Ember Pits! Magmaw waits at the end.");
                 for w in 2..=wave {
-                    g.log_game(if w == 5 { "Final wave: Magmaw rises from the lava!".to_string() } else { format!("Wave {w} of 5.") });
+                    g.log_game(if w == 5 {
+                        "Final wave: Magmaw rises from the lava!".to_string()
+                    } else {
+                        format!("Wave {w} of 5.")
+                    });
                 }
                 g.active_prayers.insert(Prayer::WardMagic);
                 g.active_prayers.insert(Prayer::TitansMight);
@@ -1067,13 +1338,23 @@ impl Demo {
             "crypts" => {
                 // Five brothers down; the last one stands between you and the chest.
                 g.pvm.crypt_kills = [true, true, true, true, true, false];
-                for (i, kind) in [NpcKind::Morvane, NpcKind::Ulrich, NpcKind::Kessa, NpcKind::Brannoc, NpcKind::Sylas].into_iter().enumerate() {
+                for (i, kind) in [
+                    NpcKind::Morvane,
+                    NpcKind::Ulrich,
+                    NpcKind::Kessa,
+                    NpcKind::Brannoc,
+                    NpcKind::Sylas,
+                ]
+                .into_iter()
+                .enumerate()
+                {
                     if let Some(n) = g.npcs.iter_mut().find(|n| n.kind == kind) {
                         n.current_hp = 0;
                         n.respawn_timer = 400 + i as u32;
                     }
                 }
-                let (id, pos) = Self::npc_of(g, NpcKind::Ezrin).unwrap_or((0, TilePos::new(1124, 560)));
+                let (id, pos) =
+                    Self::npc_of(g, NpcKind::Ezrin).unwrap_or((0, TilePos::new(1124, 560)));
                 // He's nearly done for already.
                 if let Some(n) = g.npcs.iter_mut().find(|n| n.id == id) {
                     n.current_hp = 6;
@@ -1095,12 +1376,21 @@ impl Demo {
                 for k in 7..=10 {
                     g.log_game(format!("Keep killcount: {k}/10"));
                 }
-                if let Some((_, door)) = Self::object_near(g, crate::keep::KEEP_EXIT, |k| k == ObjectKind::KeepDoor) {
+                if let Some((_, door)) =
+                    Self::object_near(g, crate::keep::KEEP_EXIT, |k| k == ObjectKind::KeepDoor)
+                {
                     let start = Self::walkable_near(g, TilePos::new(door.x - 3, door.y + 1));
                     g.teleport_player(start);
                     Self::face(g, start, door, 0.9);
                 }
-                g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id: ItemId::VenomfangDagger, amount: 1, noted: false });
+                g.equipment.worn.insert(
+                    EquipSlot::Weapon,
+                    ItemStack {
+                        id: ItemId::VenomfangDagger,
+                        amount: 1,
+                        noted: false,
+                    },
+                );
                 g.inventory.add_or_overflow(ItemId::VoidlashWhip, 1);
                 g.ui.active_tab = SidebarTab::Inventory;
                 set_dist(g, 12.0);
@@ -1122,7 +1412,11 @@ impl Demo {
                 g.teleport_player(at);
                 let spots = [(4, -3), (-3, 4), (6, 2), (-5, -2), (2, 6)];
                 let mut k = 0;
-                for b in g.bots.iter_mut().filter(|b| matches!(b.role, crate::bots::BotRole::BlightPker)) {
+                for b in g
+                    .bots
+                    .iter_mut()
+                    .filter(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
+                {
                     if let Some(s) = spots.get(k) {
                         let p = TilePos::new(at.x + s.0, at.y + s.1);
                         b.pos = p;
@@ -1160,7 +1454,18 @@ impl Demo {
                 g.teleport_player(at);
                 let azure = (60, 110, 225);
                 let crimson = (200, 45, 40);
-                let spots = [(-2, 2), (-6, 0), (1, -3), (-3, -5), (-8, -4), (2, 2), (-1, -1), (-7, 3), (-10, -2), (-4, 4)];
+                let spots = [
+                    (-2, 2),
+                    (-6, 0),
+                    (1, -3),
+                    (-3, -5),
+                    (-8, -4),
+                    (2, 2),
+                    (-1, -1),
+                    (-7, 3),
+                    (-10, -2),
+                    (-4, 4),
+                ];
                 for (i, s) in spots.iter().enumerate() {
                     let p = Self::walkable_near(g, TilePos::new(at.x + s.0, at.y + s.1));
                     if let Some(b) = g.bots.get_mut(i) {
@@ -1181,10 +1486,28 @@ impl Demo {
             }
             "market" => {
                 // The Trading Post, with six offers on the go.
-                let booth = Self::object_near(g, crate::legacy::legacy(67, 40), |k| k == ObjectKind::MarketBooth).map(|o| o.1).unwrap_or(crate::legacy::legacy(67, 40));
+                let booth = Self::object_near(g, crate::legacy::legacy(67, 40), |k| {
+                    k == ObjectKind::MarketBooth
+                })
+                .map(|o| o.1)
+                .unwrap_or(crate::legacy::legacy(67, 40));
                 let at = Self::walkable_near(g, TilePos::new(booth.x, booth.y + 1));
                 g.teleport_player(at);
-                Self::gather_bots(g, at, 8, &["", "selling full starmetal 180k!!", "", "buying wyrm bones 10k", "", "", "price check whip?", ""]);
+                Self::gather_bots(
+                    g,
+                    at,
+                    8,
+                    &[
+                        "",
+                        "selling full starmetal 180k!!",
+                        "",
+                        "buying wyrm bones 10k",
+                        "",
+                        "",
+                        "price check whip?",
+                        "",
+                    ],
+                );
                 // Six offers part-way through (as if placed a while ago).
                 for (slot, (item, is_buy, total, filled)) in [
                     (ItemId::DragonBones, false, 340, 212),
@@ -1212,7 +1535,13 @@ impl Demo {
                 g.ui.market_open = true;
                 g.window_anchor = Some(g.player_pos);
                 g.log_game("Placed Trading Post Sell offer: 340x Dragon bones.");
-                Self::bot_chatter(g, &[(1, "selling full starmetal 180k!!"), (3, "buying wyrm bones 10k")]);
+                Self::bot_chatter(
+                    g,
+                    &[
+                        (1, "selling full starmetal 180k!!"),
+                        (3, "buying wyrm bones 10k"),
+                    ],
+                );
                 set_dist(g, 14.0);
                 hand.still = true;
             }
@@ -1220,8 +1549,29 @@ impl Demo {
                 // A maxed account at the Ashford bank, among the bank-standers.
                 let at = Self::walkable_near(g, crate::legacy::legacy(80, 57));
                 g.teleport_player(at);
-                Self::gather_bots(g, at, 8, &["", "gz on 99!!", "", "", "selling starmetal sabre 25.5k!!", "", "", "nice total"]);
-                Self::bot_chatter(g, &[(1, "gz on 99!!"), (4, "selling starmetal sabre 25.5k!!"), (7, "nice total")]);
+                Self::gather_bots(
+                    g,
+                    at,
+                    8,
+                    &[
+                        "",
+                        "gz on 99!!",
+                        "",
+                        "",
+                        "selling starmetal sabre 25.5k!!",
+                        "",
+                        "",
+                        "nice total",
+                    ],
+                );
+                Self::bot_chatter(
+                    g,
+                    &[
+                        (1, "gz on 99!!"),
+                        (4, "selling starmetal sabre 25.5k!!"),
+                        (7, "nice total"),
+                    ],
+                );
                 g.ui.active_tab = SidebarTab::Inventory;
                 set_dist(g, 11.0);
                 g.cam_pitch = 0.7;
@@ -1241,7 +1591,10 @@ impl Demo {
             }
             "pkers" => {
                 // Banner: just over the ditch where the road heads north, PKers waiting.
-                let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(746, crate::world::BLIGHT_DITCH_Y - 1)));
+                let at = Self::walkable_near(
+                    g,
+                    banner_at().unwrap_or(TilePos::new(746, crate::world::BLIGHT_DITCH_Y - 1)),
+                );
                 g.teleport_player(at);
                 g.cam_yaw = std::f32::consts::FRAC_PI_2;
                 g.cam_pitch = 0.6;
@@ -1250,12 +1603,26 @@ impl Demo {
             }
             "dragon" => {
                 // Banner: everyone turned up for Vyrnax.
-                let wyrm = g.npcs.iter().find(|n| n.kind == NpcKind::Vyrnax).map(|n| (n.id, n.pos));
+                let wyrm = g
+                    .npcs
+                    .iter()
+                    .find(|n| n.kind == NpcKind::Vyrnax)
+                    .map(|n| (n.id, n.pos));
                 let (id, pos) = wyrm.unwrap_or((0, crate::legacy::legacy(95, 10)));
-                let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)));
+                let at = Self::walkable_near(
+                    g,
+                    banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)),
+                );
                 g.teleport_player(at);
                 self.target = Some(id);
-                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1, noted: false });
+                g.equipment.worn.insert(
+                    EquipSlot::Shield,
+                    ItemStack {
+                        id: ItemId::AntiDragonShield,
+                        amount: 1,
+                        noted: false,
+                    },
+                );
                 g.cam_yaw = side_on_yaw((at.x - pos.x) as f32, (at.y - pos.y) as f32);
                 g.cam_pitch = 0.5;
                 set_dist(g, 15.0);
@@ -1278,14 +1645,21 @@ impl Demo {
                 self.stage_crowd(g, at, TEAMS);
                 let (azure, crimson) = ((60, 110, 225), (200, 45, 40));
                 for &(i, _, _) in &self.crowd {
-                    let left = TEAMS.iter().find(|t| t.0 == g.bots[i].name).is_some_and(|t| t.1 < 0.0);
+                    let left = TEAMS
+                        .iter()
+                        .find(|t| t.0 == g.bots[i].name)
+                        .is_some_and(|t| t.1 < 0.0);
                     g.bots[i].shirt_color = if left { crimson } else { azure };
                 }
             }
             _ => {}
         }
         // Banner framing overrides.
-        let num = |k: &str| std::env::var(k).ok().and_then(|v| v.trim().parse::<f32>().ok());
+        let num = |k: &str| {
+            std::env::var(k)
+                .ok()
+                .and_then(|v| v.trim().parse::<f32>().ok())
+        };
         if let Some(y) = num("DRIFTMOOR_DEMO_YAW") {
             g.cam_yaw = y;
         }
@@ -1314,11 +1688,20 @@ impl Demo {
         let back_of = |p: TilePos| (p.x - at.x) as f32 * fx + (p.y - at.y) as f32 * fy;
         let push = |g: &GameState, p: TilePos| {
             let b = back_of(p);
-            Self::walkable_near(g, TilePos::new(p.x + (fx * (16.0 - b)).round() as i32, p.y + (fy * (16.0 - b)).round() as i32))
+            Self::walkable_near(
+                g,
+                TilePos::new(
+                    p.x + (fx * (16.0 - b)).round() as i32,
+                    p.y + (fy * (16.0 - b)).round() as i32,
+                ),
+            )
         };
         for i in 0..g.npcs.len() {
             let n = &g.npcs[i];
-            if Some(n.id) == self.target || n.pos.chebyshev_distance(at) > 18 || back_of(n.pos) > 7.0 {
+            if Some(n.id) == self.target
+                || n.pos.chebyshev_distance(at) > 18
+                || back_of(n.pos) > 7.0
+            {
                 continue;
             }
             let p = push(g, n.pos);
@@ -1327,7 +1710,10 @@ impl Demo {
         }
         for i in 0..g.bots.len() {
             let b = &g.bots[i];
-            if self.crowd.iter().any(|c| c.0 == i) || b.pos.chebyshev_distance(at) > 18 || back_of(b.pos) > 7.0 {
+            if self.crowd.iter().any(|c| c.0 == i)
+                || b.pos.chebyshev_distance(at) > 18
+                || back_of(b.pos) > 7.0
+            {
                 continue;
             }
             let p = push(g, b.pos);
@@ -1344,7 +1730,9 @@ impl Demo {
         let (fx, fy) = (-g.cam_yaw.cos(), -g.cam_yaw.sin());
         let (rx, ry) = (-fy, fx);
         for &(name, across, back, line) in spots {
-            let Some(i) = g.bots.iter().position(|b| b.name == name) else { continue };
+            let Some(i) = g.bots.iter().position(|b| b.name == name) else {
+                continue;
+            };
             let want = TilePos::new(
                 at.x + (rx * across + fx * back).round() as i32,
                 at.y + (ry * across + fy * back).round() as i32,
@@ -1353,7 +1741,10 @@ impl Demo {
             // Never two on one tile, nor on the player.
             let mut k = 1;
             while p == at || self.crowd.iter().any(|c| c.1 == p) {
-                p = Self::walkable_near(g, TilePos::new(want.x + k % 3 - 1, want.y + k / 3 % 3 - 1));
+                p = Self::walkable_near(
+                    g,
+                    TilePos::new(want.x + k % 3 - 1, want.y + k / 3 % 3 - 1),
+                );
                 k += 1;
                 if k > 20 {
                     break;
@@ -1387,18 +1778,34 @@ impl Demo {
             "explore" => {
                 // Toward the bridge and over the river, clicking ahead every so often.
                 if t >= self.next_click {
-                    let goal = if g.player_pos.x < 862 { TilePos::new(866, 610) } else { TilePos::new(892, 604) };
+                    let goal = if g.player_pos.x < 862 {
+                        TilePos::new(866, 610)
+                    } else {
+                        TilePos::new(892, 604)
+                    };
                     let goal = Self::walkable_near(g, goal);
-                    self.next_click = t + if self.walk_toward(t, g, goal, 5, 10) { self.hand.rng.range(1.6, 3.2) } else { 0.4 };
+                    self.next_click = t + if self.walk_toward(t, g, goal, 5, 10) {
+                        self.hand.rng.range(1.6, 3.2)
+                    } else {
+                        0.4
+                    };
                 }
             }
             "chop" | "fish" | "mine" => {
                 if let Some(id) = self.target {
                     if (idle(g) && t >= self.next_click) || self.step == 0 {
-                        let depleted = g.world.objects.iter().find(|o| o.id == id).map(|o| o.depleted_ticks > 0).unwrap_or(true);
+                        let depleted = g
+                            .world
+                            .objects
+                            .iter()
+                            .find(|o| o.id == id)
+                            .map(|o| o.depleted_ticks > 0)
+                            .unwrap_or(true);
                         let id = if depleted {
                             let kind = g.world.objects.iter().find(|o| o.id == id).map(|o| o.kind);
-                            Self::object_near(g, g.player_pos, |k| Some(k) == kind).map(|o| o.0).unwrap_or(id)
+                            Self::object_near(g, g.player_pos, |k| Some(k) == kind)
+                                .map(|o| o.0)
+                                .unwrap_or(id)
                         } else {
                             id
                         };
@@ -1406,7 +1813,9 @@ impl Demo {
                         let pos = g.world.objects.iter().find(|o| o.id == id).map(|o| o.pos);
                         let h = if self.scene == "chop" { 1.4 } else { 0.3 };
                         if let Some(p) = pos.and_then(|p| self.on_screen(p, h)) {
-                            self.click_at(t, p, true, move |g| g.apply_command(Command::InteractObject(id)));
+                            self.click_at(t, p, true, move |g| {
+                                g.apply_command(Command::InteractObject(id))
+                            });
                             self.step += 1;
                             self.next_click = t + 1.5;
                         }
@@ -1415,7 +1824,18 @@ impl Demo {
                 // Keep the inventory from filling up mid-clip.
                 if g.inventory.slots.iter().all(|s| s.is_some()) {
                     if let Some(i) = g.inventory.slots.iter().rposition(|s| {
-                        s.is_some_and(|s| matches!(s.id, ItemId::Logs | ItemId::OakLogs | ItemId::WillowLogs | ItemId::RawShrimps | ItemId::CopperOre | ItemId::TinOre | ItemId::IronOre))
+                        s.is_some_and(|s| {
+                            matches!(
+                                s.id,
+                                ItemId::Logs
+                                    | ItemId::OakLogs
+                                    | ItemId::WillowLogs
+                                    | ItemId::RawShrimps
+                                    | ItemId::CopperOre
+                                    | ItemId::TinOre
+                                    | ItemId::IronOre
+                            )
+                        })
                     }) {
                         g.inventory.slots[i] = None;
                     }
@@ -1468,7 +1888,10 @@ impl Demo {
                     self.step = 2;
                 }
                 if self.step == 2 && g.attack_cooldown == 0 && self.later.is_empty() {
-                    g.apply_command(Command::CastOn(driftmoor_core::spells::CombatSpell::FlameBolt, id));
+                    g.apply_command(Command::CastOn(
+                        driftmoor_core::spells::CombatSpell::FlameBolt,
+                        id,
+                    ));
                 }
             }
             "map" => self.script_map(t),
@@ -1482,7 +1905,9 @@ impl Demo {
                         n.current_hp = n.current_hp.max(max / 4);
                     }
                 }
-                let target_alive = self.target.is_some_and(|id| g.npcs.iter().any(|n| n.id == id && n.is_alive()));
+                let target_alive = self
+                    .target
+                    .is_some_and(|id| g.npcs.iter().any(|n| n.id == id && n.is_alive()));
                 if !target_alive && t >= self.next_click {
                     let next = g
                         .npcs
@@ -1505,7 +1930,9 @@ impl Demo {
                 }
                 if self.step == 0 && t > 3.0 {
                     // A whip spec on whatever is in front of you.
-                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| {
+                        g.apply_command(Command::ToggleSpecialAttack)
+                    });
                     self.step = 1;
                 }
             }
@@ -1517,7 +1944,9 @@ impl Demo {
                         self.next_click = t + 1.5;
                     }
                     if self.step == 0 && t > 2.2 {
-                        self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                        self.click_at(t, spec_orb(), true, |g| {
+                            g.apply_command(Command::ToggleSpecialAttack)
+                        });
                         self.step = 1;
                     }
                 } else if self.step < 2 {
@@ -1525,9 +1954,13 @@ impl Demo {
                     self.next_click = t + self.hand.rng.range(0.8, 1.3);
                 } else if self.step == 2 && t >= self.next_click {
                     // Over to the chest.
-                    if let Some((chest, cpos)) = Self::object_near(g, g.player_pos, |k| k == ObjectKind::CryptChest) {
+                    if let Some((chest, cpos)) =
+                        Self::object_near(g, g.player_pos, |k| k == ObjectKind::CryptChest)
+                    {
                         if let Some(p) = self.on_screen(cpos, 0.6) {
-                            self.click_at(t, p, true, move |g| g.apply_command(Command::InteractObject(chest)));
+                            self.click_at(t, p, true, move |g| {
+                                g.apply_command(Command::InteractObject(chest))
+                            });
                             self.step = 3;
                         } else if self.walk_toward(t, g, cpos, 5, 10) {
                             self.next_click = t + 1.5;
@@ -1538,19 +1971,38 @@ impl Demo {
             "keep" => self.script_keep(g, t),
             "blight" => {
                 // The PKers come to you; hit back the nearest, spec when you can.
-                let pkers: Vec<(usize, TilePos)> =
-                    g.bots.iter().filter(|b| matches!(b.role, crate::bots::BotRole::BlightPker) && b.current_hp > 0).map(|b| (b.id, b.pos)).collect();
-                if let Some(&(id, pos)) = pkers.iter().min_by_key(|b| b.1.chebyshev_distance(g.player_pos)) {
+                let pkers: Vec<(usize, TilePos)> = g
+                    .bots
+                    .iter()
+                    .filter(|b| {
+                        matches!(b.role, crate::bots::BotRole::BlightPker) && b.current_hp > 0
+                    })
+                    .map(|b| (b.id, b.pos))
+                    .collect();
+                if let Some(&(id, pos)) = pkers
+                    .iter()
+                    .min_by_key(|b| b.1.chebyshev_distance(g.player_pos))
+                {
                     let fighting = g.pending_interaction.is_some();
-                    if !fighting && t >= self.next_click && t > 1.2 && pos.chebyshev_distance(g.player_pos) <= 6 {
+                    if !fighting
+                        && t >= self.next_click
+                        && t > 1.2
+                        && pos.chebyshev_distance(g.player_pos) <= 6
+                    {
                         if let Some(p) = self.on_screen(pos, 1.0) {
-                            self.click_at(t, p, true, move |g| g.apply_command(Command::AttackBot(id)));
+                            self.click_at(t, p, true, move |g| {
+                                g.apply_command(Command::AttackBot(id))
+                            });
                             self.next_click = t + 2.0;
                         }
                     }
                 }
-                if (self.step == 0 && t > 3.5) || (self.step == 1 && t > 7.0 && g.spec.spec_energy >= 50) {
-                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                if (self.step == 0 && t > 3.5)
+                    || (self.step == 1 && t > 7.0 && g.spec.spec_energy >= 50)
+                {
+                    self.click_at(t, spec_orb(), true, |g| {
+                        g.apply_command(Command::ToggleSpecialAttack)
+                    });
                     self.step += 1;
                 }
             }
@@ -1558,18 +2010,37 @@ impl Demo {
             "market" => {
                 // Look over the offers.
                 if t >= self.next_click {
-                    let spots = [vec2(150.0, 140.0), vec2(345.0, 140.0), vec2(540.0, 140.0), vec2(150.0, 290.0), vec2(345.0, 290.0), vec2(540.0, 290.0)];
+                    let spots = [
+                        vec2(150.0, 140.0),
+                        vec2(345.0, 140.0),
+                        vec2(540.0, 140.0),
+                        vec2(150.0, 290.0),
+                        vec2(345.0, 290.0),
+                        vec2(540.0, 290.0),
+                    ];
                     let i = self.hand.rng.int(0, 5) as usize;
-                    let to = spots[i] + vec2(self.hand.rng.range(-40.0, 40.0), self.hand.rng.range(-30.0, 30.0));
+                    let to = spots[i]
+                        + vec2(
+                            self.hand.rng.range(-40.0, 40.0),
+                            self.hand.rng.range(-30.0, 30.0),
+                        );
                     let from = self.hand.cursor;
                     let t1 = t + 0.3 + from.distance(to) / 1200.0;
-                    self.hand.glide = Some(Glide { from, to, t0: t, t1, bow: self.hand.rng.range(-20.0, 20.0) });
+                    self.hand.glide = Some(Glide {
+                        from,
+                        to,
+                        t0: t,
+                        t1,
+                        bow: self.hand.rng.range(-20.0, 20.0),
+                    });
                     self.next_click = t1 + self.hand.rng.range(0.6, 1.6);
                 }
             }
             "skills" => {
                 if self.step == 0 && t > 0.7 {
-                    self.click_at(t, tab_centre(1), true, |g| g.ui.active_tab = SidebarTab::Skills);
+                    self.click_at(t, tab_centre(1), true, |g| {
+                        g.ui.active_tab = SidebarTab::Skills
+                    });
                     self.step = 1;
                     self.next_click = t + 1.6;
                 } else if self.step >= 1 && t >= self.next_click && self.step < 5 {
@@ -1579,7 +2050,13 @@ impl Demo {
                     let to = vec2(760.0 + col * 80.0, 290.0 + row * 39.0);
                     let from = self.hand.cursor;
                     let t1 = t + 0.25 + from.distance(to) / 1100.0;
-                    self.hand.glide = Some(Glide { from, to, t0: t, t1, bow: self.hand.rng.range(-15.0, 15.0) });
+                    self.hand.glide = Some(Glide {
+                        from,
+                        to,
+                        t0: t,
+                        t1,
+                        bow: self.hand.rng.range(-15.0, 15.0),
+                    });
                     self.next_click = t1 + self.hand.rng.range(0.7, 1.5);
                     self.step += 1;
                 }
@@ -1593,7 +2070,11 @@ impl Demo {
         match self.step {
             0 if t > 0.4 => {
                 self.click_at(t, globe(), true, |g| {
-                    g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.0, center: vec2(g.player_pos.x as f32, g.player_pos.y as f32), ..crate::ui::WorldMapView::whole() });
+                    g.ui.world_map = Some(crate::ui::WorldMapView {
+                        zoom: 1.0,
+                        center: vec2(g.player_pos.x as f32, g.player_pos.y as f32),
+                        ..crate::ui::WorldMapView::whole()
+                    });
                 });
                 self.step = 1;
                 self.next_click = t + 1.6;
@@ -1602,14 +2083,23 @@ impl Demo {
                 // Over the map, a couple of wheel notches out.
                 let to = vec2(330.0, 250.0);
                 let from = self.hand.cursor;
-                self.hand.glide = Some(Glide { from, to, t0: t, t1: t + 0.35, bow: 18.0 });
+                self.hand.glide = Some(Glide {
+                    from,
+                    to,
+                    t0: t,
+                    t1: t + 0.35,
+                    bow: 18.0,
+                });
                 let mut at = t + 0.55;
                 for _ in 0..2 {
-                    self.later.push((at, Box::new(|g: &mut GameState| {
-                        if let Some(m) = &mut g.ui.world_map {
-                            m.zoom = (m.zoom / 1.5).max(crate::ui::WorldMapView::fit_zoom());
-                        }
-                    })));
+                    self.later.push((
+                        at,
+                        Box::new(|g: &mut GameState| {
+                            if let Some(m) = &mut g.ui.world_map {
+                                m.zoom = (m.zoom / 1.5).max(crate::ui::WorldMapView::fit_zoom());
+                            }
+                        }),
+                    ));
                     at += self.hand.rng.range(0.25, 0.45);
                 }
                 self.step = 2;
@@ -1627,10 +2117,19 @@ impl Demo {
             }
             3 if t >= self.next_click => {
                 // Point at a few places.
-                let to = vec2(self.hand.rng.range(120.0, 560.0), self.hand.rng.range(70.0, 420.0));
+                let to = vec2(
+                    self.hand.rng.range(120.0, 560.0),
+                    self.hand.rng.range(70.0, 420.0),
+                );
                 let from = self.hand.cursor;
                 let t1 = t + 0.4 + from.distance(to) / 1000.0;
-                self.hand.glide = Some(Glide { from, to, t0: t, t1, bow: self.hand.rng.range(-30.0, 30.0) });
+                self.hand.glide = Some(Glide {
+                    from,
+                    to,
+                    t0: t,
+                    t1,
+                    bow: self.hand.rng.range(-30.0, 30.0),
+                });
                 self.next_click = t1 + self.hand.rng.range(0.5, 1.2);
             }
             _ => {}
@@ -1648,9 +2147,13 @@ impl Demo {
         }
         match self.step {
             0 if t > 1.4 => {
-                if let Some((door_id, door)) = Self::object_near(g, g.player_pos, |k| k == ObjectKind::KeepDoor) {
+                if let Some((door_id, door)) =
+                    Self::object_near(g, g.player_pos, |k| k == ObjectKind::KeepDoor)
+                {
                     if let Some(p) = self.on_screen(door, 1.0) {
-                        self.click_at(t, p, true, move |g| g.apply_command(Command::InteractObject(door_id)));
+                        self.click_at(t, p, true, move |g| {
+                            g.apply_command(Command::InteractObject(door_id))
+                        });
                         self.step = 1;
                         self.next_click = t + 2.2;
                     } else {
@@ -1661,17 +2164,23 @@ impl Demo {
                 }
             }
             1 if t >= self.next_click && crate::keep::in_throne_room(g.player_pos) => {
-                self.click_at(t, tab_centre(5), true, |g| g.ui.active_tab = SidebarTab::Prayer);
+                self.click_at(t, tab_centre(5), true, |g| {
+                    g.ui.active_tab = SidebarTab::Prayer
+                });
                 self.step = 2;
                 self.next_click = t + 0.7;
             }
             2 if t >= self.next_click => {
-                self.click_at(t, prayer_button(8), true, |g| g.apply_command(Command::TogglePrayer(Prayer::WardMelee)));
+                self.click_at(t, prayer_button(8), true, |g| {
+                    g.apply_command(Command::TogglePrayer(Prayer::WardMelee))
+                });
                 self.step = 3;
                 self.next_click = t + 0.5;
             }
             3 if t >= self.next_click => {
-                self.click_at(t, prayer_button(4), true, |g| g.apply_command(Command::TogglePrayer(Prayer::TitansMight)));
+                self.click_at(t, prayer_button(4), true, |g| {
+                    g.apply_command(Command::TogglePrayer(Prayer::TitansMight))
+                });
                 self.step = 4;
                 self.next_click = t + 0.6;
             }
@@ -1687,7 +2196,9 @@ impl Demo {
             5.. if t >= self.next_click => {
                 // Spec whenever there's 25% to spend; keep hitting him.
                 if g.spec.spec_energy >= 25 && !g.spec.spec_armed {
-                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| {
+                        g.apply_command(Command::ToggleSpecialAttack)
+                    });
                     self.next_click = t + self.hand.rng.range(1.6, 2.6);
                 } else if let Some(id) = self.target.filter(|_| g.pending_interaction.is_none()) {
                     self.click_npc(t, g, id);
@@ -1703,20 +2214,38 @@ impl Demo {
         // Everyone stays in the arena and mills about their side.
         for i in 0..g.bots.len().min(10) {
             let b = &g.bots[i];
-            let leaving = b.path.back().is_some_and(|p| !banner_clash::in_arena(*p)) || !banner_clash::in_arena(b.pos);
+            let leaving = b.path.back().is_some_and(|p| !banner_clash::in_arena(*p))
+                || !banner_clash::in_arena(b.pos);
             if leaving || (b.path.is_empty() && crate::rng::gen_range(0, 90) == 0) {
-                let home = if i % 2 == 0 { banner_clash::CRIMSON_BASE_POS } else { g.player_pos };
-                let to = TilePos::new(home.x + crate::rng::gen_range(-4, 5), home.y + crate::rng::gen_range(-4, 5));
+                let home = if i % 2 == 0 {
+                    banner_clash::CRIMSON_BASE_POS
+                } else {
+                    g.player_pos
+                };
+                let to = TilePos::new(
+                    home.x + crate::rng::gen_range(-4, 5),
+                    home.y + crate::rng::gen_range(-4, 5),
+                );
                 let to = Self::walkable_near(g, to);
                 let from = g.bots[i].pos;
-                let path = if banner_clash::in_arena(to) { g.world.find_path(from, to, false) } else { Default::default() };
+                let path = if banner_clash::in_arena(to) {
+                    g.world.find_path(from, to, false)
+                } else {
+                    Default::default()
+                };
                 g.bots[i].path = path;
             }
         }
         match self.step {
             0 if t > 0.6 => {
                 // The nearest Crimson player.
-                let foe = g.bots.iter().take(10).step_by(2).min_by_key(|b| b.pos.chebyshev_distance(g.player_pos)).map(|b| (b.id, b.pos));
+                let foe = g
+                    .bots
+                    .iter()
+                    .take(10)
+                    .step_by(2)
+                    .min_by_key(|b| b.pos.chebyshev_distance(g.player_pos))
+                    .map(|b| (b.id, b.pos));
                 if let Some((id, pos)) = foe {
                     if let Some(p) = self.on_screen(pos, 1.0) {
                         self.click_at(t, p, true, move |g| g.apply_command(Command::AttackBot(id)));
@@ -1728,7 +2257,9 @@ impl Demo {
             1 if t >= self.next_click => {
                 let flag = g.cw.crimson_flag_pos;
                 if let Some(p) = self.on_screen(flag, 0.0) {
-                    self.click_at(t, p, false, move |g| g.apply_command(Command::WalkHere(flag)));
+                    self.click_at(t, p, false, move |g| {
+                        g.apply_command(Command::WalkHere(flag))
+                    });
                     self.step = 2;
                 } else if self.walk_toward(t, g, flag, 5, 10) {
                     self.next_click = t + 1.2;
@@ -1740,7 +2271,11 @@ impl Demo {
             }
             3 if t >= self.next_click => {
                 let home = banner_clash::AZURE_BASE_POS;
-                self.next_click = t + if self.walk_toward(t, g, home, 5, 10) { self.hand.rng.range(1.0, 1.8) } else { 0.3 };
+                self.next_click = t + if self.walk_toward(t, g, home, 5, 10) {
+                    self.hand.rng.range(1.0, 1.8)
+                } else {
+                    0.3
+                };
             }
             _ => {}
         }
@@ -1776,7 +2311,10 @@ fn pixel_text(text: &str, cx: f32, base: f32, scale: f32, col: Color) {
     let (w, h, on) = font_bits(text);
     // Centre on the inked columns.
     let inked = |x: usize| (0..h).any(|y| on[y * w + x]);
-    let (l, r) = ((0..w).find(|&x| inked(x)).unwrap_or(0), (0..w).rev().find(|&x| inked(x)).unwrap_or(0));
+    let (l, r) = (
+        (0..w).find(|&x| inked(x)).unwrap_or(0),
+        (0..w).rev().find(|&x| inked(x)).unwrap_or(0),
+    );
     let x0 = (cx - (l + r + 1) as f32 * scale / 2.0).round();
     let y0 = (base - GRID * scale).round();
     for (d, c) in [(scale, BLACK), (0.0, col)] {
@@ -1821,12 +2359,18 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
     // Read back bottom row first.
     let alpha = |x: usize, y: usize| img.bytes[((h - 1 - y) * w + x) * 4 + 3];
     let soft = |ox: usize, oy: usize| {
-        (0..ch).flat_map(|cy| (0..cw).map(move |cx| (cx, cy))).filter(|&(cx, cy)| (24..232).contains(&alpha(cx * K + ox, cy * K + oy))).count()
+        (0..ch)
+            .flat_map(|cy| (0..cw).map(move |cx| (cx, cy)))
+            .filter(|&(cx, cy)| (24..232).contains(&alpha(cx * K + ox, cy * K + oy)))
+            .count()
     };
     let edge_x = (0..K).max_by_key(|&o| soft(o, K / 2)).unwrap_or(0);
     let edge_y = (0..K).max_by_key(|&o| soft(K / 2, o)).unwrap_or(0);
     let (ox, oy) = ((edge_x + K / 2) % K, (edge_y + K / 2) % K);
-    let on = (0..ch).flat_map(|cy| (0..cw).map(move |cx| (cx, cy))).map(|(cx, cy)| alpha(cx * K + ox, cy * K + oy) >= 128).collect();
+    let on = (0..ch)
+        .flat_map(|cy| (0..cw).map(move |cx| (cx, cy)))
+        .map(|(cx, cy)| alpha(cx * K + ox, cy * K + oy) >= 128)
+        .collect();
     (cw, ch, on)
 }
 
@@ -1834,7 +2378,14 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
 fn draw_edge(y: f32, h: f32) {
     let w = crate::ui::frame::layout().screen.w;
     draw_rectangle_lines(0.0, y, w, h, 2.0, crate::ui::frame::WALNUT_DARK);
-    draw_rectangle_lines(1.0, y + 1.0, w - 2.0, h - 2.0, 2.0, crate::ui::frame::BRASS_DARK);
+    draw_rectangle_lines(
+        1.0,
+        y + 1.0,
+        w - 2.0,
+        h - 2.0,
+        2.0,
+        crate::ui::frame::BRASS_DARK,
+    );
 }
 
 /// Rows `y..y+h` of a screenshot (which comes bottom row first).

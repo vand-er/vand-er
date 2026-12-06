@@ -177,8 +177,14 @@ fn skjoldvik(b: &mut Builder) {
     // Market square in front of the longhall.
     b.plaza(t(390, 250), t(412, 263));
     b.object(t(392, 253), ObjectKind::SilkStall);
-    b.object(t(392, 259), ObjectKind::MarketStall(crate::stalls::Wares::Fish));
-    b.object(t(410, 253), ObjectKind::MarketStall(crate::stalls::Wares::Furs));
+    b.object(
+        t(392, 259),
+        ObjectKind::MarketStall(crate::stalls::Wares::Fish),
+    );
+    b.object(
+        t(410, 253),
+        ObjectKind::MarketStall(crate::stalls::Wares::Furs),
+    );
     b.object(t(410, 259), ObjectKind::SilkStall);
     b.npc(NpcKind::Woman, t(396, 255));
     b.npc(NpcKind::Man, t(406, 260));

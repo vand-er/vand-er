@@ -1,8 +1,8 @@
 //! Camera feel: smooth zoom and the pitch limits shared by the keyboard and the
 //! middle-mouse drag. Pure functions so they can be unit tested.
 
-use crate::ui::frame;
 use crate::types::{MAP_HEIGHT, MAP_WIDTH, TilePos};
+use crate::ui::frame;
 use driftmoor_core::settings::CameraOptions;
 use driftmoor_core::world::World;
 use macroquad::prelude::{Camera, Camera3D, Vec2, Vec3, vec2, vec3, vec4};
@@ -24,7 +24,11 @@ pub const DRAG_PITCH_PER_PX: f32 = 0.006;
 
 /// The furthest the camera may pull back with these options.
 pub fn max_dist(opts: &CameraOptions) -> f32 {
-    if opts.far_zoom { FAR_MAX_DIST } else { MAX_DIST }
+    if opts.far_zoom {
+        FAR_MAX_DIST
+    } else {
+        MAX_DIST
+    }
 }
 
 pub fn clamp_pitch(p: f32) -> f32 {
@@ -42,7 +46,11 @@ pub fn zoom_target(target: f32, notches: f32, opts: &CameraOptions) -> f32 {
 pub fn ease_dist(dist: f32, target: f32, dt: f32) -> f32 {
     let k = 1.0 - (-ZOOM_EASE * dt.max(0.0)).exp();
     let d = dist + (target - dist) * k;
-    if (d - target).abs() < 0.001 { target } else { d }
+    if (d - target).abs() < 0.001 {
+        target
+    } else {
+        d
+    }
 }
 
 /// Yaw and pitch after dragging the mouse by (dx, dy) pixels with the middle button.
@@ -79,9 +87,15 @@ mod tests {
     fn a_run_step_turns_at_its_middle_tile() {
         let (a, m, b) = (TilePos::new(0, 0), TilePos::new(1, 0), TilePos::new(1, 1));
         let half = interp_run_vec3(a, Some(m), b, 0.5);
-        assert!(half.distance(tile_to_world_vec3(m)) < 1e-4, "halfway is the corner tile");
+        assert!(
+            half.distance(tile_to_world_vec3(m)) < 1e-4,
+            "halfway is the corner tile"
+        );
         let quarter = interp_run_vec3(a, Some(m), b, 0.25);
-        assert!((quarter.z - tile_to_world_vec3(a).z).abs() < 1e-4, "first leg is straight");
+        assert!(
+            (quarter.z - tile_to_world_vec3(a).z).abs() < 1e-4,
+            "first leg is straight"
+        );
     }
 
     #[test]

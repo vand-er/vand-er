@@ -55,7 +55,8 @@ impl GameState {
                 HitTarget::Bot(id) => self.land_hit_on_bot(id, hit.damage),
                 HitTarget::Player => {
                     on_player += hit.damage;
-                    self.player_hitsplats.push(HitSplat::new(hit.damage, SplatKind::Damage));
+                    self.player_hitsplats
+                        .push(HitSplat::new(hit.damage, SplatKind::Damage));
                 }
             }
         }

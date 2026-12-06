@@ -26,7 +26,10 @@ impl MobKind {
     }
 
     pub fn is_hostile(self) -> bool {
-        matches!(self, MobKind::Zombie | MobKind::Skeleton | MobKind::Blastling)
+        matches!(
+            self,
+            MobKind::Zombie | MobKind::Skeleton | MobKind::Blastling
+        )
     }
 
     pub fn move_speed(self) -> f32 {
@@ -116,7 +119,9 @@ impl Mob {
         let eps = 0.001;
         for x in (self.pos.x - r + eps).floor() as i32..=(self.pos.x + r - eps).floor() as i32 {
             for y in (self.pos.y + eps).floor() as i32..=(self.pos.y + h - eps).floor() as i32 {
-                for z in (self.pos.z - r + eps).floor() as i32..=(self.pos.z + r - eps).floor() as i32 {
+                for z in
+                    (self.pos.z - r + eps).floor() as i32..=(self.pos.z + r - eps).floor() as i32
+                {
                     if world.get_block(x, y, z).is_solid() {
                         return true;
                     }
@@ -128,7 +133,11 @@ impl Mob {
 
     /// Draws the mob as a few boxes, rotated to its heading and shaded by local light.
     pub fn draw(&self, world: &World) {
-        let l = world.get_light(self.pos.x.floor() as i32, (self.pos.y + 0.5).floor() as i32, self.pos.z.floor() as i32);
+        let l = world.get_light(
+            self.pos.x.floor() as i32,
+            (self.pos.y + 0.5).floor() as i32,
+            self.pos.z.floor() as i32,
+        );
         let shade = crate::world::light_brightness(l);
         let flash = self.hurt_timer > 0.0;
         let tint = |c: Color| {
@@ -152,7 +161,11 @@ impl Mob {
                 let pink = Color::new(0.94, 0.62, 0.64, 1.0);
                 cube(vec3(0.0, 0.5, 0.0), vec3(0.85, 0.45, 0.55), pink);
                 cube(vec3(0.5, 0.6, 0.0), vec3(0.4, 0.4, 0.4), pink);
-                cube(vec3(0.72, 0.55, 0.0), vec3(0.06, 0.16, 0.22), Color::new(0.84, 0.48, 0.50, 1.0));
+                cube(
+                    vec3(0.72, 0.55, 0.0),
+                    vec3(0.06, 0.16, 0.22),
+                    Color::new(0.84, 0.48, 0.50, 1.0),
+                );
                 for (lx, lz) in [(0.25, 0.18), (0.25, -0.18), (-0.25, 0.18), (-0.25, -0.18)] {
                     cube(vec3(lx, 0.14, lz), vec3(0.16, 0.28, 0.16), pink);
                 }
@@ -186,13 +199,29 @@ impl Mob {
                         Color::new(0.78, 0.78, 0.76, 1.0),
                     ),
                 };
-                let thin = if self.kind == MobKind::Skeleton { 0.6 } else { 1.0 };
-                cube(vec3(0.0, 0.35, 0.12), vec3(0.24 * thin, 0.7, 0.2 * thin), pants);
-                cube(vec3(0.0, 0.35, -0.12), vec3(0.24 * thin, 0.7, 0.2 * thin), pants);
+                let thin = if self.kind == MobKind::Skeleton {
+                    0.6
+                } else {
+                    1.0
+                };
+                cube(
+                    vec3(0.0, 0.35, 0.12),
+                    vec3(0.24 * thin, 0.7, 0.2 * thin),
+                    pants,
+                );
+                cube(
+                    vec3(0.0, 0.35, -0.12),
+                    vec3(0.24 * thin, 0.7, 0.2 * thin),
+                    pants,
+                );
                 cube(vec3(0.0, 1.05, 0.0), vec3(0.28, 0.7, 0.5), shirt);
                 // Arms reach forward for zombies and ghouls.
                 let reach = self.kind != MobKind::Skeleton || self.attack_cooldown > 1.6;
-                let (ax, asx) = if reach { (0.3, vec3(0.62, 0.2, 0.2)) } else { (0.0, vec3(0.2, 0.68, 0.2)) };
+                let (ax, asx) = if reach {
+                    (0.3, vec3(0.62, 0.2, 0.2))
+                } else {
+                    (0.0, vec3(0.2, 0.68, 0.2))
+                };
                 let ay = if reach { 1.3 } else { 1.06 };
                 cube(vec3(ax, ay, 0.35), asx * vec3(1.0, 1.0, thin), skin);
                 cube(vec3(ax, ay, -0.35), asx * vec3(1.0, 1.0, thin), skin);
@@ -205,8 +234,17 @@ impl Mob {
                 eyes(0.235, 1.66, eye_col);
             }
             MobKind::Blastling => {
-                let pulse = if self.fuse_timer > 0.0 { ((self.fuse_timer * 18.0).sin() * 0.5 + 0.5) * 0.6 } else { 0.0 };
-                let body = Color::new((0.78 + pulse).min(1.0), (0.58 + pulse).min(1.0), (0.32 + pulse).min(1.0), 1.0);
+                let pulse = if self.fuse_timer > 0.0 {
+                    ((self.fuse_timer * 18.0).sin() * 0.5 + 0.5) * 0.6
+                } else {
+                    0.0
+                };
+                let body = Color::new(
+                    (0.78 + pulse).min(1.0),
+                    (0.58 + pulse).min(1.0),
+                    (0.32 + pulse).min(1.0),
+                    1.0,
+                );
                 let band = Color::new(0.35, 0.22, 0.12, 1.0);
                 let swell = 1.0 + pulse * 0.15;
                 cube(vec3(0.0, 0.5, 0.0), vec3(0.75, 0.8, 0.75) * swell, body);
@@ -215,8 +253,16 @@ impl Mob {
                 for (lx, lz) in [(0.2, 0.2), (0.2, -0.2), (-0.2, 0.2), (-0.2, -0.2)] {
                     cube(vec3(lx, 0.05, lz), vec3(0.18, 0.12, 0.18), band);
                 }
-                cube(vec3(0.0, 1.0, 0.0), vec3(0.06, 0.22, 0.06), Color::new(0.2, 0.2, 0.2, 1.0));
-                let spark = if self.fuse_timer > 0.0 { Color::new(1.0, 0.9, 0.3, 1.0) } else { Color::new(0.8, 0.2, 0.1, 1.0) };
+                cube(
+                    vec3(0.0, 1.0, 0.0),
+                    vec3(0.06, 0.22, 0.06),
+                    Color::new(0.2, 0.2, 0.2, 1.0),
+                );
+                let spark = if self.fuse_timer > 0.0 {
+                    Color::new(1.0, 0.9, 0.3, 1.0)
+                } else {
+                    Color::new(0.8, 0.2, 0.1, 1.0)
+                };
                 draw_cube(vec3(0.0, 1.14, 0.0), vec3(0.1, 0.1, 0.1), None, spark);
                 eyes(0.39, 0.55, BLACK);
             }
@@ -241,10 +287,20 @@ pub struct MobManager {
 
 impl MobManager {
     pub fn new() -> Self {
-        Self { mobs: Vec::new(), arrows: Vec::new(), spawn_timer: 1.0 }
+        Self {
+            mobs: Vec::new(),
+            arrows: Vec::new(),
+            spawn_timer: 1.0,
+        }
     }
 
-    pub fn update(&mut self, dt: f32, world: &mut World, player: &mut Player, is_night: bool) -> MobEvents {
+    pub fn update(
+        &mut self,
+        dt: f32,
+        world: &mut World,
+        player: &mut Player,
+        is_night: bool,
+    ) -> MobEvents {
         let mut ev = MobEvents::default();
 
         self.spawn_timer -= dt;
@@ -290,9 +346,19 @@ impl MobManager {
                             let to = target + vec3(0.0, 1.2, 0.0);
                             let flat = vec2(to.x - from.x, to.z - from.z).length();
                             let aim = (to - from + vec3(0.0, flat * 0.06, 0.0)).normalize_or_zero();
-                            self.arrows.push(Arrow { pos: from + aim * 0.6, vel: aim * 18.0, age: 0.0 });
+                            self.arrows.push(Arrow {
+                                pos: from + aim * 0.6,
+                                vel: aim * 18.0,
+                                age: 0.0,
+                            });
                         }
-                        if dist > 7.0 { dir2 * mob.kind.move_speed() } else if dist < 4.0 { -dir2 * 1.5 } else { Vec2::ZERO }
+                        if dist > 7.0 {
+                            dir2 * mob.kind.move_speed()
+                        } else if dist < 4.0 {
+                            -dir2 * 1.5
+                        } else {
+                            Vec2::ZERO
+                        }
                     }
                     MobKind::Zombie | MobKind::AshGhoul => {
                         if dist < 1.4 && (to_player.y).abs() < 1.8 && mob.attack_cooldown <= 0.0 {
@@ -317,7 +383,8 @@ impl MobManager {
                         mob.wander_dir = Vec2::ZERO;
                     } else {
                         mob.yaw = rand::gen_range(0.0, std::f32::consts::TAU);
-                        mob.wander_dir = vec2(mob.yaw.cos(), mob.yaw.sin()) * mob.kind.move_speed() * 0.6;
+                        mob.wander_dir =
+                            vec2(mob.yaw.cos(), mob.yaw.sin()) * mob.kind.move_speed() * 0.6;
                     }
                 }
                 mob.wander_dir
@@ -328,7 +395,11 @@ impl MobManager {
             mob.vel.x = move_vec.x + mob.knockback.x;
             mob.vel.z = move_vec.y + mob.knockback.y;
             let in_fluid = world
-                .get_block(mob.pos.x.floor() as i32, (mob.pos.y + 0.4).floor() as i32, mob.pos.z.floor() as i32)
+                .get_block(
+                    mob.pos.x.floor() as i32,
+                    (mob.pos.y + 0.4).floor() as i32,
+                    mob.pos.z.floor() as i32,
+                )
                 .is_fluid();
             if in_fluid {
                 mob.vel.y = (mob.vel.y + 14.0 * dt).min(2.0);
@@ -365,7 +436,11 @@ impl MobManager {
 
             // Undead burn under open sky during the day.
             if daylight && matches!(mob.kind, MobKind::Zombie | MobKind::Skeleton) {
-                let sky = world.get_sky_light(mob.pos.x.floor() as i32, (mob.pos.y + 1.5).floor() as i32, mob.pos.z.floor() as i32);
+                let sky = world.get_sky_light(
+                    mob.pos.x.floor() as i32,
+                    (mob.pos.y + 1.5).floor() as i32,
+                    mob.pos.z.floor() as i32,
+                );
                 if sky >= 15 && mob.hurt_timer <= 0.0 {
                     mob.health -= 1;
                     mob.hurt_timer = 0.5;
@@ -378,8 +453,14 @@ impl MobManager {
         }
 
         for center in blasts {
-            let (centres, spilled) =
-                world.explode((center.x.floor() as i32, center.y.floor() as i32, center.z.floor() as i32), 2);
+            let (centres, spilled) = world.explode(
+                (
+                    center.x.floor() as i32,
+                    center.y.floor() as i32,
+                    center.z.floor() as i32,
+                ),
+                2,
+            );
             ev.explosions += 1;
             ev.spilled.extend(spilled);
             ev.player_hurt |= blast_damage(player, &centres, 5.0, 2.5);
@@ -411,7 +492,13 @@ impl MobManager {
             arrow.vel.y -= 9.0 * dt;
             arrow.pos += arrow.vel * dt;
             let ap = arrow.pos;
-            let hit_block = world.get_block(ap.x.floor() as i32, ap.y.floor() as i32, ap.z.floor() as i32).is_solid();
+            let hit_block = world
+                .get_block(
+                    ap.x.floor() as i32,
+                    ap.y.floor() as i32,
+                    ap.z.floor() as i32,
+                )
+                .is_solid();
             let hit_player = (ap.x - player.pos.x).abs() < 0.45
                 && (ap.z - player.pos.z).abs() < 0.45
                 && ap.y >= player.pos.y
@@ -433,7 +520,13 @@ impl MobManager {
     }
 
     /// Melee hit along the look ray. Returns true when a mob was struck.
-    pub fn try_attack(&mut self, eye_pos: Vec3, look_dir: Vec3, damage: i32, max_dist: f32) -> bool {
+    pub fn try_attack(
+        &mut self,
+        eye_pos: Vec3,
+        look_dir: Vec3,
+        damage: i32,
+        max_dist: f32,
+    ) -> bool {
         let mut best: Option<(usize, f32)> = None;
         for (idx, mob) in self.mobs.iter().enumerate() {
             let center = mob.pos + vec3(0.0, mob.kind.height() * 0.5, 0.0);
@@ -468,7 +561,12 @@ impl MobManager {
 
     /// Distance along the look ray to the nearest mob, for deciding whether a click hits a
     /// mob or the block behind it.
-    pub fn nearest_hit_distance(&self, eye_pos: Vec3, look_dir: Vec3, max_dist: f32) -> Option<f32> {
+    pub fn nearest_hit_distance(
+        &self,
+        eye_pos: Vec3,
+        look_dir: Vec3,
+        max_dist: f32,
+    ) -> Option<f32> {
         self.mobs
             .iter()
             .filter_map(|mob| {
@@ -476,9 +574,14 @@ impl MobManager {
                 let to_mob = center - eye_pos;
                 let proj = to_mob.dot(look_dir);
                 let r = mob.kind.radius() + 0.35;
-                (proj > 0.0 && proj < max_dist && (to_mob - look_dir * proj).length_squared() <= r * r).then_some(proj)
+                (proj > 0.0
+                    && proj < max_dist
+                    && (to_mob - look_dir * proj).length_squared() <= r * r)
+                    .then_some(proj)
             })
-            .fold(None, |acc: Option<f32>, d| Some(acc.map_or(d, |a| a.min(d))))
+            .fold(None, |acc: Option<f32>, d| {
+                Some(acc.map_or(d, |a| a.min(d)))
+            })
     }
 
     fn try_spawn_near_player(&mut self, world: &World, ppos: Vec3, is_night: bool) {
@@ -490,14 +593,21 @@ impl MobManager {
             return;
         }
 
-        let hostiles = self.mobs.iter().filter(|m| m.kind.is_hostile() || m.kind == MobKind::AshGhoul).count();
+        let hostiles = self
+            .mobs
+            .iter()
+            .filter(|m| m.kind.is_hostile() || m.kind == MobKind::AshGhoul)
+            .count();
         let passives = self.mobs.len() - hostiles;
 
         // Pick a random standable spot in the column (not always the surface, so caves spawn too).
         let mut spots = Vec::new();
         for sy in 2..60 {
             let ground = world.get_block(sx, sy, sz);
-            if ground.is_solid() && world.get_block(sx, sy + 1, sz) == Block::Air && world.get_block(sx, sy + 2, sz) == Block::Air {
+            if ground.is_solid()
+                && world.get_block(sx, sy + 1, sz) == Block::Air
+                && world.get_block(sx, sy + 2, sz) == Block::Air
+            {
                 spots.push((sy, ground));
             }
         }
@@ -525,7 +635,11 @@ impl MobManager {
                         _ => MobKind::Blastling,
                     }
                 } else if ground == Block::Grass && !is_night && passives < 10 {
-                    if rand::gen_range(0, 2) == 0 { MobKind::Pig } else { MobKind::Sheep }
+                    if rand::gen_range(0, 2) == 0 {
+                        MobKind::Pig
+                    } else {
+                        MobKind::Sheep
+                    }
                 } else {
                     return;
                 }
@@ -533,9 +647,14 @@ impl MobManager {
         };
         let pos = vec3(sx as f32 + 0.5, (sy + 1) as f32, sz as f32 + 0.5);
         // Spawn small groups of animals.
-        let group = if matches!(kind, MobKind::Pig | MobKind::Sheep) { rand::gen_range(1, 4) } else { 1 };
+        let group = if matches!(kind, MobKind::Pig | MobKind::Sheep) {
+            rand::gen_range(1, 4)
+        } else {
+            1
+        };
         for g in 0..group {
-            self.mobs.push(Mob::new(kind, pos + vec3(g as f32 * 0.3, 0.0, 0.0)));
+            self.mobs
+                .push(Mob::new(kind, pos + vec3(g as f32 * 0.3, 0.0, 0.0)));
         }
     }
 }

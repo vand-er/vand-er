@@ -13,13 +13,13 @@ mod player;
 mod save;
 mod world;
 
-use atlas::{TextureAtlas, TILE_SIZE};
+use atlas::{TILE_SIZE, TextureAtlas};
 use audio::SoundBank;
-use item::{compute_break_stats, fuel_ticks, match_recipe, smelt_result, Block, Item, ItemStack};
+use item::{Block, Item, ItemStack, compute_break_stats, fuel_ticks, match_recipe, smelt_result};
 use macroquad::miniquad::{BlendFactor, BlendState, BlendValue, Equation};
 use macroquad::prelude::*;
-use mob::{blast_damage, MobManager};
-use player::{Player, MAX_HEALTH};
+use mob::{MobManager, blast_damage};
+use player::{MAX_HEALTH, Player};
 use world::{Dimension, World};
 
 const DAY_LENGTH: f32 = 1200.0; // 20 minutes: 10 day, 10 night
@@ -85,7 +85,10 @@ void main() {
 
 fn fog_material(depth_write: bool) -> Material {
     load_material(
-        ShaderSource::Glsl { vertex: FOG_VERTEX, fragment: FOG_FRAGMENT },
+        ShaderSource::Glsl {
+            vertex: FOG_VERTEX,
+            fragment: FOG_FRAGMENT,
+        },
         MaterialParams {
             pipeline_params: PipelineParams {
                 depth_test: Comparison::LessOrEqual,
@@ -185,20 +188,28 @@ impl Game {
     }
 
     fn travel_through_portal(&mut self) {
-        let (x, z) = (self.player.pos.x.floor() as i32, self.player.pos.z.floor() as i32);
+        let (x, z) = (
+            self.player.pos.x.floor() as i32,
+            self.player.pos.z.floor() as i32,
+        );
         self.dim = match self.dim {
             Dimension::Overworld => Dimension::Underworld,
             Dimension::Underworld => Dimension::Overworld,
         };
         let (target, _) = self.world_and_mobs();
         target.ensure_loaded_around(x, z, 1);
-        let arrival = find_portal_near(target, x, z).unwrap_or_else(|| target.create_arrival_portal(x, z));
+        let arrival =
+            find_portal_near(target, x, z).unwrap_or_else(|| target.create_arrival_portal(x, z));
         self.player.pos = arrival;
         self.player.vel = Vec3::ZERO;
         self.player.fall_distance = 0.0;
         self.player.portal_timer = -3.0;
         self.mining_target = None;
-        let name = if self.dim == Dimension::Underworld { "the Underworld" } else { "the Overworld" };
+        let name = if self.dim == Dimension::Underworld {
+            "the Underworld"
+        } else {
+            "the Overworld"
+        };
         self.say(format!("Entered {name}"));
     }
 }
@@ -216,8 +227,14 @@ fn find_portal_near(world: &World, x: i32, z: i32) -> Option<Vec3> {
                         && world.get_block(x + dx, y - 1, z + dz) == Block::Obsidian
                     {
                         for (ox, oz) in [(0, 2), (0, -2), (2, 0), (-2, 0)] {
-                            let p = vec3((x + dx + ox) as f32 + 0.5, y as f32, (z + dz + oz) as f32 + 0.5);
-                            if !Player::aabb_hits(world, p) && world.get_block(x + dx + ox, y - 1, z + dz + oz).is_solid() {
+                            let p = vec3(
+                                (x + dx + ox) as f32 + 0.5,
+                                y as f32,
+                                (z + dz + oz) as f32 + 0.5,
+                            );
+                            if !Player::aabb_hits(world, p)
+                                && world.get_block(x + dx + ox, y - 1, z + dz + oz).is_solid()
+                            {
                                 return Some(p);
                             }
                         }
@@ -273,7 +290,10 @@ async fn main() {
         swing: 0.0,
         world_time: 60.0,
         view_idx: 1,
-        status: Some(("Welcome! Punch a tree, press E to craft. Esc for help.".into(), 6.0)),
+        status: Some((
+            "Welcome! Punch a tree, press E to craft. Esc for help.".into(),
+            6.0,
+        )),
         show_debug: false,
         primed_tnt: Vec::new(),
     };
@@ -307,7 +327,11 @@ fn update(g: &mut Game, dt: f32) {
     handle_global_keys(g);
     update_furnace(&mut g.player, dt);
 
-    let sky = if g.dim == Dimension::Overworld { 4 + (g.daylight() * 11.0).round() as u8 } else { 15 };
+    let sky = if g.dim == Dimension::Overworld {
+        4 + (g.daylight() * 11.0).round() as u8
+    } else {
+        15
+    };
     let view = g.view_distance();
     let paused = g.ui == UiMode::Paused;
     let is_night = g.is_night();
@@ -365,7 +389,8 @@ fn update(g: &mut Game, dt: f32) {
             g.dim = Dimension::Overworld;
         }
         g.player.respawn();
-        g.overworld.ensure_loaded_around(g.player.pos.x as i32, g.player.pos.z as i32, 1);
+        g.overworld
+            .ensure_loaded_around(g.player.pos.x as i32, g.player.pos.z as i32, 1);
         g.held = None;
         g.set_ui(UiMode::None);
         g.say("You died! Your items were lost.");
@@ -378,7 +403,11 @@ fn update(g: &mut Game, dt: f32) {
 
 fn handle_global_keys(g: &mut Game) {
     if is_key_pressed(KeyCode::Escape) {
-        let next = if g.ui == UiMode::None { UiMode::Paused } else { UiMode::None };
+        let next = if g.ui == UiMode::None {
+            UiMode::Paused
+        } else {
+            UiMode::None
+        };
         g.set_ui(next);
     }
     if is_key_pressed(KeyCode::E) {
@@ -401,7 +430,14 @@ fn handle_global_keys(g: &mut Game) {
             let _ = std::fs::create_dir_all(dir);
         }
         let path_str = path.to_string_lossy().to_string();
-        let r = save::save_game(&path_str, g.dim, g.world_time, &g.player, &g.overworld, &g.under);
+        let r = save::save_game(
+            &path_str,
+            g.dim,
+            g.world_time,
+            &g.player,
+            &g.overworld,
+            &g.under,
+        );
         match r {
             Ok(_) => g.say(format!("World saved to {path_str}")),
             Err(e) => g.say(format!("Save failed: {e}")),
@@ -425,8 +461,15 @@ fn handle_global_keys(g: &mut Game) {
     }
     if g.ui == UiMode::None {
         let keys = [
-            KeyCode::Key1, KeyCode::Key2, KeyCode::Key3, KeyCode::Key4, KeyCode::Key5,
-            KeyCode::Key6, KeyCode::Key7, KeyCode::Key8, KeyCode::Key9,
+            KeyCode::Key1,
+            KeyCode::Key2,
+            KeyCode::Key3,
+            KeyCode::Key4,
+            KeyCode::Key5,
+            KeyCode::Key6,
+            KeyCode::Key7,
+            KeyCode::Key8,
+            KeyCode::Key9,
         ];
         for (i, &key) in keys.iter().enumerate() {
             if is_key_pressed(key) {
@@ -448,9 +491,14 @@ fn handle_world_interaction(g: &mut Game, dt: f32) {
 
     let (hit, mob_dist) = {
         let (world, mobs) = g.world_and_mobs();
-        (world.raycast(eye, look, REACH), mobs.nearest_hit_distance(eye, look, REACH))
+        (
+            world.raycast(eye, look, REACH),
+            mobs.nearest_hit_distance(eye, look, REACH),
+        )
     };
-    let block_dist = hit.map(|(b, _)| (vec3(b[0] as f32 + 0.5, b[1] as f32 + 0.5, b[2] as f32 + 0.5) - eye).length());
+    let block_dist = hit.map(|(b, _)| {
+        (vec3(b[0] as f32 + 0.5, b[1] as f32 + 0.5, b[2] as f32 + 0.5) - eye).length()
+    });
     let mob_first = match (mob_dist, block_dist) {
         (Some(m), Some(b)) => m < b,
         (Some(_), None) => true,
@@ -718,8 +766,18 @@ fn render(g: &Game, opaque_mat: &Material, translucent_mat: &Material) {
         let ang = g.world_time / DAY_LENGTH * std::f32::consts::TAU;
         let sun_dir = vec3(ang.cos(), ang.sin(), 0.25).normalize();
         // Far beyond the terrain, so nearer geometry always wins the depth test.
-        draw_cube(eye + sun_dir * 150.0, vec3(14.0, 14.0, 14.0), None, Color::new(1.0, 0.95, 0.6, 1.0));
-        draw_cube(eye - sun_dir * 150.0, vec3(9.0, 9.0, 9.0), None, Color::new(0.85, 0.85, 0.95, 1.0));
+        draw_cube(
+            eye + sun_dir * 150.0,
+            vec3(14.0, 14.0, 14.0),
+            None,
+            Color::new(1.0, 0.95, 0.6, 1.0),
+        );
+        draw_cube(
+            eye - sun_dir * 150.0,
+            vec3(9.0, 9.0, 9.0),
+            None,
+            Color::new(0.85, 0.85, 0.95, 1.0),
+        );
     }
 
     let view = g.view_distance();
@@ -743,13 +801,23 @@ fn render(g: &Game, opaque_mat: &Material, translucent_mat: &Material) {
     for arrow in &mobs.arrows {
         let dir = arrow.vel.normalize_or_zero();
         for i in 0..4 {
-            draw_cube(arrow.pos - dir * (i as f32 * 0.12), vec3(0.06, 0.06, 0.06), None, Color::new(0.55, 0.4, 0.25, 1.0));
+            draw_cube(
+                arrow.pos - dir * (i as f32 * 0.12),
+                vec3(0.06, 0.06, 0.06),
+                None,
+                Color::new(0.55, 0.4, 0.25, 1.0),
+            );
         }
     }
     for (p, t) in &g.primed_tnt {
         if (*t * 6.0) as i32 % 2 == 0 {
             let c = vec3(p[0] as f32 + 0.5, p[1] as f32 + 0.5, p[2] as f32 + 0.5);
-            draw_cube(c, vec3(1.02, 1.02, 1.02), None, Color::new(1.0, 1.0, 1.0, 0.5));
+            draw_cube(
+                c,
+                vec3(1.02, 1.02, 1.02),
+                None,
+                Color::new(1.0, 1.0, 1.0, 0.5),
+            );
         }
     }
 
@@ -761,9 +829,15 @@ fn render(g: &Game, opaque_mat: &Material, translucent_mat: &Material) {
             draw_cube_wires(c, vec3(1.004, 1.004, 1.004), Color::new(0.0, 0.0, 0.0, 0.8));
             gl_use_material(opaque_mat);
             if g.mining_target == Some(b) && g.mining_progress > 0.0 {
-                let (req, _) = compute_break_stats(world.get_block(b[0], b[1], b[2]), g.player.held());
+                let (req, _) =
+                    compute_break_stats(world.get_block(b[0], b[1], b[2]), g.player.held());
                 let ratio = (g.mining_progress / req).clamp(0.0, 1.0);
-                draw_cube(c, vec3(1.01, 1.01, 1.01), None, Color::new(0.0, 0.0, 0.0, ratio * 0.6));
+                draw_cube(
+                    c,
+                    vec3(1.01, 1.01, 1.01),
+                    None,
+                    Color::new(0.0, 0.0, 0.0, ratio * 0.6),
+                );
             }
         }
     }
@@ -775,18 +849,46 @@ fn render(g: &Game, opaque_mat: &Material, translucent_mat: &Material) {
     set_default_camera();
 
     // Underwater / in-lava tint.
-    let head = world.get_block(eye.x.floor() as i32, eye.y.floor() as i32, eye.z.floor() as i32);
+    let head = world.get_block(
+        eye.x.floor() as i32,
+        eye.y.floor() as i32,
+        eye.z.floor() as i32,
+    );
     if head == Block::Water {
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.1, 0.2, 0.7, 0.4));
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.1, 0.2, 0.7, 0.4),
+        );
     } else if head == Block::Lava {
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.9, 0.3, 0.0, 0.7));
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.9, 0.3, 0.0, 0.7),
+        );
     }
     if g.player.hurt_flash > 0.0 {
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.8, 0.0, 0.0, g.player.hurt_flash));
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.8, 0.0, 0.0, g.player.hurt_flash),
+        );
     }
     if g.player.portal_timer > 0.0 {
         let a = (g.player.portal_timer / 2.0).min(1.0) * 0.6;
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.2, 0.8, 0.7, a));
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.2, 0.8, 0.7, a),
+        );
     }
 }
 
@@ -797,14 +899,22 @@ fn render(g: &Game, opaque_mat: &Material, translucent_mat: &Material) {
 const SLOT: f32 = 40.0;
 
 /// Mouse interaction for one slot. `accept` filters what may be placed in the slot.
-fn click_slot(held: &mut Option<ItemStack>, slot: &mut Option<ItemStack>, accept: &dyn Fn(Item) -> bool, right: bool) {
+fn click_slot(
+    held: &mut Option<ItemStack>,
+    slot: &mut Option<ItemStack>,
+    accept: &dyn Fn(Item) -> bool,
+    right: bool,
+) {
     match (*held, *slot) {
         (None, None) => {}
         (None, Some(s)) => {
             if right && s.count > 1 {
                 let take = s.count.div_ceil(2);
                 *held = Some(ItemStack { count: take, ..s });
-                *slot = Some(ItemStack { count: s.count - take, ..s });
+                *slot = Some(ItemStack {
+                    count: s.count - take,
+                    ..s
+                });
             } else {
                 *held = Some(s);
                 *slot = None;
@@ -816,7 +926,10 @@ fn click_slot(held: &mut Option<ItemStack>, slot: &mut Option<ItemStack>, accept
             }
             if right && h.count > 1 {
                 *slot = Some(ItemStack { count: 1, ..h });
-                *held = Some(ItemStack { count: h.count - 1, ..h });
+                *held = Some(ItemStack {
+                    count: h.count - 1,
+                    ..h
+                });
             } else {
                 *slot = Some(h);
                 *held = None;
@@ -825,12 +938,26 @@ fn click_slot(held: &mut Option<ItemStack>, slot: &mut Option<ItemStack>, accept
         (Some(h), Some(s)) => {
             if h.item == s.item && s.item.max_stack() > 1 {
                 let space = s.item.max_stack() - s.count;
-                let mv = if right { 1.min(space) } else { space.min(h.count) };
+                let mv = if right {
+                    1.min(space)
+                } else {
+                    space.min(h.count)
+                };
                 if mv == 0 {
                     return;
                 }
-                *slot = Some(ItemStack { count: s.count + mv, ..s });
-                *held = if h.count == mv { None } else { Some(ItemStack { count: h.count - mv, ..h }) };
+                *slot = Some(ItemStack {
+                    count: s.count + mv,
+                    ..s
+                });
+                *held = if h.count == mv {
+                    None
+                } else {
+                    Some(ItemStack {
+                        count: h.count - mv,
+                        ..h
+                    })
+                };
             } else if accept(h.item) {
                 std::mem::swap(held, slot);
             }
@@ -861,9 +988,18 @@ impl<'a> Ui<'a> {
     /// Draws a slot and returns Some(is_right_click) when clicked.
     fn slot(&mut self, x: f32, y: f32, stack: Option<ItemStack>) -> Option<bool> {
         draw_slot(x, y, SLOT, stack, self.tex, false);
-        let inside = self.mouse.x >= x && self.mouse.x < x + SLOT && self.mouse.y >= y && self.mouse.y < y + SLOT;
+        let inside = self.mouse.x >= x
+            && self.mouse.x < x + SLOT
+            && self.mouse.y >= y
+            && self.mouse.y < y + SLOT;
         if inside {
-            draw_rectangle(x + 2.0, y + 2.0, SLOT - 4.0, SLOT - 4.0, Color::new(1.0, 1.0, 1.0, 0.25));
+            draw_rectangle(
+                x + 2.0,
+                y + 2.0,
+                SLOT - 4.0,
+                SLOT - 4.0,
+                Color::new(1.0, 1.0, 1.0, 0.25),
+            );
             self.hover = stack.map(|s| s.item);
             if self.left {
                 return Some(false);
@@ -878,7 +1014,18 @@ impl<'a> Ui<'a> {
 
 fn draw_slot(x: f32, y: f32, size: f32, stack: Option<ItemStack>, tex: &Texture2D, selected: bool) {
     draw_rectangle(x, y, size, size, Color::new(0.30, 0.30, 0.30, 0.85));
-    draw_rectangle_lines(x, y, size, size, if selected { 4.0 } else { 2.0 }, if selected { WHITE } else { Color::new(0.15, 0.15, 0.15, 1.0) });
+    draw_rectangle_lines(
+        x,
+        y,
+        size,
+        size,
+        if selected { 4.0 } else { 2.0 },
+        if selected {
+            WHITE
+        } else {
+            Color::new(0.15, 0.15, 0.15, 1.0)
+        },
+    );
     if let Some(s) = stack {
         draw_item_icon(x + 4.0, y + 4.0, size - 8.0, s, tex);
     }
@@ -886,12 +1033,39 @@ fn draw_slot(x: f32, y: f32, size: f32, stack: Option<ItemStack>, tex: &Texture2
 
 fn draw_item_icon(x: f32, y: f32, size: f32, stack: ItemStack, tex: &Texture2D) {
     let slot = stack.item.icon_slot();
-    let src = Rect::new(((slot % 16) * TILE_SIZE) as f32, ((slot / 16) * TILE_SIZE) as f32, TILE_SIZE as f32, TILE_SIZE as f32);
-    draw_texture_ex(tex, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(size, size)), source: Some(src), ..Default::default() });
+    let src = Rect::new(
+        ((slot % 16) * TILE_SIZE) as f32,
+        ((slot / 16) * TILE_SIZE) as f32,
+        TILE_SIZE as f32,
+        TILE_SIZE as f32,
+    );
+    draw_texture_ex(
+        tex,
+        x,
+        y,
+        WHITE,
+        DrawTextureParams {
+            dest_size: Some(vec2(size, size)),
+            source: Some(src),
+            ..Default::default()
+        },
+    );
     if stack.count > 1 {
         let t = format!("{}", stack.count);
-        draw_text(&t, x + size - 9.0 * t.len() as f32 + 3.0, y + size + 3.0, 20.0, BLACK);
-        draw_text(&t, x + size - 9.0 * t.len() as f32 + 2.0, y + size + 2.0, 20.0, WHITE);
+        draw_text(
+            &t,
+            x + size - 9.0 * t.len() as f32 + 3.0,
+            y + size + 3.0,
+            20.0,
+            BLACK,
+        );
+        draw_text(
+            &t,
+            x + size - 9.0 * t.len() as f32 + 2.0,
+            y + size + 2.0,
+            20.0,
+            WHITE,
+        );
     }
     let max_d = stack.item.max_durability();
     if max_d > 0 && stack.durability < max_d {
@@ -915,7 +1089,13 @@ fn draw_ui(g: &mut Game) {
     // Held item in hand (bottom right), bobbing with swings.
     if let Some(s) = g.player.held() {
         let swing = (g.swing * std::f32::consts::PI).sin();
-        draw_item_icon(sw - 260.0 - swing * 40.0, sh - 230.0 + swing * 30.0, 150.0, ItemStack { count: 1, ..s }, &g.atlas.texture);
+        draw_item_icon(
+            sw - 260.0 - swing * 40.0,
+            sh - 230.0 + swing * 30.0,
+            150.0,
+            ItemStack { count: 1, ..s },
+            &g.atlas.texture,
+        );
     }
 
     // Hotbar, hearts, armor
@@ -923,7 +1103,14 @@ fn draw_ui(g: &mut Game) {
     let hx = cx - hotbar_w / 2.0;
     let hy = sh - SLOT - 10.0;
     for i in 0..9 {
-        draw_slot(hx + i as f32 * SLOT, hy, SLOT, g.player.inventory[i], &g.atlas.texture, i == g.player.selected_slot);
+        draw_slot(
+            hx + i as f32 * SLOT,
+            hy,
+            SLOT,
+            g.player.inventory[i],
+            &g.atlas.texture,
+            i == g.player.selected_slot,
+        );
     }
     for h in 0..10 {
         let x = hx + h as f32 * 18.0;
@@ -968,9 +1155,20 @@ fn draw_ui(g: &mut Game) {
             format!("FPS {}", get_fps()),
             format!("XYZ {:.1} {:.1} {:.1}", p.x, p.y, p.z),
             format!("Dimension {:?}  Chunks {}", g.dim, world.chunks.len()),
-            format!("Time {:.0}/{:.0} {}", g.world_time, DAY_LENGTH, if g.is_night() { "night" } else { "day" }),
-            format!("Light {}  Mobs {}", world.get_light(p.x.floor() as i32, (p.y + 0.5) as i32, p.z.floor() as i32),
-                match g.dim { Dimension::Overworld => g.ow_mobs.mobs.len(), Dimension::Underworld => g.under_mobs.mobs.len() }),
+            format!(
+                "Time {:.0}/{:.0} {}",
+                g.world_time,
+                DAY_LENGTH,
+                if g.is_night() { "night" } else { "day" }
+            ),
+            format!(
+                "Light {}  Mobs {}",
+                world.get_light(p.x.floor() as i32, (p.y + 0.5) as i32, p.z.floor() as i32),
+                match g.dim {
+                    Dimension::Overworld => g.ow_mobs.mobs.len(),
+                    Dimension::Underworld => g.under_mobs.mobs.len(),
+                }
+            ),
         ];
         for (i, l) in lines.iter().enumerate() {
             draw_text(l, 10.0, 76.0 + i as f32 * 20.0, 20.0, WHITE);
@@ -1003,7 +1201,13 @@ fn draw_pause() {
     for (i, l) in lines.iter().enumerate() {
         let size = if i == 0 { 34.0 } else { 22.0 };
         let w = measure_text(l, None, size as u16, 1.0).width;
-        draw_text(l, sw / 2.0 - w / 2.0, sh / 2.0 - 140.0 + i as f32 * 28.0, size, WHITE);
+        draw_text(
+            l,
+            sw / 2.0 - w / 2.0,
+            sh / 2.0 - 140.0 + i as f32 * 28.0,
+            size,
+            WHITE,
+        );
     }
 }
 
@@ -1023,7 +1227,13 @@ fn draw_container_screen(g: &mut Game) {
     let player = &mut g.player;
     let held = &mut g.held;
 
-    let crafting = |ui: &mut Ui, player: &mut Player, held: &mut Option<ItemStack>, cells: &[usize], cols: usize, gx: f32, gy: f32| {
+    let crafting = |ui: &mut Ui,
+                    player: &mut Player,
+                    held: &mut Option<ItemStack>,
+                    cells: &[usize],
+                    cols: usize,
+                    gx: f32,
+                    gy: f32| {
         for (n, &idx) in cells.iter().enumerate() {
             let sx = gx + (n % cols) as f32 * SLOT;
             let sy = gy + (n / cols) as f32 * SLOT;
@@ -1040,12 +1250,19 @@ fn draw_container_screen(g: &mut Game) {
             if let Some(res) = result {
                 let fits = match *held {
                     None => true,
-                    Some(h) => h.item == res.item && h.item.max_stack() > 1 && h.count + res.count <= h.item.max_stack(),
+                    Some(h) => {
+                        h.item == res.item
+                            && h.item.max_stack() > 1
+                            && h.count + res.count <= h.item.max_stack()
+                    }
                 };
                 if fits {
                     *held = Some(match *held {
                         None => res,
-                        Some(h) => ItemStack { count: h.count + res.count, ..h },
+                        Some(h) => ItemStack {
+                            count: h.count + res.count,
+                            ..h
+                        },
                     });
                     for slot in player.crafting_grid.iter_mut() {
                         if let Some(s) = slot {
@@ -1067,16 +1284,33 @@ fn draw_container_screen(g: &mut Game) {
                 let sx = px + 20.0;
                 let sy = py + 36.0 + a as f32 * SLOT;
                 if let Some(right) = ui.slot(sx, sy, player.armor[a]) {
-                    let accept = move |it: Item| matches!(it, Item::Armor(slot, _) if slot as usize == a);
+                    let accept =
+                        move |it: Item| matches!(it, Item::Armor(slot, _) if slot as usize == a);
                     click_slot(held, &mut player.armor[a], &accept, right);
                 }
             }
             draw_text("Crafting", px + 160.0, py + 56.0, 20.0, DARKGRAY);
-            crafting(&mut ui, player, held, &[0, 1, 3, 4], 2, px + 160.0, py + 66.0);
+            crafting(
+                &mut ui,
+                player,
+                held,
+                &[0, 1, 3, 4],
+                2,
+                px + 160.0,
+                py + 66.0,
+            );
         }
         UiMode::Workbench => {
             draw_text("Crafting Table", px + 16.0, py + 26.0, 24.0, BLACK);
-            crafting(&mut ui, player, held, &[0, 1, 2, 3, 4, 5, 6, 7, 8], 3, px + 60.0, py + 40.0);
+            crafting(
+                &mut ui,
+                player,
+                held,
+                &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+                3,
+                px + 60.0,
+                py + 40.0,
+            );
         }
         UiMode::Furnace => {
             draw_text("Furnace", px + 16.0, py + 26.0, 24.0, BLACK);
@@ -1087,17 +1321,38 @@ fn draw_container_screen(g: &mut Game) {
                 click_slot(held, &mut player.furnace_input, &any, r);
             }
             if let Some(r) = ui.slot(fx, fy, player.furnace_fuel) {
-                click_slot(held, &mut player.furnace_fuel, &|it| fuel_ticks(it) > 0.0, r);
+                click_slot(
+                    held,
+                    &mut player.furnace_fuel,
+                    &|it| fuel_ticks(it) > 0.0,
+                    r,
+                );
             }
             if let Some(r) = ui.slot(ox, oy, player.furnace_output) {
                 click_slot(held, &mut player.furnace_output, &|_| false, r);
             }
             // Flame (fuel left) and arrow (cook progress)
-            let flame = if player.furnace_burn_total > 0.0 { player.furnace_burn_remaining / player.furnace_burn_total } else { 0.0 };
+            let flame = if player.furnace_burn_total > 0.0 {
+                player.furnace_burn_remaining / player.furnace_burn_total
+            } else {
+                0.0
+            };
             draw_rectangle(ix + 10.0, iy + 48.0, 20.0, 22.0, DARKGRAY);
-            draw_rectangle(ix + 10.0, iy + 48.0 + 22.0 * (1.0 - flame), 20.0, 22.0 * flame, ORANGE);
+            draw_rectangle(
+                ix + 10.0,
+                iy + 48.0 + 22.0 * (1.0 - flame),
+                20.0,
+                22.0 * flame,
+                ORANGE,
+            );
             draw_rectangle(ix + 60.0, oy + 14.0, 70.0, 12.0, DARKGRAY);
-            draw_rectangle(ix + 60.0, oy + 14.0, 70.0 * (player.furnace_cook_progress / 5.0).clamp(0.0, 1.0), 12.0, WHITE);
+            draw_rectangle(
+                ix + 60.0,
+                oy + 14.0,
+                70.0 * (player.furnace_cook_progress / 5.0).clamp(0.0, 1.0),
+                12.0,
+                WHITE,
+            );
         }
         UiMode::Chest(pos) => {
             draw_text("Chest", px + 16.0, py + 26.0, 24.0, BLACK);
@@ -1134,7 +1389,13 @@ fn draw_container_screen(g: &mut Game) {
         if held.is_none() {
             let name = item.name();
             let w = measure_text(name, None, 20, 1.0).width;
-            draw_rectangle(ui.mouse.x + 12.0, ui.mouse.y - 22.0, w + 10.0, 24.0, Color::new(0.1, 0.0, 0.15, 0.9));
+            draw_rectangle(
+                ui.mouse.x + 12.0,
+                ui.mouse.y - 22.0,
+                w + 10.0,
+                24.0,
+                Color::new(0.1, 0.0, 0.15, 0.9),
+            );
             draw_text(name, ui.mouse.x + 17.0, ui.mouse.y - 4.0, 20.0, WHITE);
         }
     }

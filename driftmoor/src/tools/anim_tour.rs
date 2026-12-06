@@ -10,17 +10,80 @@ use crate::world::ObjectKind;
 
 /// `action@seconds` (no time = let it run).
 pub const STEPS: &[&str] = &[
-    "idle@0.5", "walk", "run", "chop@0.25", "chop@0.75", "mine@0.4", "mine@0.73", "fish@0.5", "fish@1.2",
-    "cook@0.8", "firemake@0.8", "firemake@2.0", "smelt@0.5", "smith@0.2", "smith@0.42", "fletch@0.5",
-    "craft@0.5", "herblore@0.3", "construct@0.35", "slash@0.2", "slash@0.36", "stab@0.2", "stab@0.36",
-    "crush@0.25", "crush@0.4", "lash@0.36", "punch@0.36", "guard@1.0", "ranged@0.35", "ranged@0.55",
-    "cast@0.3", "cast@0.45", "teleport@0.6", "eat@0.6", "drink@0.6", "bury@0.6", "pray@0.6",
-    "prayaltar@0.8", "pickup@0.45", "drop@0.45", "talk@0.5", "bank@0.3", "agility@0.8", "climb@0.4",
-    "clamber@0.8", "sidle@0.8", "squeeze@0.8",
-    "board@0.45", "thieve@0.45", "farm@1.3", "laytrap@0.5", "dig@0.6", "runebind@0.9", "push@0.45",
-    "loot@0.7", "read@0.5", "rub@0.5", "equip@0.45", "death@0.6", "death@1.5", "hurt", "npc-attack",
-    "npc-death", "npc-flinch", "creature-attack", "bots", "bodies", "bodies-attack", "bodies-close",
-    "armour", "armour-back", "armour-close", "crowd", "crowd-close",
+    "idle@0.5",
+    "walk",
+    "run",
+    "chop@0.25",
+    "chop@0.75",
+    "mine@0.4",
+    "mine@0.73",
+    "fish@0.5",
+    "fish@1.2",
+    "cook@0.8",
+    "firemake@0.8",
+    "firemake@2.0",
+    "smelt@0.5",
+    "smith@0.2",
+    "smith@0.42",
+    "fletch@0.5",
+    "craft@0.5",
+    "herblore@0.3",
+    "construct@0.35",
+    "slash@0.2",
+    "slash@0.36",
+    "stab@0.2",
+    "stab@0.36",
+    "crush@0.25",
+    "crush@0.4",
+    "lash@0.36",
+    "punch@0.36",
+    "guard@1.0",
+    "ranged@0.35",
+    "ranged@0.55",
+    "cast@0.3",
+    "cast@0.45",
+    "teleport@0.6",
+    "eat@0.6",
+    "drink@0.6",
+    "bury@0.6",
+    "pray@0.6",
+    "prayaltar@0.8",
+    "pickup@0.45",
+    "drop@0.45",
+    "talk@0.5",
+    "bank@0.3",
+    "agility@0.8",
+    "climb@0.4",
+    "clamber@0.8",
+    "sidle@0.8",
+    "squeeze@0.8",
+    "board@0.45",
+    "thieve@0.45",
+    "farm@1.3",
+    "laytrap@0.5",
+    "dig@0.6",
+    "runebind@0.9",
+    "push@0.45",
+    "loot@0.7",
+    "read@0.5",
+    "rub@0.5",
+    "equip@0.45",
+    "death@0.6",
+    "death@1.5",
+    "hurt",
+    "npc-attack",
+    "npc-death",
+    "npc-flinch",
+    "creature-attack",
+    "bots",
+    "bodies",
+    "bodies-attack",
+    "bodies-close",
+    "armour",
+    "armour-back",
+    "armour-close",
+    "crowd",
+    "crowd-close",
 ];
 
 fn parse(step: &str) -> (&str, Option<f32>) {
@@ -33,7 +96,14 @@ fn parse(step: &str) -> (&str, Option<f32>) {
 fn wield(g: &mut GameState, id: Option<ItemId>) {
     match id {
         Some(id) => {
-            g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id, amount: 1, noted: false });
+            g.equipment.worn.insert(
+                EquipSlot::Weapon,
+                ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                },
+            );
         }
         None => {
             g.equipment.worn.remove(&EquipSlot::Weapon);
@@ -85,7 +155,14 @@ pub fn setup(g: &mut GameState, step: &str) {
     g.action = anim::ActionState::default();
     g.player_hitsplats.clear();
     wield(g, Some(ItemId::BronzeSword));
-    g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::WoodenShield, amount: 1, noted: false });
+    g.equipment.worn.insert(
+        EquipSlot::Shield,
+        ItemStack {
+            id: ItemId::WoodenShield,
+            amount: 1,
+            noted: false,
+        },
+    );
     let hold = 250;
     let mut target = None;
     let act = match name {
@@ -93,7 +170,9 @@ pub fn setup(g: &mut GameState, step: &str) {
         "walk" | "run" => {
             g.running = name == "run";
             g.run_energy = crate::rules::energy::MAX;
-            g.player_path = g.world.find_path(home, TilePos::new(home.x + 9, home.y), false);
+            g.player_path = g
+                .world
+                .find_path(home, TilePos::new(home.x + 9, home.y), false);
             Act::None
         }
         "chop" => {
@@ -101,7 +180,9 @@ pub fn setup(g: &mut GameState, step: &str) {
             Act::Chop
         }
         "mine" => {
-            target = beside(g, |k| matches!(k, ObjectKind::CopperRock | ObjectKind::TinRock));
+            target = beside(g, |k| {
+                matches!(k, ObjectKind::CopperRock | ObjectKind::TinRock)
+            });
             Act::Mine
         }
         "fish" => {
@@ -194,7 +275,9 @@ pub fn setup(g: &mut GameState, step: &str) {
             Act::Runebind
         }
         "push" => {
-            target = beside(g, |k| matches!(k, ObjectKind::GateClosed | ObjectKind::GateOpen));
+            target = beside(g, |k| {
+                matches!(k, ObjectKind::GateClosed | ObjectKind::GateOpen)
+            });
             Act::Push
         }
         "loot" => {
@@ -234,7 +317,11 @@ pub fn setup(g: &mut GameState, step: &str) {
             Act::None
         }
         "bots" => {
-            if let Some(b) = g.bots.iter().find(|b| b.target_obj_id.is_some() || b.target_npc_id.is_some()) {
+            if let Some(b) = g
+                .bots
+                .iter()
+                .find(|b| b.target_obj_id.is_some() || b.target_npc_id.is_some())
+            {
                 let p = TilePos::new(b.pos.x + 2, b.pos.y + 1);
                 if g.world.is_tile_walkable(p) {
                     g.teleport_player(p);
@@ -311,16 +398,22 @@ fn line_up_bodies(g: &mut GameState) {
         (NpcKind::Creature(Cr::Ogre), 5),
     ];
     let open = |g: &GameState, c: TilePos| {
-        (-6..=6).all(|dy| (0..=5).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))))
+        (-6..=6)
+            .all(|dy| (0..=5).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))))
     };
     let start = g.player_pos;
     let spot = (0..20)
-        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))))
+        .flat_map(|r| {
+            (-r..=r).flat_map(move |dx| {
+                (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))
+            })
+        })
         .find(|c| open(g, *c))
         .unwrap_or(start);
     g.teleport_player(spot);
     let p = g.player_pos;
-    g.npcs.retain(|n| n.id < BODY_IDS && n.pos.chebyshev_distance(p) > 10);
+    g.npcs
+        .retain(|n| n.id < BODY_IDS && n.pos.chebyshev_distance(p) > 10);
     for (i, (kind, dy)) in row.into_iter().enumerate() {
         let mut n = crate::combat::Npc::new(BODY_IDS + i, kind, TilePos::new(p.x + 3, p.y + dy));
         n.frozen_ticks = 250;
@@ -338,14 +431,24 @@ pub fn every_frame(g: &mut GameState, step: &str, frame: u32) {
     };
     g.player_hp = g.player_hp.max(50);
     match name {
-        "hurt" => g.player_hitsplats.push(crate::types::HitSplat::new(3, crate::types::SplatKind::Damage)),
+        "hurt" => g.player_hitsplats.push(crate::types::HitSplat::new(
+            3,
+            crate::types::SplatKind::Damage,
+        )),
         "npc-flinch" => {
             if let Some(i) = near(g, NpcKind::Goblin) {
-                g.npcs[i].hitsplats.push(crate::types::HitSplat::new(2, crate::types::SplatKind::Damage));
+                g.npcs[i].hitsplats.push(crate::types::HitSplat::new(
+                    2,
+                    crate::types::SplatKind::Damage,
+                ));
             }
         }
         "npc-attack" | "creature-attack" => {
-            let kind = if name == "npc-attack" { NpcKind::Goblin } else { NpcKind::Cow };
+            let kind = if name == "npc-attack" {
+                NpcKind::Goblin
+            } else {
+                NpcKind::Cow
+            };
             if let Some(i) = near(g, kind) {
                 g.npcs[i].target_player = true;
                 g.npcs[i].attack_cooldown = g.npcs[i].kind.stats().attack_speed;
@@ -397,12 +500,26 @@ fn line_up_armour(g: &mut GameState) {
         (EquipSlot::Weapon, I::StarmetalScimitar),
         (EquipSlot::Shield, I::StarmetalKiteshield),
     ] {
-        g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
+        g.equipment.worn.insert(
+            slot,
+            ItemStack {
+                id,
+                amount: 1,
+                noted: false,
+            },
+        );
     }
-    let open = |g: &GameState, c: TilePos| (-6..=7).all(|dy| (-1..=5).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))));
+    let open = |g: &GameState, c: TilePos| {
+        (-6..=7)
+            .all(|dy| (-1..=5).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))))
+    };
     let start = g.player_pos;
     let spot = (0..20)
-        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))))
+        .flat_map(|r| {
+            (-r..=r).flat_map(move |dx| {
+                (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))
+            })
+        })
         .find(|c| open(g, *c))
         .unwrap_or(start);
     g.teleport_player(spot);
@@ -414,10 +531,17 @@ fn line_up_armour(g: &mut GameState) {
 /// The "crowd" step: every bot in the world, in three staggered rows of eight in front
 /// of the player, so their faces, hair and builds can be compared side by side.
 fn line_up_crowd(g: &mut GameState) {
-    let open = |g: &GameState, c: TilePos| (-9..=9).all(|dy| (-1..=8).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))));
+    let open = |g: &GameState, c: TilePos| {
+        (-9..=9)
+            .all(|dy| (-1..=8).all(|dx| g.world.is_tile_walkable(TilePos::new(c.x + dx, c.y + dy))))
+    };
     let start = g.player_pos;
     let spot = (0..30)
-        .flat_map(|r| (-r..=r).flat_map(move |dx| (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))))
+        .flat_map(|r| {
+            (-r..=r).flat_map(move |dx| {
+                (-r..=r).map(move |dy| TilePos::new(start.x + dx, start.y + dy))
+            })
+        })
         .find(|c| open(g, *c))
         .unwrap_or(start);
     g.teleport_player(spot);
@@ -433,7 +557,11 @@ fn hold_crowd(g: &mut GameState, frame: u32) {
         let (row, col) = ((i / 8) as i32, (i % 8) as i32);
         let at = TilePos::new(p.x + 2 + row * 2, p.y - 8 + col * 2 + row % 2);
         b.pos = at;
-        b.prev_pos = if frame < 10 { TilePos::new(at.x - 1, at.y) } else { at };
+        b.prev_pos = if frame < 10 {
+            TilePos::new(at.x - 1, at.y)
+        } else {
+            at
+        };
         b.path.clear();
         b.target_npc_id = None;
         b.target_obj_id = None;
@@ -450,7 +578,11 @@ fn hold_armour_row(g: &mut GameState, frame: u32) {
         if let Some(b) = g.bots.iter_mut().find(|b| b.name == name) {
             let at = TilePos::new(p.x, p.y + dy);
             b.pos = at;
-            b.prev_pos = if frame < 10 { TilePos::new(at.x - 1, at.y) } else { at };
+            b.prev_pos = if frame < 10 {
+                TilePos::new(at.x - 1, at.y)
+            } else {
+                at
+            };
             b.path.clear();
             b.target_npc_id = None;
             b.target_obj_id = None;

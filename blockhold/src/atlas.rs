@@ -46,12 +46,26 @@ fn grass_top(x: i32, y: i32) -> Color {
 
 fn dirt(x: i32, y: i32) -> Color {
     let v = n(x, y, 3, 28);
-    let pebble = if hash(x / 3, y / 3, 4) % 11 == 0 { -0.08 } else { 0.0 };
-    rgb(0.50 + v + pebble, 0.34 + v * 0.8 + pebble, 0.20 + v * 0.6 + pebble)
+    let pebble = if hash(x / 3, y / 3, 4) % 11 == 0 {
+        -0.08
+    } else {
+        0.0
+    };
+    rgb(
+        0.50 + v + pebble,
+        0.34 + v * 0.8 + pebble,
+        0.20 + v * 0.6 + pebble,
+    )
 }
 
 fn stone(x: i32, y: i32) -> Color {
-    let v = 0.48 + n(x / 2, y, 6, 24) + if hash(x / 4, y / 3, 7) % 9 == 0 { -0.06 } else { 0.0 };
+    let v = 0.48
+        + n(x / 2, y, 6, 24)
+        + if hash(x / 4, y / 3, 7) % 9 == 0 {
+            -0.06
+        } else {
+            0.0
+        };
     rgb(v, v, v)
 }
 
@@ -102,16 +116,28 @@ impl TextureAtlas {
         tile(1, &dirt);
         tile(2, &|x, y| {
             let fringe = 5 + (hash(x, 0, 5) % 6) as i32;
-            if y < fringe { grass_top(x, y) } else { dirt(x, y) }
+            if y < fringe {
+                grass_top(x, y)
+            } else {
+                dirt(x, y)
+            }
         });
         tile(3, &stone);
         tile(4, &cobble);
         tile(5, &planks);
         tile(6, &|x, y| {
             // log bark
-            let ridge = if (x + hash(0, y / 6, 11) as i32 % 2) % 5 == 0 { -0.09 } else { 0.03 };
+            let ridge = if (x + hash(0, y / 6, 11) as i32 % 2) % 5 == 0 {
+                -0.09
+            } else {
+                0.03
+            };
             let v = n(x, y / 2, 11, 20);
-            rgb(0.38 + ridge + v, 0.27 + ridge + v * 0.7, 0.14 + ridge + v * 0.4)
+            rgb(
+                0.38 + ridge + v,
+                0.27 + ridge + v * 0.7,
+                0.14 + ridge + v * 0.4,
+            )
         });
         tile(7, &|x, y| {
             // log end rings
@@ -162,7 +188,11 @@ impl TextureAtlas {
         tile(16, &|x, y| {
             // torch sprite
             if (14..=17).contains(&x) && (8..=30).contains(&y) {
-                if y < 13 { rgb(1.0, 0.86 + n(x, y, 19, 30), 0.30) } else { HANDLE }
+                if y < 13 {
+                    rgb(1.0, 0.86 + n(x, y, 19, 30), 0.30)
+                } else {
+                    HANDLE
+                }
             } else if dist(x, y, 15.5, 9.0) < 4.0 {
                 Color::new(1.0, 0.75, 0.2, 0.55)
             } else {
@@ -170,7 +200,11 @@ impl TextureAtlas {
             }
         });
         tile(17, &|x, y| {
-            let streak = if hash(x / 2, y / 3, 20) % 6 == 0 { 0.14 } else { 0.0 };
+            let streak = if hash(x / 2, y / 3, 20) % 6 == 0 {
+                0.14
+            } else {
+                0.0
+            };
             rgb(0.10 + streak, 0.06 + streak * 0.3, 0.18 + streak * 1.4)
         });
         tile(18, &|x, y| {
@@ -220,14 +254,21 @@ impl TextureAtlas {
             }
         });
         tile(24, &|x, y| {
-            let weave = if (x / 2 + y / 2) % 2 == 0 { 0.04 } else { -0.04 };
+            let weave = if (x / 2 + y / 2) % 2 == 0 {
+                0.04
+            } else {
+                -0.04
+            };
             let v = 0.88 + weave + n(x, y, 27, 14);
             rgb(v, v, v)
         });
         tile(25, &|x, y| {
             // TNT side
             if (10..=21).contains(&y) {
-                if (12..=19).contains(&y) && (6..=25).contains(&x) && hash(x / 3, y / 4, 26) % 2 == 0 {
+                if (12..=19).contains(&y)
+                    && (6..=25).contains(&x)
+                    && hash(x / 3, y / 4, 26) % 2 == 0
+                {
                     rgb(0.15, 0.15, 0.15)
                 } else {
                     rgb(0.92, 0.92, 0.92)
@@ -292,7 +333,13 @@ impl TextureAtlas {
         });
 
         // ---------------- Items ----------------
-        tile(32, &|x, y| if on_diag(x, y, 1) && (6..=25).contains(&x) { HANDLE } else { BLANK });
+        tile(32, &|x, y| {
+            if on_diag(x, y, 1) && (6..=25).contains(&x) {
+                HANDLE
+            } else {
+                BLANK
+            }
+        });
         tile(33, &|x, y| {
             if dist(x, y, 16.0, 16.0) < 9.0 - (hash(x, y, 32) % 3) as f32 {
                 rgb(0.14 + n(x, y, 33, 20), 0.14, 0.16)
@@ -302,7 +349,11 @@ impl TextureAtlas {
         });
         tile(34, &|x, y| {
             if (7..=24).contains(&x) && (11..=21).contains(&y) {
-                if y < 15 { rgb(0.92, 0.92, 0.94) } else { rgb(0.72, 0.72, 0.75) }
+                if y < 15 {
+                    rgb(0.92, 0.92, 0.94)
+                } else {
+                    rgb(0.72, 0.72, 0.75)
+                }
             } else {
                 BLANK
             }
@@ -310,21 +361,33 @@ impl TextureAtlas {
         tile(35, &|x, y| {
             let d = (x - 16).abs() + (y - 16).abs();
             if d < 10 {
-                if x < 16 && y < 16 { rgb(0.70, 1.0, 1.0) } else { rgb(0.30, 0.90, 0.88) }
+                if x < 16 && y < 16 {
+                    rgb(0.70, 1.0, 1.0)
+                } else {
+                    rgb(0.30, 0.90, 0.88)
+                }
             } else {
                 BLANK
             }
         });
         tile(36, &|x, y| {
             if dist(x, y, 15.0, 16.0) < 9.0 && x < 26 {
-                if dist(x, y, 21.0, 18.0) < 3.0 { rgb(0.96, 0.92, 0.86) } else { rgb(0.92, 0.52, 0.52) }
+                if dist(x, y, 21.0, 18.0) < 3.0 {
+                    rgb(0.96, 0.92, 0.86)
+                } else {
+                    rgb(0.92, 0.52, 0.52)
+                }
             } else {
                 BLANK
             }
         });
         tile(37, &|x, y| {
             if dist(x, y, 15.0, 16.0) < 9.0 && x < 26 {
-                if dist(x, y, 21.0, 18.0) < 3.0 { rgb(0.96, 0.92, 0.86) } else { rgb(0.62, 0.38, 0.20) }
+                if dist(x, y, 21.0, 18.0) < 3.0 {
+                    rgb(0.96, 0.92, 0.86)
+                } else {
+                    rgb(0.62, 0.38, 0.20)
+                }
             } else {
                 BLANK
             }
@@ -349,7 +412,8 @@ impl TextureAtlas {
         for (t, &head) in tier_colors.iter().enumerate() {
             tile(40 + t, &move |x, y| {
                 let handle = on_diag(x, y, 1) && (5..=23).contains(&x);
-                let pick = (33..=37).contains(&(x + y)) && x >= 11 && y <= 20 || (x >= 21 && (4..=9).contains(&y) && x <= 27);
+                let pick = (33..=37).contains(&(x + y)) && x >= 11 && y <= 20
+                    || (x >= 21 && (4..=9).contains(&y) && x <= 27);
                 if pick && (x + y >= 28) {
                     head
                 } else if handle {
@@ -361,18 +425,37 @@ impl TextureAtlas {
             tile(44 + t, &move |x, y| {
                 let handle = on_diag(x, y, 1) && (5..=24).contains(&x);
                 let blade = (15..=25).contains(&x) && (6..=16).contains(&y) && x + y >= 26;
-                if blade { head } else if handle { HANDLE } else { BLANK }
+                if blade {
+                    head
+                } else if handle {
+                    HANDLE
+                } else {
+                    BLANK
+                }
             });
             tile(48 + t, &move |x, y| {
                 let handle = on_diag(x, y, 1) && (5..=21).contains(&x);
                 let scoop = dist(x, y, 23.0, 9.0) < 5.5;
-                if scoop { head } else if handle { HANDLE } else { BLANK }
+                if scoop {
+                    head
+                } else if handle {
+                    HANDLE
+                } else {
+                    BLANK
+                }
             });
             tile(52 + t, &move |x, y| {
                 let handle = on_diag(x, y, 1) && (5..=11).contains(&x);
-                let guard = (29..=31).contains(&(x + y)) && (8..=16).contains(&x) && (x - y).abs() < 8;
+                let guard =
+                    (29..=31).contains(&(x + y)) && (8..=16).contains(&x) && (x - y).abs() < 8;
                 let blade = on_diag(x, y, 2) && (12..=27).contains(&x);
-                if blade { head } else if guard || handle { HANDLE } else { BLANK }
+                if blade {
+                    head
+                } else if guard || handle {
+                    HANDLE
+                } else {
+                    BLANK
+                }
             });
         }
 
@@ -393,14 +476,21 @@ impl TextureAtlas {
         });
         tile(58, &|x, y| {
             if on_diag(x, y, 4) && (7..=26).contains(&x) {
-                if on_diag(x, y, 0) { rgb(0.75, 0.75, 0.78) } else { rgb(0.95, 0.95, 0.98) }
+                if on_diag(x, y, 0) {
+                    rgb(0.75, 0.75, 0.78)
+                } else {
+                    rgb(0.95, 0.95, 0.98)
+                }
             } else {
                 BLANK
             }
         });
 
         // Armor 60..63 iron, 64..67 diamond (helmet, chestplate, leggings, boots)
-        for (base, col) in [(60usize, rgb(0.84, 0.84, 0.88)), (64usize, rgb(0.28, 0.92, 0.90))] {
+        for (base, col) in [
+            (60usize, rgb(0.84, 0.84, 0.88)),
+            (64usize, rgb(0.28, 0.92, 0.90)),
+        ] {
             tile(base, &move |x, y| {
                 let shell = (7..=24).contains(&x) && (8..=20).contains(&y);
                 let visor = (11..=20).contains(&x) && (14..=20).contains(&y);
@@ -414,12 +504,15 @@ impl TextureAtlas {
             });
             tile(base + 2, &move |x, y| {
                 let waist = (8..=23).contains(&x) && (5..=10).contains(&y);
-                let legs = ((8..=14).contains(&x) || (17..=23).contains(&x)) && (5..=27).contains(&y);
+                let legs =
+                    ((8..=14).contains(&x) || (17..=23).contains(&x)) && (5..=27).contains(&y);
                 if waist || legs { col } else { BLANK }
             });
             tile(base + 3, &move |x, y| {
-                let left = (5..=12).contains(&x) && (14..=25).contains(&y) || (5..=14).contains(&x) && (21..=25).contains(&y);
-                let right = (19..=26).contains(&x) && (14..=25).contains(&y) || (17..=26).contains(&x) && (21..=25).contains(&y);
+                let left = (5..=12).contains(&x) && (14..=25).contains(&y)
+                    || (5..=14).contains(&x) && (21..=25).contains(&y);
+                let right = (19..=26).contains(&x) && (14..=25).contains(&y)
+                    || (17..=26).contains(&x) && (21..=25).contains(&y);
                 if left || right { col } else { BLANK }
             });
         }
@@ -435,6 +528,9 @@ impl TextureAtlas {
         let tx = (slot % ATLAS_TILES) as f32 * step;
         let ty = (slot / ATLAS_TILES) as f32 * step;
         let pad = 0.0005;
-        (vec2(tx + pad, ty + pad), vec2(tx + step - pad, ty + step - pad))
+        (
+            vec2(tx + pad, ty + pad),
+            vec2(tx + step - pad, ty + step - pad),
+        )
     }
 }

@@ -33,31 +33,57 @@ impl Rect {
         p.x >= self.x && p.y >= self.y && p.x < self.x + self.w && p.y < self.y + self.h
     }
     fn parse(s: &str) -> Option<Self> {
-        let v: Vec<i32> = s.split(',').map(|t| t.trim().parse().ok()).collect::<Option<_>>()?;
+        let v: Vec<i32> = s
+            .split(',')
+            .map(|t| t.trim().parse().ok())
+            .collect::<Option<_>>()?;
         let [x, y, w, h] = v[..] else { return None };
         let x = x.clamp(0, MAP_WIDTH - 1);
         let y = y.clamp(0, MAP_HEIGHT - 1);
-        Some(Self { x, y, w: w.clamp(1, MAP_WIDTH - x), h: h.clamp(1, MAP_HEIGHT - y) })
+        Some(Self {
+            x,
+            y,
+            w: w.clamp(1, MAP_WIDTH - x),
+            h: h.clamp(1, MAP_HEIGHT - y),
+        })
     }
 }
 
 const D4: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
-const D8: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+const D8: [(i32, i32); 8] = [
+    (1, 0),
+    (-1, 0),
+    (0, 1),
+    (0, -1),
+    (1, 1),
+    (1, -1),
+    (-1, 1),
+    (-1, -1),
+];
 
 fn p(x: i32, y: i32) -> TilePos {
     TilePos::new(x, y)
 }
 
 fn is_door(k: ObjectKind) -> bool {
-    matches!(k, ObjectKind::GateClosed | ObjectKind::GateOpen | ObjectKind::KeepDoor)
+    matches!(
+        k,
+        ObjectKind::GateClosed | ObjectKind::GateOpen | ObjectKind::KeepDoor
+    )
 }
 
 fn is_wall(t: Terrain) -> bool {
-    matches!(t, Terrain::HouseWall | Terrain::CastleWall | Terrain::Fence | Terrain::CaveWall)
+    matches!(
+        t,
+        Terrain::HouseWall | Terrain::CastleWall | Terrain::Fence | Terrain::CaveWall
+    )
 }
 
 fn is_tree(k: ObjectKind) -> bool {
-    matches!(k, ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree)
+    matches!(
+        k,
+        ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree
+    )
 }
 
 /// Everything the inspector looks at, gathered once from a fresh headless game.
@@ -75,11 +101,32 @@ pub struct Snapshot {
 impl Snapshot {
     pub fn new() -> Self {
         let g = GameState::new_headless();
-        let npcs = g.npcs.iter().map(|n| (n.kind.stats().name.to_string(), n.pos, n.kind.stats().attackable)).collect();
+        let npcs = g
+            .npcs
+            .iter()
+            .map(|n| {
+                (
+                    n.kind.stats().name.to_string(),
+                    n.pos,
+                    n.kind.stats().attackable,
+                )
+            })
+            .collect();
         let bots = g.bots.iter().map(|b| (b.name.to_string(), b.pos)).collect();
-        let shops = g.shops.iter().map(|s| s.name.clone()).zip(g.shop_keepers.iter().copied()).collect();
+        let shops = g
+            .shops
+            .iter()
+            .map(|s| s.name.clone())
+            .zip(g.shop_keepers.iter().copied())
+            .collect();
         let obj_at = g.world.objects.iter().map(|o| (o.pos, o.kind)).collect();
-        Self { world: g.world, npcs, bots, shops, obj_at }
+        Self {
+            world: g.world,
+            npcs,
+            bots,
+            shops,
+            obj_at,
+        }
     }
 
     fn terrain(&self, q: TilePos) -> Terrain {
@@ -99,7 +146,9 @@ impl Snapshot {
 
     fn describe(&self, q: TilePos) -> String {
         match self.obj_at.get(&q) {
-            Some(k) if k.blocks_movement() && !is_door(*k) => format!("{} at {},{}", k.name(), q.x, q.y),
+            Some(k) if k.blocks_movement() && !is_door(*k) => {
+                format!("{} at {},{}", k.name(), q.x, q.y)
+            }
             _ => format!("{:?} at {},{}", self.terrain(q), q.x, q.y),
         }
     }
@@ -107,7 +156,11 @@ impl Snapshot {
 
 /// Connected components of tiles matching `pred` (4-way, or 8-way with `diagonal`),
 /// as (label per tile, tiles per label). Label 0 = not part of any component.
-fn components(w: &World, diagonal: bool, pred: impl Fn(Terrain) -> bool) -> (Vec<u32>, Vec<Vec<TilePos>>) {
+fn components(
+    w: &World,
+    diagonal: bool,
+    pred: impl Fn(Terrain) -> bool,
+) -> (Vec<u32>, Vec<Vec<TilePos>>) {
     let dirs: &[(i32, i32)] = if diagonal { &D8 } else { &D4 };
     let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
     let mut label = vec![0u32; n];
@@ -126,7 +179,10 @@ fn components(w: &World, diagonal: bool, pred: impl Fn(Terrain) -> bool) -> (Vec
                 i += 1;
                 for &(dx, dy) in dirs {
                     let q = p(c.x + dx, c.y + dy);
-                    if in_map(q.x, q.y) && label[tile_index(q.x, q.y)] == 0 && pred(w.tiles[tile_index(q.x, q.y)]) {
+                    if in_map(q.x, q.y)
+                        && label[tile_index(q.x, q.y)] == 0
+                        && pred(w.tiles[tile_index(q.x, q.y)])
+                    {
                         label[tile_index(q.x, q.y)] = id;
                         tiles.push(q);
                     }
@@ -164,12 +220,15 @@ fn farthest(label: &[u32], id: u32, from: TilePos) -> (TilePos, u32) {
 pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
     let w = &s.world;
     let mut out = Vec::new();
-    let mut warn = |kind: &'static str, pos: TilePos, msg: String| out.push(Warning { kind, pos, msg });
+    let mut warn =
+        |kind: &'static str, pos: TilePos, msg: String| out.push(Warning { kind, pos, msg });
 
     // ---------------------------------------------------------------- reachability
     let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
     let near = |q: TilePos| {
-        (-1..=1).any(|dx| (-1..=1).any(|dy| in_map(q.x + dx, q.y + dy) && seen[tile_index(q.x + dx, q.y + dy)]))
+        (-1..=1).any(|dx| {
+            (-1..=1).any(|dy| in_map(q.x + dx, q.y + dy) && seen[tile_index(q.x + dx, q.y + dy)])
+        })
     };
     let throne = crate::keep::in_throne_room;
     for (name, q, attackable) in &s.npcs {
@@ -177,9 +236,19 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
             continue;
         }
         if !s.terrain(*q).is_walkable() {
-            warn("npc-in-wall", *q, format!("{name} spawns on {:?}", s.terrain(*q)));
-        } else if !(-1..=1).any(|dx| (-1..=1).any(|dy| (dx, dy) != (0, 0) && s.passable(p(q.x + dx, q.y + dy)))) {
-            warn("npc-boxed-in", *q, format!("{name} has no open tile around it"));
+            warn(
+                "npc-in-wall",
+                *q,
+                format!("{name} spawns on {:?}", s.terrain(*q)),
+            );
+        } else if !(-1..=1)
+            .any(|dx| (-1..=1).any(|dy| (dx, dy) != (0, 0) && s.passable(p(q.x + dx, q.y + dy))))
+        {
+            warn(
+                "npc-boxed-in",
+                *q,
+                format!("{name} has no open tile around it"),
+            );
         }
         let banker = name == "Banker" && crate::worldgen_tests::reach::over_counter(w, &seen, *q);
         if !throne(*q) && !near(*q) && !banker {
@@ -189,12 +258,20 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
                 _ if *attackable => "monster-unreachable",
                 _ => "npc-unreachable",
             };
-            warn(kind, *q, format!("{name} can't be reached from Millbrook (walking + transport)"));
+            warn(
+                kind,
+                *q,
+                format!("{name} can't be reached from Millbrook (walking + transport)"),
+            );
         }
     }
     for (name, q) in &s.shops {
         if r.contains(*q) && !near(*q) {
-            warn("shop-unreachable", *q, format!("shop '{name}': keeper can't be reached"));
+            warn(
+                "shop-unreachable",
+                *q,
+                format!("shop '{name}': keeper can't be reached"),
+            );
         }
     }
     for o in &w.objects {
@@ -202,16 +279,28 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
             continue;
         }
         if !s.terrain(o.pos).is_walkable() && o.kind != ObjectKind::FishingSpotNet {
-            warn("object-on-wall", o.pos, format!("{} sits on {:?}", o.kind.name(), s.terrain(o.pos)));
+            warn(
+                "object-on-wall",
+                o.pos,
+                format!("{} sits on {:?}", o.kind.name(), s.terrain(o.pos)),
+            );
         }
         if !throne(o.pos) && !near(o.pos) {
-            let kind = if is_tree(o.kind) { "tree-unreachable" } else { "object-unreachable" };
+            let kind = if is_tree(o.kind) {
+                "tree-unreachable"
+            } else {
+                "object-unreachable"
+            };
             warn(kind, o.pos, format!("{} can't be reached", o.kind.name()));
         }
     }
     for sp in &w.item_spawns {
         if r.contains(sp.pos) && !near(sp.pos) {
-            warn("item-unreachable", sp.pos, format!("item spawn {:?} can't be reached", sp.stack.id));
+            warn(
+                "item-unreachable",
+                sp.pos,
+                format!("item spawn {:?} can't be reached", sp.stack.id),
+            );
         }
     }
 
@@ -225,20 +314,41 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
             continue;
         }
         if !w.is_tile_walkable(st.arrive) {
-            warn("station-arrival-blocked", st.arrive, format!("'{}' ({}) lands travellers on {}", st.name, st.network, s.describe(st.arrive)));
+            warn(
+                "station-arrival-blocked",
+                st.arrive,
+                format!(
+                    "'{}' ({}) lands travellers on {}",
+                    st.name,
+                    st.network,
+                    s.describe(st.arrive)
+                ),
+            );
         }
         if per_network[st.network] < 2 {
-            warn("station-lonely", st.pos, format!("'{}' is the only stop of network '{}'", st.name, st.network));
+            warn(
+                "station-lonely",
+                st.pos,
+                format!("'{}' is the only stop of network '{}'", st.name, st.network),
+            );
         }
     }
 
     // ---------------------------------------------------------------- doors and gates
-    for o in w.objects.iter().filter(|o| is_door(o.kind) && r.contains(o.pos)) {
+    for o in w
+        .objects
+        .iter()
+        .filter(|o| is_door(o.kind) && r.contains(o.pos))
+    {
         let q = o.pos;
         let ns = s.passable(p(q.x, q.y - 1)) && s.passable(p(q.x, q.y + 1));
         let ew = s.passable(p(q.x - 1, q.y)) && s.passable(p(q.x + 1, q.y));
         if !ns && !ew {
-            warn("gate-blocked", q, format!("{} has no open tiles on two opposite sides", o.kind.name()));
+            warn(
+                "gate-blocked",
+                q,
+                format!("{} has no open tiles on two opposite sides", o.kind.name()),
+            );
         }
     }
     for y in r.y..r.y + r.h {
@@ -249,11 +359,18 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
             if !s.passable(q) || !seen[tile_index(x, y)] {
                 continue;
             }
-            for (wall_a, wall_b, side_a, side_b) in [((-1, 0), (1, 0), (0, -1), (0, 1)), ((0, -1), (0, 1), (-1, 0), (1, 0))] {
+            for (wall_a, wall_b, side_a, side_b) in [
+                ((-1, 0), (1, 0), (0, -1), (0, 1)),
+                ((0, -1), (0, 1), (-1, 0), (1, 0)),
+            ] {
                 // A doorway is a gap in a straight wall: two wall tiles on each side.
                 let t = |d: (i32, i32)| s.terrain(p(x + d.0, y + d.1));
                 let twice = |d: (i32, i32)| (2 * d.0, 2 * d.1);
-                if !(is_wall(t(wall_a)) && is_wall(t(wall_b)) && is_wall(t(twice(wall_a))) && is_wall(t(twice(wall_b)))) {
+                if !(is_wall(t(wall_a))
+                    && is_wall(t(wall_b))
+                    && is_wall(t(twice(wall_a)))
+                    && is_wall(t(twice(wall_b))))
+                {
                     continue;
                 }
                 let a = p(x + side_a.0, y + side_a.1);
@@ -262,10 +379,22 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
                 let (oa, ob) = (s.passable(a), s.passable(b));
                 if oa != ob {
                     let bad = if oa { b } else { a };
-                    if !is_wall(s.terrain(bad)) || s.obj_at.get(&bad).is_some_and(|k| k.blocks_movement() && !is_door(*k)) {
-                        warn("door-blocked", q, format!("doorway opens onto {}", s.describe(bad)));
+                    if !is_wall(s.terrain(bad))
+                        || s.obj_at
+                            .get(&bad)
+                            .is_some_and(|k| k.blocks_movement() && !is_door(*k))
+                    {
+                        warn(
+                            "door-blocked",
+                            q,
+                            format!("doorway opens onto {}", s.describe(bad)),
+                        );
                     } else {
-                        warn("door-onto-wall", q, format!("doorway opens onto {}", s.describe(bad)));
+                        warn(
+                            "door-onto-wall",
+                            q,
+                            format!("doorway opens onto {}", s.describe(bad)),
+                        );
                     }
                 }
             }
@@ -277,7 +406,11 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
     let (wlabel, wcomps) = components(w, true, wet);
     let big: Vec<bool> = wcomps
         .iter()
-        .map(|c| c.len() >= 5000 || c.iter().any(|t| t.x == 0 || t.y == 0 || t.x == MAP_WIDTH - 1 || t.y == MAP_HEIGHT - 1))
+        .map(|c| {
+            c.len() >= 5000
+                || c.iter()
+                    .any(|t| t.x == 0 || t.y == 0 || t.x == MAP_WIDTH - 1 || t.y == MAP_HEIGHT - 1)
+        })
         .collect();
     let mut done = vec![false; wcomps.len()];
     for y in r.y..r.y + r.h {
@@ -307,7 +440,11 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
                 })
             };
             if size < 12 && !coastal() {
-                warn("water-speck", tiles[0], format!("isolated water of {size} tiles"));
+                warn(
+                    "water-speck",
+                    tiles[0],
+                    format!("isolated water of {size} tiles"),
+                );
                 continue;
             }
             let (a, _) = farthest(&wlabel, id as u32, tiles[0]);
@@ -316,7 +453,10 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
                 warn(
                     "river-dead-end",
                     a,
-                    format!("river of {size} tiles reaches neither sea nor lake: ends at {},{} and {},{}", a.x, a.y, b.x, b.y),
+                    format!(
+                        "river of {size} tiles reaches neither sea nor lake: ends at {},{} and {},{}",
+                        a.x, a.y, b.x, b.y
+                    ),
                 );
             }
         }
@@ -352,11 +492,19 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
             }
             let at = tiles[0];
             if !water {
-                warn("bridge-over-land", at, format!("bridge of {} tiles with no water beside it", tiles.len()));
+                warn(
+                    "bridge-over-land",
+                    at,
+                    format!("bridge of {} tiles with no water beside it", tiles.len()),
+                );
                 continue;
             }
             if landings.is_empty() {
-                warn("bridge-isolated", at, format!("bridge of {} tiles has no walkable end", tiles.len()));
+                warn(
+                    "bridge-isolated",
+                    at,
+                    format!("bridge of {} tiles has no walkable end", tiles.len()),
+                );
                 continue;
             }
             // Count separate landing clusters (8-way).
@@ -370,7 +518,9 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
                 let mut stack = vec![i];
                 while let Some(j) = stack.pop() {
                     for k in 0..landings.len() {
-                        if cluster[k] == usize::MAX && landings[k].chebyshev_distance(landings[j]) <= 1 {
+                        if cluster[k] == usize::MAX
+                            && landings[k].chebyshev_distance(landings[j]) <= 1
+                        {
                             cluster[k] = clusters;
                             stack.push(k);
                         }
@@ -382,14 +532,29 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
             let into_big_water = tiles.iter().any(|t| {
                 D4.iter().any(|(dx, dy)| {
                     let (qx, qy) = (t.x + dx, t.y + dy);
-                    in_map(qx, qy) && s.terrain(p(qx, qy)) == Terrain::Water && big[wlabel[tile_index(qx, qy)] as usize]
+                    in_map(qx, qy)
+                        && s.terrain(p(qx, qy)) == Terrain::Water
+                        && big[wlabel[tile_index(qx, qy)] as usize]
                 })
             });
-            let pier = into_big_water || w.objects.iter().any(|o| {
-                matches!(o.kind, ObjectKind::Transport(_) | ObjectKind::FishingSpotNet) && tiles.iter().any(|t| t.chebyshev_distance(o.pos) <= 2)
-            });
+            let pier = into_big_water
+                || w.objects.iter().any(|o| {
+                    matches!(
+                        o.kind,
+                        ObjectKind::Transport(_) | ObjectKind::FishingSpotNet
+                    ) && tiles.iter().any(|t| t.chebyshev_distance(o.pos) <= 2)
+                });
             if clusters == 1 && tiles.len() >= 3 && !pier {
-                warn("bridge-dead-end", at, format!("bridge of {} tiles only touches land on one side (near {},{})", tiles.len(), landings[0].x, landings[0].y));
+                warn(
+                    "bridge-dead-end",
+                    at,
+                    format!(
+                        "bridge of {} tiles only touches land on one side (near {},{})",
+                        tiles.len(),
+                        landings[0].x,
+                        landings[0].y
+                    ),
+                );
             }
         }
     }
@@ -420,7 +585,11 @@ struct Canvas {
 
 impl Canvas {
     fn new(w: i32, h: i32) -> Self {
-        Self { img: Image::gen_image_color(w as u16, h as u16, Color::from_rgba(24, 24, 28, 255)), w, h }
+        Self {
+            img: Image::gen_image_color(w as u16, h as u16, Color::from_rgba(24, 24, 28, 255)),
+            w,
+            h,
+        }
     }
     /// Top-left origin (`export_png` flips, so store rows bottom-up).
     fn put(&mut self, x: i32, y: i32, c: Color) {
@@ -452,7 +621,13 @@ impl Canvas {
             for (row, bits) in DIGITS[d as usize].iter().enumerate() {
                 for (col, b) in bits.chars().enumerate() {
                     if b == '1' {
-                        self.rect(x + i as i32 * 8 + col as i32 * 2, y + row as i32 * 2, 2, 2, c);
+                        self.rect(
+                            x + i as i32 * 8 + col as i32 * 2,
+                            y + row as i32 * 2,
+                            2,
+                            2,
+                            c,
+                        );
                     }
                 }
             }
@@ -467,7 +642,10 @@ fn rgb(r: u8, g: u8, b: u8) -> Color {
 fn object_color(k: ObjectKind) -> Color {
     match k {
         ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => rgb(12, 52, 12),
-        ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock => rgb(150, 105, 70),
+        ObjectKind::CopperRock
+        | ObjectKind::TinRock
+        | ObjectKind::IronRock
+        | ObjectKind::CoalRock => rgb(150, 105, 70),
         ObjectKind::EssenceRock => rgb(206, 210, 222),
         ObjectKind::Transport(_) | ObjectKind::EmberPitEntrance => rgb(0, 255, 255),
         ObjectKind::BankBooth => rgb(255, 230, 0),
@@ -490,7 +668,13 @@ fn npc_color(name: &str, attackable: bool) -> Color {
 pub fn render(s: &Snapshot, r: Rect, scale: i32, warns: &[Warning], path: &str) {
     let (ml, mt) = (40, 16);
     let mut c = Canvas::new(r.w * scale + ml, r.h * scale + mt);
-    let step = if scale >= 4 { 10 } else if scale >= 2 { 50 } else { 100 };
+    let step = if scale >= 4 {
+        10
+    } else if scale >= 2 {
+        50
+    } else {
+        100
+    };
     for ty in 0..r.h {
         for tx in 0..r.w {
             let (x, y) = (r.x + tx, r.y + ty);
@@ -533,19 +717,37 @@ pub fn render(s: &Snapshot, r: Rect, scale: i32, warns: &[Warning], path: &str) 
     let inset = if scale >= 4 { 1 } else { 0 };
     for o in s.world.objects.iter().filter(|o| r.contains(o.pos)) {
         let (x, y) = px(o.pos);
-        c.rect(x + inset, y + inset, scale - 2 * inset, scale - 2 * inset, object_color(o.kind));
+        c.rect(
+            x + inset,
+            y + inset,
+            scale - 2 * inset,
+            scale - 2 * inset,
+            object_color(o.kind),
+        );
     }
     for sp in s.world.item_spawns.iter().filter(|sp| r.contains(sp.pos)) {
         let (x, y) = px(sp.pos);
         let d = (scale / 3).max(1);
-        c.rect(x + scale / 2 - d / 2, y + scale / 2 - d / 2, d, d, rgb(255, 255, 255));
+        c.rect(
+            x + scale / 2 - d / 2,
+            y + scale / 2 - d / 2,
+            d,
+            d,
+            rgb(255, 255, 255),
+        );
     }
     for (name, q, attackable) in s.npcs.iter().filter(|n| r.contains(n.1)) {
         let (x, y) = px(*q);
         if scale >= 4 {
             c.rect(x, y, scale, scale, rgb(0, 0, 0));
         }
-        c.rect(x + inset, y + inset, scale - 2 * inset, scale - 2 * inset, npc_color(name, *attackable));
+        c.rect(
+            x + inset,
+            y + inset,
+            scale - 2 * inset,
+            scale - 2 * inset,
+            npc_color(name, *attackable),
+        );
     }
     for l in s.world.labels.iter().filter(|l| r.contains(l.pos)) {
         let (x, y) = px(l.pos);
@@ -557,7 +759,13 @@ pub fn render(s: &Snapshot, r: Rect, scale: i32, warns: &[Warning], path: &str) 
         let (x, y) = px(wn.pos);
         let g = scale.max(2);
         c.outline(x - g, y - g, scale + 2 * g, scale + 2 * g, rgb(255, 0, 0));
-        c.outline(x - g - 1, y - g - 1, scale + 2 * g + 2, scale + 2 * g + 2, rgb(255, 0, 0));
+        c.outline(
+            x - g - 1,
+            y - g - 1,
+            scale + 2 * g + 2,
+            scale + 2 * g + 2,
+            rgb(255, 0, 0),
+        );
     }
     c.img.export_png(path);
 }
@@ -566,11 +774,32 @@ pub fn render(s: &Snapshot, r: Rect, scale: i32, warns: &[Warning], path: &str) 
 pub fn listing(s: &Snapshot, r: Rect, warns: &[Warning]) -> String {
     let w = &s.world;
     let mut t = String::new();
-    let _ = writeln!(t, "Driftmoor inspector: x {}..{}, y {}..{} ({}x{} tiles)", r.x, r.x + r.w - 1, r.y, r.y + r.h - 1, r.w, r.h);
-    let _ = writeln!(t, "Picture legend: red=shopkeeper, orange=banker, magenta=monster, pink=other NPC, yellow=bank booth,");
-    let _ = writeln!(t, "  cyan=transport, orange square=gate/door, light blue=fishing, brown=ore, dark green=tree, white=other object,");
-    let _ = writeln!(t, "  small white dot=item spawn, yellow cross=map label, red box=warning.");
-    let _ = writeln!(t, "  Terrain as on the world map, except castle walls are dark slate and house walls red-brown.\n");
+    let _ = writeln!(
+        t,
+        "Driftmoor inspector: x {}..{}, y {}..{} ({}x{} tiles)",
+        r.x,
+        r.x + r.w - 1,
+        r.y,
+        r.y + r.h - 1,
+        r.w,
+        r.h
+    );
+    let _ = writeln!(
+        t,
+        "Picture legend: red=shopkeeper, orange=banker, magenta=monster, pink=other NPC, yellow=bank booth,"
+    );
+    let _ = writeln!(
+        t,
+        "  cyan=transport, orange square=gate/door, light blue=fishing, brown=ore, dark green=tree, white=other object,"
+    );
+    let _ = writeln!(
+        t,
+        "  small white dot=item spawn, yellow cross=map label, red box=warning."
+    );
+    let _ = writeln!(
+        t,
+        "  Terrain as on the world map, except castle walls are dark slate and house walls red-brown.\n"
+    );
 
     let _ = writeln!(t, "== Warnings ({})", warns.len());
     for wn in warns {
@@ -582,12 +811,25 @@ pub fn listing(s: &Snapshot, r: Rect, warns: &[Warning]) -> String {
     }
     let _ = writeln!(t, "\n== Region names");
     for n in w.region_names.iter().filter(|n| r.contains(n.pos)) {
-        let _ = writeln!(t, "  {},{}  {} (reach {})", n.pos.x, n.pos.y, n.name, n.reach);
+        let _ = writeln!(
+            t,
+            "  {},{}  {} (reach {})",
+            n.pos.x, n.pos.y, n.name, n.reach
+        );
     }
     let _ = writeln!(t, "\n== Transport stations");
     for st in w.stations.iter().filter(|st| r.contains(st.pos)) {
-        let kind = w.objects.iter().find(|o| o.id == st.object_id).map(|o| o.kind.name()).unwrap_or("?");
-        let _ = writeln!(t, "  {},{}  {} [{}] network={} cost={} arrive={},{}", st.pos.x, st.pos.y, st.name, kind, st.network, st.cost, st.arrive.x, st.arrive.y);
+        let kind = w
+            .objects
+            .iter()
+            .find(|o| o.id == st.object_id)
+            .map(|o| o.kind.name())
+            .unwrap_or("?");
+        let _ = writeln!(
+            t,
+            "  {},{}  {} [{}] network={} cost={} arrive={},{}",
+            st.pos.x, st.pos.y, st.name, kind, st.network, st.cost, st.arrive.x, st.arrive.y
+        );
     }
     let _ = writeln!(t, "\n== Shops");
     for (name, q) in s.shops.iter().filter(|(_, q)| r.contains(*q)) {
@@ -618,7 +860,11 @@ pub fn listing(s: &Snapshot, r: Rect, warns: &[Warning]) -> String {
     }
     let _ = writeln!(t, "\n== Item spawns");
     for sp in w.item_spawns.iter().filter(|sp| r.contains(sp.pos)) {
-        let _ = writeln!(t, "  {},{}  {:?} x{}", sp.pos.x, sp.pos.y, sp.stack.id, sp.stack.amount);
+        let _ = writeln!(
+            t,
+            "  {},{}  {:?} x{}",
+            sp.pos.x, sp.pos.y, sp.stack.id, sp.stack.amount
+        );
     }
     t
 }
@@ -642,7 +888,11 @@ pub fn summary(warns: &[Warning], examples: usize) -> String {
         let _ = writeln!(t, "  [{}] {},{}: {}", wn.kind, wn.pos.x, wn.pos.y, wn.msg);
     }
     if warns.len() > examples {
-        let _ = writeln!(t, "  ... ({} more in the .txt file)", warns.len() - examples);
+        let _ = writeln!(
+            t,
+            "  ... ({} more in the .txt file)",
+            warns.len() - examples
+        );
     }
     t
 }
@@ -664,7 +914,12 @@ fn inspect_rect() {
     render(&s, r, scale, &warns, &out);
     let txt = std::path::Path::new(&out).with_extension("txt");
     std::fs::write(&txt, listing(&s, r, &warns)).expect("write listing");
-    println!("inspector: wrote {} ({} px/tile) and {}", out, scale, txt.display());
+    println!(
+        "inspector: wrote {} ({} px/tile) and {}",
+        out,
+        scale,
+        txt.display()
+    );
     print!("{}", summary(&warns, 40));
 }
 
@@ -672,10 +927,14 @@ fn inspect_rect() {
 fn inspector_runs_on_a_small_rect() {
     let s = Snapshot::new();
     let home = crate::legacy::legacy(34, 107);
-    let r = Rect { x: home.x - 20, y: home.y - 20, w: 40, h: 40 };
+    let r = Rect {
+        x: home.x - 20,
+        y: home.y - 20,
+        w: 40,
+        h: 40,
+    };
     let warns = warnings(&s, r);
     let text = listing(&s, r, &warns);
     assert!(text.contains("== NPC spawns"));
     assert!(s.npcs.iter().any(|n| r.contains(n.1)));
 }
-

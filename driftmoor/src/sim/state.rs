@@ -1,6 +1,5 @@
 //! The game state: everything one running game holds, and the helpers its systems share.
 
-use driftmoor_core::settings::Settings;
 use crate::assets::anim::Act;
 use crate::audio::SoundBank;
 use crate::banner_clash::BannerClashMatch;
@@ -15,15 +14,16 @@ use crate::legacy::legacy;
 use crate::projectiles::Projectile;
 use crate::pvm::PvmState;
 use crate::quests::QuestLog;
+use crate::rules::hunter;
 use crate::trade::TradeSession;
 use crate::types::{
     ActivePrayers, ChatMessage, CombatStyle, EquipSlot, HitSplat, ItemId, ItemStack, Skill,
     SkillSet, TilePos,
 };
 use crate::ui::UiState;
-use crate::rules::hunter;
 use crate::world::{ObjectKind, TrapState, World};
-use crate::{assets, ui::help, random_events, special_combat, ui::xp_drops, ui::xp_globes};
+use crate::{assets, random_events, special_combat, ui::help, ui::xp_drops, ui::xp_globes};
+use driftmoor_core::settings::Settings;
 use macroquad::prelude::*;
 use std::collections::VecDeque;
 
@@ -155,7 +155,8 @@ pub(crate) struct GameState {
     /// Quest points as of the last tick, to notice a quest being completed.
     pub(crate) quest_points_seen: u32,
     /// Each quest's status at the end of the last tick, to notice a quest starting.
-    pub(crate) quest_status_seen: std::collections::HashMap<crate::quests::QuestId, crate::quests::QuestStatus>,
+    pub(crate) quest_status_seen:
+        std::collections::HashMap<crate::quests::QuestId, crate::quests::QuestStatus>,
     /// Ticks toward the next natural Hitpoint (see `regenerate_hitpoints`).
     pub(crate) hp_regen_ticks: u8,
     /// Ticks the overhead health bar stays up after the last hitsplat.
@@ -255,7 +256,14 @@ pub(crate) fn starter_kit() -> (Inventory, Equipment, Vec<ItemStack>) {
         (EquipSlot::Weapon, ItemId::BronzeSword),
         (EquipSlot::Shield, ItemId::WoodenShield),
     ] {
-        equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
+        equipment.worn.insert(
+            slot,
+            ItemStack {
+                id,
+                amount: 1,
+                noted: false,
+            },
+        );
     }
     (inventory, equipment, Vec::new())
 }
@@ -489,7 +497,8 @@ impl GameState {
 
     pub(crate) fn emit(&mut self, e: Event) {
         // Skills levelled together play the jingle once, not stacked on top of itself.
-        if matches!(e, Event::Sound(Sfx::LevelUp) | Event::Screenshot(_)) && self.events.contains(&e)
+        if matches!(e, Event::Sound(Sfx::LevelUp) | Event::Screenshot(_))
+            && self.events.contains(&e)
         {
             return;
         }
@@ -584,8 +593,7 @@ impl GameState {
                     skill.name(),
                     lvl
                 ));
-                let unlocked =
-                    driftmoor_core::rules::unlocks::unlocked_between(skill, known, lvl);
+                let unlocked = driftmoor_core::rules::unlocks::unlocked_between(skill, known, lvl);
                 if !unlocked.is_empty() {
                     self.log_game(format!("New: {}.", unlocked.join("; ")));
                 }

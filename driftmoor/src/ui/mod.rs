@@ -87,7 +87,11 @@ impl MenuOption {
 /// A menu's width: its widest option or its title, plus margins.
 pub fn menu_width(options: &[MenuOption]) -> f32 {
     let title = measure("Choose option", 15.0);
-    options.iter().map(|o| o.measure(15.0)).fold(title, f32::max) + 16.0
+    options
+        .iter()
+        .map(|o| o.measure(15.0))
+        .fold(title, f32::max)
+        + 16.0
 }
 
 /// The colour of a combat level in menus, by how far it is from the player's: yellow
@@ -700,7 +704,12 @@ fn status_bars(v: &HudView, heal: Option<u32>) {
         let f = frac.clamp(0.0, 1.0);
         draw_rectangle(x, top + h * (1.0 - f), w, h * f, col);
     };
-    bar(l.side_x() + 14.0, hp, healed, Color::new(0.75, 0.12, 0.1, 1.0));
+    bar(
+        l.side_x() + 14.0,
+        hp,
+        healed,
+        Color::new(0.75, 0.12, 0.1, 1.0),
+    );
     bar(
         l.side_x() + SIDE_W - 24.0,
         pp,

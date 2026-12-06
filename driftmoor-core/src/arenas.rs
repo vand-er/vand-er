@@ -19,7 +19,7 @@
 use crate::legacy::legacy;
 use crate::types::TilePos;
 use crate::world::{ObjectKind, Terrain};
-use crate::worldgen::{hash, Builder};
+use crate::worldgen::{Builder, hash};
 
 /// How an arena feels: the renderer picks the sky and fog colour from this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

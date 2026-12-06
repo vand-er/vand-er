@@ -16,7 +16,7 @@
 use super::lit::LitBatch;
 use super::palette as pal;
 use super::seed::Seeded;
-use driftmoor_core::moorings::{Berth, BEAM, SHIP_HALF_LENGTH};
+use driftmoor_core::moorings::{BEAM, Berth, SHIP_HALF_LENGTH};
 use macroquad::prelude::*;
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -100,11 +100,7 @@ struct Look {
 impl Look {
     /// How far the bow runs on past the straight sides.
     fn nose(&self) -> f32 {
-        if self.big {
-            1.0
-        } else {
-            0.85
-        }
+        if self.big { 1.0 } else { 0.85 }
     }
 
     /// The end of the bowsprit, where the forestay is made fast.

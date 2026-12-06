@@ -219,12 +219,18 @@ impl Block {
         match self {
             Block::Leaves | Block::Torch | Block::Glass | Block::Tnt | Block::Sapling => 0.15,
             Block::Dirt | Block::Grass | Block::Sand | Block::Wool => 0.5,
-            Block::Planks | Block::Log | Block::CraftingTable | Block::Cinderrock | Block::Chest => 1.5,
+            Block::Planks
+            | Block::Log
+            | Block::CraftingTable
+            | Block::Cinderrock
+            | Block::Chest => 1.5,
             Block::Stone | Block::Cobblestone | Block::CoalOre | Block::Furnace => 2.5,
             Block::IronOre | Block::DiamondOre => 3.5,
             Block::Obsidian => 15.0,
             Block::Glowshard => 0.4,
-            Block::Bedrock | Block::Air | Block::Water | Block::Lava | Block::Portal => f32::INFINITY,
+            Block::Bedrock | Block::Air | Block::Water | Block::Lava | Block::Portal => {
+                f32::INFINITY
+            }
         }
     }
 
@@ -246,9 +252,11 @@ impl Block {
 
     pub fn min_harvest_tier(self) -> ToolTier {
         match self {
-            Block::Stone | Block::Cobblestone | Block::CoalOre | Block::Furnace | Block::Cinderrock => {
-                ToolTier::Wood
-            }
+            Block::Stone
+            | Block::Cobblestone
+            | Block::CoalOre
+            | Block::Furnace
+            | Block::Cinderrock => ToolTier::Wood,
             Block::IronOre => ToolTier::Stone,
             Block::DiamondOre => ToolTier::Iron,
             Block::Obsidian => ToolTier::Diamond,
@@ -258,7 +266,12 @@ impl Block {
 
     pub fn drop_item(self) -> Option<(Item, u8)> {
         match self {
-            Block::Air | Block::Water | Block::Lava | Block::Bedrock | Block::Portal | Block::Glass => None,
+            Block::Air
+            | Block::Water
+            | Block::Lava
+            | Block::Bedrock
+            | Block::Portal
+            | Block::Glass => None,
             Block::Grass => Some((Item::Block(Block::Dirt), 1)),
             Block::Stone => Some((Item::Block(Block::Cobblestone), 1)),
             Block::CoalOre => Some((Item::Coal, 1)),
@@ -423,7 +436,11 @@ impl Item {
 
     pub fn max_stack(self) -> u8 {
         match self {
-            Item::Tool(_, _) | Item::Armor(_, _) | Item::FlintAndSteel | Item::Porkchop | Item::CookedPorkchop => 1,
+            Item::Tool(_, _)
+            | Item::Armor(_, _)
+            | Item::FlintAndSteel
+            | Item::Porkchop
+            | Item::CookedPorkchop => 1,
             _ => 64,
         }
     }
@@ -457,7 +474,9 @@ impl Item {
         match self {
             Item::Block(b) => match b {
                 // Side faces read better than tops for these in the inventory.
-                Block::Grass | Block::Log | Block::Tnt | Block::Chest | Block::Furnace => b.texture_slot(2),
+                Block::Grass | Block::Log | Block::Tnt | Block::Chest | Block::Furnace => {
+                    b.texture_slot(2)
+                }
                 _ => b.texture_slot(0),
             },
             Item::Stick => 32,
@@ -502,7 +521,11 @@ pub struct ItemStack {
 
 impl ItemStack {
     pub fn new(item: Item, count: u8) -> Self {
-        Self { item, count, durability: item.max_durability() }
+        Self {
+            item,
+            count,
+            durability: item.max_durability(),
+        }
     }
 }
 
@@ -519,10 +542,14 @@ pub fn compute_break_stats(block: Block, held: Option<ItemStack>) -> (f32, bool)
     };
 
     let is_right_tool = block.preferred_tool().is_some() && block.preferred_tool() == held_kind;
-    let can_harvest =
-        block.min_harvest_tier() == ToolTier::Hand || (is_right_tool && held_tier >= block.min_harvest_tier());
+    let can_harvest = block.min_harvest_tier() == ToolTier::Hand
+        || (is_right_tool && held_tier >= block.min_harvest_tier());
 
-    let speed = if is_right_tool { held_tier.speed_multiplier() } else { 1.0 };
+    let speed = if is_right_tool {
+        held_tier.speed_multiplier()
+    } else {
+        1.0
+    };
     let base_mult = if can_harvest { 1.5 } else { 5.0 };
     ((hardness * base_mult) / speed, can_harvest)
 }
@@ -559,7 +586,9 @@ pub fn match_recipe(grid: &[Option<ItemStack>; 9]) -> Option<ItemStack> {
         return None;
     }
     let at = |i: usize| grid[i].map(|s| s.item);
-    let all = |slots: &[usize], it: Item| items.len() == slots.len() && slots.iter().all(|&i| at(i) == Some(it));
+    let all = |slots: &[usize], it: Item| {
+        items.len() == slots.len() && slots.iter().all(|&i| at(i) == Some(it))
+    };
 
     // Log -> 4 Planks (anywhere)
     if items.len() == 1 && items[0].1 == Item::Block(Block::Log) {
@@ -587,7 +616,10 @@ pub fn match_recipe(grid: &[Option<ItemStack>; 9]) -> Option<ItemStack> {
     // 2x2 Planks -> Crafting Table
     if items.len() == 4 && items.iter().all(|(_, i)| *i == Item::Block(Block::Planks)) {
         let pos: Vec<usize> = items.iter().map(|(p, _)| *p).collect();
-        if matches!(pos.as_slice(), [0, 1, 3, 4] | [1, 2, 4, 5] | [3, 4, 6, 7] | [4, 5, 7, 8]) {
+        if matches!(
+            pos.as_slice(),
+            [0, 1, 3, 4] | [1, 2, 4, 5] | [3, 4, 6, 7] | [4, 5, 7, 8]
+        ) {
             return Some(ItemStack::new(Item::Block(Block::CraftingTable), 1));
         }
     }
@@ -602,15 +634,22 @@ pub fn match_recipe(grid: &[Option<ItemStack>; 9]) -> Option<ItemStack> {
 
     // Gunpowder/Sand checkerboard -> TNT
     if items.len() == 9 {
-        let gp = [0, 2, 4, 6, 8].iter().all(|&i| at(i) == Some(Item::Gunpowder));
-        let sd = [1, 3, 5, 7].iter().all(|&i| at(i) == Some(Item::Block(Block::Sand)));
+        let gp = [0, 2, 4, 6, 8]
+            .iter()
+            .all(|&i| at(i) == Some(Item::Gunpowder));
+        let sd = [1, 3, 5, 7]
+            .iter()
+            .all(|&i| at(i) == Some(Item::Block(Block::Sand)));
         if gp && sd {
             return Some(ItemStack::new(Item::Block(Block::Tnt), 1));
         }
     }
 
     // Armor
-    for (mat, tier) in [(Item::IronIngot, ToolTier::Iron), (Item::Diamond, ToolTier::Diamond)] {
+    for (mat, tier) in [
+        (Item::IronIngot, ToolTier::Iron),
+        (Item::Diamond, ToolTier::Diamond),
+    ] {
         for helmet in [[0, 1, 2, 3, 5], [3, 4, 5, 6, 8]] {
             if all(&helmet, mat) {
                 return Some(ItemStack::new(Item::Armor(ArmorSlot::Helmet, tier), 1));
@@ -639,7 +678,13 @@ pub fn match_recipe(grid: &[Option<ItemStack>; 9]) -> Option<ItemStack> {
     let stick = Some(Item::Stick);
     for (mat, tier) in materials {
         let m = Some(mat);
-        if items.len() == 5 && at(0) == m && at(1) == m && at(2) == m && at(4) == stick && at(7) == stick {
+        if items.len() == 5
+            && at(0) == m
+            && at(1) == m
+            && at(2) == m
+            && at(4) == stick
+            && at(7) == stick
+        {
             return Some(ItemStack::new(Item::Tool(ToolKind::Pickaxe, tier), 1));
         }
         if items.len() == 5
@@ -683,17 +728,32 @@ mod tests {
     #[test]
     fn basic_recipes() {
         let p = Item::Block(Block::Planks);
-        assert_eq!(match_recipe(&grid(&[(4, Item::Block(Block::Log))])).unwrap().count, 4);
-        assert_eq!(match_recipe(&grid(&[(1, p), (4, p)])).unwrap().item, Item::Stick);
         assert_eq!(
-            match_recipe(&grid(&[(0, p), (1, p), (3, p), (4, p)])).unwrap().item,
+            match_recipe(&grid(&[(4, Item::Block(Block::Log))]))
+                .unwrap()
+                .count,
+            4
+        );
+        assert_eq!(
+            match_recipe(&grid(&[(1, p), (4, p)])).unwrap().item,
+            Item::Stick
+        );
+        assert_eq!(
+            match_recipe(&grid(&[(0, p), (1, p), (3, p), (4, p)]))
+                .unwrap()
+                .item,
             Item::Block(Block::CraftingTable)
         );
         let ring: Vec<(usize, Item)> = [0, 1, 2, 3, 5, 6, 7, 8].iter().map(|&i| (i, p)).collect();
-        assert_eq!(match_recipe(&grid(&ring)).unwrap().item, Item::Block(Block::Chest));
+        assert_eq!(
+            match_recipe(&grid(&ring)).unwrap().item,
+            Item::Block(Block::Chest)
+        );
         let s = Item::Stick;
         assert_eq!(
-            match_recipe(&grid(&[(0, p), (1, p), (2, p), (4, s), (7, s)])).unwrap().item,
+            match_recipe(&grid(&[(0, p), (1, p), (2, p), (4, s), (7, s)]))
+                .unwrap()
+                .item,
             Item::Tool(ToolKind::Pickaxe, ToolTier::Wood)
         );
         let i = Item::IronIngot;
@@ -708,7 +768,10 @@ mod tests {
     fn harvest_rules() {
         let (_, ok) = compute_break_stats(Block::Stone, None);
         assert!(!ok);
-        let pick = Some(ItemStack::new(Item::Tool(ToolKind::Pickaxe, ToolTier::Wood), 1));
+        let pick = Some(ItemStack::new(
+            Item::Tool(ToolKind::Pickaxe, ToolTier::Wood),
+            1,
+        ));
         let (_, ok) = compute_break_stats(Block::Stone, pick);
         assert!(ok);
         let (_, ok) = compute_break_stats(Block::DiamondOre, pick);

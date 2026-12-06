@@ -3,7 +3,7 @@
 
 use crate::item::{ArmorSlot, Block, Item, ItemStack, ToolKind, ToolTier};
 use crate::player::Player;
-use crate::world::{Chunk, Dimension, World, CHUNK_HEIGHT, CHUNK_SIZE};
+use crate::world::{CHUNK_HEIGHT, CHUNK_SIZE, Chunk, Dimension, World};
 use macroquad::prelude::*;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Error, ErrorKind, Read, Result, Write};
@@ -26,10 +26,18 @@ pub fn save_path() -> std::path::PathBuf {
             .map(|d| PathBuf::from(d).join("blockhold"))
             .or_else(|| var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/blockhold")))
     };
-    dir.unwrap_or_else(|| PathBuf::from(".")).join("blockhold_world.dat")
+    dir.unwrap_or_else(|| PathBuf::from("."))
+        .join("blockhold_world.dat")
 }
 
-pub fn save_game(path: &str, dim: Dimension, world_time: f32, player: &Player, overworld: &World, under: &World) -> Result<()> {
+pub fn save_game(
+    path: &str,
+    dim: Dimension,
+    world_time: f32,
+    player: &Player,
+    overworld: &World,
+    under: &World,
+) -> Result<()> {
     let mut w = BufWriter::new(File::create(path)?);
     w.write_all(SAVE_MAGIC)?;
     w.write_all(&[match dim {
@@ -38,22 +46,45 @@ pub fn save_game(path: &str, dim: Dimension, world_time: f32, player: &Player, o
     }])?;
     write_f32(&mut w, world_time)?;
 
-    for v in [player.pos.x, player.pos.y, player.pos.z, player.yaw, player.pitch] {
+    for v in [
+        player.pos.x,
+        player.pos.y,
+        player.pos.z,
+        player.yaw,
+        player.pitch,
+    ] {
         write_f32(&mut w, v)?;
     }
-    for v in [player.spawn_point.x, player.spawn_point.y, player.spawn_point.z] {
+    for v in [
+        player.spawn_point.x,
+        player.spawn_point.y,
+        player.spawn_point.z,
+    ] {
         write_f32(&mut w, v)?;
     }
     w.write_all(&player.health.to_le_bytes())?;
     w.write_all(&[player.selected_slot as u8])?;
 
-    for slot in player.inventory.iter().chain(&player.armor).chain(&player.crafting_grid) {
+    for slot in player
+        .inventory
+        .iter()
+        .chain(&player.armor)
+        .chain(&player.crafting_grid)
+    {
         write_stack(&mut w, *slot)?;
     }
-    for slot in [player.furnace_input, player.furnace_fuel, player.furnace_output] {
+    for slot in [
+        player.furnace_input,
+        player.furnace_fuel,
+        player.furnace_output,
+    ] {
         write_stack(&mut w, slot)?;
     }
-    for v in [player.furnace_burn_remaining, player.furnace_burn_total, player.furnace_cook_progress] {
+    for v in [
+        player.furnace_burn_remaining,
+        player.furnace_burn_total,
+        player.furnace_cook_progress,
+    ] {
         write_f32(&mut w, v)?;
     }
 
@@ -62,14 +93,26 @@ pub fn save_game(path: &str, dim: Dimension, world_time: f32, player: &Player, o
     w.flush()
 }
 
-pub fn load_game(path: &str, player: &mut Player, overworld: &mut World, under: &mut World) -> Result<(Dimension, f32)> {
+pub fn load_game(
+    path: &str,
+    player: &mut Player,
+    overworld: &mut World,
+    under: &mut World,
+) -> Result<(Dimension, f32)> {
     let mut r = BufReader::new(File::open(path)?);
     let mut magic = [0u8; 8];
     r.read_exact(&mut magic)?;
     if &magic != SAVE_MAGIC {
-        return Err(Error::new(ErrorKind::InvalidData, "not a save file (or an older format)"));
+        return Err(Error::new(
+            ErrorKind::InvalidData,
+            "not a save file (or an older format)",
+        ));
     }
-    let dim = if read_u8(&mut r)? == 1 { Dimension::Underworld } else { Dimension::Overworld };
+    let dim = if read_u8(&mut r)? == 1 {
+        Dimension::Underworld
+    } else {
+        Dimension::Overworld
+    };
     let world_time = read_f32(&mut r)?;
 
     player.pos = vec3(read_f32(&mut r)?, read_f32(&mut r)?, read_f32(&mut r)?);
@@ -81,7 +124,12 @@ pub fn load_game(path: &str, player: &mut Player, overworld: &mut World, under: 
     player.vel = Vec3::ZERO;
     player.fall_distance = 0.0;
 
-    for slot in player.inventory.iter_mut().chain(player.armor.iter_mut()).chain(player.crafting_grid.iter_mut()) {
+    for slot in player
+        .inventory
+        .iter_mut()
+        .chain(player.armor.iter_mut())
+        .chain(player.crafting_grid.iter_mut())
+    {
         *slot = read_stack(&mut r)?;
     }
     player.furnace_input = read_stack(&mut r)?;
@@ -194,7 +242,11 @@ fn read_stack<R: Read>(r: &mut R) -> Result<Option<ItemStack>> {
     r.read_exact(&mut meta)?;
     let item = decode_item(meta[3], meta[4], meta[5])
         .ok_or_else(|| Error::new(ErrorKind::InvalidData, "unknown item id in save"))?;
-    Ok(Some(ItemStack { item, count: meta[0], durability: u16::from_le_bytes([meta[1], meta[2]]) }))
+    Ok(Some(ItemStack {
+        item,
+        count: meta[0],
+        durability: u16::from_le_bytes([meta[1], meta[2]]),
+    }))
 }
 
 fn encode_item(item: Item) -> (u8, u8, u8) {
@@ -281,14 +333,32 @@ mod tests {
     #[test]
     fn every_item_round_trips() {
         let mut items = vec![
-            Item::Stick, Item::Coal, Item::IronIngot, Item::Diamond, Item::Porkchop, Item::CookedPorkchop,
-            Item::FlintAndSteel, Item::Gunpowder, Item::Bone, Item::Feather,
+            Item::Stick,
+            Item::Coal,
+            Item::IronIngot,
+            Item::Diamond,
+            Item::Porkchop,
+            Item::CookedPorkchop,
+            Item::FlintAndSteel,
+            Item::Gunpowder,
+            Item::Bone,
+            Item::Feather,
         ];
         for b in 0..=26 {
             items.push(Item::Block(Block::from_u8(b)));
         }
-        for k in [ToolKind::Pickaxe, ToolKind::Axe, ToolKind::Shovel, ToolKind::Sword] {
-            for t in [ToolTier::Wood, ToolTier::Stone, ToolTier::Iron, ToolTier::Diamond] {
+        for k in [
+            ToolKind::Pickaxe,
+            ToolKind::Axe,
+            ToolKind::Shovel,
+            ToolKind::Sword,
+        ] {
+            for t in [
+                ToolTier::Wood,
+                ToolTier::Stone,
+                ToolTier::Iron,
+                ToolTier::Diamond,
+            ] {
                 items.push(Item::Tool(k, t));
             }
         }
@@ -322,7 +392,10 @@ mod roundtrip {
         ow.set_block(2, 40, 2, Block::Chest);
         ow.chests.get_mut(&(2, 40, 2)).unwrap()[3] = Some(ItemStack::new(Item::Diamond, 7));
         let mut p = Player::new(vec3(1.0, 50.0, 2.0));
-        p.armor[1] = Some(ItemStack::new(Item::Armor(ArmorSlot::Chestplate, ToolTier::Iron), 1));
+        p.armor[1] = Some(ItemStack::new(
+            Item::Armor(ArmorSlot::Chestplate, ToolTier::Iron),
+            1,
+        ));
         p.health = 13;
         save_game(path, Dimension::Underworld, 321.0, &p, &ow, &un).unwrap();
 

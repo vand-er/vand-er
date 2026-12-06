@@ -173,7 +173,8 @@ impl GameState {
         if let Some(poison) = self.spec.tick() {
             if poison > 0 && self.player_hp > 0 && !self.creative {
                 self.player_hp = self.player_hp.saturating_sub(poison);
-                self.player_hitsplats.push(HitSplat::new(poison, SplatKind::Poison));
+                self.player_hitsplats
+                    .push(HitSplat::new(poison, SplatKind::Poison));
                 if self.player_hp == 0 {
                     self.start_dying();
                 }

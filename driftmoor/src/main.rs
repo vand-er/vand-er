@@ -2,19 +2,21 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use driftmoor_core::{
-    banner_clash, bots, clues, combat, creatures, economy, event, items, keep, legacy, projectiles, pvm, quests, random_events, rng, rules, skilling_expanded, special_combat, spells, trade, types, world, worldgen,
+    banner_clash, bots, clues, combat, creatures, economy, event, items, keep, legacy, projectiles,
+    pvm, quests, random_events, rng, rules, skilling_expanded, special_combat, spells, trade,
+    types, world, worldgen,
 };
 
-mod render;
 mod app;
 mod assets;
-mod input;
-mod tools;
 mod audio;
 #[cfg(test)]
 mod feature_tests;
+mod input;
+mod render;
 mod save;
 mod sim;
+mod tools;
 use sim::state::{GameState, PendingInteraction};
 #[cfg(test)]
 mod tests;
