@@ -18,6 +18,7 @@ its itch.io release. Human-facing docs: `README.md`, `driftmoor/README.md`,
 | [WORLD.md](driftmoor/WORLD.md) | place positions and each town's OSRS counterpart |
 | [worldgen.md](driftmoor/docs/worldgen.md) | towns, buildings, stations, terrain shaping, inspecting a town |
 | [bot-chatter.md](driftmoor/docs/bot-chatter.md) | what bots say in chat and how it should sound |
+| [owner-decisions.md](driftmoor/docs/owner-decisions.md) | towns, skills, loops, shops, notes, minigames: the owner's Dec 2026 decisions and open questions |
 | [survey/](driftmoor/docs/survey/README.md) | the Dec 2026 survey findings (GitHub epics #2-#11) and the terrain plan |
 
 `driftmoor/itch/` holds the marketing source files (DESCRIPTION.md, ITCH_PAGE.md, PROMOTION.md,
@@ -33,6 +34,8 @@ MEDIA.md, media/).
   then `DISPLAY=:97`.
 - In-game content uses original names only (no Old School RuneScape names, art or text).
   Marketing copy may name OSRS directly, with a "not affiliated" disclaimer.
+- When writing to the owner (chat, docs, reports), follow every Driftmoor place name with its OSRS
+  name in parentheses: "Millbrook (Lumbridge)". Never in game content.
 - The owner dislikes anything that "feels AI" (polished trailers, generic copy, smooth
   cinematic cameras). See the itch and media docs before making marketing material.
 - Commit and push only to the branch you were assigned; never force-push. Keep model names out of
