@@ -78,9 +78,9 @@ that keeps its bots or respawn point must declare these names.
 ## Tests that pin towns
 
 - `worldgen_tests`: `everything_is_reachable` (every NPC, object and item spawn reachable
-  from Millbrook), `every_building_door_opens_onto_a_walkable_tile` (each door is a door
-  object on its building's rim, opening onto a walkable, reachable tile) and
-  `generation_is_fast_enough`.
+  from Millbrook) and `generation_is_fast_enough`.
+- `loop_sheet_tests` Seam 1 also checks every building door (`door_problems`): a door
+  object on its building's rim, opening onto a walkable tile reachable from Millbrook.
 - `anchors.rs`: Millbrook bank and the keep door anchors hold their objects; unknown names panic.
 - `driftmoor-core/tests/anchored_minigames.rs`: quests, clues, the keep, bosses and Banner
   Clash read no old-map coordinate, and their anchors stay where the old map put them.

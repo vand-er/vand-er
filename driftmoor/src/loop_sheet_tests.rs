@@ -2,8 +2,8 @@
 //! spec #284). They live in the game crate because they build a whole game.
 //!
 //! - `world` (Seam 1, no ticks): every loop point's named anchor exists and holds its station
-//!   or source, every leg walks as far as the sheet says, and every steward is placed and
-//!   reachable.
+//!   or source, every leg walks as far as the sheet says, every steward is placed and
+//!   reachable, and every building door opens onto a walkable tile.
 //! - `bots` (Seam 2, Commands and ticks): a bot runs each loop once, within its tick limit,
 //!   and gains what the sheet expects.
 
@@ -139,11 +139,63 @@ mod world {
         bad
     }
 
+    /// Every building's doors (#292): each is a door object on its building's rim, in an
+    /// edge with no wall, opening onto a walkable tile reachable from Millbrook. A building
+    /// with no door must have no way inside (a closed turret).
+    fn door_problems(w: &World) -> Vec<String> {
+        use crate::world::ObjectKind;
+        let seen = crate::worldgen_tests::reach::reachable(w, w.anchor("Millbrook start"));
+        let reached = |p: TilePos| in_map(p.x, p.y) && seen[tile_index(p.x, p.y)];
+        let mut bad = Vec::new();
+        if w.buildings.len() < 300 {
+            bad.push(format!("only {} buildings recorded", w.buildings.len()));
+        }
+        for b in w.buildings.iter() {
+            let open_inside = (b.min.y..=b.max.y)
+                .flat_map(|y| (b.min.x..=b.max.x).map(move |x| TilePos::new(x, y)))
+                .any(|p| b.covers(p) && !b.on_rim(p) && reached(p));
+            if b.doors.is_empty() && open_inside {
+                bad.push(format!(
+                    "building {:?}..{:?} has a way in but no door",
+                    b.min, b.max
+                ));
+            }
+            for d in &b.doors {
+                let out = d.outside();
+                let object = w.object_at(d.pos).map(|o| o.kind);
+                let ok = matches!(object, Some(ObjectKind::Door(s, _)) if s == d.side)
+                    && b.on_rim(d.pos)
+                    && !b.covers(out)
+                    && w.get_terrain(d.pos).is_walkable()
+                    && w.is_tile_walkable(out)
+                    && w.can_step_opening_doors(d.pos, out)
+                    && reached(out);
+                if !ok {
+                    bad.push(format!(
+                        "building {:?}..{:?}: door at {:?} ({:?}, object {:?}) opens onto {:?} \
+                         (walkable {}, steps {}, reached {})",
+                        b.min,
+                        b.max,
+                        d.pos,
+                        d.side,
+                        object,
+                        w.get_terrain(out),
+                        w.is_tile_walkable(out),
+                        w.can_step_opening_doors(d.pos, out),
+                        reached(out)
+                    ));
+                }
+            }
+        }
+        bad
+    }
+
     #[test]
     fn the_generated_world_matches_every_loop_sheet() {
         let g = GameState::new_headless();
         let mut bad = sheet_problems(&g, TOWN_SHEETS);
         bad.extend(steward_problems(&g));
+        bad.extend(door_problems(&g.world));
         assert!(
             bad.is_empty(),
             "the generated world disagrees with the loop sheets:\n{}",
