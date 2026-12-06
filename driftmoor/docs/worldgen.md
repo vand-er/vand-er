@@ -60,6 +60,12 @@ theirs in `worldgen/legacy_anchors.rs`, one list per site; a rebuilt town moves 
 into its own build code. Look one up with `world.anchor(name)`, or `anchors::anchor(name)`
 with no world at hand. An undeclared name panics, and so does a name declared twice.
 
+Bots and respawn read only anchors. Each bot starts at "<place> <bot>'s spot" (`bots.rs`,
+e.g. "Cow field CowhideKing's spot") and wanders around it; a bot with a full pack and no
+booth in reach walks to "Fenwick bank front". Each respawn point is "<town> respawn"
+(`respawn.rs`), and the town's steward stands on the nearest free tile. A rebuilt town
+that keeps its bots or respawn point must declare these names.
+
 ## Seeing a town
 
 - Inspector, no window needed: renders a PNG crop with objects and NPCs marked, writes a
@@ -76,8 +82,14 @@ with no world at hand. An undeclared name panics, and so does a name declared tw
   object on its building's rim, opening onto a walkable, reachable tile) and
   `generation_is_fast_enough`.
 - `anchors.rs`: Millbrook bank and the keep door anchors hold their objects; unknown names panic.
+- `driftmoor-core/tests/anchored_minigames.rs`: quests, clues, the keep, bosses and Banner
+  Clash read no old-map coordinate, and their anchors stay where the old map put them.
 - `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
   and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
+- `loop_sheet_tests`: both read the loop sheets in `driftmoor-core/src/data/loop_sheets.rs`.
+  Seam 1 checks every loop point's anchor holds its station or source, every leg walks
+  within its tolerance of the sheet, and every steward is placed and reachable. Seam 2 has a
+  bot run each loop once within its tick limit. A town is added to both by adding its row.
 - `tests.rs`: cow-pen bots can reach the bank.
 - `legacy.rs`: old-map sites don't overlap.
 - Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.

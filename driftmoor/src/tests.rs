@@ -5,7 +5,6 @@ mod tests {
     use crate::combat::calculate_melee_hit;
     use crate::economy::{GeneralStore, TradingPost};
     use crate::items::{EquipmentBonus, Inventory};
-    use crate::legacy::legacy;
     use crate::pvm::PvmState;
     use crate::random_events::RandomEventManager;
     use crate::types::{ActivePrayers, CombatStyle, ItemId, Skill, SkillSet};
@@ -45,10 +44,11 @@ mod tests {
     #[test]
     fn test_world_bfs_pathfinding_around_river() {
         let world = World::new();
-        // Path across Millbrook Bridge from courtyard (35, 107) to Goblin field (53, 107)
-        let path = world.find_path(legacy(35, 107), legacy(53, 107), false);
+        // Path across Millbrook Bridge from the courtyard to the goblin field.
+        let field = world.anchor("Millbrook goblin field");
+        let path = world.find_path(world.anchor("Millbrook start"), field, false);
         assert!(!path.is_empty(), "BFS should route across Millbrook bridge");
-        assert_eq!(*path.back().unwrap(), legacy(53, 107));
+        assert_eq!(*path.back().unwrap(), field);
     }
 
     #[test]
@@ -114,7 +114,7 @@ mod tests {
             current_step_idx: 0,
             steps_remaining: 1,
         };
-        let msg = clues.try_dig(legacy(34, 107), &mut inv);
+        let msg = clues.try_dig(crate::clues::CLUE_STEPS[0].target(), &mut inv);
         assert!(msg.contains("Reward Casket"));
         assert!(inv.contains(ItemId::RewardCasket));
 
@@ -193,9 +193,9 @@ mod tests {
     #[test]
     fn keep_throne_room_is_walled() {
         let world = World::new();
-        let door_side = legacy(110, 16);
+        let door_side = world.anchor("Keep exit");
         assert!(world.is_tile_walkable(door_side));
-        let inside = crate::keep::KEEP_THRONE_ROOM;
+        let inside = crate::keep::throne_room();
         assert!(world.is_tile_walkable(inside));
         assert!(
             world.find_path(door_side, inside, false).is_empty(),
@@ -207,7 +207,7 @@ mod tests {
     fn cow_pen_bots_can_reach_the_bank() {
         let world = World::new();
         let bots = SimBot::spawn_mmo_population();
-        let bank = legacy(14, 125);
+        let bank = world.anchor("Fenwick bank front");
         for bot in &bots {
             if matches!(bot.role, crate::bots::BotRole::MillbrookCowSlayer) {
                 assert!(
@@ -222,9 +222,9 @@ mod tests {
     #[test]
     fn banner_clash_arena_is_not_blightlands() {
         let world = World::new();
-        assert!(!world.is_blightlands(crate::banner_clash::AZURE_BASE_POS));
-        assert!(!world.is_blightlands(crate::banner_clash::CRIMSON_BASE_POS));
-        assert!(world.is_blightlands(legacy(60, 10)));
+        assert!(!world.is_blightlands(crate::banner_clash::azure_base()));
+        assert!(!world.is_blightlands(crate::banner_clash::crimson_base()));
+        assert!(world.is_blightlands(world.anchor("Blightlands demons")));
     }
 
     /// The tick has to come out the same every run (architecture rule 4). Summing the f32

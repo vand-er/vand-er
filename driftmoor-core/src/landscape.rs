@@ -292,11 +292,7 @@ impl Painter<'_> {
 
 /// Dress the map. Called by `World::new` after the towns and skilling spots are placed.
 pub fn paint(tiles: &mut [Terrain], objects: &mut Vec<WorldObject>, next_id: &mut usize) {
-    let protected = PROTECTED
-        .iter()
-        .map(|&(x, y)| TilePos::new(x, y))
-        .chain([crate::pvm::EMBER_PIT_ENTRANCE, crate::pvm::EMBER_PIT_ARENA])
-        .collect();
+    let protected = PROTECTED.iter().map(|&(x, y)| TilePos::new(x, y)).collect();
     let mut p = Painter {
         tiles,
         objects,

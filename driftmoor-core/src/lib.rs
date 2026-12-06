@@ -15,6 +15,7 @@ pub mod chat_effects;
 pub mod clues;
 pub mod combat;
 pub mod creatures;
+pub mod data;
 pub mod economy;
 pub mod essence_mine;
 pub mod event;

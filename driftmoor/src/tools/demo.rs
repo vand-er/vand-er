@@ -883,7 +883,7 @@ impl Demo {
             .iter()
             .find(|l| l.name == name)
             .map(|l| l.pos)
-            .unwrap_or(crate::legacy::legacy(34, 107))
+            .unwrap_or_else(|| g.world.anchor("Millbrook start"))
     }
 
     fn npc_of(g: &GameState, kind: NpcKind) -> Option<(usize, TilePos)> {
@@ -1238,7 +1238,7 @@ impl Demo {
                 hand.yaw_room = 1.0;
             }
             "quest" => {
-                let at = Self::walkable_near(g, crate::legacy::legacy(34, 107));
+                let at = Self::walkable_near(g, g.world.anchor("Millbrook start"));
                 g.teleport_player(at);
                 Self::gather_bots(g, at, 4, &[]);
                 g.ui.active_tab = SidebarTab::Quests;
@@ -1301,7 +1301,7 @@ impl Demo {
             }
             "pits" => {
                 // Straight into a later wave of the Ember Pits.
-                g.teleport_player(crate::pvm::EMBER_PIT_ARENA);
+                g.teleport_player(crate::pvm::ember_pit_arena());
                 let wave = std::env::var("DRIFTMOOR_DEMO_WAVE")
                     .ok()
                     .and_then(|v| v.parse().ok())
@@ -1377,7 +1377,7 @@ impl Demo {
                     g.log_game(format!("Keep killcount: {k}/10"));
                 }
                 if let Some((_, door)) =
-                    Self::object_near(g, crate::keep::KEEP_EXIT, |k| k == ObjectKind::KeepDoor)
+                    Self::object_near(g, crate::keep::exit(), |k| k == ObjectKind::KeepDoor)
                 {
                     let start = Self::walkable_near(g, TilePos::new(door.x - 3, door.y + 1));
                     g.teleport_player(start);
@@ -1449,7 +1449,7 @@ impl Demo {
                 g.cw.azure_score = 1;
                 g.cw.crimson_score = 2;
                 g.cw.ticks_remaining = 171;
-                let base = banner_clash::CRIMSON_BASE_POS;
+                let base = banner_clash::crimson_base();
                 let at = Self::walkable_near(g, TilePos::new(base.x - 5, base.y - 2));
                 g.teleport_player(at);
                 let azure = (60, 110, 225);
@@ -1486,11 +1486,10 @@ impl Demo {
             }
             "market" => {
                 // The Trading Post, with six offers on the go.
-                let booth = Self::object_near(g, crate::legacy::legacy(67, 40), |k| {
-                    k == ObjectKind::MarketBooth
-                })
-                .map(|o| o.1)
-                .unwrap_or(crate::legacy::legacy(67, 40));
+                let post = Self::label_pos(g, "Trading Post");
+                let booth = Self::object_near(g, post, |k| k == ObjectKind::MarketBooth)
+                    .map(|o| o.1)
+                    .unwrap_or(post);
                 let at = Self::walkable_near(g, TilePos::new(booth.x, booth.y + 1));
                 g.teleport_player(at);
                 Self::gather_bots(
@@ -1547,7 +1546,8 @@ impl Demo {
             }
             "skills" => {
                 // A maxed account at the Ashford bank, among the bank-standers.
-                let at = Self::walkable_near(g, crate::legacy::legacy(80, 57));
+                let bank = g.world.anchor("Ashford west bank");
+                let at = Self::walkable_near(g, TilePos::new(bank.x, bank.y + 1));
                 g.teleport_player(at);
                 Self::gather_bots(
                     g,
@@ -1608,7 +1608,7 @@ impl Demo {
                     .iter()
                     .find(|n| n.kind == NpcKind::Vyrnax)
                     .map(|n| (n.id, n.pos));
-                let (id, pos) = wyrm.unwrap_or((0, crate::legacy::legacy(95, 10)));
+                let (id, pos) = wyrm.unwrap_or((0, g.player_pos));
                 let at = Self::walkable_near(
                     g,
                     banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)),
@@ -1633,7 +1633,7 @@ impl Demo {
                 // Banner: Banner Clash, Crimson on one side and Azure on the other.
                 let (_, msg) = g.cw.start_match(CwTeam::Azure);
                 g.log_game(msg);
-                let (a, c) = (banner_clash::AZURE_BASE_POS, banner_clash::CRIMSON_BASE_POS);
+                let (a, c) = (banner_clash::azure_base(), banner_clash::crimson_base());
                 let mid = TilePos::new((a.x + c.x) / 2, (a.y + c.y) / 2);
                 let at = Self::walkable_near(g, banner_at().unwrap_or(mid));
                 g.teleport_player(at);
@@ -2218,7 +2218,7 @@ impl Demo {
                 || !banner_clash::in_arena(b.pos);
             if leaving || (b.path.is_empty() && crate::rng::gen_range(0, 90) == 0) {
                 let home = if i % 2 == 0 {
-                    banner_clash::CRIMSON_BASE_POS
+                    banner_clash::crimson_base()
                 } else {
                     g.player_pos
                 };
@@ -2270,7 +2270,7 @@ impl Demo {
                 self.next_click = t + 0.5;
             }
             3 if t >= self.next_click => {
-                let home = banner_clash::AZURE_BASE_POS;
+                let home = banner_clash::azure_base();
                 self.next_click = t + if self.walk_toward(t, g, home, 5, 10) {
                     self.hand.rng.range(1.0, 1.8)
                 } else {

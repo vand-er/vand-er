@@ -1232,6 +1232,8 @@ impl Builder {
                 Some(to) => {
                     self.occupant[tile_index(to.x, to.y)] = id;
                     self.objects[i].pos = to;
+                    // A named anchor on the spot moves with it.
+                    self.anchors.follow(from, to);
                 }
                 None => keep[i] = false,
             }
@@ -1392,7 +1394,7 @@ pub struct Built {
 /// Each town's steward on the first free tile nearest its respawn point.
 fn place_stewards(b: &mut Builder) {
     for (i, w) in crate::respawn::RESPAWN_POINTS.iter().enumerate() {
-        let a = w.anchor;
+        let a = b.anchors.get(w.anchor);
         'search: for r in 1..10 {
             for dy in -r..=r {
                 for dx in -r..=r {

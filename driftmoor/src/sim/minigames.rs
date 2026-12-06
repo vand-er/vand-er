@@ -28,7 +28,7 @@ impl GameState {
             self.log_game(cw_msg);
         }
         if was_in_match && !self.cw.active {
-            self.teleport_player(banner_clash::LOBBY_POS);
+            self.teleport_player(banner_clash::lobby());
         }
     }
 
@@ -75,7 +75,7 @@ impl GameState {
         let pos = self.player_pos;
         banner_clash::in_arena(pos)
             || crate::keep::in_throne_room(pos)
-            || pos.chebyshev_distance(pvm::EMBER_PIT_ARENA) <= EMBER_LEAVE
+            || pos.chebyshev_distance(pvm::ember_pit_arena()) <= EMBER_LEAVE
             || self.npcs.iter().any(|n| {
                 n.kind.is_boss() && n.spawn_pos.chebyshev_distance(pos) <= BOSS_LAIR_RADIUS
             })
@@ -142,11 +142,11 @@ impl GameState {
         for (i, &kind) in pvm::ember_wave(self.pvm.ember_pit_wave).iter().enumerate() {
             let off = [(3, 0), (-3, 0), (0, 3), (0, -3)][i % 4];
             let mut pos = TilePos::new(
-                pvm::EMBER_PIT_ARENA.x + off.0,
-                pvm::EMBER_PIT_ARENA.y + off.1,
+                pvm::ember_pit_arena().x + off.0,
+                pvm::ember_pit_arena().y + off.1,
             );
             if !self.world.is_tile_walkable(pos) {
-                pos = pvm::EMBER_PIT_ARENA;
+                pos = pvm::ember_pit_arena();
             }
             let id = self.next_npc_id;
             self.next_npc_id += 1;
@@ -169,7 +169,7 @@ impl GameState {
             return;
         }
         // Leaving the arena (a teleport, a death walk) forfeits the run.
-        if self.player_pos.chebyshev_distance(pvm::EMBER_PIT_ARENA) > EMBER_LEAVE {
+        if self.player_pos.chebyshev_distance(pvm::ember_pit_arena()) > EMBER_LEAVE {
             self.end_ember_pits();
             self.log_game("You leave the Ember Pits, and the run is over.");
             return;
