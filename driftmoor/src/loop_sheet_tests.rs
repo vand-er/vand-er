@@ -115,7 +115,7 @@ mod world {
     /// Every town steward placed, and reachable from Millbrook.
     fn steward_problems(g: &GameState) -> Vec<String> {
         let seen =
-            crate::worldgen_tests::reach::reachable(&g.world, crate::legacy::legacy(34, 107));
+            crate::worldgen_tests::reach::reachable(&g.world, g.world.anchor("Millbrook start"));
         let reached = |p: TilePos| {
             (-1..=1).any(|dx| {
                 (-1..=1).any(|dy| {

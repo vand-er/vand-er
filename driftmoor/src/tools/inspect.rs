@@ -224,7 +224,7 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
         |kind: &'static str, pos: TilePos, msg: String| out.push(Warning { kind, pos, msg });
 
     // ---------------------------------------------------------------- reachability
-    let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
+    let seen = crate::worldgen_tests::reach::reachable(w, w.anchor("Millbrook start"));
     let near = |q: TilePos| {
         (-1..=1).any(|dx| {
             (-1..=1).any(|dy| in_map(q.x + dx, q.y + dy) && seen[tile_index(q.x + dx, q.y + dy)])
@@ -926,7 +926,7 @@ fn inspect_rect() {
 #[test]
 fn inspector_runs_on_a_small_rect() {
     let s = Snapshot::new();
-    let home = crate::legacy::legacy(34, 107);
+    let home = driftmoor_core::anchors::anchor("Millbrook start");
     let r = Rect {
         x: home.x - 20,
         y: home.y - 20,

@@ -109,7 +109,7 @@ pub(crate) mod reach {
 
     /// Everything in the world that can't be reached, as readable lines.
     pub fn unreachable(w: &World, npcs: &[(String, TilePos)]) -> Vec<String> {
-        let seen = reachable(w, crate::legacy::legacy(34, 107));
+        let seen = reachable(w, w.anchor("Millbrook start"));
         let near = |p: TilePos| {
             (-1..=1).any(|dx| {
                 (-1..=1).any(|dy| {

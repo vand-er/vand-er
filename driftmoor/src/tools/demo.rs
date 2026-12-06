@@ -883,7 +883,7 @@ impl Demo {
             .iter()
             .find(|l| l.name == name)
             .map(|l| l.pos)
-            .unwrap_or(crate::legacy::legacy(34, 107))
+            .unwrap_or_else(|| g.world.anchor("Millbrook start"))
     }
 
     fn npc_of(g: &GameState, kind: NpcKind) -> Option<(usize, TilePos)> {
@@ -1238,7 +1238,7 @@ impl Demo {
                 hand.yaw_room = 1.0;
             }
             "quest" => {
-                let at = Self::walkable_near(g, crate::legacy::legacy(34, 107));
+                let at = Self::walkable_near(g, g.world.anchor("Millbrook start"));
                 g.teleport_player(at);
                 Self::gather_bots(g, at, 4, &[]);
                 g.ui.active_tab = SidebarTab::Quests;
@@ -1486,11 +1486,10 @@ impl Demo {
             }
             "market" => {
                 // The Trading Post, with six offers on the go.
-                let booth = Self::object_near(g, crate::legacy::legacy(67, 40), |k| {
-                    k == ObjectKind::MarketBooth
-                })
-                .map(|o| o.1)
-                .unwrap_or(crate::legacy::legacy(67, 40));
+                let post = Self::label_pos(g, "Trading Post");
+                let booth = Self::object_near(g, post, |k| k == ObjectKind::MarketBooth)
+                    .map(|o| o.1)
+                    .unwrap_or(post);
                 let at = Self::walkable_near(g, TilePos::new(booth.x, booth.y + 1));
                 g.teleport_player(at);
                 Self::gather_bots(
@@ -1547,7 +1546,8 @@ impl Demo {
             }
             "skills" => {
                 // A maxed account at the Ashford bank, among the bank-standers.
-                let at = Self::walkable_near(g, crate::legacy::legacy(80, 57));
+                let bank = g.world.anchor("Ashford west bank");
+                let at = Self::walkable_near(g, TilePos::new(bank.x, bank.y + 1));
                 g.teleport_player(at);
                 Self::gather_bots(
                     g,
@@ -1608,7 +1608,7 @@ impl Demo {
                     .iter()
                     .find(|n| n.kind == NpcKind::Vyrnax)
                     .map(|n| (n.id, n.pos));
-                let (id, pos) = wyrm.unwrap_or((0, crate::legacy::legacy(95, 10)));
+                let (id, pos) = wyrm.unwrap_or((0, g.player_pos));
                 let at = Self::walkable_near(
                     g,
                     banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)),
