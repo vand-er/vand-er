@@ -64,9 +64,9 @@ impl GameState {
         }
     }
 
-    /// Minigame Teleport to the `which`th minigame (`rules::teleport::MINIGAMES`).
+    /// Minigame Teleport to the `which`th minigame (`rules::teleport::minigames`).
     pub(crate) fn cast_minigame_teleport(&mut self, which: usize) {
-        let Some(&(name, dest)) = teleport::MINIGAMES.get(which) else {
+        let Some(&(name, dest)) = teleport::minigames().get(which) else {
             return;
         };
         if self.can_channel(self.minigame_teleport_cooldown) {

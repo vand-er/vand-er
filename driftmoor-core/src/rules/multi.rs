@@ -12,7 +12,7 @@ pub const COMBAT_TICKS: u64 = 8;
 /// The few places where any number of monsters can fight the player at once: the Ember Pits
 /// and the Warlord's throne room.
 pub fn is_multi(pos: TilePos) -> bool {
-    pos.chebyshev_distance(crate::pvm::EMBER_PIT_ARENA) <= 8 || crate::keep::in_throne_room(pos)
+    pos.chebyshev_distance(crate::pvm::ember_pit_arena()) <= 8 || crate::keep::in_throne_room(pos)
 }
 
 /// Whether `attacker` may fight someone whose last fight was with `last` (and when), on
@@ -42,7 +42,7 @@ mod tests {
         assert!(!may_attack(field, last.as_ref(), &2, 101));
         assert!(may_attack(field, last.as_ref(), &2, 100 + COMBAT_TICKS));
         assert!(may_attack(
-            crate::pvm::EMBER_PIT_ARENA,
+            crate::pvm::ember_pit_arena(),
             last.as_ref(),
             &2,
             101

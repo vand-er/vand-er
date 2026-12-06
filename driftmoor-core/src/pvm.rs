@@ -1,6 +1,6 @@
+use crate::anchors::anchor;
 use crate::combat::NpcKind;
 use crate::items::Inventory;
-use crate::legacy::legacy;
 use crate::rng::gen_range;
 use crate::types::{ItemId, ItemStack, Skill, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
@@ -61,8 +61,15 @@ pub struct PvmState {
     pub ember_wave_npcs: Vec<usize>,
 }
 
-pub const EMBER_PIT_ENTRANCE: TilePos = legacy(108, 139);
-pub const EMBER_PIT_ARENA: TilePos = legacy(108, 145);
+/// The way down into the Ember Pits.
+pub fn ember_pit_entrance() -> TilePos {
+    anchor("Ember Pits entrance")
+}
+
+/// Where the Ember Pits waves stand.
+pub fn ember_pit_arena() -> TilePos {
+    anchor("Ember Pits arena")
+}
 
 /// Monsters in each Ember Pit wave; wave 5 is Magmaw.
 pub fn ember_wave(wave: u8) -> &'static [NpcKind] {

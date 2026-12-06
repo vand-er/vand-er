@@ -1,15 +1,30 @@
+use crate::anchors::anchor;
 use crate::items::Inventory;
-use crate::legacy::legacy;
 use crate::types::{ItemId, TilePos};
 use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 
-pub const KEEP_THRONE_ROOM: TilePos = legacy(116, 16);
+/// Where players stand once the Keep Door lets them into the throne room.
+pub fn throne_room() -> TilePos {
+    anchor("Keep throne room")
+}
+
 /// Where the Keep Door lets players out of the throne room (beside the door).
-pub const KEEP_EXIT: TilePos = legacy(111, 16);
+pub fn exit() -> TilePos {
+    anchor("Keep exit")
+}
+
+/// The walled throne room's corners (inclusive), looked up once: rendering asks per tile.
+static THRONE_ROOM: LazyLock<(TilePos, TilePos)> = LazyLock::new(|| {
+    (
+        anchor("Keep throne room north-west corner"),
+        anchor("Keep throne room south-east corner"),
+    )
+});
 
 /// Inside the walled throne room.
 pub fn in_throne_room(pos: TilePos) -> bool {
-    let (a, b) = (legacy(114, 12), legacy(122, 20));
+    let (a, b) = *THRONE_ROOM;
     (a.x..=b.x).contains(&pos.x) && (a.y..=b.y).contains(&pos.y)
 }
 
@@ -32,7 +47,7 @@ impl KeepState {
         }
         self.keep_kc -= 10;
         Ok((
-            KEEP_THRONE_ROOM,
+            throne_room(),
             "You spend 10 Keep killcount and enter Warlord Grukk's Stronghold!".to_string(),
         ))
     }

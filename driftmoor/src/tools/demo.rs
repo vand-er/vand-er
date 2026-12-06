@@ -1301,7 +1301,7 @@ impl Demo {
             }
             "pits" => {
                 // Straight into a later wave of the Ember Pits.
-                g.teleport_player(crate::pvm::EMBER_PIT_ARENA);
+                g.teleport_player(crate::pvm::ember_pit_arena());
                 let wave = std::env::var("DRIFTMOOR_DEMO_WAVE")
                     .ok()
                     .and_then(|v| v.parse().ok())
@@ -1377,7 +1377,7 @@ impl Demo {
                     g.log_game(format!("Keep killcount: {k}/10"));
                 }
                 if let Some((_, door)) =
-                    Self::object_near(g, crate::keep::KEEP_EXIT, |k| k == ObjectKind::KeepDoor)
+                    Self::object_near(g, crate::keep::exit(), |k| k == ObjectKind::KeepDoor)
                 {
                     let start = Self::walkable_near(g, TilePos::new(door.x - 3, door.y + 1));
                     g.teleport_player(start);
@@ -1449,7 +1449,7 @@ impl Demo {
                 g.cw.azure_score = 1;
                 g.cw.crimson_score = 2;
                 g.cw.ticks_remaining = 171;
-                let base = banner_clash::CRIMSON_BASE_POS;
+                let base = banner_clash::crimson_base();
                 let at = Self::walkable_near(g, TilePos::new(base.x - 5, base.y - 2));
                 g.teleport_player(at);
                 let azure = (60, 110, 225);
@@ -1633,7 +1633,7 @@ impl Demo {
                 // Banner: Banner Clash, Crimson on one side and Azure on the other.
                 let (_, msg) = g.cw.start_match(CwTeam::Azure);
                 g.log_game(msg);
-                let (a, c) = (banner_clash::AZURE_BASE_POS, banner_clash::CRIMSON_BASE_POS);
+                let (a, c) = (banner_clash::azure_base(), banner_clash::crimson_base());
                 let mid = TilePos::new((a.x + c.x) / 2, (a.y + c.y) / 2);
                 let at = Self::walkable_near(g, banner_at().unwrap_or(mid));
                 g.teleport_player(at);
@@ -2218,7 +2218,7 @@ impl Demo {
                 || !banner_clash::in_arena(b.pos);
             if leaving || (b.path.is_empty() && crate::rng::gen_range(0, 90) == 0) {
                 let home = if i % 2 == 0 {
-                    banner_clash::CRIMSON_BASE_POS
+                    banner_clash::crimson_base()
                 } else {
                     g.player_pos
                 };
@@ -2270,7 +2270,7 @@ impl Demo {
                 self.next_click = t + 0.5;
             }
             3 if t >= self.next_click => {
-                let home = banner_clash::AZURE_BASE_POS;
+                let home = banner_clash::azure_base();
                 self.next_click = t + if self.walk_toward(t, g, home, 5, 10) {
                     self.hand.rng.range(1.0, 1.8)
                 } else {

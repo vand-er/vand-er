@@ -852,7 +852,7 @@ impl GameState {
             self.log_game("You're already fighting in the Ember Pits.");
             return;
         }
-        self.teleport_player(pvm::EMBER_PIT_ARENA);
+        self.teleport_player(pvm::ember_pit_arena());
         self.action.play(Act::Climb, None, 3);
         self.pvm.ember_pit_wave = 1;
         self.spawn_ember_wave();
@@ -864,7 +864,7 @@ impl GameState {
     fn use_keep_door(&mut self) {
         self.action.play(Act::Push, None, 2);
         if keep::in_throne_room(self.player_pos) {
-            self.teleport_player(keep::KEEP_EXIT);
+            self.teleport_player(keep::exit());
             self.log_game("You leave Warlord Grukk's Stronghold.");
             return;
         }
