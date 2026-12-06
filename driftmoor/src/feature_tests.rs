@@ -8505,6 +8505,43 @@ fn doors_open_close_and_block() -> Outcome {
     Ok(())
 }
 
+/// Buildings are recorded with their doors (#292): the player walks in by a building's
+/// front door, opening it first if it is shut (characters never open doors by walking
+/// into them). Checked on the nearest timber house, whose door starts shut, and the
+/// nearest door that stands open (a bank, a hall or an older house).
+/// https://oldschool.runescape.wiki/w/Door
+fn walking_in_by_a_buildings_front_door() -> Outcome {
+    let me = Sim::new().g.player_pos;
+    let world = &driftmoor_core::world::World::template();
+    let door_state = |d: driftmoor_core::buildings::Door| match world.object_at(d.pos)?.kind {
+        ObjectKind::Door(side, state) if side == d.side => Some(state),
+        _ => None,
+    };
+    for want in [DoorState::Closed, DoorState::Fixed] {
+        let door = (world.buildings.iter())
+            .filter_map(|b| b.door())
+            .filter(|&d| door_state(d) == Some(want))
+            .min_by_key(|d| d.pos.chebyshev_distance(me))
+            .ok_or_else(|| format!("no building with a {want:?} front door"))?;
+        let id = world.object_at(door.pos).map(|o| o.id).unwrap_or_default();
+        let mut s = Sim::new();
+        s.tp(door.outside());
+        if want == DoorState::Closed {
+            s.act(Command::InteractObject(id));
+            s.tick(2);
+        }
+        let inside = door.side.opposite().beyond(door.pos);
+        s.act(Command::WalkHere(inside));
+        check!(
+            s.until(10, |g| g.player_pos == inside),
+            "couldn't walk in by the {want:?} door at {:?} (at {:?})",
+            door.pos,
+            s.g.player_pos
+        );
+    }
+    Ok(())
+}
+
 /// Agility shortcuts over, round and through the rock. Below the level the player is told
 /// the level they need and stays put; at it they cross to the far end in a few ticks
 /// (a walk clicked mid-way waits), get the XP, and can cross back. A climb goes over
@@ -12387,6 +12424,11 @@ const SCENARIOS: &[Scenario] = &[
         "World",
         "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open",
         doors_open_close_and_block,
+    ),
+    (
+        "World",
+        "Buildings are recorded with their doors: you walk in by the front door",
+        walking_in_by_a_buildings_front_door,
     ),
     (
         "World",

@@ -156,4 +156,56 @@ pub(crate) mod reach {
             bad.iter().take(40).cloned().collect::<Vec<_>>().join("\n")
         );
     }
+
+    /// Every building's doors (#292): each is a door object on the building's rim, in an
+    /// edge with no wall, and opens onto a walkable tile you can reach from Millbrook.
+    /// (Seam 1 of spec #284; #285's table-driven world test should fold this in.)
+    #[test]
+    fn every_building_door_opens_onto_a_walkable_tile() {
+        use crate::world::ObjectKind;
+        let w = World::template();
+        let seen = reachable(w, crate::legacy::legacy(34, 107));
+        assert!(w.buildings.len() > 300, "{} buildings", w.buildings.len());
+        let mut bad = Vec::new();
+        for b in w.buildings.iter() {
+            // No door is fine only for a closed turret, with no way inside.
+            let open_inside = (b.min.y..=b.max.y)
+                .flat_map(|y| (b.min.x..=b.max.x).map(move |x| TilePos::new(x, y)))
+                .any(|p| b.covers(p) && !b.on_rim(p) && seen[tile_index(p.x, p.y)]);
+            if b.doors.is_empty() && open_inside {
+                bad.push(format!("no door: {:?}..{:?}", b.min, b.max));
+            }
+            for d in &b.doors {
+                let out = d.outside();
+                let object = w.object_at(d.pos).map(|o| o.kind);
+                let ok = matches!(object, Some(ObjectKind::Door(s, _)) if s == d.side)
+                    && b.on_rim(d.pos)
+                    && !b.covers(out)
+                    && w.get_terrain(d.pos).is_walkable()
+                    && w.is_tile_walkable(out)
+                    && w.can_step_opening_doors(d.pos, out)
+                    && seen[tile_index(out.x, out.y)];
+                if !ok {
+                    bad.push(format!(
+                        "door {:?} {:?} of {:?}..{:?}: {:?}, onto {:?} (walkable {}, steps {}, reached {})",
+                        d.pos,
+                        d.side,
+                        b.min,
+                        b.max,
+                        object,
+                        w.get_terrain(out),
+                        w.is_tile_walkable(out),
+                        w.can_step_opening_doors(d.pos, out),
+                        seen[tile_index(out.x, out.y)]
+                    ));
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{} bad buildings or doors, for example:\n{}",
+            bad.len(),
+            bad.iter().take(40).cloned().collect::<Vec<_>>().join("\n")
+        );
+    }
 }

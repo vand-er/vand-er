@@ -66,7 +66,7 @@ mod tests {
             w.signposts,
             w.walls,
             w.shortcuts,
-            w.roofs,
+            w.buildings,
             w.anchors,
         );
         let mut h = DefaultHasher::new();

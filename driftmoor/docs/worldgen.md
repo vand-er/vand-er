@@ -21,17 +21,26 @@ All in `worldgen/mod.rs`; read the doc comment on each before using it.
 - Roads: `road` (overland) and `street` (in town). `road_atlas`, `river_atlas` and
   `polygon_atlas` take atlas coordinates.
 - Walls: `town_wall(a, b, gates)`, `ring`.
-- Buildings: `building(a, b, wall, floor, doors)` lays the floor, puts walls on tile edges, a
-  door object in each doorway, and records a roof. Wrappers: `house` (timber, closed door),
-  `hall` (stone, open doors), `tower`, `fenced` (no roof). Kingdom files add their own
-  wrappers (cottage, hut, shop_house…): check the top of the file you're in.
+- Buildings: `building(a, b, wall, floor, doors)` is the one building helper. It lays the
+  floor, puts walls on tile edges and a door object in each doorway, and records the
+  building (footprint, doors with the first as the front door, roof and its kingdom's
+  style) in `buildings`, from which the roofs are drawn. Wrappers: `house` (timber, closed
+  door), `hall` (stone, open doors), `bank`, `tower` (a spire tower; its door stands open),
+  `keep` (a tile-walled castle), `fenced` (a pen: not a building, no roof). Kingdom files add
+  their own wrappers (cottage, hut, shop_house…): check the top of the file you're in.
 - Objects: `object(p, kind)` needs a walkable, empty tile and returns `None` otherwise.
   Stations are `ObjectKind`s in `world.rs`. Also `mine`, `forest`, `scenery`, `bank`
   (a whole bank hall), `bank_booths`, `shop` (keeper and stock only, no building).
 - Names: `label` (map label), `region` (area name).
 - Travel: `station`, `link` (ladders, stairs, cave entrances).
 
-Roofs are in `driftmoor-core/src/roofs.rs` (data) and `driftmoor/src/render/roofs.rs`
+Buildings are in `driftmoor-core/src/buildings.rs`: `World::buildings` lists every one
+(`Building { min, max, doors, roof, style }`, `Door { pos, side }` with `outside()`). Older
+tile-walled houses and the Millbrook keep are found and recorded at the end of generation,
+and each doorway in them (one door per opening, in its middle) gets a door that stands open
+(`DoorState::Fixed`), so no route changes. A tower whose door lies inside its ring is a
+closed turret, recorded with no door. Roofs are in `driftmoor-core/src/roofs.rs` (data,
+`World::roofs`, one per building in the same order) and `driftmoor/src/render/roofs.rs`
 (drawing and hiding). Their covering comes from the region palette.
 
 ## The old map
@@ -63,7 +72,9 @@ with no world at hand. An undeclared name panics, and so does a name declared tw
 ## Tests that pin towns
 
 - `worldgen_tests`: `everything_is_reachable` (every NPC, object and item spawn reachable
-  from Millbrook) and `generation_is_fast_enough`.
+  from Millbrook), `every_building_door_opens_onto_a_walkable_tile` (each door is a door
+  object on its building's rim, opening onto a walkable, reachable tile) and
+  `generation_is_fast_enough`.
 - `anchors.rs`: Millbrook bank and the keep door anchors hold their objects; unknown names panic.
 - `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
   and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
