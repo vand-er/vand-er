@@ -22,6 +22,8 @@ names, art and text are original.
 - **Town**: a lived-in settlement with a bank or a skilling loop. Guilds, camps, lone towers and dungeons are not towns.
 - **Counterpart**: the OSRS town a Driftmoor town stands in for (Millbrook for Lumbridge, Ashford for Varrock, Whitehold for Falador).
 - **Skilling loop**: the set of points one skill is trained between in a town (resource, processing station, store) and the walking distance in tiles between each pair. The player picks the route: banking, dropping, or walking further to a better bank are all valid.
+- **Original loop**: a skilling loop with no counterpart, added where the OSRS way of training a skill is long and laborious. Bots must be able to run it.
+- **Loop gap**: a station or mechanic a loop needs that Driftmoor does not have yet.
 - **Loop sheet**: the record of a town's skilling loops as its counterpart has them, with the tile distance of every leg.
 - **Building**: a structure with a footprint, a door and a style. Not just a ring of wall tiles.
 - **Named anchor**: a named point in the world (for example "Millbrook bank") that other rules refer to instead of a raw coordinate.
