@@ -10,13 +10,38 @@ pub struct SlayerTask {
     pub target_kind: NpcKind,
     pub target_name: String,
     pub remaining: u32,
-    pub xp_per_kill: u32,
+}
+
+/// Slayer XP for killing a task monster: its Hitpoints.
+/// https://oldschool.runescape.wiki/w/Slayer
+pub fn slayer_xp(kind: NpcKind) -> u32 {
+    kind.stats().max_hp
+}
+
+/// Points Master Orrin gives per task, like a mid-level OSRS master.
+pub const SLAYER_POINTS_PER_TASK: u32 = 8;
+
+/// Slayer reward points for finishing task number `streak` in a row: none for the first
+/// four, then the base, times 5 / 15 / 25 / 35 / 50 on every 10th / 50th / 100th / 250th /
+/// 1,000th task. https://oldschool.runescape.wiki/w/Slayer_reward_point
+pub fn slayer_points(streak: u32) -> u32 {
+    if streak < 5 {
+        return 0;
+    }
+    let times = [(1000, 50), (250, 35), (100, 25), (50, 15), (10, 5)]
+        .iter()
+        .find(|&&(every, _)| streak % every == 0)
+        .map_or(1, |&(_, x)| x);
+    SLAYER_POINTS_PER_TASK * times
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PvmState {
     pub slayer_task: Option<SlayerTask>,
     pub slayer_streak: u32,
+    /// Slayer reward points, earned by finishing tasks (added in save version 17).
+    #[serde(default)]
+    pub slayer_points: u32,
     pub crypt_kills: [bool; 6], // Morvane, Ulrich, Kessa, Brannoc, Sylas, Ezrin
     pub ember_pit_wave: u8,     // 0 = outside, 1..=5 = active waves (Wave 5 = Magmaw)
     /// Kills of each boss, by name.
@@ -52,6 +77,7 @@ impl Default for PvmState {
         Self {
             slayer_task: None,
             slayer_streak: 0,
+            slayer_points: 0,
             crypt_kills: [false; 6],
             ember_pit_wave: 0,
             boss_kc: Default::default(),
@@ -71,31 +97,30 @@ impl PvmState {
             );
         }
         let cmb = skills.combat_level();
-        let candidates: &[(NpcKind, &'static str, u32, u32)] = if cmb < 20 {
+        let candidates: &[(NpcKind, &'static str, u32)] = if cmb < 20 {
             &[
-                (NpcKind::Goblin, "Goblin", 12, 10),
-                (NpcKind::Cow, "Cow", 14, 12),
-                (NpcKind::GiantFrog, "Giant frog", 8, 25),
+                (NpcKind::Goblin, "Goblin", 12),
+                (NpcKind::Cow, "Cow", 14),
+                (NpcKind::GiantFrog, "Giant frog", 8),
             ]
         } else if cmb < 50 {
             &[
-                (NpcKind::Raider, "Raider", 15, 20),
-                (NpcKind::Guard, "Guard", 16, 28),
-                (NpcKind::DarkWizard, "Dark wizard", 12, 22),
+                (NpcKind::Raider, "Raider", 15),
+                (NpcKind::Guard, "Guard", 16),
+                (NpcKind::DarkWizard, "Dark wizard", 12),
             ]
         } else {
             &[
-                (NpcKind::LesserDemon, "Lesser demon", 14, 80),
-                (NpcKind::Guard, "Guard", 20, 28),
+                (NpcKind::LesserDemon, "Lesser demon", 14),
+                (NpcKind::Guard, "Guard", 20),
             ]
         };
 
-        let (kind, name, count, xp) = candidates[gen_range(0, candidates.len())];
+        let (kind, name, count) = candidates[gen_range(0, candidates.len())];
         self.slayer_task = Some(SlayerTask {
             target_kind: kind,
             target_name: name.to_string(),
             remaining: count,
-            xp_per_kill: xp,
         });
         format!(
             "Orrin: Your new Slayer task is to kill {} {}s!",
@@ -118,7 +143,7 @@ impl PvmState {
         // Check active Slayer task
         if let Some(mut task) = self.slayer_task.clone() {
             if task.target_kind == kind {
-                skills.add_xp(Skill::Slayer, task.xp_per_kill);
+                skills.add_xp(Skill::Slayer, slayer_xp(kind));
                 if task.remaining > 1 {
                     task.remaining -= 1;
                     let msg = format!(
@@ -130,12 +155,19 @@ impl PvmState {
                 } else {
                     self.slayer_task = None;
                     self.slayer_streak += 1;
-                    let bonus_xp = 250 * self.slayer_streak;
-                    skills.add_xp(Skill::Slayer, bonus_xp);
-                    return Some(format!(
-                        "You've completed your Slayer task (streak {}) and gained {} bonus Slayer XP!",
-                        self.slayer_streak, bonus_xp
-                    ));
+                    let points = slayer_points(self.slayer_streak);
+                    self.slayer_points += points;
+                    return Some(match points {
+                        0 => format!(
+                            "You've completed {} Slayer task{} in a row. Slayer points start from your fifth.",
+                            self.slayer_streak,
+                            if self.slayer_streak == 1 { "" } else { "s" }
+                        ),
+                        _ => format!(
+                            "You've completed {} Slayer tasks in a row and received {} points; you now have {} Slayer points.",
+                            self.slayer_streak, points, self.slayer_points
+                        ),
+                    });
                 }
             }
         }
@@ -259,5 +291,50 @@ mod crypt_tests {
         }
         // 1 - (101/102)^7 is about 6.7%.
         assert!((300..520).contains(&hits), "{hits} uniques in {n} chests");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slayer_points_start_at_the_fifth_task_and_jump_on_milestones() {
+        let base = SLAYER_POINTS_PER_TASK;
+        assert_eq!(slayer_points(1), 0);
+        assert_eq!(slayer_points(4), 0);
+        assert_eq!(slayer_points(5), base);
+        assert_eq!(slayer_points(10), base * 5);
+        assert_eq!(slayer_points(50), base * 15);
+        assert_eq!(slayer_points(100), base * 25);
+        assert_eq!(slayer_points(250), base * 35);
+        assert_eq!(slayer_points(1000), base * 50);
+        assert_eq!(slayer_points(1001), base);
+    }
+
+    #[test]
+    fn a_task_kill_gives_its_hitpoints_and_the_last_kill_gives_points_not_xp() {
+        let mut pvm = PvmState::default();
+        let mut skills = SkillSet::default();
+        let kind = NpcKind::Goblin;
+        pvm.slayer_task = Some(SlayerTask {
+            target_kind: kind,
+            target_name: "Goblin".to_string(),
+            remaining: 2,
+        });
+        pvm.slayer_streak = 4;
+        let start = skills.get_xp(Skill::Slayer);
+        pvm.on_npc_killed(kind, &mut skills);
+        assert_eq!(skills.get_xp(Skill::Slayer) - start, kind.stats().max_hp);
+        let msg = pvm.on_npc_killed(kind, &mut skills).unwrap();
+        // The last kill is worth its Hitpoints too, and nothing more in XP.
+        assert_eq!(
+            skills.get_xp(Skill::Slayer) - start,
+            2 * kind.stats().max_hp
+        );
+        assert!(pvm.slayer_task.is_none());
+        assert_eq!(pvm.slayer_streak, 5);
+        assert_eq!(pvm.slayer_points, SLAYER_POINTS_PER_TASK);
+        assert!(msg.contains("Slayer points"), "{msg}");
     }
 }

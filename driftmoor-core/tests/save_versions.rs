@@ -212,3 +212,23 @@ fn a_save_on_an_old_tower_floor_loads_at_the_tower_stairs() {
     let data = save::from_json(V14).unwrap();
     assert_ne!(data.pos, TilePos::new(1016, 354));
 }
+
+#[test]
+fn a_version_16_save_loads_with_no_slayer_points_and_keeps_them_after() {
+    let mut value: serde_json::Value = serde_json::from_str(V14).unwrap();
+    value["version"] = 16.into();
+    // A task saved with the old fixed XP per kill still loads.
+    value["pvm"]["slayer_task"] = serde_json::json!({
+        "target_kind": "Goblin",
+        "target_name": "Goblin",
+        "remaining": 7,
+        "xp_per_kill": 10
+    });
+    let mut data = save::from_json(&value.to_string()).unwrap();
+    assert_eq!(data.version, SAVE_VERSION);
+    assert_eq!(data.pvm.slayer_points, 0);
+    assert_eq!(data.pvm.slayer_task.as_ref().map(|t| t.remaining), Some(7));
+    data.pvm.slayer_points = 48;
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert_eq!(back.pvm.slayer_points, 48);
+}

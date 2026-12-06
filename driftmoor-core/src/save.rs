@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 16;
+pub const SAVE_VERSION: u32 = 17;
 
 fn default_true() -> bool {
     true
@@ -171,6 +171,13 @@ const STEPS: &[Step] = &[
     Step {
         to: 16,
         apply: off_the_old_tower_floors,
+    },
+    // Version 17 keeps Slayer reward points (`PvmState::slayer_points`), which replaced the
+    // bonus XP for finishing a task; older saves start with none. A task's old
+    // `xp_per_kill` is dropped on load: a kill is now worth the monster's Hitpoints.
+    Step {
+        to: 17,
+        apply: |_| {},
     },
 ];
 

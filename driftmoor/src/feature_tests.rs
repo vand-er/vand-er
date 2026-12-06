@@ -4892,7 +4892,7 @@ fn opponent_box_and_slayer_task() -> Outcome {
     let line = s.g.slayer_line();
     check!(
         line.as_deref()
-            .is_some_and(|l| l.starts_with("Slayer: ") && l.ends_with(" left")),
+            .is_some_and(|l| l.starts_with("Slayer: ") && l.contains(" left")),
         "after \"{msg}\" the task line is {line:?}"
     );
     Ok(())
@@ -8096,6 +8096,56 @@ fn bank_counters_are_unbroken() -> Outcome {
     Ok(())
 }
 
+/// Slayer as in OSRS: each task kill is worth the monster's Hitpoints in Slayer XP, and a
+/// finished task pays Slayer reward points by streak (none for the first four, 5x on every
+/// 10th), not bonus XP. https://oldschool.runescape.wiki/w/Slayer
+/// https://oldschool.runescape.wiki/w/Slayer_reward_point
+fn slayer_xp_is_hitpoints_and_tasks_pay_points() -> Outcome {
+    use driftmoor_core::pvm::{SLAYER_POINTS_PER_TASK, SlayerTask};
+    let mut s = Sim::new();
+    s.tank();
+    s.g.pvm.slayer_task = Some(SlayerTask {
+        target_kind: NpcKind::Goblin,
+        target_name: "Goblin".to_string(),
+        remaining: 2,
+    });
+    s.g.pvm.slayer_streak = 9;
+    let hp = NpcKind::Goblin.stats().max_hp;
+    let before = s.xp(Skill::Slayer);
+    s.kill(NpcKind::Goblin, 400)?;
+    check!(
+        s.xp(Skill::Slayer) - before == hp,
+        "a goblin gave {} Slayer XP, not its {hp} Hitpoints",
+        s.xp(Skill::Slayer) - before
+    );
+    s.kill(NpcKind::Goblin, 400)?;
+    check!(
+        s.xp(Skill::Slayer) - before == 2 * hp,
+        "finishing the task gave bonus Slayer XP ({} in all)",
+        s.xp(Skill::Slayer) - before
+    );
+    check!(s.g.pvm.slayer_task.is_none(), "the task didn't finish");
+    check!(
+        s.g.pvm.slayer_points == 5 * SLAYER_POINTS_PER_TASK,
+        "the 10th task in a row paid {} points",
+        s.g.pvm.slayer_points
+    );
+    check!(s.log_has("Slayer points"), "no message about the points");
+    let line = s.g.slayer_line();
+    check!(
+        line.as_deref() == Some(&*format!("Slayer points: {}", 5 * SLAYER_POINTS_PER_TASK)),
+        "between tasks the Slayer line is {line:?}"
+    );
+    // Points are kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.pvm.slayer_points == 5 * SLAYER_POINTS_PER_TASK,
+        "the points were lost on load"
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10741,6 +10791,11 @@ const SCENARIOS: &[Scenario] = &[
         prayer,
     ),
     ("Skills", "Slayer tasks from Master Orrin", slayer_tasks),
+    (
+        "Skills",
+        "Slayer XP per kill is the monster's Hitpoints; finished tasks pay Slayer points by streak",
+        slayer_xp_is_hitpoints_and_tasks_pay_points,
+    ),
     (
         "Combat",
         "Melee combat, XP, drops and picking up loot",

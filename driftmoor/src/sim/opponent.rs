@@ -91,15 +91,23 @@ impl GameState {
         }
     }
 
-    /// The Slayer task as one line, e.g. "Slayer: 14 Goblins left".
+    /// The Slayer task as one line, e.g. "Slayer: 14 Goblins left", then the Slayer reward
+    /// points once there are any ("Slayer points: 40" alone between tasks).
     pub(crate) fn slayer_line(&self) -> Option<String> {
-        let task = self.pvm.slayer_task.as_ref()?;
-        Some(format!(
+        let points = self.pvm.slayer_points;
+        let Some(task) = self.pvm.slayer_task.as_ref() else {
+            return (points > 0).then(|| format!("Slayer points: {points}"));
+        };
+        let line = format!(
             "Slayer: {} {}{} left",
             task.remaining,
             task.target_name,
             if task.remaining == 1 { "" } else { "s" }
-        ))
+        );
+        Some(match points {
+            0 => line,
+            _ => format!("{line} ({points} points)"),
+        })
     }
 }
 

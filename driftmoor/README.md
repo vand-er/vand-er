@@ -232,7 +232,9 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   The Night Watch, Wool for the Weaver, Star-Crossed Letters, The Sealed Letter and Goblin
   Truce. Finishing a quest restores your run energy and cures poison. Slayer tasks come from
   Master Orrin (Talk-to or Assignment); the task count stays on screen and in the Slayer
-  skill's tooltip.
+  skill's tooltip. Each task kill gives Slayer XP equal to the monster's Hitpoints, and from
+  the fifth task in a row each finished task pays Slayer points (more on every 10th, 50th,
+  100th, 250th and 1,000th), shown with the task.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
