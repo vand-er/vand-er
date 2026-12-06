@@ -89,6 +89,31 @@ impl Building {
         self.covers(p) && Side::ALL.iter().any(|s| !self.covers(s.beyond(p)))
     }
 
+    /// The ground its roof spans, from its walls' outer edges: the corners `[x, y]` in world
+    /// units (tile (x, y) spans x..x+1), as `sight::Sight` takes them.
+    pub fn ground_rect(&self) -> ([f32; 2], [f32; 2]) {
+        (
+            [self.min.x as f32, self.min.y as f32],
+            [self.max.x as f32 + 1.0, self.max.y as f32 + 1.0],
+        )
+    }
+
+    /// Whether its roof, `top` high, is drawn for a player on `player` seen along `sight`.
+    /// Hidden while they are inside it (OSRS's "selectively" hidden roofs), always with
+    /// "Hide roofs" on (`hide_all`, OSRS's "always"), and while it stands between the
+    /// camera and the player (Driftmoor's own: OSRS has no such rule).
+    /// https://oldschool.runescape.wiki/w/Settings
+    pub fn roof_shown(
+        &self,
+        player: TilePos,
+        hide_all: bool,
+        sight: &crate::sight::Sight,
+        top: f32,
+    ) -> bool {
+        let (lo, hi) = self.ground_rect();
+        !hide_all && !self.covers(player) && !sight.crosses_box(lo, hi, top)
+    }
+
     /// Whether this building's footprint lies wholly over `other`'s.
     fn contains(&self, other: &Building) -> bool {
         self.roof().contains(&other.roof())
@@ -199,6 +224,59 @@ mod tests {
             side: Side::S,
         };
         assert_eq!(d.outside(), t(5, 8));
+    }
+
+    /// A house over (10, 10)..(15, 13) with its door in the south wall, and a camera
+    /// looking at a player on `at` from the default angle (south-east of and above them).
+    fn house_and_sight(at: TilePos) -> (Building, crate::sight::Sight) {
+        let door = vec![Door {
+            pos: t(12, 13),
+            side: Side::S,
+        }];
+        let house = Building::new(t(10, 10), t(15, 13), RoofStyle::Gable, door);
+        let feet = [at.x as f32 + 0.5, 0.0, at.y as f32 + 0.5];
+        let eye = [feet[0] + 10.0, 13.0, feet[2] + 10.0];
+        (house, crate::sight::Sight::new(eye, feet))
+    }
+
+    #[test]
+    fn walking_inside_hides_the_roof_and_walking_out_shows_it() {
+        let top = 4.5;
+        // Outside the front door, the camera looking away from the house: shown.
+        let (house, sight) = house_and_sight(t(12, 14));
+        assert!(house.roof_shown(t(12, 14), false, &sight, top));
+        // In the doorway and in the middle of the house: hidden.
+        for inside in [t(12, 13), t(12, 11), t(10, 10)] {
+            let (house, sight) = house_and_sight(inside);
+            assert!(
+                !house.roof_shown(inside, false, &sight, top),
+                "the roof shows over a player on {inside:?}"
+            );
+        }
+        // Back out: shown again.
+        let (house, sight) = house_and_sight(t(13, 15));
+        assert!(house.roof_shown(t(13, 15), false, &sight, top));
+    }
+
+    #[test]
+    fn a_roof_between_the_camera_and_the_player_hides() {
+        let top = 4.5;
+        // North-west of the house, the camera south-east: the house is in the way.
+        let (house, sight) = house_and_sight(t(9, 9));
+        assert!(!house.roof_shown(t(9, 9), false, &sight, top));
+        // North of it, the camera's line passes east of the house.
+        let (house, sight) = house_and_sight(t(17, 8));
+        assert!(house.roof_shown(t(17, 8), false, &sight, top));
+        // Further north-west, the camera looks down over the roof.
+        let (house, sight) = house_and_sight(t(5, 5));
+        assert!(house.roof_shown(t(5, 5), false, &sight, top));
+    }
+
+    #[test]
+    fn hide_roofs_hides_every_roof() {
+        let (house, sight) = house_and_sight(t(20, 20));
+        assert!(house.roof_shown(t(20, 20), false, &sight, 4.5));
+        assert!(!house.roof_shown(t(20, 20), true, &sight, 4.5));
     }
 
     #[test]

@@ -303,21 +303,27 @@ anything are joined by the move.
 ### Roofs and the camera cutaway
 
 `driftmoor_core::buildings` records every building (`World::buildings`, an `Arc`, never
-saved): its footprint, doors, `RoofStyle` and regional `Style`. `driftmoor_core::roofs`
-holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire, Keep) per building,
-in `World::roofs`, made from the buildings. `Builder::building` records every house, hall
+saved): its footprint, doors, `RoofStyle` (Gable, Flat, Spire, Keep) and regional `Style`.
+Every building has a roof: `Building::roof()` is its `roofs::Roof` (tile rectangle and
+style). `Builder::building` records every house, hall
 and bank (pens are not buildings; a room inside a hall is part of the hall,
 `buildings::add`), `Builder::tower` records rings of radius 3 or less with a spire,
 `Builder::keep` the Millbrook keep, and `Builder::finish` finds the older tile-walled
 houses with `roofs::tile_houses` (a floor room ringed by `HouseWall`, stopping at
-doorways) before their walls move onto edges, then doors their doorways. `Roof::shown(player, hide_all)` is the
-rule: hidden while the player stands under it, or always with Settings > Display > Hide
-roofs (`Display::hide_roofs`), as OSRS's selective/always option. `render::roofs` draws
-them as `palette::roof_look` says: a house's gable takes its region's `RoofKind` and colours
-(steep thatch, slate, tiles, low turf, flat in the desert); halls, banks and towers are stone.
-`render::sight::Sight` is the camera's line to the player's chest: an edge wall or wall
-block it crosses below the wall's top is drawn as a 0.35-tall stub (`STUB`), and a roof
-it passes through is left out. Roofs are drawing only: they never block movement or sight.
+doorways) before their walls move onto edges, then doors their doorways.
+`Building::roof_shown(player, hide_all, sight, top)` is the rule, pure and tested in core:
+hidden while the player is inside it (`Building::covers`, doorway included), while the
+camera's line to the player passes through it below its top, or always with Settings >
+Display > Hide roofs (`Display::hide_roofs`), as OSRS's selective/always option (OSRS has
+no camera-line rule; it is Driftmoor's, for its freer camera). `render::roofs` draws one
+roof per building as `palette::building_roof` says from its `RoofStyle` and `Style`: a
+house's gable takes its kingdom's `RoofKind` and colours (`style_look`: steep thatch,
+slate, tiles, low turf, flat in the desert); halls, banks and towers are stone
+(`roof_look`). Per-kingdom roof shapes and colours change there.
+`driftmoor_core::sight::Sight` is the camera's line to the player's chest (`render::sight`
+wraps it in macroquad vectors): an edge wall or wall block it crosses below the wall's top
+is drawn as a 0.35-tall stub (`STUB`), and a roof it passes through is left out. Roofs are
+drawing only: they never block movement or sight.
 A `Keep` roof (Millbrook Castle) marks a tile-walled castle: `render::keeps` raises the
 `CastleWall` tiles on its rim to `KEEP_WALL` (3.2), puts a square tower on each corner and a
 gatehouse (two towers and a lintel) over each gap in the rim, and the roof sits inside them.

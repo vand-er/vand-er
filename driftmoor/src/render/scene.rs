@@ -100,11 +100,7 @@ impl Scene {
             &state.player_hitsplats,
             state.tick_count,
         );
-        let cam_offset = vec3(
-            state.cam_yaw.cos() * state.cam_pitch.cos() * state.cam_dist,
-            state.cam_pitch.sin() * state.cam_dist,
-            state.cam_yaw.sin() * state.cam_pitch.cos() * state.cam_dist,
-        );
+        let cam_offset = render::camera::eye_offset(state.cam_yaw, state.cam_pitch, state.cam_dist);
         let view = frame::view_rect();
         let cam = Camera3D {
             position: player_world + cam_offset,

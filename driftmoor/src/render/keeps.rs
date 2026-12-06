@@ -32,13 +32,11 @@ pub(crate) enum Part {
 /// The keeps in the world (few, so a short scan; cached for the shared world template).
 fn keeps(world: &World) -> std::borrow::Cow<'static, [Roof]> {
     static CACHE: std::sync::OnceLock<(usize, Vec<Roof>)> = std::sync::OnceLock::new();
-    let key = std::sync::Arc::as_ptr(&world.roofs) as usize;
+    let key = std::sync::Arc::as_ptr(&world.buildings) as usize;
     let scan = || -> Vec<Roof> {
-        world
-            .roofs
-            .iter()
-            .filter(|r| r.style == RoofStyle::Keep)
-            .copied()
+        (world.buildings.iter())
+            .filter(|b| b.roof == RoofStyle::Keep)
+            .map(|b| b.roof())
             .collect()
     };
     let (k, list) = CACHE.get_or_init(|| (key, scan()));
@@ -192,11 +190,9 @@ mod tests {
     #[test]
     fn millbrook_castle_is_a_keep_with_towers_and_a_gatehouse() {
         let world = World::new();
-        let keep = world
-            .roofs
-            .iter()
+        let keep = (world.buildings.iter())
+            .map(|b| b.roof())
             .find(|r| r.style == RoofStyle::Keep && r.covers(TilePos::new(838, 618)))
-            .copied()
             .expect("Millbrook Castle has a keep roof");
         assert_eq!(keep_at(&world, keep.min), Some(keep));
         assert_eq!(part(&world, &keep, keep.min), Part::Tower);

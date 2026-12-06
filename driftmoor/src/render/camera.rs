@@ -74,6 +74,16 @@ pub fn look_yaw(dir: u8) -> f32 {
     NORTH_YAW + (dir % 4) as f32 * std::f32::consts::FRAC_PI_2
 }
 
+/// Where the camera's eye sits from the player it looks at, for a camera turned to `yaw`,
+/// tilted `pitch` up and `dist` away.
+pub fn eye_offset(yaw: f32, pitch: f32, dist: f32) -> Vec3 {
+    vec3(
+        yaw.cos() * pitch.cos() * dist,
+        pitch.sin() * dist,
+        yaw.sin() * pitch.cos() * dist,
+    )
+}
+
 /// Where on screen (y down) world north points at this yaw: the compass needle.
 pub fn north_on_screen(yaw: f32) -> Vec2 {
     vec2(yaw.cos(), -yaw.sin())

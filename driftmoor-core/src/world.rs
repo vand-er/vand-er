@@ -478,8 +478,6 @@ pub struct World {
     /// Every building, with its footprint, doors and style (see `buildings`), shared by
     /// every copy of the world.
     pub buildings: std::sync::Arc<Vec<crate::buildings::Building>>,
-    /// One roof per building, in the same order as `buildings` (see `roofs`).
-    pub roofs: std::sync::Arc<Vec<crate::roofs::Roof>>,
     /// Named points other rules refer to (see `anchors`), shared by every copy of the world.
     pub anchors: std::sync::Arc<crate::anchors::Anchors>,
 }
@@ -558,7 +556,6 @@ impl World {
                 signposts: built.signposts,
                 shortcuts: built.shortcuts,
                 moorings: Vec::new(),
-                roofs: std::sync::Arc::new(built.buildings.iter().map(|b| b.roof()).collect()),
                 buildings: std::sync::Arc::new(built.buildings),
                 anchors: std::sync::Arc::new(built.anchors),
             };

@@ -1,6 +1,6 @@
-//! Roofs over buildings. World generation records one per building (`Builder::building`,
-//! `Builder::tower`); the renderer draws them and hides the one over the player, or all of
-//! them with the "Hide roofs" setting. Roofs are drawing only: they never block anything.
+//! Roofs over buildings. Every building (`World::buildings`) has one, of the style world
+//! generation gave it (`Builder::building`, `Builder::tower`); the renderer draws them and
+//! hides them by `Building::roof_shown`. Roofs are drawing only: they never block anything.
 //! https://oldschool.runescape.wiki/w/Settings ("Hide roofs": selectively or always)
 
 use crate::types::TilePos;
@@ -69,12 +69,6 @@ impl Roof {
             && self.min.y <= other.min.y
             && self.max.x >= other.max.x
             && self.max.y >= other.max.y
-    }
-
-    /// Whether the roof is drawn for a player on `player`: hidden while they stand under
-    /// it (selective), or always when `hide_all` (the "Hide roofs" setting) is on.
-    pub fn shown(&self, player: TilePos, hide_all: bool) -> bool {
-        !hide_all && !self.covers(player)
     }
 }
 
@@ -226,13 +220,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_roof_hides_while_you_stand_under_it_or_always_when_set() {
+    fn a_roof_covers_its_rectangle_walls_included() {
+        // When it hides is `Building::roof_shown` (tested in `buildings`).
         let roof = Roof::new(TilePos::new(14, 10), TilePos::new(10, 13), RoofStyle::Gable);
         assert!(roof.covers(TilePos::new(10, 10)) && roof.covers(TilePos::new(14, 13)));
         assert!(!roof.covers(TilePos::new(15, 12)) && !roof.covers(TilePos::new(12, 9)));
-        assert!(roof.shown(TilePos::new(12, 15), false));
-        assert!(!roof.shown(TilePos::new(12, 12), false));
-        assert!(!roof.shown(TilePos::new(12, 15), true));
     }
 
     #[test]
