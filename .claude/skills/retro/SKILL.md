@@ -4,8 +4,6 @@ description: "Conduct a retrospective on a coding session."
 disable-model-invocation: true
 ---
 
-<!-- From https://github.com/mattpocock/skills (skills/engineering/retro), MIT licence, by Matt Pocock. Installed as a project skill until the mattpocock-skills plugin here includes it. -->
-
 The user has asked for a **retrospective**. You are suggesting improvements to the coding agent's **environment** to improve future runs.
 
 ## Steps

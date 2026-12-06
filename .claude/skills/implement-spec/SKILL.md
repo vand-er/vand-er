@@ -4,8 +4,6 @@ description: "Implement the result of /to-spec and /to-tickets in code."
 disable-model-invocation: true
 ---
 
-<!-- From https://github.com/mattpocock/skills (skills/engineering/implement-spec), MIT licence, by Matt Pocock. Installed as a project skill until the mattpocock-skills plugin here includes it. -->
-
 You have been provided a spec. This spec should have tickets associated with it, describing how to implement the spec.
 
 The issue tracker should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
