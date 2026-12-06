@@ -1,7 +1,8 @@
 # Building towns and places
 
 How the continent is generated, for anyone placing buildings, stations or terrain in a town.
-Place names and positions are in `driftmoor/WORLD.md`; the town polish plan is spec #284.
+Place names and positions are in `driftmoor/WORLD.md`; the town polish plan is spec #284, and
+each town's counterpart, sizing and loop sheet are in [towns/](towns/README.md).
 
 ## Pipeline
 
@@ -38,6 +39,16 @@ in `legacy.rs`) into the continent and reserves them. `legacy(x, y)` converts ol
 coordinates and is used across bots, quests, clues, respawn and tests, so moving an old
 site breaks those references. Named anchors (spec #284) replace them.
 
+## Named anchors
+
+A named anchor is a named point ("Millbrook bank", "Keep door") that rules and tests use
+instead of a coordinate (`driftmoor-core/src/anchors.rs`). Declare it where the place is
+built: `b.anchor(name, p)`, or `b.anchor_object(name, near, kind)` for the nearest object of
+a kind (a booth of the bank you just built). Places still copied from the old map declare
+theirs in `worldgen/legacy_anchors.rs`, one list per site; a rebuilt town moves its lines
+into its own build code. Look one up with `world.anchor(name)`, or `anchors::anchor(name)`
+with no world at hand. An undeclared name panics, and so does a name declared twice.
+
 ## Seeing a town
 
 - Inspector, no window needed: renders a PNG crop with objects and NPCs marked, writes a
@@ -51,6 +62,7 @@ site breaks those references. Named anchors (spec #284) replace them.
 
 - `worldgen_tests`: `everything_is_reachable` (every NPC, object and item spawn reachable
   from Millbrook) and `generation_is_fast_enough`.
+- `anchors.rs`: Millbrook bank and the keep door anchors hold their objects; unknown names panic.
 - `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
   and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
 - `loop_sheet_tests`: both read the loop sheets in `driftmoor-core/src/data/loop_sheets.rs`.

@@ -2,6 +2,7 @@
 //! The game binary (`driftmoor`) draws it and feeds it input. See docs/adr/0001 and
 //! driftmoor/docs/architecture.md.
 
+pub mod anchors;
 pub mod appearance;
 pub mod arenas;
 pub mod bank_tabs;
