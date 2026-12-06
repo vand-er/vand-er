@@ -3,7 +3,6 @@
 //! `fixtures/save_v11.json` at version 11 (the first with a chosen look), and
 //! `fixtures/save_v14.json` at version 14 (the last before music tracks were saved).
 
-use driftmoor_core::legacy::legacy;
 use driftmoor_core::save::{self, SAVE_VERSION};
 use driftmoor_core::settings::{ChatFilter, Settings};
 use driftmoor_core::types::{ItemId, Skill, TilePos};
@@ -64,13 +63,19 @@ fn a_save_from_the_original_small_map_moves_onto_the_continent() {
         v["version"] = 0.into();
         v["pos"] = serde_json::json!({ "x": 34, "y": 107 });
     });
-    assert_eq!(save::from_json(&raw).unwrap().pos, legacy(34, 107));
+    assert_eq!(
+        save::from_json(&raw).unwrap().pos,
+        driftmoor_core::anchors::anchor("Millbrook start")
+    );
     // A spot that is not part of the continent any more: home instead.
     let gone = v2_with(|v| {
         v["version"] = 0.into();
         v["pos"] = serde_json::json!({ "x": 9000, "y": 9000 });
     });
-    assert_eq!(save::from_json(&gone).unwrap().pos, legacy(34, 107));
+    assert_eq!(
+        save::from_json(&gone).unwrap().pos,
+        driftmoor_core::anchors::anchor("Millbrook start")
+    );
 }
 
 #[test]
