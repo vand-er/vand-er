@@ -344,6 +344,7 @@ impl App {
                 slayer: slayer.as_deref(),
                 special_tip: special_tip.as_deref(),
                 timers: &timers,
+                pvm: &state.pvm,
                 loot: &state.pvm.loot,
                 xp_tracker: &state.xp_tracker,
                 tick: state.tick_count,

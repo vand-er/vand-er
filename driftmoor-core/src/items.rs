@@ -1727,6 +1727,17 @@ impl ItemId {
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
+            ItemId::TrackingGem => ItemDef {
+                name: "Tracking gem",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 1,
+                bonus: EquipmentBonus::default(),
+            },
         }
     }
 }

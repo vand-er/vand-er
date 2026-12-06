@@ -457,11 +457,13 @@ pub enum ItemId {
     /// Tanned cowhide, sewn with a needle and thread (`rules::crafting`).
     Leather,
     Thread,
+    /// Bought from Orrin for Slayer points: checks the current task (`slayer_rewards`).
+    TrackingGem,
 }
 
 impl ItemId {
     /// Every item in the game, once each (the icon atlas, item search and tests use it).
-    pub const ALL: [ItemId; 132] = {
+    pub const ALL: [ItemId; 133] = {
         use ItemId as I;
         [
             I::Wool,
@@ -596,6 +598,7 @@ impl ItemId {
             I::AmberAmulet,
             I::Leather,
             I::Thread,
+            I::TrackingGem,
         ]
     };
 }
@@ -973,7 +976,7 @@ mod prayer_tests {
     fn every_item_is_listed_once() {
         let mut seen: Vec<usize> = ItemId::ALL.iter().map(|&id| id as usize).collect();
         seen.sort_unstable();
-        let last = ItemId::Thread as usize;
+        let last = ItemId::TrackingGem as usize;
         assert_eq!(
             seen,
             (0..=last).collect::<Vec<_>>(),

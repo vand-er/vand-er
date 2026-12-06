@@ -39,6 +39,17 @@ pub enum Command {
     AttackNpc(usize),
     AttackBot(usize),
     TalkNpc(usize),
+    /// Walk to the slayer master and open his rewards window.
+    SlayerRewards(usize),
+    /// Rewards window, Tasks tab: cancel the task, block it, or free a block slot.
+    SlayerCancelTask,
+    SlayerBlockTask,
+    SlayerUnblock(usize),
+    /// Unlock tab: buy an unlock, or switch a bought toggle off or on.
+    SlayerUnlock(driftmoor_core::slayer_rewards::Unlock),
+    /// Buy tab: buy line `i` of `slayer_rewards::BUY`.
+    SlayerBuy(usize),
+    CloseSlayerRewards,
     TakeGroundItem(usize),
     UseInventorySlot(usize),
     /// Pick the item in a slot for "Use" (None cancels).
@@ -248,6 +259,7 @@ impl Command {
                 | Command::AttackNpc(_)
                 | Command::AttackBot(_)
                 | Command::TalkNpc(_)
+                | Command::SlayerRewards(_)
                 | Command::TakeGroundItem(_)
                 | Command::TradeWithBot(_)
                 | Command::FollowBot(_)

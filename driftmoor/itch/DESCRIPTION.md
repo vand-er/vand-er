@@ -229,7 +229,7 @@ and hear is generated in code.*
 - Warlord's Keep: earn 10 killcount to face Warlord Grukk.
 - Banner Clash: 3-minute capture-the-flag, Azure vs Crimson, played for tickets and decorative armour.
 - 7 quests worth 18 quest points, each with a journal of its steps.
-- Slayer tasks from Master Orrin: Slayer XP equal to each monster's Hitpoints, and Slayer points for task streaks.
+- Slayer tasks from Master Orrin: Slayer XP equal to each monster's Hitpoints, and Slayer points for task streaks, spent in his rewards window to cancel or block tasks, unlock longer tasks or dragon tasks, or buy a tracking gem.
 - Treasure trails dug up with a spade and paid out from a reward casket.
 - 3 random events, including a genie with an XP lamp.
 - A Trading Post: search for any item, set the quantity and price, watch offers fill over time, and modify or repeat them.

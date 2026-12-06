@@ -85,6 +85,7 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     let window_open = state.ui.bank_open
         || state.ui.shop_open
         || state.ui.market_open
+        || state.ui.slayer_rewards.is_some()
         || state.ui.leaderboard_open
         || state.ui.world_map.is_some()
         || state.ui.quest_journal.is_some()
@@ -445,6 +446,12 @@ fn npc_options(
                     stats.name,
                     YELLOW,
                     Command::TalkNpc(npc.id),
+                ));
+                options.push(opt(
+                    "Rewards ",
+                    stats.name,
+                    YELLOW,
+                    Command::SlayerRewards(npc.id),
                 ));
             }
             if matches!(npc.kind, crate::combat::NpcKind::Visitor(_)) {

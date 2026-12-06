@@ -214,6 +214,8 @@ fn hover_label(
         format!("Deposit {}", def.name)
     } else if def.equip_slot.is_some() {
         format!("Wear {} / right-click for more options", def.name)
+    } else if item == ItemId::TrackingGem {
+        format!("Check {} / right-click for more options", def.name)
     } else if def.heal_amount > 0 {
         format!("Eat {} / right-click for more options", def.name)
     } else {

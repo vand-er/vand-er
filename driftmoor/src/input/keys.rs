@@ -124,6 +124,7 @@ pub(crate) fn mouse_camera(state: &mut GameState, dt: f32) {
         && !state.ui.bank_open
         && !state.ui.shop_open
         && !state.ui.market_open
+        && state.ui.slayer_rewards.is_none()
         && !state.ui.leaderboard_open
         && state.ui.world_map.is_none()
         && state.ui.quest_journal.is_none()

@@ -7,6 +7,7 @@ mod items;
 mod magic;
 mod session;
 mod shops;
+mod slayer;
 mod targeting;
 mod trade;
 
@@ -37,6 +38,13 @@ impl GameState {
             Command::AttackNpc(id) => self.queue_attack_npc(id),
             Command::AttackBot(id) => self.queue_attack_bot(id),
             Command::TalkNpc(id) => self.queue_talk_npc(id),
+            Command::SlayerRewards(id) => self.queue_slayer_rewards(id),
+            Command::SlayerCancelTask => self.slayer_deal(|p, _| p.cancel_task()),
+            Command::SlayerBlockTask => self.slayer_deal(|p, _| p.block_task()),
+            Command::SlayerUnblock(slot) => self.slayer_deal(|p, _| p.unblock(slot)),
+            Command::SlayerUnlock(u) => self.slayer_deal(|p, _| p.unlock(u)),
+            Command::SlayerBuy(i) => self.slayer_deal(|p, inv| p.buy_reward(i, inv)),
+            Command::CloseSlayerRewards => self.ui.slayer_rewards = None,
             Command::TakeGroundItem(id) => self.queue_take_ground_item(id),
             // Trading with bots.
             Command::TradeWithBot(id) => self.offer_trade(id),

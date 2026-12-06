@@ -8246,6 +8246,92 @@ fn obelisks_are_random_and_levers_go_through_the_keep() -> Outcome {
     Ok(())
 }
 
+/// Orrin's Slayer rewards: Rewards on his menu opens the window; points cancel a task (the
+/// streak kept), block a monster he then never assigns, buy items and unlocks, and all of it
+/// is saved. https://oldschool.runescape.wiki/w/Slayer_Rewards
+fn slayer_rewards_shop() -> Outcome {
+    use driftmoor_core::slayer_rewards::{BLOCK_COST, BUY, CANCEL_COST, Unlock};
+    let mut s = Sim::new();
+    let (id, pos) = s.npc(NpcKind::Orrin)?;
+    let labels = crate::input::menus::labels_at(&s.g, pos, false);
+    check!(
+        labels.contains(&"Rewards Orrin (Slayer Master)".to_string()),
+        "no Rewards option on Orrin: {labels:?}"
+    );
+    s.tp_next_to(pos)?;
+    s.act(Command::SlayerRewards(id));
+    check!(
+        s.until(20, |g| g.ui.slayer_rewards.is_some()),
+        "Rewards didn't open the window"
+    );
+    s.act(Command::CloseSlayerRewards);
+    check!(s.g.ui.slayer_rewards.is_none(), "the window didn't close");
+
+    // Earned points, then a task to cancel: 30 points, and the streak stays.
+    s.g.pvm.slayer_points = 300;
+    s.g.pvm.slayer_streak = 12;
+    s.act(Command::SlayerCancelTask);
+    check!(s.g.pvm.slayer_points == 300, "cancelling no task took points");
+    talk_to(&mut s, NpcKind::Orrin)?;
+    check!(s.g.pvm.slayer_task.is_some(), "Orrin gave no task");
+    s.act(Command::SlayerCancelTask);
+    check!(
+        s.g.pvm.slayer_task.is_none() && s.g.pvm.slayer_points == 300 - CANCEL_COST,
+        "cancel left the task or took {} points",
+        300 - s.g.pvm.slayer_points
+    );
+    check!(s.g.pvm.slayer_streak == 12, "cancelling reset the streak");
+
+    // Block the next task: that monster never comes again.
+    talk_to(&mut s, NpcKind::Orrin)?;
+    let blocked = (s.g.pvm.slayer_task.as_ref().map(|t| t.target_kind)).ok_or("no task")?;
+    s.act(Command::SlayerBlockTask);
+    let left = 300 - CANCEL_COST - BLOCK_COST;
+    check!(
+        s.g.pvm.slayer_points == left && s.g.pvm.rewards.blocked == vec![blocked],
+        "block cost {} points and blocked {:?}",
+        300 - CANCEL_COST - s.g.pvm.slayer_points,
+        s.g.pvm.rewards.blocked
+    );
+    for _ in 0..12 {
+        talk_to(&mut s, NpcKind::Orrin)?;
+        let got = s.g.pvm.slayer_task.as_ref().map(|t| t.target_kind);
+        check!(got.is_some() && got != Some(blocked), "Orrin assigned {got:?}");
+        s.g.pvm.slayer_task = None;
+    }
+
+    // Buy a tracking gem, and check the task with it.
+    s.act(Command::SlayerBuy(0));
+    check!(
+        s.count(ItemId::TrackingGem) == 1 && s.g.pvm.slayer_points == left - BUY[0].cost,
+        "the gem wasn't bought for {} points",
+        BUY[0].cost
+    );
+    let gem = s.slot(ItemId::TrackingGem)?;
+    s.act(Command::UseInventorySlot(gem));
+    check!(s.log_has("Streak: 12"), "the gem's check didn't tell the streak");
+
+    // An unlock: tasks half as long again.
+    s.act(Command::SlayerUnlock(Unlock::LongerHunts));
+    let spent = left - BUY[0].cost - Unlock::LongerHunts.def().cost;
+    check!(
+        s.g.pvm.rewards.active(Unlock::LongerHunts) && s.g.pvm.slayer_points == spent,
+        "Longer Hunts wasn't unlocked"
+    );
+
+    // All of it is kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.pvm.slayer_points == spent
+            && s.g.pvm.rewards.blocked == vec![blocked]
+            && s.g.pvm.rewards.active(Unlock::LongerHunts),
+        "the rewards were lost on load: {:?}",
+        s.g.pvm.rewards
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -10895,6 +10981,11 @@ const SCENARIOS: &[Scenario] = &[
         "Skills",
         "Slayer XP per kill is the monster's Hitpoints; finished tasks pay Slayer points by streak",
         slayer_xp_is_hitpoints_and_tasks_pay_points,
+    ),
+    (
+        "Skills",
+        "Slayer rewards at Orrin: cancel or block tasks, buy items and unlocks for points",
+        slayer_rewards_shop,
     ),
     (
         "Combat",

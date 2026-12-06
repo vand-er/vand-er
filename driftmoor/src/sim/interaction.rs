@@ -29,7 +29,8 @@ impl GameState {
             PendingInteraction::AttackBot(bot_id) => self.attack_bot(bot_id),
             PendingInteraction::TradeBot(bot_id) => self.trade_bot(bot_id),
             PendingInteraction::FollowBot(bot_id) => self.follow_bot(bot_id),
-            PendingInteraction::TalkNpc(npc_id) => self.talk_npc(npc_id),
+            PendingInteraction::TalkNpc(npc_id) => self.talk_npc(npc_id, false),
+            PendingInteraction::SlayerRewards(npc_id) => self.talk_npc(npc_id, true),
             PendingInteraction::TakeGroundItem(gid) => self.take_ground_item(gid),
         }
     }
@@ -297,7 +298,8 @@ impl GameState {
     }
 
     /// Walks to an NPC and talks to it (quests, banks, shops, minigames).
-    fn talk_npc(&mut self, npc_id: usize) {
+    /// Walks up to an NPC and talks to it, or (`rewards`) opens the slayer master's rewards.
+    fn talk_npc(&mut self, npc_id: usize, rewards: bool) {
         let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() else {
             self.pending_interaction = None;
             return;
@@ -311,7 +313,13 @@ impl GameState {
                 Act::Talk
             };
             self.action.play(talk, Some(npc.pos), 4);
-            self.converse(&npc);
+            if rewards {
+                self.close_windows();
+                self.ui.slayer_rewards = Some(0);
+                self.window_anchor = Some(self.player_pos);
+            } else {
+                self.converse(&npc);
+            }
         } else {
             // Follow the NPC wherever it wanders.
             let npos = npc.pos;

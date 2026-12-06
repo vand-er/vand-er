@@ -42,6 +42,9 @@ pub struct PvmState {
     /// Slayer reward points, earned by finishing tasks (added in save version 17).
     #[serde(default)]
     pub slayer_points: u32,
+    /// What the points bought: blocked monsters and unlocks (added in save version 18).
+    #[serde(default)]
+    pub rewards: crate::slayer_rewards::SlayerRewards,
     pub crypt_kills: [bool; 6], // Morvane, Ulrich, Kessa, Brannoc, Sylas, Ezrin
     pub ember_pit_wave: u8,     // 0 = outside, 1..=5 = active waves (Wave 5 = Magmaw)
     /// Kills of each boss, by name.
@@ -78,6 +81,7 @@ impl Default for PvmState {
             slayer_task: None,
             slayer_streak: 0,
             slayer_points: 0,
+            rewards: Default::default(),
             crypt_kills: [false; 6],
             ember_pit_wave: 0,
             boss_kc: Default::default(),
@@ -96,35 +100,20 @@ impl PvmState {
                 task.remaining, task.target_name
             );
         }
-        let cmb = skills.combat_level();
-        let candidates: &[(NpcKind, &'static str, u32)] = if cmb < 20 {
-            &[
-                (NpcKind::Goblin, "Goblin", 12),
-                (NpcKind::Cow, "Cow", 14),
-                (NpcKind::GiantFrog, "Giant frog", 8),
-            ]
-        } else if cmb < 50 {
-            &[
-                (NpcKind::Raider, "Raider", 15),
-                (NpcKind::Guard, "Guard", 16),
-                (NpcKind::DarkWizard, "Dark wizard", 12),
-            ]
-        } else {
-            &[
-                (NpcKind::LesserDemon, "Lesser demon", 14),
-                (NpcKind::Guard, "Guard", 20),
-            ]
-        };
-
-        let (kind, name, count) = candidates[gen_range(0, candidates.len())];
+        let choices = crate::slayer_rewards::task_choices(skills.combat_level(), &self.rewards);
+        if choices.is_empty() {
+            return "Orrin: You've blocked every task I'd give you. Free a slot in my rewards."
+                .to_string();
+        }
+        let t = choices[gen_range(0, choices.len())];
         self.slayer_task = Some(SlayerTask {
-            target_kind: kind,
-            target_name: name.to_string(),
-            remaining: count,
+            target_kind: t.kind,
+            target_name: t.name.to_string(),
+            remaining: t.count,
         });
         format!(
             "Orrin: Your new Slayer task is to kill {} {}s!",
-            count, name
+            t.count, t.name
         )
     }
 

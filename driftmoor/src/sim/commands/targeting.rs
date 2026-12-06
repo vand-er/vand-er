@@ -68,8 +68,17 @@ impl GameState {
     }
 
     pub(super) fn queue_talk_npc(&mut self, npc_id: usize) {
+        self.queue_npc_chat(npc_id, PendingInteraction::TalkNpc(npc_id));
+    }
+
+    pub(super) fn queue_slayer_rewards(&mut self, npc_id: usize) {
+        self.queue_npc_chat(npc_id, PendingInteraction::SlayerRewards(npc_id));
+    }
+
+    /// Walks over to an NPC to talk (or trade words) with it.
+    fn queue_npc_chat(&mut self, npc_id: usize, pending: PendingInteraction) {
         if let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() {
-            self.pending_interaction = Some(PendingInteraction::TalkNpc(npc_id));
+            self.pending_interaction = Some(pending);
             if self.player_pos.chebyshev_distance(npc.pos) > 2 {
                 self.player_path = self.world.player_path(self.player_pos, npc.pos, true);
             } else {

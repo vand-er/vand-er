@@ -24,6 +24,7 @@ mod quantity;
 pub mod reward;
 mod shop;
 mod skill_guide;
+mod slayer_rewards;
 mod tabs;
 mod trade;
 pub mod world_map;
@@ -196,6 +197,8 @@ pub struct UiState {
     pub reward: Option<reward::Reward>,
     /// The fairy ring dial window: the station it was opened at and the dials' setting.
     pub fairy_dial: Option<(usize, [u8; 3])>,
+    /// The slayer master's rewards window, open on this tab (`slayer_rewards::TABS`).
+    pub slayer_rewards: Option<u8>,
     /// The skill whose guide (what each level unlocks) is open.
     pub skill_guide: Option<Skill>,
     /// The inventory slot (and its item) picked with "Use", waiting for a target.
@@ -274,6 +277,7 @@ impl UiState {
             || self.makeover.is_some()
             || self.reward.is_some()
             || self.fairy_dial.is_some()
+            || self.slayer_rewards.is_some()
             || self.context_menu.is_some()
             || self.world_map.is_some()
             || self.quest_journal.is_some()
@@ -325,6 +329,7 @@ impl Default for UiState {
             makeover: None,
             reward: None,
             fairy_dial: None,
+            slayer_rewards: None,
             skill_guide: None,
             selected_use: None,
             make_menu: None,
@@ -508,6 +513,8 @@ pub struct HudView<'a> {
     pub special_tip: Option<&'a str>,
     /// Timer infoboxes: poison and potion boosts.
     pub timers: &'a [crate::sim::opponent::Timer],
+    /// Slayer task, points and what they bought, for the rewards window.
+    pub pvm: &'a driftmoor_core::pvm::PvmState,
     /// Drops by monster, for the loot tracker tab.
     pub loot: &'a driftmoor_core::trackers::LootLog,
     /// XP gained this session, for the XP tracker tab.
@@ -656,6 +663,9 @@ pub fn draw_hud_and_handle_ui(
     if ui.shop_open {
         shop::draw_shop(ui, v, &input, &mut action);
     }
+    if ui.slayer_rewards.is_some() {
+        slayer_rewards::draw(ui, v, &input, &mut action);
+    }
     if ui.market_open {
         market::draw_market(ui, v, &input, &mut action);
     }
@@ -764,6 +774,7 @@ mod tests {
         for open in [
             |u: &mut UiState| u.bank_open = true,
             |u: &mut UiState| u.shop_open = true,
+            |u: &mut UiState| u.slayer_rewards = Some(0),
             |u: &mut UiState| u.market_open = true,
             |u: &mut UiState| u.quest_journal = Some(QuestId::ALL[0]),
             |u: &mut UiState| u.skill_guide = Some(Skill::Magic),

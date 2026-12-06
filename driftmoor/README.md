@@ -97,6 +97,7 @@ data deletes them) and autosave every 15 seconds, since closing the tab can't sa
 | Bank placeholders | Right-click > Placeholder withdraws all and keeps the slot; the Placeholders switch does it every time; Release / Release all remove them |
 | Bank Note/Item switch | On Note, unstackable items come out as one stack of bank notes. Notes can be dropped, traded or sold but not eaten, worn or used; deposit them, or use them on a bank booth, to get the items back |
 | Chat tabs | Right-click Game, Public or Trade (or click the shown tab again) to step its mode: Game On / Filtered (hides skilling spam) / Off; Public On / Friends / Off / Hide (overhead only); Trade On / Friends / Off. Wheel or the scrollbar scrolls back; Times shows `[h:mm]` play-time stamps |
+| Orrin > Rewards (right-click) | The Slayer rewards window: Tasks (cancel, block, unblock), Unlock and Buy tabs, paid in Slayer points |
 | H or F7 | Leaderboard |
 | M or F6 | Music on/off |
 | F5 / F9 | Save / load this character |
@@ -236,7 +237,11 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
   Master Orrin (Talk-to or Assignment); the task count stays on screen and in the Slayer
   skill's tooltip. Each task kill gives Slayer XP equal to the monster's Hitpoints, and from
   the fifth task in a row each finished task pays Slayer points (more on every 10th, 50th,
-  100th, 250th and 1,000th), shown with the task.
+  100th, 250th and 1,000th), shown with the task. Right-click Orrin > Rewards to spend them:
+  cancel a task (30 points, the streak is kept), block a monster for good (100 points, 4
+  slots, Unblock frees one), unlock Longer Hunts (tasks half as long again, switch it off and on
+  for free) or Scales and Fire (green dragon tasks from combat 50), or buy a tracking gem
+  (Check tells your task, streak and points), arrows or an antipoison.
 - **Bosses and minigames**: Vyrnax the dragon (bring an anti-dragon shield), the six Crypt
   Lords and their chest, Magmaw, Warlord Grukk (spend 10 Keep killcount at the Keep Door;
   Home Teleport gets you back out), and Banner Clash capture-the-flag (talk to Herald Pell).
