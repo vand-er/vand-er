@@ -290,9 +290,9 @@ impl GameState {
 
         let spawns = [
             // Millbrook & Fenwick
-            (NpcKind::Cook, legacy(21, 112)),
-            (NpcKind::Guildmaster, legacy(33, 104)),
-            (NpcKind::Pell, legacy(31, 105)),
+            (NpcKind::Cook, world.anchor("Millbrook cook")),
+            (NpcKind::Guildmaster, world.anchor("Millbrook guildmaster")),
+            (NpcKind::Pell, world.anchor("Millbrook Pell")),
             (NpcKind::Shopkeeper, legacy(36, 104)),
             (NpcKind::Tailor, legacy(31, 109)),
             (NpcKind::Man, legacy(34, 105)),
@@ -325,28 +325,34 @@ impl GameState {
             // Blightlands, Cinder Isle Lair, & Warlord's Keep
             (NpcKind::LesserDemon, legacy(62, 10)),
             (NpcKind::LesserDemon, legacy(72, 12)),
-            (NpcKind::Vyrnax, legacy(95, 10)),
-            (NpcKind::WarlordGrukk, legacy(118, 16)),
+            (NpcKind::Vyrnax, world.anchor("Vyrnax lair Vyrnax")),
+            (NpcKind::WarlordGrukk, world.anchor("Keep Warlord Grukk")),
             // Crypt Lords Crypts & Ember Pits
-            (NpcKind::Morvane, legacy(104, 122)),
-            (NpcKind::Ulrich, legacy(108, 122)),
-            (NpcKind::Kessa, legacy(112, 122)),
-            (NpcKind::Brannoc, legacy(104, 127)),
-            (NpcKind::Sylas, legacy(108, 127)),
-            (NpcKind::Ezrin, legacy(112, 127)),
-            (NpcKind::Corwin, legacy(16, 128)),
-            (NpcKind::NightStalker, legacy(26, 140)),
-            (NpcKind::Ada, legacy(55, 98)),
+            (NpcKind::Morvane, world.anchor("Crypts Morvane")),
+            (NpcKind::Ulrich, world.anchor("Crypts Ulrich")),
+            (NpcKind::Kessa, world.anchor("Crypts Kessa")),
+            (NpcKind::Brannoc, world.anchor("Crypts Brannoc")),
+            (NpcKind::Sylas, world.anchor("Crypts Sylas")),
+            (NpcKind::Ezrin, world.anchor("Crypts Ezrin")),
+            (NpcKind::Corwin, world.anchor("Fenwick Corwin")),
+            (
+                NpcKind::NightStalker,
+                world.anchor("Millbrook marsh Night Stalker"),
+            ),
+            (NpcKind::Ada, world.anchor("Millbrook sheep farm Ada")),
             (NpcKind::Sheep, legacy(57, 100)),
             (NpcKind::Sheep, legacy(59, 99)),
             (NpcKind::Sheep, legacy(58, 102)),
             (NpcKind::Sheep, legacy(55, 101)),
-            (NpcKind::Tomas, legacy(88, 60)),
-            (NpcKind::Elsie, legacy(36, 110)),
-            (NpcKind::Aldwin, legacy(30, 104)),
-            (NpcKind::Mirela, legacy(92, 64)),
+            (NpcKind::Tomas, world.anchor("Ashford Tomas")),
+            (NpcKind::Elsie, world.anchor("Millbrook Elsie")),
+            (NpcKind::Aldwin, world.anchor("Millbrook Aldwin")),
+            (NpcKind::Mirela, world.anchor("Ashford Mirela")),
             (NpcKind::Hollis, driftmoor_core::essence_mine::MAGE),
-            (NpcKind::Grubfoot, legacy(56, 108)),
+            (
+                NpcKind::Grubfoot,
+                world.anchor("Millbrook goblin field Grubfoot"),
+            ),
         ];
         // Everyone the world generator placed: townsfolk, shopkeepers, monsters, bosses.
         let spawns = spawns.into_iter().chain(world.npc_spawns.iter().copied());

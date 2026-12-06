@@ -16,7 +16,6 @@
 //! Each arena is one row in `ARENAS`. `build` cuts the rows into the world after the
 //! regions are laid out; `arena_at` tells the renderer which mood (sky and fog) to use.
 
-use crate::legacy::legacy;
 use crate::types::TilePos;
 use crate::world::{ObjectKind, Terrain};
 use crate::worldgen::{Builder, hash};
@@ -126,19 +125,22 @@ const fn t(x: i32, y: i32) -> TilePos {
     TilePos::new(x, y)
 }
 
-/// Vyrnax's spawn (see `sim::state`), the middle of her lair.
-const VYRNAX: TilePos = legacy(95, 10);
-/// The six brothers' spawns in the Crypts (see `sim::state`).
+// Arenas are laid out in world coordinates, like their walls. The spots below are where
+// the named anchors put the bosses and waves; a test checks they still agree.
+
+/// Vyrnax's spawn (anchor "Vyrnax lair Vyrnax"), the middle of her lair.
+const VYRNAX: TilePos = t(680, 108);
+/// The six brothers' spawns in the Crypts (anchors "Crypts <brother>").
 const BROTHERS: [TilePos; 6] = [
-    legacy(104, 122),
-    legacy(108, 122),
-    legacy(112, 122),
-    legacy(104, 127),
-    legacy(108, 127),
-    legacy(112, 127),
+    t(1120, 559),
+    t(1124, 559),
+    t(1128, 559),
+    t(1120, 564),
+    t(1124, 564),
+    t(1128, 564),
 ];
-/// Where the Ember Pits waves stand (`sim::minigames::spawn_ember_wave`).
-const PIT: TilePos = crate::pvm::EMBER_PIT_ARENA;
+/// Where the Ember Pits waves stand (anchor "Ember Pits arena").
+const PIT: TilePos = t(558, 678);
 
 pub const ARENAS: &[Arena] = &[
     Arena {
@@ -434,7 +436,18 @@ mod tests {
             !pits.contains(t(PIT.x + 12, PIT.y + 9)),
             "an oval leaves out its corners"
         );
-        assert!(pits.in_gate(crate::pvm::EMBER_PIT_ENTRANCE));
+        assert!(pits.in_gate(crate::pvm::ember_pit_entrance()));
+    }
+
+    #[test]
+    fn the_kept_spots_are_where_the_anchors_put_the_bosses() {
+        let a = crate::anchors::anchor;
+        assert_eq!(a("Vyrnax lair Vyrnax"), VYRNAX);
+        let brothers = ["Morvane", "Ulrich", "Kessa", "Brannoc", "Sylas", "Ezrin"];
+        for (name, at) in brothers.iter().zip(BROTHERS) {
+            assert_eq!(a(&format!("Crypts {name}")), at, "{name}");
+        }
+        assert_eq!(crate::pvm::ember_pit_arena(), PIT);
     }
 
     #[test]

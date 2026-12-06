@@ -673,12 +673,12 @@ pub(crate) fn draw_standards(
     for (team, base, col) in [
         (
             CwTeam::Azure,
-            banner_clash::AZURE_BASE_POS,
+            banner_clash::azure_base(),
             clash_hud::AZURE_COLOR,
         ),
         (
             CwTeam::Crimson,
-            banner_clash::CRIMSON_BASE_POS,
+            banner_clash::crimson_base(),
             clash_hud::CRIMSON_COLOR,
         ),
     ] {
