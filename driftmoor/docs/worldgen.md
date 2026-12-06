@@ -8,7 +8,9 @@ each town's counterpart, sizing and loop sheet are in [towns/](towns/README.md).
 
 `worldgen::generate()` runs, in order: paint the base terrain, stamp the old map's sites,
 build each kingdom (`worldgen/regions/<kingdom>.rs`), build transport, decorate, place
-waystones. Later passes can't build over tiles an earlier pass `reserve`d or `protect`ed,
+waystones. Each town is its own unit, `worldgen/regions/<kingdom>/<town>.rs`, whose `build`
+the kingdom file calls; the kingdom file keeps the places that are not towns and the shared
+helpers. Later passes can't build over tiles an earlier pass `reserve`d or `protect`ed,
 so if something you place doesn't appear, look for a reservation first.
 
 ## The Builder
@@ -67,6 +69,13 @@ with no world at hand. An undeclared name panics, and so does a name declared tw
   Clash read no old-map coordinate, and their anchors stay where the old map put them.
 - `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
   and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
+- `loop_sheet_tests`: both read the loop sheets in `driftmoor-core/src/data/loop_sheets.rs`.
+  Seam 1 checks every loop point's anchor holds its station or source, every leg walks
+  within its tolerance of the sheet, and every steward is placed and reachable. Seam 2 has a
+  bot run each loop once within its tick limit. A town is added to both by adding its row.
 - `tests.rs`: cow-pen bots can reach the bank.
 - `legacy.rs`: old-map sites don't overlap.
 - Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.
+- `world_fingerprint` (ignored) prints a hash of the whole generated world. Run it before
+  and after a change that should move nothing (a refactor, a file split) and compare:
+  `cargo test -p driftmoor-core world_fingerprint -- --ignored --nocapture`.

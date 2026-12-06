@@ -121,8 +121,17 @@ const RAIDERS_CLUES: &[LegacyAnchor] = &[spot("Raiders' camp longhouse dig spot"
 /// The clue spot by Edgemere's bank (site "Edgemere").
 const EDGEMERE_CLUES: &[LegacyAnchor] = &[spot("Edgemere bank dig spot", 33, 33)];
 
+/// Millbrook's castle (site "Millbrook").
+const MILLBROOK: &[LegacyAnchor] = &[on(
+    crate::data::loop_sheets::MILLBROOK_CASTLE_RANGE,
+    20,
+    113,
+    ObjectKind::CookingRange,
+)];
+
 const SITES: &[&[LegacyAnchor]] = &[
     THRONE_KEEP,
+    MILLBROOK,
     // Quests, clues, the keep, bosses and Banner Clash (#289).
     THRONE_KEEP_BOSS,
     VYRNAX_LAIR,
