@@ -51,7 +51,7 @@ mod tests {
         let w = crate::worldgen::generate();
         let shops: Vec<_> = w.shops.iter().map(|s| (s.keeper, &s.store)).collect();
         let text = format!(
-            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
+            "{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}",
             w.tiles,
             w.heights,
             w.objects,
@@ -67,6 +67,7 @@ mod tests {
             w.walls,
             w.shortcuts,
             w.roofs,
+            w.anchors,
         );
         let mut h = DefaultHasher::new();
         text.hash(&mut h);

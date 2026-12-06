@@ -18,6 +18,7 @@ pub mod base;
 mod edge_walls;
 pub mod floors;
 pub mod heights;
+mod legacy_anchors;
 pub mod legacy_stamp;
 pub mod regions;
 pub mod style;
@@ -204,6 +205,8 @@ pub struct Builder {
     pub walls: Vec<u16>,
     /// One roof per building (see `roofs`).
     pub roofs: Vec<crate::roofs::Roof>,
+    /// Named points other rules refer to (see `anchors`).
+    pub anchors: crate::anchors::Anchors,
 }
 
 /// The widest tower ring (in tiles from its centre) that gets a spire.
@@ -252,6 +255,7 @@ impl Builder {
             protected: vec![false; n],
             walls: crate::walls::empty_grid(),
             roofs: Vec::new(),
+            anchors: crate::anchors::Anchors::default(),
         }
     }
 
@@ -1033,6 +1037,22 @@ impl Builder {
             realm: self.realm,
         });
     }
+    /// A named anchor at `p` (see `anchors`): declare it where the place is built.
+    pub fn anchor(&mut self, name: &'static str, p: TilePos) {
+        self.anchors.declare(name, p);
+    }
+    /// A named anchor on the `kind` object nearest `near` (within 16 tiles), such as one
+    /// booth of a bank just built. Panics when there is none: the place didn't build.
+    pub fn anchor_object(&mut self, name: &'static str, near: TilePos, kind: ObjectKind) {
+        let p = self
+            .objects
+            .iter()
+            .filter(|o| o.kind == kind && o.pos.chebyshev_distance(near) <= 16)
+            .min_by_key(|o| (o.pos.chebyshev_distance(near), o.pos.y, o.pos.x))
+            .map(|o| o.pos)
+            .unwrap_or_else(|| panic!("named anchor {name:?}: no {kind:?} near {near:?}"));
+        self.anchor(name, p);
+    }
     /// A name on the world map (also used as a region name).
     pub fn label(&mut self, name: &'static str, p: TilePos, kind: LabelKind) {
         self.labels.push(MapLabel { name, pos: p, kind });
@@ -1226,6 +1246,7 @@ impl Builder {
             walls: self.walls,
             shortcuts: self.shortcuts,
             roofs: self.roofs,
+            anchors: self.anchors,
         }
     }
 
@@ -1292,6 +1313,7 @@ pub struct Built {
     pub walls: Vec<u16>,
     pub shortcuts: Vec<crate::shortcuts::Shortcut>,
     pub roofs: Vec<crate::roofs::Roof>,
+    pub anchors: crate::anchors::Anchors,
 }
 
 /// Build the whole world, once. `World::new` clones the result.

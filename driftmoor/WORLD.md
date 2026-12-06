@@ -23,6 +23,7 @@ x runs west to east from 2160 to 3910, y runs south to north from 2690 to 3990.
 Roughly 1.25 atlas units equal one tile.
 Atlas coordinates are OSRS world coordinates, so a place's **counterpart** (the OSRS town it
 stands in for) is whatever OSRS has at the same spot: Millbrook at 3222, 3218 is Lumbridge.
+Each town's counterpart and loop sheet are in the towns notes, [docs/towns/](docs/towns/README.md).
 
 ## Kingdoms and places
 

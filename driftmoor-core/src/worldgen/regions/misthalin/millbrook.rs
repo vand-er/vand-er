@@ -90,6 +90,7 @@ fn millbrook(b: &mut Builder) {
     house(b, 788, 595, 795, 602, (791, 602));
     // The town bank, by the general store and a short walk from the castle.
     b.bank(t(822, 589), t(829, 598));
+    b.anchor_object("Millbrook bank", t(825, 591), O::BankBooth);
     house(b, 797, 614, 805, 621, (801, 614));
     house(b, 809, 616, 817, 623, (813, 616));
     house(b, 819, 619, 825, 626, (822, 619));

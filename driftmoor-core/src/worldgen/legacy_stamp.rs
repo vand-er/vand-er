@@ -57,6 +57,7 @@ pub fn stamp(b: &mut Builder) {
         }
     }
     open_air_banks(b);
+    super::legacy_anchors::declare(b);
     // The original small map was the heart of the moor: its towns share that kingdom's music.
     b.realm = Some(super::Realm::Misthalin);
     for (pos, name) in names {
