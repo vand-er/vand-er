@@ -411,8 +411,26 @@ mod bots {
     /// One round trip of a loop, as a bot runs it: start beside the loop's first point,
     /// then go wherever the bot logic says (the nearest point of each part of the trip)
     /// until it heads back to a source, and walk back there. Returns the bot at the end.
+    ///
+    /// The bot has level-70 combat skills, so aggressive monsters near a loop leave it
+    /// alone (as in OSRS, a monster ignores a player over twice its level). Seam 2 checks
+    /// that the loop works; whether a monster belongs on the walk is the town's call.
     fn run(town: &'static str, l: &'static Loop) -> Result<LoopBot, String> {
-        run_with(town, l, |_| {})
+        run_with(town, l, combat_70)
+    }
+
+    /// Level 70 in every combat skill (see `run`).
+    fn combat_70(g: &mut GameState) {
+        use crate::types::Skill;
+        for s in [
+            Skill::Attack,
+            Skill::Strength,
+            Skill::Defence,
+            Skill::Hitpoints,
+        ] {
+            g.skills.set_xp(s, crate::types::SkillSet::xp_for_level(70));
+        }
+        g.player_hp = 70;
     }
 
     /// `run`, with the character changed by `prepare` before it starts.
@@ -498,20 +516,8 @@ mod bots {
             chatter: &[],
         };
         // The walk from the bank to the marsh passes the marsh's night stalker (level 34,
-        // aggressive), which kills a level-3 character. Like any monster it leaves alone a
-        // player over twice its level, so this bot is level 70+.
-        let bot = run_with("Millbrook", &FISH_TO_BANK, |g| {
-            for s in [
-                Skill::Attack,
-                Skill::Strength,
-                Skill::Defence,
-                Skill::Hitpoints,
-            ] {
-                g.skills.set_xp(s, crate::types::SkillSet::xp_for_level(70));
-            }
-            g.player_hp = 70;
-        })
-        .unwrap_or_else(|e| panic!("{e}"));
+        // aggressive), which kills a level-3 character; `run`'s level-70 bot is ignored.
+        let bot = run_with("Millbrook", &FISH_TO_BANK, combat_70).unwrap_or_else(|e| panic!("{e}"));
         println!("fish to bank: round trip in {} ticks", bot.ticks);
         let inv = &bot.g.inventory;
         assert_eq!(

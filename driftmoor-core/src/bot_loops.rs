@@ -205,7 +205,6 @@ mod tests {
     use crate::data::loop_sheets::{
         LoopPoint, MILLBROOK_CASTLE_RANGE, MILLBROOK_MARSH_FISHING_SPOT, TOWN_SHEETS, Trip, leg,
     };
-    use crate::legacy::legacy;
     use crate::types::ItemId;
     use crate::world::ObjectKind;
 
@@ -215,7 +214,7 @@ mod tests {
 
     /// Where the Millbrook marsh fishers stand (`SimBot::spawn_mmo_population`).
     fn marsh_fisher_home() -> TilePos {
-        legacy(28, 145)
+        world().anchor("Marsh ShrimpCatcher's spot")
     }
 
     #[test]
@@ -247,7 +246,9 @@ mod tests {
     fn a_bot_far_from_every_loop_of_its_skill_has_none() {
         let w = world();
         // Ashford is far from Millbrook's marsh; nobody has a woodcutting loop yet.
-        assert!(LoopRun::for_bot(TOWN_SHEETS, w, Skill::Fishing, legacy(85, 60)).is_none());
+        assert!(
+            LoopRun::for_bot(TOWN_SHEETS, w, Skill::Fishing, w.anchor("Ashford square")).is_none()
+        );
         assert!(
             LoopRun::for_bot(TOWN_SHEETS, w, Skill::Woodcutting, marsh_fisher_home()).is_none()
         );
