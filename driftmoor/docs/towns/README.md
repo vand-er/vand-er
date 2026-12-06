@@ -58,6 +58,7 @@ which district.
 
 Skill coverage, original loops, the merged loop gap list and merge suggestions come from #335
 (suggested file: `coverage.md` here).
+See [coverage.md](coverage.md) for all of these and the owner decisions the sheets raised.
 
 ## Counterpart table
 
