@@ -13,3 +13,10 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 When a skill mentions a role (e.g. "apply the AFK-ready triage label"), use the corresponding label string from this table.
 
 Edit the right-hand column to match whatever vocabulary you actually use.
+
+## Repo-specific calls
+
+- Cloud containers have no audio output. An issue whose result has to be heard (music, sound
+  effects, mixing) is `ready-for-human` for the listening check, even when an agent writes the code.
+- `ready-for-agent` means the body ends in a **Done when** checklist an agent can tick off. Without
+  one, the issue is `needs-info`.

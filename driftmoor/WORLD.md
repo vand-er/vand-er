@@ -21,6 +21,8 @@ All names, buildings and layouts are Driftmoor's own.
 Positions in code are usually written as *atlas* coordinates with `worldgen::at(x, y)`:
 x runs west to east from 2160 to 3910, y runs south to north from 2690 to 3990.
 Roughly 1.25 atlas units equal one tile.
+Atlas coordinates are OSRS world coordinates, so a place's **counterpart** (the OSRS town it
+stands in for) is whatever OSRS has at the same spot: Millbrook at 3222, 3218 is Lumbridge.
 
 ## Kingdoms and places
 

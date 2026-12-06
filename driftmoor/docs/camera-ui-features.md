@@ -204,7 +204,10 @@ Tour shot: `quest-journal` (`src/tools/tour.rs` ~262) opens Harvest Feast at ste
 
 ## How to verify a UI change
 - Unit tests: `cargo test -p driftmoor <filter>` (for example `camera::`, `quests::`,
-  `xp_drops::`). Never run a crate-wide `cargo fmt`.
+  `xp_drops::`).
+- Feature tests: write `fn my_feature() -> Outcome` in `src/feature_tests.rs` next to related
+  scenarios and add its row to `SCENARIOS`. `cargo test -p driftmoor feature_report -- --nocapture`
+  runs them all.
 - Screenshots need a display. Run `Xvfb :97 -screen 0 1280x1024x24 &` once, then prefix
   `DISPLAY=:97`. ALSA errors are harmless.
 - Full UI tour: `DISPLAY=:97 DRIFTMOOR_TOUR=/tmp/shots cargo run -p driftmoor` saves one PNG per
