@@ -117,7 +117,13 @@ triangles, folded along the flatter diagonal (`Heightfield::folds_nw_se`, which 
 uses too), `ray_hit(origin, dir, max_t)` for picking). `worldgen::heights::build(&tiles)` makes it
 from the finished terrain with seeded value noise: rolling hills up to `heights::HILL` on open
 land that ramp down to level within a few tiles of water, floors, walls, bridges and the
-ditch, so towns and rivers stay at height 0; dungeons are flat. It is never saved: it lives in
+ditch, so towns and rivers stay at height 0; dungeons are flat. Every building stands level
+(#294): `heights::build(tiles, peaks, buildings)` marks each footprint (`heights::footprints`:
+the tiles a building `covers`, less water and rock) as level ground whatever it was built on,
+so its floor and every wall corner lie at one height and the land around settles to it at a
+walking grade; beside water its corners stay on the bank (no `BANK_DROP` or ditch cut under
+its walls). The real-world test `the_real_world_has_hills_mountains_and_flat_water` holds every
+footprint corner and wall end to its building's level. It is never saved: it lives in
 `World::heights` (an `Arc`, shared by every copy of the world) and is rebuilt with the world.
 `World::height_at(x, z)` is the one way to ask; tile (x, y)'s centre is (x + 0.5, y + 0.5).
 

@@ -42,7 +42,9 @@ and each doorway in them (one door per opening, in its middle) gets a door that 
 closed turret, recorded with no door. Every building has a roof (`Building::roof()`, a
 `roofs::Roof` of its `RoofStyle`); `driftmoor/src/render/roofs.rs` draws one per building,
 shaped and coloured by `palette::building_roof` from its `RoofStyle` and `Style`, and
-`Building::roof_shown` says when it hides.
+`Building::roof_shown` says when it hides. Every building stands on
+level ground (`worldgen::heights::footprints`), even one built over grass, a path or a
+bank: the hill or shore settles to it, so no need to clear the ground first.
 
 ## The old map
 

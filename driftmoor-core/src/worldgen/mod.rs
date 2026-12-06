@@ -1280,7 +1280,7 @@ impl Builder {
         edge_walls::convert(&mut self);
         self.door_old_buildings();
         Built {
-            heights: heights::build(&self.tiles, &self.peaks),
+            heights: heights::build(&self.tiles, &self.peaks, &self.buildings),
             tiles: self.tiles,
             objects: self.objects,
             next_obj: self.next_obj,
