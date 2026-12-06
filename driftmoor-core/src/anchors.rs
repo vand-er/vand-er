@@ -31,6 +31,14 @@ impl Anchors {
         }
     }
 
+    /// Move every anchor at `from` to `to`: generation tidying an object it sits on (a
+    /// fishing spot shifted onto the water) takes the anchor along.
+    pub fn follow(&mut self, from: TilePos, to: TilePos) {
+        for p in self.by_name.values_mut().filter(|p| **p == from) {
+            *p = to;
+        }
+    }
+
     /// Where `name` is, if anything declared it.
     pub fn find(&self, name: &str) -> Option<TilePos> {
         self.by_name.get(name).copied()
