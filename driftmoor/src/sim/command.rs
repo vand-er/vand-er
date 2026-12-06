@@ -5,6 +5,17 @@
 use crate::types::{CombatStyle, EquipSlot, ItemId, Prayer, Skill, TilePos};
 use driftmoor_core::settings::ChatFilter;
 
+/// What the bank's typed X amount is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BankX {
+    /// Withdraw that many of a bank line.
+    Withdraw(usize),
+    /// Deposit that many of the item in an inventory slot.
+    Deposit(usize),
+    /// The X quantity button: left-clicks then move the last X.
+    LeftClick,
+}
+
 #[derive(Debug, Clone)]
 pub enum Command {
     TradeWithBot(usize),
@@ -28,6 +39,17 @@ pub enum Command {
     AttackNpc(usize),
     AttackBot(usize),
     TalkNpc(usize),
+    /// Walk to the slayer master and open his rewards window.
+    SlayerRewards(usize),
+    /// Rewards window, Tasks tab: cancel the task, block it, or free a block slot.
+    SlayerCancelTask,
+    SlayerBlockTask,
+    SlayerUnblock(usize),
+    /// Unlock tab: buy an unlock, or switch a bought toggle off or on.
+    SlayerUnlock(driftmoor_core::slayer_rewards::Unlock),
+    /// Buy tab: buy line `i` of `slayer_rewards::BUY`.
+    SlayerBuy(usize),
+    CloseSlayerRewards,
     TakeGroundItem(usize),
     UseInventorySlot(usize),
     /// Pick the item in a slot for "Use" (None cancels).
@@ -48,10 +70,18 @@ pub enum Command {
     DepositInventorySlot(usize, u32),
     /// Withdraw up to this many of a bank line (`u32::MAX` for all).
     WithdrawBankIndex(usize, u32),
+    /// Open the bank's amount prompt for a Withdraw-X, Deposit-X or the X button.
+    BankAskX(BankX),
+    /// The amount typed into the bank's prompt: remember it as the last X and use it.
+    BankEnterX(BankX, u32),
     /// Withdraw all of a bank line and leave a placeholder in its slot.
     WithdrawPlaceholder(usize),
     /// Turn "always leave placeholders" on or off.
     ToggleBankPlaceholders,
+    /// The world map's route guide: plan a walk to the tile, or (`None`) clear it.
+    SetRoute(Option<TilePos>),
+    /// The bank's Note/Item switch: withdraw as bank notes or as items.
+    ToggleBankNoted,
     /// Sets (or with `None` resets) the left-click option on a target, by name.
     SetLeftClick(String, Option<String>),
     /// Remove one placeholder, or (None) all of them.
@@ -61,10 +91,10 @@ pub enum Command {
     /// Save what is worn and carried as a new loadout.
     SaveLoadout,
     DeleteLoadout(usize),
-    /// Show a loadout in the bank (its items only, mismatched pack slots outlined), or none.
+    /// Show a loadout in the bank (its items only, mismatched pack slots outlined, what is
+    /// missing listed), or none. Items are then withdrawn and worn by hand, as with OSRS's
+    /// bank tag layouts; nothing comes out or goes on by itself.
     ShowLoadout(Option<usize>),
-    /// Take what a loadout is missing out of the bank, wearing its gear.
-    WithdrawLoadout(usize),
     DepositAll,
     /// Put everything worn into the bank.
     DepositWorn,
@@ -74,13 +104,18 @@ pub enum Command {
     /// Sell up to this many of the item in an inventory slot.
     ShopSellSlot(usize, u32),
     CloseShop,
-    MarketPlaceBuy(ItemId, u32),
+    /// Put in a buy offer: the item, how many and the price each in coins.
+    MarketPlaceBuy(ItemId, u32, u32),
     MarketPlaceSell(ItemId),
     MarketCollectSlot(usize),
     /// Collect every offer: into the inventory, or (true) into the bank.
     MarketCollectAll(bool),
     /// Abort a Trading Post offer: collect what's ready and get the rest back.
     MarketAbortSlot(usize),
+    /// Open the setup screen on an open Trading Post offer, to modify it.
+    MarketOpenModify(usize),
+    /// Modify an open Trading Post offer: the slot, how many more and the new price each.
+    MarketModifySlot(usize, u32, u32),
     CloseGe,
     TogglePrayer(Prayer),
     SetCombatStyle(CombatStyle),
@@ -97,6 +132,8 @@ pub enum Command {
     /// Cast a combat spell at an NPC, walking into range first.
     CastOn(driftmoor_core::spells::CombatSpell, usize),
     ToggleMuteMusic,
+    /// Play a track from the music list (Manual mode), or `None` to follow the area again.
+    PlayTrack(Option<driftmoor_core::music::TrackId>),
     ToggleAutoRetaliate,
     /// Step the monster Attack option to its next choice.
     CycleNpcAttackOption,
@@ -128,14 +165,23 @@ pub enum Command {
     ToggleMaxHitTrim,
     ToggleOpponentInfo,
     ToggleXpDrops,
-    ToggleBotNames,
+    /// Hide or show the spells the player can't cast yet.
+    ToggleSpellFilter,
+    /// Step the bot name labels: off, friends, all.
+    CycleBotNames,
     ToggleBotChatter,
+    /// Hide every bot that is not fighting the player.
+    ToggleHideBots,
+    /// Step the destination tile's colour.
+    CycleDestinationColour,
     /// Draw the world this many steps further (positive) or nearer.
     ViewDistance(i8),
     /// Switch an alert on or off: 0 idle, 1 inventory full, 2 low Hitpoints.
     ToggleAlert(u8),
     /// Switch one of the Settings tab's Display options.
     ToggleDisplay(driftmoor_core::settings::DisplayToggle),
+    /// Choose the game client layout: the fixed frame or a resizable view.
+    SetClientLayout(driftmoor_core::settings::ClientLayout),
     /// Step the "Hide loot under" threshold up (+) or down (-).
     LootThreshold(i8),
     /// Turn the music (true) or the sound effects (false) up (+) or down (-).
@@ -165,6 +211,12 @@ pub enum Command {
     SetChatFilter(ChatFilter),
     /// Step the game-message filter: on, filtered, off.
     CycleGameFilter,
+    /// Step the public chat mode: on, friends, off, hide.
+    CyclePublicFilter,
+    /// Step the trade offer mode: on, friends, off.
+    CycleTradeFilter,
+    /// Add a name to the friends list, or take it off.
+    ToggleFriend(String),
     ToggleChatTimestamps,
     SaveGame,
     LoadGame,
@@ -174,6 +226,10 @@ pub enum Command {
     Travel(usize),
     /// Walk to a station and go straight to the last stop taken on its network.
     TravelLast(usize),
+    /// Walk to a staircase or ladder (object id) and climb one floor up.
+    ClimbUp(usize),
+    /// Walk to a staircase or ladder (object id) and climb one floor down.
+    ClimbDown(usize),
     /// Dial a fairy ring code at the ring the dial window was opened from.
     DialFairyRing([u8; 3]),
     /// Cast a city teleport (index into `spells::TELEPORTS`).
@@ -183,6 +239,9 @@ pub enum Command {
     /// Spend a lamp on this skill (the lamp's skill picker).
     RubLamp(Skill),
     CloseLamp,
+    /// Take this look (the tailor's makeover window).
+    SetAppearance(driftmoor_core::appearance::Appearance),
+    CloseMakeover,
     /// Send a random-event visitor away.
     DismissNpc(usize),
 }
@@ -200,6 +259,7 @@ impl Command {
                 | Command::AttackNpc(_)
                 | Command::AttackBot(_)
                 | Command::TalkNpc(_)
+                | Command::SlayerRewards(_)
                 | Command::TakeGroundItem(_)
                 | Command::TradeWithBot(_)
                 | Command::FollowBot(_)

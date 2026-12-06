@@ -2,7 +2,7 @@
 
 use crate::combat::Npc;
 use crate::render::camera::{
-    interp_tile_vec3, screen_pick, screen_ray_to_ground, tile_to_world_vec3,
+    interp_tile_vec3, on_ground, screen_pick, screen_ray_to_ground, tile_ground,
 };
 use crate::sim::command::Command;
 use crate::types::TilePos;
@@ -10,6 +10,7 @@ use crate::ui::{MenuOption, RightClickMenu, in_game_view};
 use crate::{GameState, ui::frame, ui::help};
 use driftmoor_core::settings::AttackPlacement;
 use driftmoor_core::spells::CombatSpell;
+use driftmoor_core::world::World;
 use macroquad::prelude::*;
 
 /// What the mouse is over in the 3D view.
@@ -26,25 +27,25 @@ struct Hover<'a> {
 impl Hover<'_> {
     /// Is a figure moving from `prev` to `pos` under the mouse?
     /// A monster is picked on any tile of its footprint, or by its drawn body.
-    fn picks_npc(&self, n: &crate::combat::Npc) -> bool {
+    fn picks_npc(&self, world: &World, n: &crate::combat::Npc) -> bool {
         n.footprint().contains(self.tile)
             || self.cam.is_some_and(|cam| {
                 let size = n.kind.size() as f32;
                 screen_pick(
                     cam,
-                    crate::render::actors::npc_world(n, self.tick_alpha),
+                    crate::render::actors::npc_world(world, n, self.tick_alpha),
                     1.7 * size.max(1.0),
                     self.mouse,
                 )
             })
     }
 
-    fn picks(&self, prev: TilePos, pos: TilePos) -> bool {
+    fn picks(&self, world: &World, prev: TilePos, pos: TilePos) -> bool {
         pos == self.tile
             || self.cam.is_some_and(|cam| {
                 screen_pick(
                     cam,
-                    interp_tile_vec3(prev, pos, self.tick_alpha),
+                    on_ground(world, interp_tile_vec3(prev, pos, self.tick_alpha)),
                     1.7,
                     self.mouse,
                 )
@@ -79,9 +80,12 @@ fn opt(
 /// Builds the options for whatever is under the mouse and acts on a click.
 pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32) {
     let (mx, my) = mouse_position();
+    state.ui.hovered_bot = None;
+    state.ui.hovered_tile = None;
     let window_open = state.ui.bank_open
         || state.ui.shop_open
         || state.ui.market_open
+        || state.ui.slayer_rewards.is_some()
         || state.ui.leaderboard_open
         || state.ui.world_map.is_some()
         || state.ui.quest_journal.is_some()
@@ -90,9 +94,10 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     if !in_game_view(mx, my) || window_open || state.help.blocks_mouse(vec2(mx, my)) {
         return;
     }
-    let Some(tile) = screen_ray_to_ground(cam, mx, my) else {
+    let Some(tile) = screen_ray_to_ground(cam, &state.world, mx, my) else {
         return;
     };
+    state.ui.hovered_tile = Some(tile);
     let hover = Hover {
         cam: Some(cam),
         tile,
@@ -101,6 +106,10 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
         shift: is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift),
     };
     let options = menu_options(state, &hover);
+    // The bot under the mouse gets its name label.
+    state.ui.hovered_bot = (state.bots.iter())
+        .find(|b| !state.bot_hidden(b.id) && hover.picks(&state.world, b.prev_pos, b.pos))
+        .map(|b| b.id);
     state.ui.hover_text = format!("{}{}", options[0].label, options[0].target_text());
     state.ui.hover_option = Some((options[0].clone(), options.len() - 1));
     if is_mouse_button_pressed(MouseButton::Left) && state.ui.context_menu.is_none() {
@@ -113,16 +122,15 @@ pub(crate) fn world_click(state: &mut GameState, cam: &Camera3D, tick_alpha: f32
     } else if is_mouse_button_pressed(MouseButton::Right) {
         // A list taller than the view keeps its first options.
         let mut options = options;
-        let fits = ((frame::VIEW_H - 24.0) / 22.0) as usize;
+        let view = frame::view_rect();
+        let fits = ((view.h - 24.0) / 22.0) as usize;
         options.truncate(fits.max(1));
         let menu_h = 24.0 + 22.0 * options.len() as f32;
         let menu_w = crate::ui::menu_width(&options);
         state.ui.world_menu_at = Some(vec2(mx, my));
         state.ui.context_menu = Some(RightClickMenu {
-            x: mx.min(frame::VIEW_X + frame::VIEW_W - menu_w - 2.0),
-            y: my
-                .min(frame::VIEW_Y + frame::VIEW_H - menu_h)
-                .max(frame::VIEW_Y),
+            x: mx.min(view.right() - menu_w - 2.0),
+            y: my.min(view.bottom() - menu_h).max(view.y),
             options,
         });
     }
@@ -277,7 +285,7 @@ fn marker_options(state: &GameState, hover: &Hover) -> Vec<MenuOption> {
     for npc in state
         .npcs
         .iter()
-        .filter(|n| n.is_alive() && hover.picks_npc(n))
+        .filter(|n| n.is_alive() && hover.picks_npc(&state.world, n))
     {
         let name = npc.kind.stats().name;
         let label = if markers.npc_tagged(name) {
@@ -321,7 +329,7 @@ fn picked_object<'a>(
             o.pos.chebyshev_distance(hover.tile) <= 3
                 && o.kind.blocks_movement()
                 && hover.cam.is_some_and(|cam| {
-                    screen_pick(cam, tile_to_world_vec3(o.pos), 1.2, hover.mouse)
+                    screen_pick(cam, tile_ground(&state.world, o.pos), 1.2, hover.mouse)
                 })
         })
     })
@@ -361,7 +369,11 @@ fn spell_options(state: &GameState, hover: &Hover, spell: CombatSpell) -> Vec<Me
     let mut options: Vec<MenuOption> = state
         .npcs
         .iter()
-        .filter(|n| n.is_alive() && n.kind.stats().attackable && hover.picks(n.prev_pos, n.pos))
+        .filter(|n| {
+            n.is_alive()
+                && n.kind.stats().attackable
+                && hover.picks(&state.world, n.prev_pos, n.pos)
+        })
         .map(|n| {
             let stats = n.kind.stats();
             opt(
@@ -400,7 +412,7 @@ fn npc_options(
     examines: &mut Vec<MenuOption>,
 ) {
     let my_level = state.skills.combat_level();
-    let hit = |n: &&Npc| n.is_alive() && hover.picks_npc(n);
+    let hit = |n: &&Npc| n.is_alive() && hover.picks_npc(&state.world, n);
     for npc in state.npcs.iter().filter(hit) {
         let stats = npc.kind.stats();
         examines.push(opt(
@@ -435,6 +447,21 @@ fn npc_options(
                     YELLOW,
                     Command::TalkNpc(npc.id),
                 ));
+                options.push(opt(
+                    "Rewards ",
+                    stats.name,
+                    YELLOW,
+                    Command::SlayerRewards(npc.id),
+                ));
+            }
+            if npc.kind == crate::combat::NpcKind::Hollis {
+                // Straight to the essence cavern, as talking does.
+                options.push(opt(
+                    "Teleport ",
+                    stats.name,
+                    YELLOW,
+                    Command::TalkNpc(npc.id),
+                ));
             }
             if matches!(npc.kind, crate::combat::NpcKind::Visitor(_)) {
                 options.push(opt(
@@ -456,7 +483,9 @@ fn bot_options(
 ) {
     let can_fight = state.world.is_blightlands(state.player_pos) || state.cw.active;
     let my_level = state.skills.combat_level();
-    for bot in state.bots.iter().filter(|b| hover.picks(b.prev_pos, b.pos)) {
+    for bot in (state.bots.iter())
+        .filter(|b| !state.bot_hidden(b.id) && hover.picks(&state.world, b.prev_pos, b.pos))
+    {
         let level = bot.skills.combat_level();
         let name = bot.name;
         if can_fight {
@@ -473,6 +502,17 @@ fn bot_options(
         );
         right_click
             .push(opt("Follow ", name, WHITE, Command::FollowBot(bot.id)).level(level, my_level));
+        let label = if state.settings.is_friend(name) {
+            "Remove friend "
+        } else {
+            "Add friend "
+        };
+        right_click.push(opt(
+            label,
+            name,
+            WHITE,
+            Command::ToggleFriend(name.to_string()),
+        ));
     }
 }
 
@@ -496,25 +536,42 @@ fn object_options(
         } else {
             Color::new(1.0, 0.45, 0.35, 1.0)
         };
-        let label = format!("{} ", obj.kind.default_action());
-        options.push(opt(
-            label,
-            format!("{}{}", obj.kind.name(), short),
-            color,
-            Command::InteractObject(obj.id),
-        ));
+        // Plain scenery (an arena's pillars) has nothing to do but examine.
+        // A middle-floor staircase or ladder: Climb asks which way; both ways are listed.
+        let both_ways = (state.world.climbs.iter().find(|c| c.object_id == obj.id))
+            .filter(|c| c.up.is_some() && c.down.is_some());
+        if !obj.kind.default_action().is_empty() {
+            let action = if both_ways.is_some() {
+                "Climb"
+            } else {
+                obj.kind.default_action()
+            };
+            options.push(opt(
+                format!("{action} "),
+                format!("{}{}", obj.kind.name(), short),
+                color,
+                Command::InteractObject(obj.id),
+            ));
+        }
+        if both_ways.is_some() {
+            let name = obj.kind.name();
+            options.push(opt("Climb-up ", name, color, Command::ClimbUp(obj.id)));
+            options.push(opt("Climb-down ", name, color, Command::ClimbDown(obj.id)));
+        }
         forge_options(state, obj, options);
         if obj.kind == crate::world::ObjectKind::BuildingPlot && obj.depleted_ticks == 0 {
             build_options(state, obj, options);
         }
         // A station offers to go straight back to the last stop taken on its network.
-        let last = state
-            .world
-            .stations
-            .iter()
-            .find(|st| st.object_id == obj.id)
-            .and_then(|st| state.last_trip.get(st.network))
-            .and_then(|&d| state.world.stations.get(d));
+        let stations = &state.world.stations;
+        let last = (stations.iter().position(|st| st.object_id == obj.id))
+            .and_then(|si| {
+                let d = *state.last_trip.get(stations[si].network)?;
+                // Only a stop this one leads to (a town lever only goes to the keep).
+                let to = driftmoor_core::rules::transport::destinations(stations, si);
+                to.contains(&d).then_some(d)
+            })
+            .and_then(|d| stations.get(d));
         if let Some(dest) = last {
             options.push(opt(
                 "Last-destination ",
@@ -636,6 +693,14 @@ mod tests {
     }
 
     #[test]
+    fn the_essence_magus_offers_a_teleport() {
+        let state = GameState::new_headless();
+        let m = menu_on(&state, NpcKind::Hollis);
+        assert_eq!(m[0], "Talk-to", "{m:?}");
+        assert!(m.contains(&"Teleport".to_string()), "{m:?}");
+    }
+
+    #[test]
     fn shift_adds_marker_options_at_the_end() {
         let mut state = GameState::new_headless();
         let npc = state
@@ -699,6 +764,7 @@ mod tests {
         let bones = crate::types::ItemStack {
             id: crate::types::ItemId::Bones,
             amount: 1,
+            noted: false,
         };
         g.world.spawn_ground_item(bones, tile);
         let hover = Hover {
@@ -728,7 +794,14 @@ mod tests {
         let mut g = GameState::new_headless();
         let tile = g.player_pos;
         for id in [ItemId::Bones, ItemId::DragonBones, ItemId::Bones] {
-            g.world.spawn_ground_item(ItemStack { id, amount: 1 }, tile);
+            g.world.spawn_ground_item(
+                ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                },
+                tile,
+            );
         }
         let hover = Hover {
             cam: None,

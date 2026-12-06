@@ -1,6 +1,7 @@
 //! The fixed-frame interface: game view, minimap and orbs, the tabbed side panel, the
 //! filterable chat box, and modal windows (bank, shop, Trading Post, trade).
-//! Everything is laid out in the fixed coordinates from `frame.rs`.
+//! Everything is placed by the frame's `Layout` (`layout.rs`): the fixed frame, or the
+//! resizable view with the interface in its corners.
 
 mod bank;
 mod chat;
@@ -10,9 +11,11 @@ pub mod frame;
 pub mod help;
 mod journal;
 mod lamp;
+pub mod layout;
 mod make_menu;
+pub mod makeover;
 pub(crate) mod map_icons;
-mod market;
+pub mod market;
 mod menu;
 mod minimap;
 mod orbs;
@@ -21,12 +24,14 @@ mod quantity;
 pub mod reward;
 mod shop;
 mod skill_guide;
+mod slayer_rewards;
 mod tabs;
 mod trade;
 pub mod world_map;
 pub mod xp_drops;
 pub mod xp_globes;
 
+pub use market::MarketBuy;
 pub use world_map::{WorldMapView, build_world_map};
 
 use crate::assets::item_models::ItemModels;
@@ -35,6 +40,9 @@ use crate::combat::Npc;
 use crate::economy::{GeneralStore, TradingPost};
 use crate::items::{Equipment, Inventory};
 use crate::quests::{QuestId, QuestLog, QuestStatus};
+use crate::render::text::{
+    centred_hard_shadow, centred_shadow, fit, hard_shadow_text, measure, shadow_text,
+};
 use crate::sim::command::Command;
 use crate::types::{
     ActivePrayers, ChatMessage, CombatStyle, EquipSlot, INVENTORY_SIZE, ItemId, ItemStack, Prayer,
@@ -67,8 +75,8 @@ impl MenuOption {
     }
 
     /// The width of "Verb Target (level-N)" at this text size.
-    pub fn measure(&self, size: u16) -> f32 {
-        let w = |t: &str| measure_text(t, None, size, 1.0).width;
+    pub fn measure(&self, size: f32) -> f32 {
+        let w = |t: &str| measure(t, size);
         let level = self
             .target_level
             .map_or(0.0, |(l, _)| 4.0 + w(&format!("(level-{l})")));
@@ -78,8 +86,8 @@ impl MenuOption {
 
 /// A menu's width: its widest option or its title, plus margins.
 pub fn menu_width(options: &[MenuOption]) -> f32 {
-    let title = measure_text("Choose option", None, 15, 1.0).width;
-    options.iter().map(|o| o.measure(15)).fold(title, f32::max) + 16.0
+    let title = measure("Choose option", 15.0);
+    options.iter().map(|o| o.measure(15.0)).fold(title, f32::max) + 16.0
 }
 
 /// The colour of a combat level in menus, by how far it is from the player's: yellow
@@ -139,6 +147,8 @@ pub struct UiState {
     pub bank_loadout: Option<usize>,
     /// Typing a bank search: only items whose name holds this text show.
     pub bank_search: Option<String>,
+    /// The Trading Post's buy screen: the item search and the offer being set up.
+    pub market_buy: MarketBuy,
     /// The friends list: rows scrolled past, and sorted by location instead of name.
     pub friends_scroll: usize,
     pub friends_by_location: bool,
@@ -150,10 +160,17 @@ pub struct UiState {
     /// The world's default option under the mouse and how many more there are, drawn in
     /// colours while `hover_text` still holds its plain text.
     pub hover_option: Option<(MenuOption, usize)>,
+    /// The bot under the mouse in the game view: it gets a name label.
+    pub hovered_bot: Option<usize>,
+    /// The tile under the mouse in the game view, for the Hovered tile outline.
+    pub hovered_tile: Option<TilePos>,
     /// How many wrapped chat lines back from the newest the chat box shows.
     pub chat_scroll: usize,
-    /// How many items a left-click in the bank moves (`u32::MAX` for all).
+    /// How many items a left-click in the bank moves (`u32::MAX` for all, `BANK_LAST_X`
+    /// for the last typed X).
     pub bank_quantity: u32,
+    /// The bank's amount prompt, while open: what the amount is for, and what is typed.
+    pub bank_x: Option<(crate::sim::command::BankX, String)>,
     /// How many items a left-click in a shop buys.
     pub shop_quantity: u32,
     /// Inventory slot under the mouse, for the item tooltip.
@@ -170,19 +187,25 @@ pub struct UiState {
     pub quest_journal: Option<QuestId>,
     /// The prayer book is choosing quick-prayers instead of switching prayers.
     pub quick_prayer_setup: bool,
+    /// The Worn Equipment tab is showing the full equipment stats instead of the slots.
+    pub equipment_stats: bool,
     /// The lamp's skill picker is showing.
     pub lamp_open: bool,
+    /// The tailor's makeover window, while open.
+    pub makeover: Option<makeover::Creator>,
     /// A chest's loot, shown until closed.
     pub reward: Option<reward::Reward>,
     /// The fairy ring dial window: the station it was opened at and the dials' setting.
     pub fairy_dial: Option<(usize, [u8; 3])>,
+    /// The slayer master's rewards window, open on this tab (`slayer_rewards::TABS`).
+    pub slayer_rewards: Option<u8>,
     /// The skill whose guide (what each level unlocks) is open.
     pub skill_guide: Option<Skill>,
     /// The inventory slot (and its item) picked with "Use", waiting for a target.
     pub selected_use: Option<(usize, crate::types::ItemId)>,
     /// The Make-X menu's products, while it is open over the chatbox.
     pub make_menu: Option<Vec<crate::sim::making::MakeChoice>>,
-    /// The chat box shows "Congratulations" for this skill and level until a click.
+    /// The chat box shows the level-up dialog for this skill and level until a click.
     pub level_up_popup: Option<(Skill, u32)>,
     /// The inventory slot pressed and where: a release there is a click, a drag swaps.
     pub inv_press: Option<(usize, Vec2)>,
@@ -219,14 +242,29 @@ pub(crate) fn price_tip(id: ItemId, amount: u32) -> String {
     )
 }
 
+/// `bank_quantity` when the X button is chosen: left-clicks move the last typed X.
+pub const BANK_LAST_X: u32 = 0;
+
 impl UiState {
+    /// How many items a left-click in the bank moves, with the X button standing for the
+    /// last typed amount.
+    pub fn bank_amount(&self, settings: &Settings) -> u32 {
+        match self.bank_quantity {
+            BANK_LAST_X => settings.bank_last_x.max(1),
+            n => n,
+        }
+    }
+
     /// True while a window or menu sits over the game view (bank, shop, Trading Post, a
     /// trade, the lamp, the world map, a quest page or a right-click menu). The quest
     /// tracker, area banner and XP drops stay hidden then, so they never cover a close button.
-    /// Keys are going into a text box (chat or the bank search), not to hotkeys.
+    /// Keys are going into a text box (chat, the bank search or the Trading Post's search
+    /// and number boxes), not to hotkeys.
     pub fn typing(&self) -> bool {
         self.typing_chat
             || self.bank_search.is_some()
+            || self.bank_x.is_some()
+            || self.market_buy.typing()
             || (self.world_map.as_ref()).is_some_and(|m| m.search.is_some())
     }
 
@@ -236,8 +274,10 @@ impl UiState {
             || self.shop_open
             || self.market_open
             || self.lamp_open
+            || self.makeover.is_some()
             || self.reward.is_some()
             || self.fairy_dial.is_some()
+            || self.slayer_rewards.is_some()
             || self.context_menu.is_some()
             || self.world_map.is_some()
             || self.quest_journal.is_some()
@@ -265,13 +305,17 @@ impl Default for UiState {
             bank_tab: 0,
             bank_loadout: None,
             bank_search: None,
+            market_buy: MarketBuy::default(),
             friends_scroll: 0,
             friends_by_location: false,
             world_menu_at: None,
             click_mark: None,
             hover_option: None,
+            hovered_bot: None,
+            hovered_tile: None,
             chat_scroll: 0,
             bank_quantity: 1,
+            bank_x: None,
             shop_quantity: 1,
             hovered_item: None,
             reset_camera: false,
@@ -280,9 +324,12 @@ impl Default for UiState {
             map_icons: None,
             quest_journal: None,
             quick_prayer_setup: false,
+            equipment_stats: false,
             lamp_open: false,
+            makeover: None,
             reward: None,
             fairy_dial: None,
+            slayer_rewards: None,
             skill_guide: None,
             selected_use: None,
             make_menu: None,
@@ -295,7 +342,6 @@ impl Default for UiState {
     }
 }
 
-/// Is a point inside the 3D game view?
 /// Seconds a click cross shows.
 pub const CROSS_LIFE: f32 = 0.45;
 
@@ -338,8 +384,9 @@ pub fn mark_click(ui: &mut UiState, at: Vec2, cmd: &Command) {
     ui.click_mark = Some((get_time(), at, red));
 }
 
+/// Is a point on the 3D game view, and not on the interface drawn over it?
 pub fn in_game_view(x: f32, y: f32) -> bool {
-    crate::ui::frame::view_rect().contains(vec2(x, y))
+    frame::layout().in_view(vec2(x, y))
 }
 
 /// Short stack labels: 25000 -> "25K", 3200000 -> "3M".
@@ -358,22 +405,29 @@ fn amount_label(n: u32) -> (String, Color) {
 
 /// An item slot: icon plus stack count.
 fn item_cell(models: &ItemModels, stack: ItemStack, x: f32, y: f32, size: f32) {
-    models.draw_stack_icon(stack, x, y, size);
-    if stack.amount > 1 || stack.id.def().stackable {
+    if stack.noted {
+        // A bank note: a paper slip with the item drawn small on it.
+        let (px, py, pw, ph) = (x + size * 0.14, y + size * 0.2, size * 0.72, size * 0.68);
+        draw_rectangle(px, py, pw, ph, Color::new(0.92, 0.88, 0.74, 1.0));
+        draw_rectangle_lines(px, py, pw, ph, 1.5, Color::new(0.48, 0.4, 0.28, 1.0));
+        models.draw_stack_icon(stack, x + size * 0.22, y + size * 0.26, size * 0.56);
+    } else {
+        models.draw_stack_icon(stack, x, y, size);
+    }
+    if stack.amount > 1 || stack.stacks() {
         let (txt, col) = amount_label(stack.amount);
-        draw_text(&txt, x + 2.0, y + 12.0, 15.0, BLACK);
-        draw_text(&txt, x + 1.0, y + 11.0, 15.0, col);
+        hard_shadow_text(&txt, x + 1.0, y + 11.0, 15.0, col);
     }
 }
 
+/// Shadowed interface text, at a native font size on whole pixels (see render::text).
 fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
-    draw_text(t, x, y, size, col);
+    shadow_text(t, x, y, size, col);
 }
 
+/// Shadowed interface text centred on `cx`.
 fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
-    let w = measure_text(t, None, size as u16, 1.0).width;
-    text(t, cx - w / 2.0, y, size, col);
+    centred_shadow(t, cx, y, size, col);
 }
 
 /// A frame button with a label in the middle; true when it was left-clicked.
@@ -384,10 +438,12 @@ fn text_button(label: &str, r: Rect, col: Color, input: &Input) -> bool {
     input.left_clicked && hover
 }
 
-/// A modal window centred in the game view, with a close button. Returns (x, y, close_clicked).
+/// A modal window centred in the game view's free area, with a close button. Returns
+/// (x, y, close_clicked).
 fn modal(title: &str, w: f32, h: f32, mouse: Vec2, clicked: bool) -> (f32, f32, bool) {
-    let x = VIEW_X + (VIEW_W - w) / 2.0;
-    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    let free = frame::layout().free;
+    let x = free.x + (free.w - w) / 2.0;
+    let y = free.y + (free.h - h) / 2.0;
     wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     slate(x, y + 28.0, w, h - 28.0);
@@ -425,6 +481,10 @@ pub struct HudView<'a> {
     pub bank_tabs: &'a driftmoor_core::bank_tabs::BankTabs,
     /// Fairy rings visited, for the dial window's travel log.
     pub fairy_log: &'a [String],
+    /// Music tracks unlocked, the one playing, and whether it was picked from the list.
+    pub music: &'a driftmoor_core::music::MusicLog,
+    pub music_track: Option<driftmoor_core::music::TrackId>,
+    pub music_manual: bool,
     pub shop: &'a GeneralStore,
     pub market: &'a TradingPost,
     pub active_trade: Option<&'a crate::trade::TradeSession>,
@@ -453,6 +513,8 @@ pub struct HudView<'a> {
     pub special_tip: Option<&'a str>,
     /// Timer infoboxes: poison and potion boosts.
     pub timers: &'a [crate::sim::opponent::Timer],
+    /// Slayer task, points and what they bought, for the rewards window.
+    pub pvm: &'a driftmoor_core::pvm::PvmState,
     /// Drops by monster, for the loot tracker tab.
     pub loot: &'a driftmoor_core::trackers::LootLog,
     /// XP gained this session, for the XP tracker tab.
@@ -465,6 +527,8 @@ pub struct HudView<'a> {
     pub clue_target: Option<TilePos>,
     /// Where the tracked quest step's target stands (Quest guidance).
     pub quest_target: Option<TilePos>,
+    /// The route guide's tiles still to walk.
+    pub route: &'a [TilePos],
 }
 
 /// The mouse this frame.
@@ -550,8 +614,8 @@ pub fn draw_hud_and_handle_ui(
             v.clue_target,
             v.quest_target,
             map_icons::quest_icons(v),
-            mouse,
-            left_clicked,
+            v.route,
+            &input,
         );
     }
     if let Some(q) = ui.quest_journal
@@ -580,6 +644,11 @@ pub fn draw_hud_and_handle_ui(
     if ui.lamp_open {
         lamp::draw_lamp(&input, &mut action);
     }
+    if let Some(c) = ui.makeover.as_mut()
+        && let Some(cmd) = makeover::draw_window(c, mouse, left_clicked)
+    {
+        action = Some(cmd);
+    }
     if ui.fairy_dial.is_some() {
         fairy_ring::draw(ui, v.fairy_log, &input, &mut action);
     }
@@ -593,6 +662,9 @@ pub fn draw_hud_and_handle_ui(
     }
     if ui.shop_open {
         shop::draw_shop(ui, v, &input, &mut action);
+    }
+    if ui.slayer_rewards.is_some() {
+        slayer_rewards::draw(ui, v, &input, &mut action);
     }
     if ui.market_open {
         market::draw_market(ui, v, &input, &mut action);
@@ -611,7 +683,8 @@ pub fn draw_hud_and_handle_ui(
 /// shows what it would heal as a lighter segment.
 /// https://github.com/runelite/runelite/wiki/Status-Bars
 fn status_bars(v: &HudView, heal: Option<u32>) {
-    let (top, h, w) = (PANEL_Y + 8.0, PANEL_H - 16.0, 10.0);
+    let l = frame::layout();
+    let (top, h, w) = (l.panel_y() + 8.0, PANEL_H - 16.0, 10.0);
     let max_hp = v.skills.get_level(Skill::Hitpoints).max(1) as f32;
     let max_pp = v.skills.get_level(Skill::Prayer).max(1) as f32;
     let hp = v.current_hp as f32 / max_hp;
@@ -627,9 +700,9 @@ fn status_bars(v: &HudView, heal: Option<u32>) {
         let f = frac.clamp(0.0, 1.0);
         draw_rectangle(x, top + h * (1.0 - f), w, h * f, col);
     };
-    bar(SIDE_X + 14.0, hp, healed, Color::new(0.75, 0.12, 0.1, 1.0));
+    bar(l.side_x() + 14.0, hp, healed, Color::new(0.75, 0.12, 0.1, 1.0));
     bar(
-        SIDE_X + SIDE_W - 24.0,
+        l.side_x() + SIDE_W - 24.0,
         pp,
         None,
         Color::new(0.25, 0.75, 0.85, 1.0),
@@ -648,34 +721,45 @@ fn alert_border(age: f32) {
     draw_rectangle_lines(v.x + 2.0, v.y + 2.0, v.w - 4.0, v.h - 4.0, 6.0, col);
 }
 
-/// The frame is drawn around the game view (never over it).
+/// The interface's backing: in Fixed the wooden frame around the game view (never over
+/// it), with plain margins around the frame in a bigger window; in Resizable a wooden
+/// plate under each cluster. Then the chat box and the side panel's slate.
 fn draw_frame_around_view() {
-    wood(0.0, 0.0, FRAME_W, VIEW_Y - 3.0);
-    wood(0.0, 0.0, VIEW_X - 3.0, FRAME_H);
-    wood(
-        VIEW_X + VIEW_W + 3.0,
-        0.0,
-        FRAME_W - VIEW_X - VIEW_W - 3.0,
-        FRAME_H,
-    );
-    wood(
-        0.0,
-        VIEW_Y + VIEW_H + 3.0,
-        FRAME_W,
-        FRAME_H - VIEW_Y - VIEW_H - 3.0,
-    );
-    brass_border(VIEW_X - 4.0, VIEW_Y - 4.0, VIEW_W + 8.0, VIEW_H + 8.0);
+    let l = frame::layout();
+    if let Some(f) = l.framed {
+        let v = l.view;
+        let s = l.screen;
+        let margin = Color::from_rgba(20, 16, 12, 255);
+        draw_rectangle(0.0, 0.0, s.w, f.y, margin);
+        draw_rectangle(0.0, f.bottom(), s.w, s.h - f.bottom(), margin);
+        draw_rectangle(0.0, f.y, f.x, f.h, margin);
+        draw_rectangle(f.right(), f.y, s.w - f.right(), f.h, margin);
+        wood(f.x, f.y, f.w, v.y - 3.0 - f.y);
+        wood(f.x, f.y, v.x - 3.0 - f.x, f.h);
+        wood(v.right() + 3.0, f.y, f.right() - v.right() - 3.0, f.h);
+        wood(f.x, v.bottom() + 3.0, f.w, f.bottom() - v.bottom() - 3.0);
+        brass_border(v.x - 4.0, v.y - 4.0, v.w + 8.0, v.h + 8.0);
+    } else {
+        for r in l.hud_rects() {
+            wood(r.x, r.y, r.w, r.h);
+        }
+    }
     // Chat box: parchment-dark slate inside a brass rim, filter row beneath.
-    slate(CHAT_X, CHAT_Y, CHAT_W, CHAT_H);
-    brass_border(CHAT_X - 3.0, CHAT_Y - 3.0, CHAT_W + 6.0, CHAT_H + 6.0);
+    let chat = l.chat();
+    slate(chat.x, chat.y, chat.w, chat.h);
+    brass_border(chat.x - 3.0, chat.y - 3.0, chat.w + 6.0, chat.h + 6.0);
     // Side panel between the two tab rows.
-    slate(SIDE_X + 4.0, PANEL_Y, SIDE_W - 8.0, PANEL_H);
+    slate(l.side_x() + 4.0, l.panel_y(), SIDE_W - 8.0, PANEL_H);
     brass_border(
-        SIDE_X - 3.0,
-        TOP_TABS_Y - 3.0,
+        l.side_x() - 3.0,
+        l.top_tabs_y() - 3.0,
         SIDE_W + 6.0,
         TAB_H * 2.0 + PANEL_H + 6.0,
     );
+    if l.framed.is_none() {
+        let map = l.hud_rects()[0];
+        brass_border(map.x, map.y, map.w, map.h);
+    }
 }
 
 #[cfg(test)]
@@ -690,6 +774,7 @@ mod tests {
         for open in [
             |u: &mut UiState| u.bank_open = true,
             |u: &mut UiState| u.shop_open = true,
+            |u: &mut UiState| u.slayer_rewards = Some(0),
             |u: &mut UiState| u.market_open = true,
             |u: &mut UiState| u.quest_journal = Some(QuestId::ALL[0]),
             |u: &mut UiState| u.skill_guide = Some(Skill::Magic),

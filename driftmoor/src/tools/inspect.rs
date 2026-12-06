@@ -181,7 +181,8 @@ pub fn warnings(s: &Snapshot, r: Rect) -> Vec<Warning> {
         } else if !(-1..=1).any(|dx| (-1..=1).any(|dy| (dx, dy) != (0, 0) && s.passable(p(q.x + dx, q.y + dy)))) {
             warn("npc-boxed-in", *q, format!("{name} has no open tile around it"));
         }
-        if !throne(*q) && !near(*q) {
+        let banker = name == "Banker" && crate::worldgen_tests::reach::over_counter(w, &seen, *q);
+        if !throne(*q) && !near(*q) && !banker {
             let kind = match name.as_str() {
                 "Shopkeeper" => "shop-unreachable",
                 "Banker" => "bank-unreachable",
@@ -467,6 +468,7 @@ fn object_color(k: ObjectKind) -> Color {
     match k {
         ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => rgb(12, 52, 12),
         ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock => rgb(150, 105, 70),
+        ObjectKind::EssenceRock => rgb(206, 210, 222),
         ObjectKind::Transport(_) | ObjectKind::EmberPitEntrance => rgb(0, 255, 255),
         ObjectKind::BankBooth => rgb(255, 230, 0),
         ObjectKind::GateClosed | ObjectKind::GateOpen | ObjectKind::KeepDoor => rgb(255, 130, 0),

@@ -24,7 +24,7 @@ mod timing {
     }
 }
 
-/// Reachability: starting in Millbrook, walking and using every transport network,
+/// Reachability: starting in Millbrook, walking, climbing and using every transport network,
 /// you can get next to every NPC, shop, object, item spawn and transport stop.
 /// (The walled throne room, entered by its door, is skipped.)
 #[cfg(test)]
@@ -37,13 +37,21 @@ pub(crate) mod reach {
     pub fn reachable(w: &World, start: TilePos) -> Vec<bool> {
         let mut by_pos: HashMap<TilePos, Vec<TilePos>> = HashMap::new();
         for (i, s) in w.stations.iter().enumerate() {
-            let dests = w
-                .stations
-                .iter()
-                .enumerate()
-                .filter(|(j, d)| *j != i && d.network == s.network)
-                .map(|(_, d)| d.arrive);
+            let dests = driftmoor_core::rules::transport::destinations(&w.stations, i)
+                .into_iter()
+                .map(|d| w.stations[d].arrive);
             by_pos.entry(s.pos).or_default().extend(dests);
+        }
+        // Stairs and ladders between a building's floors.
+        for c in &w.climbs {
+            by_pos.entry(c.pos).or_default().extend(c.up.into_iter().chain(c.down));
+        }
+        // Teleports by NPC and the portals back: Magus Hollis sends you to the essence
+        // cavern (talked to from beside him), and its portal brings you back.
+        {
+            use driftmoor_core::essence_mine as ess;
+            by_pos.entry(ess::MAGE).or_default().push(ess::ARRIVE);
+            by_pos.entry(ess::PORTAL).or_default().push(ess::RETURN);
         }
         let mut seen = vec![false; (MAP_WIDTH * MAP_HEIGHT) as usize];
         let mut q = VecDeque::from([start]);
@@ -63,7 +71,7 @@ pub(crate) mod reach {
                             }
                         }
                     }
-                    if (dx == 0 || dy == 0) && !seen[tile_index(n.x, n.y)] && w.is_tile_walkable(n) {
+                    if (dx == 0 || dy == 0) && !seen[tile_index(n.x, n.y)] && w.can_step_opening_doors(p, n) {
                         seen[tile_index(n.x, n.y)] = true;
                         q.push_back(n);
                     }
@@ -71,6 +79,20 @@ pub(crate) mod reach {
             }
         }
         seen
+    }
+
+    /// Whether a player on a `seen` tile can talk to someone on `q` over a bank counter:
+    /// a booth beside `q` with a reachable tile beside it (bankers stand behind the
+    /// booths, out of reach).
+    pub fn over_counter(w: &World, seen: &[bool], q: TilePos) -> bool {
+        w.objects.iter().any(|o| {
+            o.kind == crate::world::ObjectKind::BankBooth
+                && o.pos.chebyshev_distance(q) <= 1
+                && [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|&(dx, dy)| {
+                    let n = TilePos::new(o.pos.x + dx, o.pos.y + dy);
+                    in_map(n.x, n.y) && seen[tile_index(n.x, n.y)]
+                })
+        })
     }
 
     /// Everything in the world that can't be reached, as readable lines.
@@ -87,7 +109,8 @@ pub(crate) mod reach {
         let skip = |p: TilePos| crate::keep::in_throne_room(p);
         let mut bad = Vec::new();
         for (name, p) in npcs {
-            if !skip(*p) && !near(*p) {
+            let banker = name == "Banker" && over_counter(w, &seen, *p);
+            if !skip(*p) && !near(*p) && !banker {
                 bad.push(format!("npc {} at {:?}", name, p));
             }
         }

@@ -336,8 +336,8 @@ fn whitehold(b: &mut Builder) {
     b.object(t(638, 491), O::MarketBooth);
     b.object(t(628, 504), O::MarketBooth);
     b.object(t(638, 504), O::MarketBooth);
-    // The fountain basin in the middle of the square.
-    b.fill(t(632, 496), t(635, 498), Terrain::Water);
+    // The fountain in the middle of the square.
+    b.fountain(t(632, 497), 4, 2);
     b.group(NpcKind::Man, t(633, 495), 3, 5);
     b.group(NpcKind::Woman, t(633, 500), 3, 5);
 
@@ -442,6 +442,7 @@ fn rimwick(b: &mut Builder) {
         t(638, 627),
         &[
             (I::Needle, 10),
+            (I::Thread, 20),
             (I::Knife, 5),
             (I::Hammer, 5),
             (I::Wool, 20),
@@ -785,14 +786,32 @@ fn grubtown(b: &mut Builder) {
 }
 
 fn frostpeak(b: &mut Builder) {
-    // The hermit's hut on the summit.
-    b.ellipse(t(678, 400), 5, 3, Terrain::Snow);
-    b.house(t(675, 398), t(681, 402), t(678, 402));
-    b.object(t(678, 399), O::Altar);
-    b.npc(NpcKind::Man, t(676, 400));
+    // A lone peak in the downs, snowy at the top, with grey crags round its flanks and
+    // grass at its foot (OSRS Ice Mountain is snow-covered, with bare trees on its slopes).
+    // https://oldschool.runescape.wiki/w/Ice_Mountain
+    let summit = t(678, 401);
+    b.peak(summit, 15.0, 14.0, 5.5);
+    b.blob(summit, 10, 9, Terrain::Snow, true);
+    for (x, y, rx, ry) in [
+        (669, 395, 4, 2),
+        (680, 391, 4, 2),
+        (689, 396, 3, 3),
+        (691, 405, 2, 4),
+        (686, 411, 4, 2),
+        (666, 405, 2, 4),
+    ] {
+        b.blob(t(x, y), rx, ry, Terrain::Rock, false);
+    }
+    // On the summit, the Frost Ring: a ring of standing stones round an old altar, open
+    // to the south where the path comes up, with a hermit who keeps it.
+    for (dx, dy) in [(-3, 0), (-2, -2), (0, -3), (2, -2), (3, 0), (-3, 2), (3, 2)] {
+        b.block(t(summit.x + dx, summit.y + dy), Terrain::Rock);
+    }
+    b.object(summit, O::Altar);
+    b.npc(NpcKind::Man, t(677, 403));
     b.road(
         &[
-            t(678, 403),
+            t(678, 404),
             t(676, 410),
             t(672, 416),
             t(684, 424),
@@ -800,6 +819,19 @@ fn frostpeak(b: &mut Builder) {
         ],
         2,
     );
+    // Bare, snow-dusted trees on the upper slopes, and a few green ones lower down.
+    for (x, y) in [
+        (672, 399),
+        (684, 398),
+        (673, 406),
+        (684, 405),
+        (671, 402),
+        (687, 402),
+        (664, 399),
+        (692, 399),
+    ] {
+        b.scenery(t(x, y), O::Tree);
+    }
     // The stairs down to the dwarven mine, at the mountain's foot.
     b.hall(t(662, 417), t(670, 423), &[t(670, 420)]);
     b.road(&[t(671, 420), t(674, 419)], 2);

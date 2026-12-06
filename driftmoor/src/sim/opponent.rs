@@ -41,6 +41,24 @@ impl GameState {
         })
     }
 
+    /// The bot the player is fighting (either way round), while the fight is recent.
+    pub(crate) fn bot_foe(&self) -> Option<usize> {
+        match self.fighting {
+            Some((PendingInteraction::AttackBot(id), tick))
+                if self.tick_count.saturating_sub(tick) <= OPPONENT_SHOW_TICKS =>
+            {
+                Some(id)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether "Hide bots" hides bot `id`: every bot but one fighting the player is not
+    /// drawn and cannot be clicked. https://github.com/runelite/runelite/wiki/Entity-Hider
+    pub(crate) fn bot_hidden(&self, id: usize) -> bool {
+        self.settings.hide_bots && self.bot_foe() != Some(id)
+    }
+
     /// Who the player is fighting, while the fight is recent and the target is alive.
     pub(crate) fn opponent(&self) -> Option<Opponent> {
         let (target, tick) = self.fighting.as_ref()?;
@@ -73,15 +91,23 @@ impl GameState {
         }
     }
 
-    /// The Slayer task as one line, e.g. "Slayer: 14 Goblins left".
+    /// The Slayer task as one line, e.g. "Slayer: 14 Goblins left", then the Slayer reward
+    /// points once there are any ("Slayer points: 40" alone between tasks).
     pub(crate) fn slayer_line(&self) -> Option<String> {
-        let task = self.pvm.slayer_task.as_ref()?;
-        Some(format!(
+        let points = self.pvm.slayer_points;
+        let Some(task) = self.pvm.slayer_task.as_ref() else {
+            return (points > 0).then(|| format!("Slayer points: {points}"));
+        };
+        let line = format!(
             "Slayer: {} {}{} left",
             task.remaining,
             task.target_name,
             if task.remaining == 1 { "" } else { "s" }
-        ))
+        );
+        Some(match points {
+            0 => line,
+            _ => format!("{line} ({points} points)"),
+        })
     }
 }
 

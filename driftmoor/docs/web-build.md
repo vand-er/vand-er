@@ -71,7 +71,7 @@ Autosave: `driftmoor/src/main.rs:74-79`. `AUTOSAVE_SECS` is 60.0 on desktop and 
 
 ## `index.html`
 
-- Canvas `#glcanvas` (`tabindex="1"`). The CSS is `position:absolute; inset:0; margin:auto; width/height:100%; max-width:1020px; max-height:671px`. The canvas fills the iframe up to the game's fixed frame and is centred when the iframe is bigger (fullscreen). The 1020x671 values must match `FRAME_W`/`FRAME_H` in `driftmoor/src/ui/frame.rs`, which `window_conf()` (`main.rs`, `window_resizable: false`) also uses. If you change the frame size, update the CSS, the itch viewport and the README.
+- Canvas `#glcanvas` (`tabindex="1"`). The CSS is `position:absolute; inset:0; margin:auto; width/height:100%`: the canvas fills the iframe, fullscreen included. The game lays itself out in it (`driftmoor/src/ui/layout.rs`, ADR 0003): the Fixed client layout centres the 1020x671 frame in a bigger canvas, Resizable fills it. 1020x671 (`FRAME_W`/`FRAME_H`) is the smallest size the interface fits, so the itch viewport stays at 1020 x 671. If you change the frame size, update the itch viewport and the README.
 - Background `#14100c`. The `#loading` div ("Loading Driftmoor...") is hidden by a `requestAnimationFrame` poll once `wasm_exports` exists. Rust then draws its own "Driftmoor - building the world..." frame twice before world generation (`main.rs:~2935`), because otherwise the browser shows nothing until the first presented frame.
 - Input:
   - `mousedown`: focuses the canvas so keys work. It calls `preventDefault` on the middle button, which stops autoscroll.
@@ -97,7 +97,10 @@ Autosave: `driftmoor/src/main.rs:74-79`. `AUTOSAVE_SECS` is 60.0 on desktop and 
 
 - Kind of project: **HTML**. Upload `driftmoor-web.zip` and tick **This file will be played in the browser**.
 - Embed: viewport **1020 x 671**, **Fullscreen button** on, *SharedArrayBuffer support* off (not needed).
-- itch does not pull from GitHub. After code changes, a person must re-upload the zip from the latest release (or a local build) on the itch dashboard. Agents cannot do this.
+- **Uploads go through butler, never the dashboard.** `driftmoor/web/push_itch.sh` installs butler if needed, builds `dist/web` and runs `butler push dist/web weedpeninmypocket/driftmoor:html5 --userversion <short sha>`. Butler diffs against the last push, so only changed files upload. Flags: `--no-build` (push the existing `dist/web`), `--dry-run`. `ITCH_TARGET` overrides the target.
+- **CI pushes automatically.** The `web` job in `release.yml` runs `push_itch.sh --no-build` after building, so every push to the branch that touches the game updates itch. It is skipped while the repo has no `BUTLER_API_KEY` secret.
+- **Agents:** after pushing game changes, CI updates itch for you; don't upload by hand. To push from a session (for example when CI is down), the session needs `BUTLER_API_KEY` (an itch.io API key) and network access to `broth.itch.zone`, `itch.io` and `api.itch.io`. Never paste the key into chat, a commit or a file.
+- The `html5` channel's upload must have **This file will be played in the browser** ticked once on the itch dashboard; later butler pushes to that channel keep it.
 
 ## Gotchas (things that break or misbehave on wasm)
 

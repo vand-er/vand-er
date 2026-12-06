@@ -60,6 +60,10 @@ driftmoor/                      bin. Window, input, drawing, sound, dev tools.
   src/render/
     scene.rs                    draws the world from core state with tick interpolation
     terrain.rs                  height mesh, slope shading, water, cliffs, bridges, roof hiding
+    lit.rs                      LIGHT and LitBatch: one light, lit boxes/spheres/cylinders/cones
+                                batched into meshes; walls, scenery, creatures and characters
+    seed.rs, rocks.rs, trees.rs stable per-tile variation; mining-rock and tree models
+    deadland.rs                 bones, stones and dead tufts littering the Blightlands' ash
     actors.rs, objects.rs, ground_items.rs, effects.rs (hitsplats, click crosses, projectiles)
     camera.rs, palette.rs (every colour lives here, not in core)
   src/ui/                       frame.rs plus one file per window or tab: inventory, bank, shop,
@@ -84,6 +88,235 @@ module, with a doc comment linking the wiki page that defines the order:
 6. World timers: resource respawns, ground item visibility and despawn, fires, gravestones
 7. Regeneration: HP every 100 ticks, prayer drain, run energy, special attack energy
 8. Emit Events for the presentation layer
+
+### Lighting
+
+Every model in the 3D view is built through `render::lit::LitBatch` (`cube`, `block`,
+`cube_faces_in`, `sphere`, `ellipsoid`, `cylinder`, `cone`, and `cube_in`/`rod_in` in an
+explicit frame; shapes go in the batch's `frame`). Each face is shaded once on the CPU from the
+one `lit::LIGHT` direction (`lit::brightness`), then tinted (`alpha`, `flash`) and faded into
+`fog`. Faces gather into meshes of at most 4,800 indices, so a whole scene is a handful of draw
+calls. No outlines, no shaders: form comes from the light. New models use the batch, not raw
+`draw_cube`.
+
+Per-tile variation (lump layout, scale, turn) comes from `render::seed::Seeded::at(p)` /
+`Seeded::tile(x, y)`, a hash of the tile, so models never flicker or reshuffle between frames
+and nothing is stored. `render::rocks::ore_rock(b, p, Some(vein) | None)` builds mining rocks
+(grey stone lumps with ore chunks; `None` is the mined-out rock).
+`render::trees::tree_look(world, kind, pos) -> Option<TreeLook>` picks Normal, Oak, Willow,
+Dead or Pine from where a tree stands (Blightlands, haunted lands via
+`worldgen::base::in_haunted_lands`, snow, sand); `draw_tree(b, look, snowy, p)` builds it on its tile's
+seed (stumps stay in `objects::draw_stump`). Leaves stay above a standing player's
+head outside the trunk's own tile (tested against `Body::Human.frame()`).
+
+### Terrain height
+
+The ground has one height per tile corner: `driftmoor_core::heightfield::Heightfield`
+(`corner(cx, cy)`, `tile_corners(x, y)` as NW, NE, SE, SW, `height_at(x, z)` on the tile's two
+triangles, folded along the flatter diagonal (`Heightfield::folds_nw_se`, which the drawn mesh
+uses too), `ray_hit(origin, dir, max_t)` for picking). `worldgen::heights::build(&tiles)` makes it
+from the finished terrain with seeded value noise: rolling hills up to `heights::HILL` on open
+land that ramp down to level within a few tiles of water, floors, walls, bridges and the
+ditch, so towns and rivers stay at height 0; dungeons are flat. It is never saved: it lives in
+`World::heights` (an `Arc`, shared by every copy of the world) and is rebuilt with the world.
+`World::height_at(x, z)` is the one way to ask; tile (x, y)'s centre is (x + 0.5, y + 0.5).
+
+Height is presentation and picking only: movement, paths and line of sight stay on the 2D
+tile grid. In `driftmoor/`, `render::camera::tile_ground(world, pos)` and
+`on_ground(world, p)` put things on the ground (actors via `actors::npc_world` /
+`bot_world`, the player in `Scene::new`, objects, ground items, markers, projectiles), and
+`screen_ray_to_ground(cam, world, mx, my)` marches the mouse ray over the heights
+(`camera::ray_to_tile`), so a click on a slope lands on the tile under the mouse.
+`render::terrain` draws each tile as two triangles folded along the flatter diagonal
+(`tile_triangles`), each shaded once by its slope (`slope_light`); raised blocks reach down
+to their tile's lowest corner (`block_span`). Later steps change the corner heights in
+`worldgen::heights`, not the drawing.
+
+Mountains (#38) are raised ground, not blocks. A corner ringed by four `Terrain::Rock` tiles
+(`heights::mountain_corner`) rises from a crag of about 1.5 at the rock's edge to craggy
+peaks up to `heights::PEAK` (4.0) five tiles in. Open land within a few tiles takes a share of
+that mass as foothills, so roads climb through passes at a walking grade (a test holds every
+walkable tile's corner steps under 0.8). Level ground inside the mountains (a yard, a lake)
+lies flat on a shelf at its lowest foothill height, which is 0 in the lowlands. Collision is
+unchanged: rock is still impassable. In `render::terrain`, rock that is part of a mountain
+(`heights::in_mountain`) is drawn as the ground itself: triangles steeper than about 50
+degrees (`is_cliff`) take the darker `pal::CLIFF`, about one tile in ten carries a
+`rocks::boulder`, and the ragged rock tiles along a mountain's edge are big dark boulders.
+Lone rocks (headstones, pillars, single outcrops) keep their lit blocks.
+
+Lone peaks (#133) are shaped by worldgen, not by the rock: `Builder::peak(c, rx, ry, height)`
+records a `heights::Peak`, and `heights::build(tiles, peaks)` adds `Peak::lift` (a rounded
+dome, flat-ish on top, with a wavering rim) to the soft part of every corner under it, so the
+roads, snow and rock on it all climb (`build_sized` is the no-peak form the synthetic tests
+use; `build_shaped` takes both). Frostpeak is the one peak today: a 5.5-tile dome with a snow
+cap, grey crags on its flanks and grass at its foot, and on top a ring of lone rock tiles
+round an altar. Lone rock on snow is drawn as a standing stone (`terrain::standing_stone`: a
+tapered blue-grey slab with snow on its head, `pal::STANDING_STONE`). Trees on snow above
+`trees::TREE_LINE` (2.5) are bare, and bare trees in snow carry snow on their branches.
+
+Biome borders (#195) follow no ruler. In `worldgen::base`, `paint_ground_polygon` tests each
+tile at a point pushed up to `BORDER_WARP` (7) tiles by low-frequency noise (`wobble`, built
+on `heights::value_noise`), except along the sea, so the desert, the haunted lands and the
+elven woods have wandering edges. The frozen north ends where `wobble` bends its snow line
+(up to 13 tiles either way), the troll highlands carry snow in noise drifts (`drift`) that
+thin out at the edges, and the Blightlands' ash gives out raggedly a few tiles short of its
+open east side (its rule rectangle and the ditch are unchanged). `Builder::blob` uses smooth
+noise too, so lakes, swamps and outcrops have bending edges instead of single-tile specks.
+How much a tile rolls into hills is averaged over 5x5 tiles, so heights settle where sand or
+marsh meets grass. In `render::terrain`, open ground that blends takes its corner colour from
+`biome_corner`: the blending ground within `BLEND_R` (2) tiles, the four touching tiles
+weighted 3 to 1, computed once per corner per frame. Grass a tile or two from snow is
+already frosted, and sand and ash fade in over a few tiles.
+
+The Blightlands ditch (#194) is a dug trench, not a stripe. In `worldgen::heights`, the corners
+of each open `BlightDitch` tile drop to a floor `DITCH_DEPTH` (0.45..0.65) down that wanders
+along its length; the tiles either side are its walls (`heights::in_ditch`), and along
+stretches of the north side (`wide_wall`) the wall reaches out a second tile so the edge
+wanders. The lip keeps a third of its height and crumbles a little, and the rings beyond ease
+down to it (`DITCH_EASE`), so every step stays walkable. Where a road meets the ditch
+(`heights::ditch_crossing`) it is filled in: a level causeway drawn as the road. The row is
+still the one `BLIGHT_DITCH_Y` the rules use; only its shape changed. `render::terrain` draws
+the floor in `pal::BLIGHT_DITCH` (dark earth) and the walls in `pal::DITCH_BANK` with a crisp
+edge (`ditch_trench`); lone rocks on the ash are boulders (`ash_outcrop`). Worldgen stands dead
+trees (plain `Tree` objects, drawn dead by `trees::tree_look`) on about 0.6% of the ash, and
+`render::deadland::ash_litter` scatters bones, stones and dry tufts on about 1 ash tile in 6
+(and `ditch_stones` on the trench floor), from the tile's seed, low enough to walk over.
+
+Water (#76) lies `heights::WATER_SINK` (0.3) below its banks. Each corner drops by how many of
+its four tiles are wet (`BANK_DROP`: 1 wet tile stays up, 2 dips just under the water, 3 lies
+deeper, 4 is the bed at -0.7; a lone pool tile drops 0.4 all round), so the banks slope in and
+the waterline is wherever the ground crosses the water's level. On a staircase of water tiles
+that line is one straight diagonal (a test checks every crossing lies on `x + z = c`). Besides
+the corners, `Heightfield` holds two flat surfaces: `water_level(x, y)` over water tiles and
+the tiles beside them, and `deck(x, y)` for bridge tiles over water (below); corners where a
+bridge meets dry land stay up, so a deck's ends meet the bank flush.
+`surface_at(x, z)` (and `World::surface_at`) is the deck, the water or the ground, whichever
+is on top; `on_ground`, `tile_ground`, markers, path outlines and `ray_hit` use it, so fishing
+spots float and a click on water lands on the water. `render::terrain` draws the bed under
+the water's tiles in the bank's colour where it rises out, then one opaque sheet per tile at
+the water level (`GroundMesh::water`): its colour comes from the depth at each corner
+(`water_tone`: pale `pal::WATER_SHALLOW` over the sloping banks, `pal::WATER` over the bed)
+and each triangle drifts slowly in brightness (`ripple`). It is opaque on purpose: nothing to
+sort, and the WebGL canvas stays opaque.
+
+Bridges and piers (#75) are raised decks, not ground. A bridge tile is over the water when
+water lies beside it, when it sits between two such tiles (the middle of a wide bridge), or
+when its patch of bridge touches no land (the inside of a pier's broad end); those tiles are
+wet, so the bed runs on under them. `heights::bridge_decks` groups them into 4-connected
+stretches: one that meets walkable land in two or more places apart is a bridge, else a
+pier. `Heightfield::deck(x, y) -> Option<heightfield::Deck>` gives each tile's `corners`
+(NW, NE, SE, SW), `along_x` (the way it runs) and `bridge`. A bridge climbs from each bank
+over `BRIDGE_RAMP` (2) tiles to `heights::BRIDGE_RISE` (0.4) above it; a pier rises
+`heights::PIER_RISE` (0.1) within its first tile. Corners touching land stay at the bank, so
+the ends meet the ground flush. `Deck::height_at(tx, tz)` is bilinear and `surface_at` uses
+it, so actors, objects and clicks follow the ramps (feature test
+`walking_over_a_raised_bridge`). Movement is unchanged: the tile grid has no planes, so
+nothing passes under a bridge yet. `render::terrain::draw_deck` draws three planks per tile
+across the way the deck runs (`pal::BRIDGE` / `BRIDGE_PLANK`, toned by their place along
+it), a `BRIDGE_BEAM` edge down every side not against more deck, and `BRIDGE_POST` posts
+down to the bed on every other outer corner over water; every other post of a pier stands
+up through the planks as a mooring post. `LitBatch::quad(pts, col)` draws any four-sided face.
+Bridges (not piers) are railed (#196): `terrain::railed(world, x, y, dx, dy)` is true on a
+side whose neighbour is neither deck nor walkable ground, and `draw_rails` runs a top rail at
+`RAIL` (0.6) and a middle rail (`pal::BRIDGE_RAIL`) along it, following the deck up its ramps,
+with a post at each tile corner and a taller, stouter end post where the rail stops at a bank.
+The ends that meet land stay open.
+
+Regions have their own look (#104). `worldgen::style::style_at(pos)` names a tile's
+`Style` (Heartland, WhiteKingdom, Westland, Fjord, Desert, Haunted, Elven, Jungle, Blight,
+Underground) from the kingdoms' atlas lines; core stores no colours. `render::palette::style_look`
+turns a style into a `StyleLook`: house wall and roof colours, a `RoofKind` (tiled, slate,
+thatch, turf, flat) that shapes the eave on a house wall's top today (tile walls in
+`terrain::draw_house_wall`, timber edge walls in `walls::draw_wall`) and is there for whole
+roofs, and a ground tint. `render::ground::StyleField` samples the tint once per 8x8 block
+and interpolates between block centres, so it fades in over a few tiles; the ground mesh and
+the minimap both use it (one field per frame).
+
+The ground has no checkerboard (#56). Each corner's colour is multiplied by
+`ground::ground_noise`, smooth value noise within 5% either way, and `ground::cut_corner`
+cuts a path's bends on the diagonal: a path tile with open ground on two sides that share
+a corner gives that half of the tile to the grass, and grass with path on two such sides
+gives its half to the path, so a 45-degree road runs as one straight edge. A cut tile is
+drawn as four triangles round its middle, which lies on the fold, so its surface (and
+`height_at`) is unchanged. Shores are straight through the water's level (above).
+
+### Upper floors (planes)
+
+`TilePos` stays 2D. An upper floor (OSRS planes 1-3) is a rectangle in the underground band
+that stands one-to-one for its building's footprint: `driftmoor_core::floors::FLOORS` lists
+them (building, plane, `ground_min..ground_max`, band corner `at`). `floors::floor_at`,
+`plane(p)` and `ground_of(p)` answer from positions alone; each floor is its own
+`worldgen::area_id`, so nothing from another floor or dungeon is drawn beside it.
+`worldgen::floors` builds the rooms (paving inside, a wall round it, rock outside that the
+renderer skips) and the stairs and ladders as `World::climbs` (`Climb { up, down }`, landing
+beside the stairs over the same spot). Clicking one climbs; a middle one asks, and
+`Command::ClimbUp`/`ClimbDown` pick the way. Upstairs, `render::scene::draw_below` first draws
+the surface around `ground_of(player)` shifted under the floor and `plane * FLOOR_HEIGHT`
+down, greyed with a screen wash; the floor is then drawn on top as usual. Music and place
+names follow `ground_of`. To add a floor: a `FLOORS` row in a free band strip and a
+`column(..)` in `worldgen::floors`.
+
+### Walls and doors on tile edges: the collision grid
+
+`driftmoor_core::walls` keeps 16 bits per tile in `World::collision`, after RuneLite's
+`CollisionDataFlag`: walls on its N/E/S/W edges, closed doors on those edges, the walls'
+`Material` (stone, timber, fence: how they are drawn, and fences don't block sight),
+`OBJECT` (an object on the tile blocks movement) and `OBJECT_SIGHT` (one blocks line of
+sight). Both tiles beside an edge carry an edge's bit. `is_tile_walkable` and `blocks_sight`
+read the object bits; terrain stays in `World::tiles` (already one lookup).
+
+The grid is built once with the world (`rebuild_collision`) and then kept up as objects
+change, never rebuilt per tick: `refresh_tile(p)` recomputes one tile's object bits, and
+`place_object`, `remove_object`, `light_fire`, a fire burning out, a fishing spot moving and
+`set_object_kind` (gates, box traps) call it; `toggle_door` and a door swinging shut set
+their door bits. Change an object's kind or position only through these (never
+`object_at_mut(..).kind = ..`). A felled tree or mined rock keeps its kind (a stump still
+blocks, as in OSRS), so depletion needs no update. The feature test
+`collision_grid_follows_doors_gates_and_trees` checks the grid against a fresh rebuild.
+
+`World::can_step` checks the edge bits (a diagonal needs both ways round the corner open,
+which is how wall corners stop corner cutting), and so do the player's BFS, the bots' and
+NPCs' A*, `npc_step`, `has_line_of_sight` (`sight_crosses`), `melee_reach`, `touches` and
+`can_use_object`. `Builder::building` (houses, halls, banks, pens) floors the whole
+rectangle and puts walls on its outer edges, with an `ObjectKind::Door(side, state)` in
+each doorway: `Closed` for houses, `Fixed` (open for good) for stone halls and banks.
+`World::toggle_door` opens and closes one; an opened door swings shut after
+`DOOR_RESET_TICKS`. The route guide (`long_route`) and the reachability test pass closed
+doors (they can be opened); nothing else does. `render::walls` draws edge walls as thin
+slabs and hangs the doors.
+
+Older builders still lay whole-tile walls (`Terrain::CastleWall`, `HouseWall`, `Fence`:
+`ring`, `town_wall`, `tower`, `wall_h`/`wall_v`, the legacy towns, arenas). At the end of
+generation `worldgen::edge_walls::convert` moves them onto edges: each thin wall tile takes
+the ground of the side it joins and a wall goes on its edge toward the other side, so
+buildings get their border tiles back. The side it joins: the inside of the roof over it,
+else the smaller of the areas beside it (doorways, short gaps in a straight run, count as
+closed while measuring), else, for a free-standing wall, the side toward the middle of its
+run. Moved tiles with different sides get a wall between them. A bank counter that ran up
+to a wall tile runs on over the freed tile (with a banker behind), so the staff side stays
+shut. Left as tiles: thick masonry (any wall tile in a 2x2 block of wall, rock or cave
+wall: tower corners, the rooms of upper floors) and a keep's rim (`render::keeps`). The
+test `moving_walls_onto_edges_opens_no_new_way_through` checks that no two areas holding
+anything are joined by the move.
+
+### Roofs and the camera cutaway
+
+`driftmoor_core::roofs` holds one `Roof` (tile rectangle and `RoofStyle`: Gable, Flat, Spire,
+Keep) per building, in `World::roofs` (an `Arc`, never saved). `Builder::building` records
+one for every house, hall and bank (pens get none; a room inside a roofed hall shares its
+roof, `roofs::add`), `Builder::tower` caps rings of radius 3 or less with a spire, and
+`Builder::finish` finds the older tile-walled houses with `roofs::tile_houses` (a floor
+room ringed by `HouseWall`, stopping at doorways) before their walls move onto edges. `Roof::shown(player, hide_all)` is the
+rule: hidden while the player stands under it, or always with Settings > Display > Hide
+roofs (`Display::hide_roofs`), as OSRS's selective/always option. `render::roofs` draws
+them as `palette::roof_look` says: a house's gable takes its region's `RoofKind` and colours
+(steep thatch, slate, tiles, low turf, flat in the desert); halls, banks and towers are stone.
+`render::sight::Sight` is the camera's line to the player's chest: an edge wall or wall
+block it crosses below the wall's top is drawn as a 0.35-tall stub (`STUB`), and a roof
+it passes through is left out. Roofs are drawing only: they never block movement or sight.
+A `Keep` roof (Millbrook Castle) marks a tile-walled castle: `render::keeps` raises the
+`CastleWall` tiles on its rim to `KEEP_WALL` (3.2), puts a square tower on each corner and a
+gatehouse (two towers and a lintel) over each gap in the rim, and the roof sits inside them.
 
 ### Two doors in and out
 
@@ -191,7 +424,7 @@ Move in small, always-green steps (a strangler, not a rewrite). Each step is its
    with each character. The plugin and QoL epics add their options here: the idle notifier's
    settings, for one. The settings tab shows the run and music toggles; the chat filter is set
    from the chat box with `Command::SetChatFilter`. `driftmoor-core/src/save.rs` owns the save
-   format: `SaveData`, `SAVE_VERSION` (now 6) and `STEPS`, one migration per version (0/1 to 2
+   format: `SaveData`, `SAVE_VERSION` (now 13) and `STEPS`, one migration per version (0/1 to 2
    moves small-map positions onto the continent; 3 adds settings). `save::from_json` reads any
    older version and refuses newer ones. `driftmoor/src/save.rs` only stores and lists the files.
    `driftmoor-core/tests/save_versions.rs` loads a real version 2 save

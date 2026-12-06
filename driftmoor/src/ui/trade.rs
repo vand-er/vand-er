@@ -112,10 +112,29 @@ fn draw_offers(
     {
         draw_rectangle(x, by + 8.0, 264.0, 230.0, SLATE_DARK);
         draw_rectangle_lines(x, by + 8.0, 264.0, 230.0, 1.5, BRASS_DARK);
-        text(&title, x + 6.0, by + 26.0, 16.0, HIGHLIGHT);
-        let worth = format!("Value: {} gp", commas(value as u64));
-        let w = measure_text(&worth, None, 14, 1.0).width;
-        text(&worth, x + 258.0 - w, by + 26.0, 14.0, INK);
+        // The value goes right; a long trader's name drops "Value:" and is then cut.
+        let gp = format!("{} gp", commas(value as u64));
+        let long = format!("Value: {gp}");
+        let room = |w: &str| 252.0 - 10.0 - measure(w, 14.0);
+        let worth = if measure(&title, 16.0) <= room(&long) {
+            long
+        } else {
+            gp
+        };
+        text(
+            &fit(&title, 16.0, room(&worth)),
+            x + 6.0,
+            by + 26.0,
+            16.0,
+            HIGHLIGHT,
+        );
+        text(
+            &worth,
+            x + 258.0 - measure(&worth, 14.0),
+            by + 26.0,
+            14.0,
+            INK,
+        );
         for (i, st) in items.iter().enumerate() {
             let cx = x + 6.0 + (i % 5) as f32 * 51.0;
             let cy = by + 34.0 + (i / 5) as f32 * 51.0;

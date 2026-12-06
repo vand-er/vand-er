@@ -24,8 +24,8 @@
 //! * `DRIFTMOOR_DEMO_BOSS=<name>` (boss) which boss to fight (default Vyrnax).
 //! * `DRIFTMOOR_DEMO_WAVE=4` (pits) the Ember Pits wave to start on.
 //! * `DRIFTMOOR_DEMO_BARE=1` hides the whole interface (side panel, chat, minimap,
-//!   tracker, banners, XP drops) and draws the 3D view across the full 1020 x 671
-//!   frame, for banner art.
+//!   tracker, banners, XP drops) and draws the 3D view across the whole window
+//!   (1020 x 671 unless `DRIFTMOOR_WINDOW` says otherwise), for banner art.
 //! * `DRIFTMOOR_DEMO_FOV=0.5` the camera's vertical field of view (default 0.78).
 //! * `DRIFTMOOR_DEMO_TITLE=driftmoor` the player's overhead text, drawn huge (each
 //!   pixel of the game font a `DRIFTMOOR_DEMO_TITLE_SCALE`-pixel block, default 6, with
@@ -107,18 +107,25 @@ fn banner_at() -> Option<TilePos> {
 /// Seconds the scene runs before its clock starts (the world settles, bots spread out).
 const WARMUP: f64 = 1.5;
 
-/// Interface spots the hand clicks (centres, in frame pixels; see ui.rs).
-const SPEC_ORB: Vec2 = vec2(784.0, 200.0);
-const GLOBE: Vec2 = vec2(934.0, 182.0);
+/// Interface spots the hand clicks (centres, in window pixels; see ui/layout.rs). The
+/// demo plays in the fixed frame at its design size, so a few spots are plain numbers.
+fn spec_orb() -> Vec2 {
+    crate::ui::frame::layout().orb(3)
+}
+fn globe() -> Vec2 {
+    crate::ui::frame::layout().globe()
+}
 const MAP_WHOLE_BUTTON: Vec2 = vec2(592.0, 18.0);
 fn tab_centre(i: usize) -> Vec2 {
+    let l = crate::ui::frame::layout();
     let w = crate::ui::frame::SIDE_W / 7.0;
-    vec2(crate::ui::frame::SIDE_X + (i as f32 + 0.5) * w, crate::ui::frame::TOP_TABS_Y + crate::ui::frame::TAB_H / 2.0)
+    vec2(l.side_x() + (i as f32 + 0.5) * w, l.top_tabs_y() + crate::ui::frame::TAB_H / 2.0)
 }
 /// Centre of prayer button `i` (in the order the Prayer tab lists them).
 fn prayer_button(i: usize) -> Vec2 {
+    let l = crate::ui::frame::layout();
     let cw = crate::ui::frame::PANEL_INNER_W / 3.0;
-    vec2(crate::ui::frame::PANEL_INNER_X + (i % 3) as f32 * cw + cw / 2.0 - 2.0, crate::ui::frame::PANEL_Y + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
+    vec2(l.panel_inner_x() + (i % 3) as f32 * cw + cw / 2.0 - 2.0, l.panel_y() + 36.0 + (i / 3) as f32 * 100.0 + 48.0)
 }
 
 // ------------------------------------------------------------------------- dice
@@ -771,7 +778,7 @@ impl Demo {
             }
         }
         g.announce_level_ups();
-        g.chat_log.retain(|m| !m.text.starts_with("Congratulations"));
+        g.chat_log.retain(|m| !m.text.starts_with("Level up!"));
         g.player_firework_ticks = 0;
         g.player_hp = g.skills.get_level(Skill::Hitpoints);
         g.prayer_points = g.skills.get_level(Skill::Prayer) as f32;
@@ -817,7 +824,7 @@ impl Demo {
             (EquipSlot::Legs, ItemId::IronPlatelegs),
             (EquipSlot::Shield, ItemId::WoodenShield),
         ] {
-            g.equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+            g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
         }
         for (id, n) in [(ItemId::Shrimps, 4), (ItemId::Coins, 18_450), (ItemId::Egg, 1), (ItemId::BucketOfMilk, 1)] {
             g.inventory.add_or_overflow(id, n);
@@ -860,7 +867,7 @@ impl Demo {
             (EquipSlot::Shield, ItemId::StarmetalKiteshield),
             (EquipSlot::Cape, ItemId::EmberCape),
         ] {
-            g.equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+            g.equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
         }
         g.inventory = crate::items::Inventory::default();
         for (id, n) in [(ItemId::Coins, 4_812_330), (ItemId::VenomfangDagger, 1), (ItemId::Kebab, 5), (ItemId::FireRune, 2000), (ItemId::AirRune, 1500), (ItemId::MindRune, 800), (ItemId::DeathRune, 400)] {
@@ -1010,9 +1017,9 @@ impl Demo {
                 hand.show_cursor = false;
             }
             "boss" => {
-                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1 });
-                g.equipment.worn.insert(EquipSlot::Body, ItemStack { id: ItemId::StarmetalPlatebodyG, amount: 1 });
-                g.equipment.worn.insert(EquipSlot::Legs, ItemStack { id: ItemId::StarmetalPlatelegsG, amount: 1 });
+                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1, noted: false });
+                g.equipment.worn.insert(EquipSlot::Body, ItemStack { id: ItemId::StarmetalPlatebodyG, amount: 1, noted: false });
+                g.equipment.worn.insert(EquipSlot::Legs, ItemStack { id: ItemId::StarmetalPlatelegsG, amount: 1, noted: false });
                 let want = std::env::var("DRIFTMOOR_DEMO_BOSS").unwrap_or_else(|_| "Vyrnax".into());
                 if let Some(n) = g.npcs.iter().find(|n| n.kind.stats().name.eq_ignore_ascii_case(&want)) {
                     let (id, pos) = (n.id, n.pos);
@@ -1093,7 +1100,7 @@ impl Demo {
                     g.teleport_player(start);
                     Self::face(g, start, door, 0.9);
                 }
-                g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id: ItemId::VenomfangDagger, amount: 1 });
+                g.equipment.worn.insert(EquipSlot::Weapon, ItemStack { id: ItemId::VenomfangDagger, amount: 1, noted: false });
                 g.inventory.add_or_overflow(ItemId::VoidlashWhip, 1);
                 g.ui.active_tab = SidebarTab::Inventory;
                 set_dist(g, 12.0);
@@ -1199,6 +1206,7 @@ impl Demo {
                         quantity_total: total,
                         quantity_filled: filled,
                         coins_or_items_ready: if is_buy { filled } else { filled * price_each },
+                        coins_back: 0,
                     });
                 }
                 g.ui.market_open = true;
@@ -1247,7 +1255,7 @@ impl Demo {
                 let at = Self::walkable_near(g, banner_at().unwrap_or(TilePos::new(pos.x - 6, pos.y + 1)));
                 g.teleport_player(at);
                 self.target = Some(id);
-                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1 });
+                g.equipment.worn.insert(EquipSlot::Shield, ItemStack { id: ItemId::AntiDragonShield, amount: 1, noted: false });
                 g.cam_yaw = side_on_yaw((at.x - pos.x) as f32, (at.y - pos.y) as f32);
                 g.cam_pitch = 0.5;
                 set_dist(g, 15.0);
@@ -1497,7 +1505,7 @@ impl Demo {
                 }
                 if self.step == 0 && t > 3.0 {
                     // A whip spec on whatever is in front of you.
-                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.step = 1;
                 }
             }
@@ -1509,7 +1517,7 @@ impl Demo {
                         self.next_click = t + 1.5;
                     }
                     if self.step == 0 && t > 2.2 {
-                        self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                        self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                         self.step = 1;
                     }
                 } else if self.step < 2 {
@@ -1542,7 +1550,7 @@ impl Demo {
                     }
                 }
                 if (self.step == 0 && t > 3.5) || (self.step == 1 && t > 7.0 && g.spec.spec_energy >= 50) {
-                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.step += 1;
                 }
             }
@@ -1584,7 +1592,7 @@ impl Demo {
     fn script_map(&mut self, t: f32) {
         match self.step {
             0 if t > 0.4 => {
-                self.click_at(t, GLOBE, true, |g| {
+                self.click_at(t, globe(), true, |g| {
                     g.ui.world_map = Some(crate::ui::WorldMapView { zoom: 1.0, center: vec2(g.player_pos.x as f32, g.player_pos.y as f32), ..crate::ui::WorldMapView::whole() });
                 });
                 self.step = 1;
@@ -1679,7 +1687,7 @@ impl Demo {
             5.. if t >= self.next_click => {
                 // Spec whenever there's 25% to spend; keep hitting him.
                 if g.spec.spec_energy >= 25 && !g.spec.spec_armed {
-                    self.click_at(t, SPEC_ORB, true, |g| g.apply_command(Command::ToggleSpecialAttack));
+                    self.click_at(t, spec_orb(), true, |g| g.apply_command(Command::ToggleSpecialAttack));
                     self.next_click = t + self.hand.rng.range(1.6, 2.6);
                 } else if let Some(id) = self.target.filter(|_| g.pending_interaction.is_none()) {
                     self.click_npc(t, g, id);
@@ -1798,7 +1806,7 @@ fn pixel_text(text: &str, cx: f32, base: f32, scale: f32, col: Color) {
 fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
     const K: usize = 8;
     let px = GRID * K as f32;
-    let dims = measure_text(text, None, px as u16, 1.0);
+    let dims = measure_text(text, None, px as u16, 1.0); // raw font: demo pixel captions
     let (cw, ch) = (dims.width.ceil() as usize / K + 3, GRID as usize + 6);
     let (w, h) = (cw * K, ch * K);
     let rt = render_target(w as u32, h as u32);
@@ -1807,7 +1815,7 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
     cam.render_target = Some(rt.clone());
     set_camera(&cam);
     clear_background(Color::new(0.0, 0.0, 0.0, 0.0));
-    draw_text(text, K as f32, px, px, WHITE);
+    draw_text(text, K as f32, px, px, WHITE); // raw font: demo pixel captions
     set_default_camera();
     let img = rt.texture.get_texture_data();
     // Read back bottom row first.
@@ -1824,7 +1832,7 @@ fn font_bits(text: &str) -> (usize, usize, Vec<bool>) {
 
 /// The game frame's edge round the banner band: walnut outside, a brass line inside.
 fn draw_edge(y: f32, h: f32) {
-    let w = crate::ui::frame::FRAME_W;
+    let w = crate::ui::frame::layout().screen.w;
     draw_rectangle_lines(0.0, y, w, h, 2.0, crate::ui::frame::WALNUT_DARK);
     draw_rectangle_lines(1.0, y + 1.0, w - 2.0, h - 2.0, 2.0, crate::ui::frame::BRASS_DARK);
 }

@@ -2,15 +2,56 @@
 //!
 //! - Charter ships charge by distance, 200 to 5,200 coins.
 //!   https://oldschool.runescape.wiki/w/Charter_ship
-//! - Gliders are free.
+//! - Gliders are free, once Star-Crossed Letters is done (OSRS gates them behind a quest).
+//!   https://oldschool.runescape.wiki/w/Gnome_glider (the treetop gliders here)
 //! - Balloons burn one log, its kind and Firemaking level set by the destination.
 //!   https://oldschool.runescape.wiki/w/Balloon_transport_system
 //! - Canoes are shaped on the spot with an axe: the Woodcutting level picks the canoe,
 //!   and the canoe sets how many stops it can go. https://oldschool.runescape.wiki/w/Canoe
 //! - Everything else charges the network's flat fare (often nothing).
+//!
+//! And where each stop leads (`destinations`):
+//!
+//! - Most networks go from any stop to any other.
+//! - Each town lever goes only to the lever in the deep Blightlands keep, and that one goes
+//!   back to any town lever. https://oldschool.runescape.wiki/w/Lever
+//! - An obelisk sends you to a random other obelisk; you don't pick (`is_random`).
+//!   https://oldschool.runescape.wiki/w/Wilderness_Obelisk
 
+use crate::quests::QuestId;
 use crate::types::ItemId;
 use crate::worldgen::Station;
+
+/// The quest that opens a transport network to the player, if any.
+pub fn unlock(network: &str) -> Option<QuestId> {
+    match network {
+        "Treetop gliders" => Some(QuestId::StarCrossedLetters),
+        _ => None,
+    }
+}
+
+/// The lever in the deep Blightlands keep: the hub every town lever leads to.
+pub const KEEP_LEVER: &str = "Deep Blightlands lever";
+
+/// Whether a network picks the stop for you at random (the obelisks).
+pub fn is_random(network: &str) -> bool {
+    network == "Obelisks"
+}
+
+/// The stations `from` can take the player to, in station order.
+pub fn destinations(stations: &[Station], from: usize) -> Vec<usize> {
+    let Some(src) = stations.get(from) else {
+        return Vec::new();
+    };
+    (0..stations.len())
+        .filter(|&i| i != from && stations[i].network == src.network)
+        .filter(|&i| match src.network {
+            // Town levers and the keep lever only link to each other.
+            "Levers" => (src.name == KEEP_LEVER) != (stations[i].name == KEEP_LEVER),
+            _ => true,
+        })
+        .collect()
+}
 
 /// A canoe the player can shape: Woodcutting level, XP, and how many stops it goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,7 +116,7 @@ pub fn fare(stations: &[Station], from: usize, to: usize) -> Fare {
             let d = src.pos.chebyshev_distance(dst.pos) as u32;
             Fare::Coins(((d * 2 + 50) / 100 * 100).clamp(200, 5200))
         }
-        "Gnome gliders" => Fare::Free,
+        "Treetop gliders" => Fare::Free,
         "Balloons" => {
             let (log, firemaking) = balloon_log(dst.name);
             Fare::Log { log, firemaking }
@@ -102,7 +143,7 @@ fn balloon_log(dest: &str) -> (ItemId, u32) {
         "Holy Isle" | "Druidmere" => (ItemId::Logs, 20),
         "Crafters' Guild" => (ItemId::OakLogs, 30),
         "Ashford" => (ItemId::WillowLogs, 40),
-        "Castle of war" => (ItemId::WillowLogs, 50),
+        "Castle of War" => (ItemId::WillowLogs, 50),
         _ => (ItemId::WillowLogs, 60),
     }
 }
@@ -129,7 +170,26 @@ mod tests {
             name,
             network,
             cost,
+            requires: unlock(network),
         }
+    }
+
+    #[test]
+    fn town_levers_only_reach_the_keep() {
+        let s = [
+            st(0, "Edgemere lever", "Levers", 0),
+            st(1, "Ardenmoor lever", "Levers", 0),
+            st(2, KEEP_LEVER, "Levers", 0),
+            st(3, "Obelisk (level 13)", "Obelisks", 0),
+            st(4, "Obelisk (level 19)", "Obelisks", 0),
+            st(5, "Obelisk (level 27)", "Obelisks", 0),
+        ];
+        assert_eq!(destinations(&s, 0), vec![2]);
+        assert_eq!(destinations(&s, 1), vec![2]);
+        assert_eq!(destinations(&s, 2), vec![0, 1]);
+        // Obelisks can land on any other obelisk, chosen at random.
+        assert_eq!(destinations(&s, 4), vec![3, 5]);
+        assert!(is_random("Obelisks") && !is_random("Levers"));
     }
 
     #[test]
@@ -144,8 +204,8 @@ mod tests {
             st(40, "D", "Canoes", 0),
             st(50, "Ashford", "Balloons", 100),
             st(60, "Druidmere", "Balloons", 100),
-            st(70, "Dig site", "Gnome gliders", 50),
-            st(80, "Ice mountain", "Minecarts", 20),
+            st(70, "Stonereach Dig", "Treetop gliders", 50),
+            st(80, "Frostpeak", "Minecarts", 20),
             st(90, "Ruins", "Minecarts", 20),
         ];
         assert_eq!(

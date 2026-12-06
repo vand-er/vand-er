@@ -1,6 +1,7 @@
-//! The prayer book.
+//! The prayer book: a glyph per prayer, faded until unlocked, glowing while on.
 
 use super::*;
+use crate::assets::glyphs::Glyph;
 
 /// The prayer book.
 pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
@@ -15,8 +16,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         left_clicked,
         ..
     } = *input;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     let setup = ui.quick_prayer_setup;
     if setup {
@@ -42,56 +42,55 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             HIGHLIGHT,
         );
     }
-    let prayers = [
-        Prayer::HardyHide,
-        Prayer::SurgeOfMight,
-        Prayer::KeenMind,
-        Prayer::StoneHide,
-        Prayer::TitansMight,
-        Prayer::QuickenedMind,
-        Prayer::WardMagic,
-        Prayer::WardMissiles,
-        Prayer::WardMelee,
-    ];
-    let (cw, ch) = (pw / 3.0, 96.0);
-    for (i, p) in prayers.iter().enumerate() {
+    // One glyph per prayer, in its tier's colour. Locked prayers are faded, active ones
+    // glow; the name and level are in the tooltip.
+    // https://oldschool.runescape.wiki/w/Prayer
+    let level = skills.get_level(Skill::Prayer);
+    let (cw, ch) = (pw / 3.0, 66.0);
+    for (i, p) in Prayer::ALL.iter().enumerate() {
         let x = px + (i % 3) as f32 * cw;
         let y = py + 30.0 + (i / 3) as f32 * (ch + 4.0);
-        let unlocked = skills.get_level(Skill::Prayer) >= p.required_level();
-        let hover = Rect::new(x, y, cw - 4.0, ch).contains(mouse);
+        let r = Rect::new(x, y, cw - 4.0, ch);
+        let unlocked = level >= p.required_level();
+        let hover = r.contains(mouse);
         let lit = if setup {
             v.settings.quick_prayers.contains(p)
         } else {
             active_prayers.contains(p)
         };
-        let r = frame::button(x, y, cw - 4.0, ch, lit, hover);
-        draw_tab_icon(TabIcon::Prayer, x + cw / 2.0 - 2.0, y + 26.0);
-        let tint = if unlocked {
-            INK
-        } else {
-            Color::new(0.55, 0.5, 0.45, 1.0)
-        };
-        for (k, word) in p.name().split_whitespace().enumerate() {
-            centered(
-                word,
-                x + cw / 2.0 - 2.0,
-                y + 54.0 + k as f32 * 12.0,
-                12.0,
-                tint,
-            );
+        if hover {
+            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.06));
         }
-        centered(
-            &format!("Lv {}", p.required_level()),
-            x + cw / 2.0 - 2.0,
-            y + ch - 4.0,
-            12.0,
-            HIGHLIGHT,
+        let (cx, cy) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+        if lit {
+            // A soft pale glow behind an active prayer.
+            for (rad, a) in [(31.0, 0.12), (27.0, 0.18), (23.0, 0.3)] {
+                draw_circle(cx, cy, rad, Color::new(1.0, 0.96, 0.78, a));
+            }
+        }
+        let alpha = if unlocked { 1.0 } else { 0.35 };
+        v.models.draw_glyph(
+            Glyph::Prayer(*p),
+            cx - 24.0,
+            cy - 24.0,
+            48.0,
+            Color::new(1.0, 1.0, 1.0, alpha),
         );
         if hover {
-            ui.hover_text = format!("{} (level {})", p.name(), p.required_level());
+            ui.hover_text = if unlocked {
+                let verb = match (setup, lit) {
+                    (true, true) => "Unpick",
+                    (true, false) => "Pick",
+                    (false, true) => "Deactivate",
+                    (false, false) => "Activate",
+                };
+                format!("{verb} {}", p.name())
+            } else {
+                format!("{} (needs Prayer level {})", p.name(), p.required_level())
+            };
             ui.hovered_item = Some(p.tooltip());
         }
-        if left_clicked && unlocked && r.contains(mouse) {
+        if left_clicked && unlocked && hover {
             *action = Some(if setup {
                 Command::PickQuickPrayer(*p)
             } else {

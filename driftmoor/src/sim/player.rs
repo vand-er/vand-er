@@ -8,8 +8,6 @@ use crate::types::{HitSplat, Prayer, Skill, SplatKind};
 
 /// Ticks per natural Hitpoint. https://oldschool.runescape.wiki/w/Hitpoints
 pub(crate) const HP_REGEN_TICKS: u8 = 100;
-/// How long the overhead health bar lingers after the last hitsplat fades.
-const HP_BAR_TICKS: u8 = 8;
 
 impl GameState {
     /// Overhead text, level-up fireworks, hitsplats, attack, eat and bury delays, prayer drain.
@@ -24,19 +22,7 @@ impl GameState {
         if self.player_firework_ticks > 0 {
             self.player_firework_ticks -= 1;
         }
-        self.player_hitsplats.retain_mut(|h| {
-            if h.ticks_remaining > 1 {
-                h.ticks_remaining -= 1;
-                true
-            } else {
-                false
-            }
-        });
-        self.hp_bar_ticks = if self.player_hitsplats.is_empty() {
-            self.hp_bar_ticks.saturating_sub(1)
-        } else {
-            HP_BAR_TICKS
-        };
+        HitSplat::age(&mut self.player_hitsplats, &mut self.hp_bar_ticks);
         self.attack_cooldown = self.attack_cooldown.saturating_sub(1);
         self.eat_delay = self.eat_delay.saturating_sub(1);
         self.bury_delay = self.bury_delay.saturating_sub(1);
@@ -79,7 +65,10 @@ impl GameState {
     pub(super) fn move_player(&mut self) {
         // Ctrl on the click runs (or walks) this one trip against the setting.
         let run = self.running != self.run_invert;
-        let steps = if run && self.run_energy > 0 && !self.player_path.is_empty() {
+        // Nobody walks off mid-way across an agility obstacle; the walk waits.
+        let steps = if self.agility_ticks > 0 {
+            0
+        } else if run && self.run_energy > 0 && !self.player_path.is_empty() {
             2
         } else {
             1
@@ -87,7 +76,7 @@ impl GameState {
         let mut tiles_moved = 0;
         for _ in 0..steps {
             if let Some(next_tile) = self.player_path.pop_front() {
-                if self.creative || self.world.is_tile_walkable(next_tile) {
+                if self.creative || self.world.can_step(self.player_pos, next_tile) {
                     if tiles_moved == 1 {
                         self.player_mid_pos = Some(self.player_pos);
                     }
@@ -102,14 +91,16 @@ impl GameState {
         if self.player_path.is_empty() {
             self.run_invert = false;
         }
-        // Only a real 2-tile running step costs energy; any other tick restores some.
+        // Only a real 2-tile running step costs energy; any other tick restores some, except
+        // while crossing an agility obstacle.
+        // https://oldschool.runescape.wiki/w/Energy
         let agility = self.skills.get_level(Skill::Agility);
         if tiles_moved == 2 {
             self.run_energy = self.run_energy.saturating_sub(energy::drain(0, agility));
             if self.run_energy == 0 {
                 self.running = false;
             }
-        } else {
+        } else if self.agility_ticks == 0 {
             self.run_energy = (self.run_energy + energy::regen(agility)).min(energy::MAX);
         }
     }
@@ -182,11 +173,7 @@ impl GameState {
         if let Some(poison) = self.spec.tick() {
             if poison > 0 && self.player_hp > 0 && !self.creative {
                 self.player_hp = self.player_hp.saturating_sub(poison);
-                self.player_hitsplats.push(HitSplat {
-                    damage: poison,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Poison,
-                });
+                self.player_hitsplats.push(HitSplat::new(poison, SplatKind::Poison));
                 if self.player_hp == 0 {
                     self.start_dying();
                 }

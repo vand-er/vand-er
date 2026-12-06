@@ -1,6 +1,11 @@
 //! The settings tab: saving and loading, and the player's options (see `Settings`).
 
 use super::*;
+use driftmoor_core::settings::NameLabels;
+
+fn on_off(on: bool) -> &'static str {
+    if on { "on" } else { "off" }
+}
 
 /// A short button with a smaller label; true when it was left-clicked.
 fn text_button_small(label: &str, r: Rect, input: &Input) -> bool {
@@ -24,7 +29,7 @@ pub(super) fn draw(
         left_clicked,
         ..
     } = *input;
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     // Four pages: Game (saving, controls, alerts), Display (optional overlays), Media
     // (sound and screenshots) and Keys.
     let w = (pw - 12.0) / 4.0;
@@ -138,21 +143,45 @@ pub(super) fn draw(
             *action = Some(cmd);
         }
     }
-    // Bots: name labels over their heads, and their overhead chat.
+    // Bots: name labels (off, friends, all), overhead chat, and hiding them (all but one
+    // fighting you), each with its setting under its name and lit while on.
     let row = row_y(4.0);
-    let pairs = [
-        (v.settings.bot_names, "Bot names", Command::ToggleBotNames),
+    let third = (pw - 8.0) / 3.0;
+    let names = v.settings.bot_names;
+    let bots = [
+        (
+            names != NameLabels::Off,
+            "Bot names",
+            names.label(),
+            "Bot name labels: off, friends only or all (click to change)",
+            Command::CycleBotNames,
+        ),
         (
             v.settings.bot_chatter,
             "Bot chat",
+            on_off(v.settings.bot_chatter),
+            "Bots' overhead chat",
             Command::ToggleBotChatter,
         ),
+        (
+            v.settings.hide_bots,
+            "Hide bots",
+            on_off(v.settings.hide_bots),
+            "Hide every bot except one fighting you",
+            Command::ToggleHideBots,
+        ),
     ];
-    for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
-        let r = Rect::new(px + i as f32 * (half + 6.0), row, half, 28.0);
-        let label = format!("{name}: {}", if on { "on" } else { "off" });
-        if text_button_small(&label, r, input) {
-            *action = Some(cmd);
+    for (i, (on, label, mode, tip, cmd)) in bots.into_iter().enumerate() {
+        let r = Rect::new(px + i as f32 * (third + 4.0), row, third, 28.0);
+        let hover = r.contains(mouse);
+        frame::button(r.x, r.y, r.w, r.h, on, hover);
+        centered(label, r.x + r.w / 2.0, r.y + 12.0, 13.0, INK);
+        centered(mode, r.x + r.w / 2.0, r.y + 24.0, 12.0, HIGHLIGHT);
+        if hover {
+            ui.hover_text = tip.to_string();
+            if left_clicked {
+                *action = Some(cmd);
+            }
         }
     }
     // How far the world is drawn: - and + either side of the distance.
@@ -186,30 +215,64 @@ pub(super) fn draw(
     }
 }
 
-/// The Display page: a lit button per optional overlay.
+/// The Display page: the game client layout, a lit button per optional overlay, the loot
+/// threshold and the camera options.
 fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    use driftmoor_core::settings::{ClientLayout, DisplayToggle};
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     let Input {
         mouse,
         left_clicked,
         ..
     } = *input;
-    for (i, t) in driftmoor_core::settings::DisplayToggle::ALL
+    let half = (pw - 6.0) / 2.0;
+    // Game client layout: the fixed frame, or a view that fills the window.
+    for (i, layout) in [ClientLayout::Fixed, ClientLayout::Resizable]
         .into_iter()
         .enumerate()
     {
-        let r = Rect::new(px, py + 36.0 + i as f32 * 32.0, pw, 28.0);
+        let r = Rect::new(px + i as f32 * (half + 6.0), py + 28.0, half, 28.0);
+        let on = v.settings.display.layout == layout;
+        frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
+        centered(layout.label(), r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        if left_clicked && r.contains(mouse) && !on {
+            *action = Some(Command::SetClientLayout(layout));
+        }
+    }
+    // The overlays in two columns, lit while on (a little tighter than other rows, so the
+    // camera options still fit below).
+    let top = py + 62.0;
+    const PITCH: f32 = 28.0;
+    for (i, t) in DisplayToggle::ALL.into_iter().enumerate() {
+        let (col, line) = ((i % 2) as f32, (i / 2) as f32);
+        let r = Rect::new(
+            px + col * (half + 6.0),
+            top + line * PITCH,
+            half,
+            PITCH - 2.0,
+        );
         let on = v.settings.display.get(t);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
-        let label = format!("{}: {}", t.label(), if on { "on" } else { "off" });
-        centered(&label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
+        centered(t.label(), r.x + r.w / 2.0, r.y + 18.0, 15.0, INK);
         if left_clicked && r.contains(mouse) {
             *action = Some(Command::ToggleDisplay(t));
         }
     }
+    // The destination tile's colour: each click steps to the next.
+    let lines = DisplayToggle::ALL.len().div_ceil(2) as f32;
+    let row = top + lines * PITCH;
+    let colour = v.settings.display.destination_colour;
+    let label = format!("Destination tile: {}", colour.label());
+    let r = Rect::new(px, row, pw, 28.0);
+    frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
+    let swatch = crate::render::palette::tile_colour(colour);
+    draw_rectangle_lines(r.x + 8.0, r.y + 8.0, 12.0, 12.0, 2.0, swatch);
+    centered(&label, r.x + r.w / 2.0 + 8.0, r.y + 19.0, 15.0, INK);
+    if left_clicked && r.contains(mouse) {
+        *action = Some(Command::CycleDestinationColour);
+    }
     // "Hide loot under": - and + either side of the threshold.
-    let n = driftmoor_core::settings::DisplayToggle::ALL.len() as f32;
-    let row = py + 36.0 + n * 32.0;
+    let row = row + 32.0;
     let small = 34.0;
     let under = v.settings.display.hide_loot_under;
     let label = if under == 0 {
@@ -224,16 +287,15 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
     if text_button_small("+", Rect::new(px + pw - small, row, small, 28.0), input) {
         *action = Some(Command::LootThreshold(1));
     } // Camera: drag direction and far zoom side by side, then the zoom speed.
-    let row = row + 44.0;
-    text("Camera", px, row, 15.0, HIGHLIGHT);
-    let half = (pw - 6.0) / 2.0;
+    let row = row + 40.0;
+    text("Camera", px, row - 2.0, 15.0, HIGHLIGHT);
     let cam = v.settings.camera;
     let pairs = [
         (cam.invert_drag, "Invert drag", Command::ToggleInvertDrag),
         (cam.far_zoom, "Far zoom", Command::ToggleFarZoom),
     ];
     for (i, (on, name, cmd)) in pairs.into_iter().enumerate() {
-        let r = Rect::new(px + i as f32 * (half + 6.0), row + 8.0, half, 28.0);
+        let r = Rect::new(px + i as f32 * (half + 6.0), row + 4.0, half, 28.0);
         frame::button(r.x, r.y, r.w, r.h, on, r.contains(mouse));
         let label = format!("{name}: {}", if on { "on" } else { "off" });
         centered(&label, r.x + r.w / 2.0, r.y + 19.0, 15.0, INK);
@@ -241,7 +303,7 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
             *action = Some(cmd);
         }
     }
-    let row = row + 44.0;
+    let row = row + 36.0;
     let label = format!("Zoom speed: {}", cam.zoom_speed);
     centered(&label, px + pw / 2.0, row + 19.0, 15.0, INK);
     if text_button_small("-", Rect::new(px, row, small, 28.0), input) {
@@ -254,7 +316,7 @@ fn draw_display(v: &HudView, input: &Input, action: &mut Option<Command>) {
 
 /// The Sound page: music on or off, and the music and effect volumes.
 fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     let r = Rect::new(px, py + 36.0, pw, 28.0);
     let music_on = !v.settings.music_muted;
     frame::button(r.x, r.y, r.w, r.h, music_on, r.contains(input.mouse));
@@ -318,7 +380,7 @@ fn draw_sound(v: &HudView, input: &Input, action: &mut Option<Command>) {
 fn draw_keys(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
     use crate::input::bindings;
     use driftmoor_core::keybinds::ACTIONS;
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     if let Some(id) = ui.rebinding {
         if is_key_pressed(KeyCode::Escape) {
             ui.rebinding = None;

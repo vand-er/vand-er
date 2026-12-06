@@ -1,4 +1,5 @@
-//! The friends list: every bot, scrolled with the wheel and sorted by name or location.
+//! The friends list: every bot, your friends first, scrolled with the wheel and sorted by
+//! name or location. Right-click a name to add or remove a friend.
 
 use super::loot::small_button;
 use super::*;
@@ -7,10 +8,14 @@ use super::*;
 const ROWS: usize = 15;
 
 /// The friends list.
-pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
-    let HudView { world, bots, .. } = *v;
-    let px = PANEL_INNER_X;
-    let py = PANEL_Y + 6.0;
+pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
+    let HudView {
+        world,
+        bots,
+        settings,
+        ..
+    } = *v;
+    let (px, py) = panel_origin();
     let pw = PANEL_INNER_W;
     text(
         &format!("Friends ({} online)", bots.len()),
@@ -36,6 +41,8 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
     } else {
         rows.sort_by_key(|r| r.0.to_lowercase());
     }
+    // Friends lead the list, in the same order.
+    rows.sort_by_key(|r| !settings.is_friend(r.0));
     let max_scroll = rows.len().saturating_sub(ROWS);
     if Rect::new(px, py + 26.0, pw, ROWS as f32 * 20.0 + 10.0).contains(input.mouse) {
         let wheel = mouse_wheel().1;
@@ -48,9 +55,23 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input) {
     ui.friends_scroll = ui.friends_scroll.min(max_scroll);
     for (i, (name, place)) in rows.iter().skip(ui.friends_scroll).take(ROWS).enumerate() {
         let y = py + 40.0 + i as f32 * 20.0;
-        text(name, px + 4.0, y, 15.0, INK);
-        let place: String = place.chars().take(16).collect();
-        let w = measure_text(&place, None, 13, 1.0).width;
+        let friend = settings.is_friend(name);
+        let ink = if friend {
+            Color::new(0.75, 0.42, 0.0, 1.0)
+        } else {
+            INK
+        };
+        text(name, px + 4.0, y, 15.0, ink);
+        if Rect::new(px, y - 14.0, pw - 6.0, 20.0).contains(input.mouse) {
+            let verb = if friend { "remove" } else { "add" };
+            ui.hover_text = format!("{name}: right-click to {verb} as a friend");
+            if input.right_clicked {
+                *action = Some(Command::ToggleFriend(name.to_string()));
+            }
+        }
+        // The place takes the room the name leaves, cut short when it is longer.
+        let place = fit(place, 13.0, pw - 22.0 - measure(name, 15.0));
+        let w = measure(&place, 13.0);
         text(
             &place,
             px + pw - w - 10.0,

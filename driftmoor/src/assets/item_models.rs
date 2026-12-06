@@ -1,7 +1,7 @@
 //! A small 3D model for every item, built from shaded boxes, cylinders and spheres.
 //!
-//! The model is drawn for items lying on the ground. Inventory icons are flat 2D
-//! sprites; see icons.rs.
+//! The model is drawn for items lying on the ground, and the inventory icons are rendered
+//! from the same model (model_icons.rs), so the two can't drift apart.
 //!
 //! `item_model` is an exhaustive match, so adding an item without a model fails to compile.
 
@@ -18,7 +18,7 @@ enum Shape {
 }
 
 #[derive(Clone, Copy)]
-struct Part {
+pub(super) struct Part {
     shape: Shape,
     pos: Vec3,
     rot: Quat,
@@ -202,14 +202,21 @@ fn logs(bark: Color, end: Color) -> Vec<Part> {
     v
 }
 
+/// A lump of ore: stone tinted towards its metal, with big chunks of the metal in it.
 fn ore(speck: Color) -> Vec<Part> {
+    let body = Color::new(
+        STONE.r + (speck.r - STONE.r) * 0.3,
+        STONE.g + (speck.g - STONE.g) * 0.3,
+        STONE.b + (speck.b - STONE.b) * 0.3,
+        1.0,
+    );
     vec![
-        ball(vec3(0.0, 0.09, 0.0), 0.13, STONE),
-        ball(vec3(0.1, 0.06, 0.06), 0.08, darker(STONE, 0.85)),
-        ball(vec3(0.03, 0.18, 0.06), 0.035, speck),
-        ball(vec3(-0.08, 0.13, -0.05), 0.04, speck),
-        ball(vec3(0.12, 0.1, -0.05), 0.03, speck),
-        ball(vec3(0.0, 0.08, 0.13), 0.03, speck),
+        ball(vec3(0.0, 0.09, 0.0), 0.13, body),
+        ball(vec3(0.1, 0.06, 0.06), 0.08, darker(body, 0.85)),
+        ball(vec3(0.03, 0.18, 0.06), 0.05, speck),
+        ball(vec3(-0.08, 0.13, -0.05), 0.055, speck),
+        ball(vec3(0.12, 0.1, -0.05), 0.045, speck),
+        ball(vec3(0.0, 0.08, 0.13), 0.045, speck),
     ]
 }
 
@@ -263,21 +270,61 @@ fn rune(symbol: Color) -> Vec<Part> {
 }
 
 fn coins() -> Vec<Part> {
-    let mut v = Vec::new();
-    for (i, (x, z)) in [
+    coin_pile(crate::assets::icons::COIN_TIERS.len() - 1)
+}
+
+/// The ground model for a coin stack, growing with the same tiers as the icon
+/// (`icons::COIN_TIERS`): loose coins for one to five, then more and taller stacks.
+/// https://oldschool.runescape.wiki/w/Coins
+pub(super) fn coin_pile(tier: usize) -> Vec<Part> {
+    // (x, z, height in coins) for each column.
+    const LOOSE: [(f32, f32); 5] = [
         (0.0, 0.0),
-        (0.09, 0.05),
-        (-0.07, 0.07),
-        (0.04, -0.09),
-        (-0.1, -0.05),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let stack = [4, 2, 3, 1, 2][i];
+        (0.08, 0.05),
+        (-0.07, 0.06),
+        (0.05, -0.08),
+        (-0.08, -0.05),
+    ];
+    let columns: Vec<(f32, f32, usize)> = match tier {
+        0..=4 => LOOSE[..=tier].iter().map(|&(x, z)| (x, z, 1)).collect(),
+        5 => vec![(0.0, 0.0, 3), (0.09, 0.05, 2), (-0.07, 0.06, 1)],
+        6 => vec![
+            (0.0, 0.0, 3),
+            (0.09, 0.05, 2),
+            (-0.07, 0.07, 2),
+            (0.04, -0.09, 1),
+        ],
+        7 => vec![
+            (0.0, 0.0, 4),
+            (0.09, 0.05, 2),
+            (-0.07, 0.07, 3),
+            (0.04, -0.09, 1),
+            (-0.1, -0.05, 2),
+        ],
+        8 => vec![
+            (0.0, 0.0, 5),
+            (0.1, 0.04, 4),
+            (-0.08, 0.07, 3),
+            (0.04, -0.1, 3),
+            (-0.1, -0.06, 2),
+            (0.09, -0.08, 2),
+        ],
+        _ => vec![
+            (0.0, 0.0, 7),
+            (0.1, 0.04, 5),
+            (-0.08, 0.08, 5),
+            (0.04, -0.1, 4),
+            (-0.11, -0.06, 4),
+            (0.1, -0.09, 3),
+            (0.02, 0.12, 3),
+            (-0.13, 0.03, 2),
+        ],
+    };
+    let mut v = Vec::new();
+    for (x, z, stack) in columns {
         for k in 0..stack {
             v.push(cyl(
-                vec3(*x, 0.012 + k as f32 * 0.022, *z),
+                vec3(x, 0.012 + k as f32 * 0.022, z),
                 0.05,
                 0.05,
                 0.02,
@@ -291,7 +338,8 @@ fn coins() -> Vec<Part> {
 fn vial(liquid: Color) -> Vec<Part> {
     vec![
         cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
-        cyl(vec3(0.0, 0.0, 0.0), 0.058, 0.058, 0.13, liquid),
+        // A hair wider than the glass so the colour shows through (the meshes are opaque).
+        cyl(vec3(0.0, 0.0, 0.0), 0.062, 0.062, 0.13, liquid),
         cyl(vec3(0.0, 0.2, 0.0), 0.03, 0.03, 0.05, GLASS),
         cyl(vec3(0.0, 0.245, 0.0), 0.032, 0.032, 0.03, DARK_WOOD),
     ]
@@ -301,11 +349,12 @@ fn vial(liquid: Color) -> Vec<Part> {
 fn dosed_vial(liquid: Color, doses: f32) -> Vec<Part> {
     vec![
         cyl(vec3(0.0, 0.0, 0.0), 0.06, 0.06, 0.2, GLASS),
-        // (The model check compares footprints, so the radius shrinks a touch too.)
+        // A hair wider than the glass so the colour shows. (The model check compares
+        // footprints, so the radius changes a touch with the doses too.)
         cyl(
             vec3(0.0, 0.0, 0.0),
-            0.052 + 0.002 * doses,
-            0.052 + 0.002 * doses,
+            0.064 + 0.002 * doses,
+            0.064 + 0.002 * doses,
             0.04 * doses + 0.01,
             liquid,
         ),
@@ -353,7 +402,7 @@ fn darker(c: Color, f: f32) -> Color {
 }
 
 /// The parts that make up an item's model.
-fn item_model(id: ItemId) -> Vec<Part> {
+pub(super) fn item_model(id: ItemId) -> Vec<Part> {
     use ItemId as I;
     match id {
         // --- weapons
@@ -674,6 +723,19 @@ fn item_model(id: ItemId) -> Vec<Part> {
                 rgb(235, 235, 245),
             ),
         ],
+        I::Leather => vec![
+            bx(vec3(0.0, 0.01, 0.0), vec3(0.36, 0.02, 0.28), LEATHER),
+            bx(
+                vec3(-0.08, 0.025, 0.0),
+                vec3(0.18, 0.012, 0.26),
+                rgb(150, 100, 58),
+            ),
+        ],
+        I::Thread => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.07, 0.07, 0.02, rgb(150, 105, 60)),
+            cyl(vec3(0.0, 0.02, 0.0), 0.05, 0.05, 0.08, PAPER),
+            cyl(vec3(0.0, 0.1, 0.0), 0.07, 0.07, 0.02, rgb(150, 105, 60)),
+        ],
         I::Cowhide => vec![
             bx(
                 vec3(0.0, 0.01, 0.0),
@@ -781,6 +843,50 @@ fn item_model(id: ItemId) -> Vec<Part> {
         I::ChaosRune => rune(rgb(235, 150, 40)),
         I::CosmicRune => rune(rgb(215, 215, 70)),
         I::BodyRune => rune(rgb(120, 90, 170)),
+        I::LeatherGloves => {
+            let mut v = Vec::new();
+            for z in [-0.09f32, 0.09] {
+                v.push(bx(vec3(0.03, 0.025, z), vec3(0.16, 0.05, 0.11), LEATHER));
+                v.push(bx(
+                    vec3(0.06, 0.025, z + 0.07 * z.signum()),
+                    vec3(0.06, 0.04, 0.04),
+                    LEATHER,
+                ));
+                v.push(bx(vec3(-0.08, 0.03, z), vec3(0.07, 0.06, 0.12), DARK_WOOD));
+            }
+            v
+        }
+        I::LeatherBoots => {
+            let mut v = Vec::new();
+            for z in [-0.08f32, 0.08] {
+                v.push(bx(vec3(0.0, 0.03, z), vec3(0.26, 0.06, 0.11), LEATHER));
+                v.push(bx(vec3(-0.08, 0.1, z), vec3(0.1, 0.14, 0.11), LEATHER));
+                v.push(bx(vec3(0.0, 0.004, z), vec3(0.27, 0.01, 0.115), DARK_WOOD));
+            }
+            v
+        }
+        I::AmberAmulet => vec![
+            bx(
+                vec3(-0.05, 0.006, 0.0),
+                vec3(0.2, 0.012, 0.22),
+                rgb(120, 95, 50),
+            ),
+            bx(
+                vec3(-0.05, 0.008, 0.0),
+                vec3(0.16, 0.012, 0.18),
+                rgb(60, 50, 40),
+            ),
+            bx(
+                vec3(0.08, 0.02, 0.0),
+                vec3(0.08, 0.04, 0.07),
+                rgb(205, 120, 30),
+            ),
+            bx(
+                vec3(0.06, 0.035, 0.0),
+                vec3(0.02, 0.01, 0.02),
+                rgb(250, 200, 110),
+            ),
+        ],
         I::WoodAsh => vec![
             bx(
                 vec3(0.0, 0.02, 0.0),
@@ -872,6 +978,16 @@ fn item_model(id: ItemId) -> Vec<Part> {
             cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(250, 250, 250)),
             bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
         ],
+        I::Bucket => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.08, 0.1, 0.16, rgb(150, 150, 160)),
+            cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(70, 70, 78)),
+            bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
+        ],
+        I::BucketOfWater => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.08, 0.1, 0.16, rgb(150, 150, 160)),
+            cyl(vec3(0.0, 0.15, 0.0), 0.095, 0.095, 0.01, rgb(80, 140, 225)),
+            bx(vec3(0.0, 0.2, 0.0), vec3(0.2, 0.01, 0.01), IRON),
+        ],
         I::Egg => vec![
             ball(vec3(0.0, 0.05, 0.0), 0.05, rgb(245, 238, 220)),
             ball(vec3(0.0, 0.085, 0.0), 0.04, rgb(245, 238, 220)),
@@ -931,6 +1047,10 @@ fn item_model(id: ItemId) -> Vec<Part> {
                 rgb(110, 40, 40),
             ),
         ],
+        I::TrackingGem => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.07, 0.04, 0.05, rgb(130, 50, 160)),
+            cyl(vec3(0.0, 0.05, 0.0), 0.04, 0.07, 0.025, rgb(185, 110, 210)),
+        ],
         I::StrangeTalisman => vec![
             cyl(vec3(0.0, 0.0, 0.0), 0.09, 0.09, 0.03, rgb(180, 190, 200)),
             bx(
@@ -967,10 +1087,9 @@ fn item_model(id: ItemId) -> Vec<Part> {
 
 // ------------------------------------------------------------------ meshing
 
-const LIGHT: Vec3 = Vec3::new(0.45, 0.85, 0.3);
-
+/// Items are lit by the same light as the rest of the world.
 fn shade(c: Color, normal: Vec3) -> [u8; 4] {
-    let b = 0.5 + 0.5 * normal.normalize().dot(LIGHT.normalize()).max(0.0);
+    let b = crate::render::lit::brightness(normal);
     [
         (c.r * b * 255.0) as u8,
         (c.g * b * 255.0) as u8,
@@ -979,13 +1098,29 @@ fn shade(c: Color, normal: Vec3) -> [u8; 4] {
     ]
 }
 
+/// One flat-coloured triangle of a model before lighting: corners, face normal (not
+/// always unit length) and colour. The icon renderer lights these its own way.
+#[derive(Clone, Copy)]
+pub(super) struct Tri {
+    pub p: [Vec3; 3],
+    pub n: Vec3,
+    pub color: Color,
+}
+
 struct MeshBuf {
     v: Vec<Vertex>,
     i: Vec<u16>,
+    /// Every triangle unlit, as added.
+    tris: Vec<Tri>,
 }
 
 impl MeshBuf {
     fn tri(&mut self, a: Vec3, b: Vec3, c: Vec3, n: Vec3, col: Color) {
+        self.tris.push(Tri {
+            p: [a, b, c],
+            n,
+            color: col,
+        });
         let start = self.v.len() as u16;
         let rgba = shade(col, n);
         for p in [a, b, c] {
@@ -1108,14 +1243,25 @@ fn add_part(m: &mut MeshBuf, p: &Part) {
     }
 }
 
-fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
+fn build(parts: &[Part]) -> MeshBuf {
     let mut m = MeshBuf {
         v: Vec::new(),
         i: Vec::new(),
+        tris: Vec::new(),
     };
     for p in parts {
         add_part(&mut m, p);
     }
+    m
+}
+
+/// A model's triangles, unlit, for rendering its icon.
+pub(super) fn triangles(parts: &[Part]) -> Vec<Tri> {
+    build(parts).tris
+}
+
+fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
+    let m = build(parts);
     let mut lo = Vec3::splat(f32::MAX);
     let mut hi = Vec3::splat(f32::MIN);
     for v in &m.v {
@@ -1137,14 +1283,20 @@ fn bake(parts: &[Part]) -> (Mesh, Vec3, Vec3) {
 
 pub struct ItemModels {
     meshes: HashMap<ItemId, (Mesh, Vec3, Vec3)>,
+    /// Coin piles by `icons::coin_tier`, baked on first use.
+    coin_meshes: HashMap<usize, (Mesh, Vec3, Vec3)>,
     icons: Option<crate::assets::icons::Icons>,
+    /// Skill, prayer and spell glyphs for the side panel.
+    glyphs: Option<crate::assets::glyphs::Glyphs>,
 }
 
 impl ItemModels {
     pub fn new() -> Self {
         Self {
             meshes: HashMap::new(),
+            coin_meshes: HashMap::new(),
             icons: None,
+            glyphs: None,
         }
     }
 
@@ -1154,10 +1306,18 @@ impl ItemModels {
             .or_insert_with(|| bake(&item_model(id)))
     }
 
-    /// Draws an item lying on the ground. `seed` varies the angle so piles look natural.
-    pub fn draw_ground(&mut self, id: ItemId, pos: Vec3, seed: usize) {
+    /// Draws a stack lying on the ground. `seed` varies the angle so piles look natural.
+    /// Coins show a pile sized to the amount, like their icon.
+    pub fn draw_ground(&mut self, stack: crate::types::ItemStack, pos: Vec3, seed: usize) {
         let yaw = (seed.wrapping_mul(2654435761) % 628) as f32 / 100.0;
-        let (mesh, ..) = self.mesh(id);
+        let (mesh, ..) = if stack.id == ItemId::Coins && !stack.noted {
+            let tier = crate::assets::icons::coin_tier(stack.amount);
+            self.coin_meshes
+                .entry(tier)
+                .or_insert_with(|| bake(&coin_pile(tier)))
+        } else {
+            self.mesh(stack.id)
+        };
         let gl = unsafe { get_internal_gl() }.quad_gl;
         gl.push_model_matrix(
             Mat4::from_translation(pos + vec3(0.0, 0.005, 0.0))
@@ -1168,12 +1328,28 @@ impl ItemModels {
         gl.pop_model_matrix();
     }
 
-    /// Paints the flat 2D icon for every item. Call once after the window exists.
+    /// Renders every item's icon from its model (falling back to the painted 2D icon).
+    /// Call once after the window exists.
     pub fn build_icons(&mut self, items: &[ItemId]) {
         self.icons = Some(crate::assets::icons::Icons::build(items));
+        self.glyphs = Some(crate::assets::glyphs::Glyphs::build());
     }
 
-    /// Draws an item's 2D icon into a `size`-pixel square.
+    /// Draws a side-panel glyph into a `size`-pixel square, tinted. Nothing before
+    /// `build_icons`.
+    pub fn draw_glyph(
+        &self,
+        g: crate::assets::glyphs::Glyph,
+        x: f32,
+        y: f32,
+        size: f32,
+        tint: Color,
+    ) {
+        if let Some(glyphs) = &self.glyphs {
+            glyphs.draw(g, x, y, size, tint);
+        }
+    }
+
     /// A stack's icon: like `draw_icon`, but coins show a pile sized to the amount.
     pub fn draw_stack_icon(&self, stack: crate::types::ItemStack, x: f32, y: f32, size: f32) {
         match &self.icons {
@@ -1182,6 +1358,7 @@ impl ItemModels {
         }
     }
 
+    /// Draws an item's icon into a `size`-pixel square.
     pub fn draw_icon(&self, id: ItemId, x: f32, y: f32, size: f32) {
         match &self.icons {
             Some(icons) => icons.draw(id, x, y, size),
@@ -1198,139 +1375,27 @@ impl ItemModels {
 
 /// Every item in the game (used to build the icon atlas and by the tests).
 pub fn all_items() -> Vec<ItemId> {
-    use ItemId as I;
-    vec![
-        I::Wool,
-        I::Stake,
-        I::LoveLetter,
-        I::ReplyLetter,
-        I::StrangeTalisman,
-        I::ResearchNotes,
-        I::Antipoison,
-        I::GenieLamp,
-        I::Baguette,
-        I::Kebab,
-        I::Beer,
-        I::VenomfangDagger,
-        I::VoidlashWhip,
-        I::DeathRune,
-        I::BloodRune,
-        I::Knife,
-        I::Needle,
-        I::LeatherBody,
-        I::GrimySagewort,
-        I::CleanSagewort,
-        I::VialOfWater,
-        I::AttackPotion,
-        I::RawEssence,
-        I::BoxTrap,
-        I::Sparkhopper,
-        I::Hammer,
-        I::Plank,
-        I::Nails,
-        I::GlimmerStaff,
-        I::SagewortSeed,
-        I::ClashTicket,
-        I::DecorativePlatebody,
-        I::WarlordChestplate,
-        I::WarlordTassets,
-        I::WarlordGreatsword,
-        I::EmberCape,
-        I::MorvanesGreataxe,
-        I::MorvanesPlatebody,
-        I::UlrichsFlail,
-        I::KessasWarspear,
-        I::Coins,
-        I::BronzeSword,
-        I::IronScimitar,
-        I::SteelScimitar,
-        I::CobaltScimitar,
-        I::OrichalcumScimitar,
-        I::StarmetalScimitar,
-        I::WoodenShield,
-        I::IronKiteshield,
-        I::StarmetalKiteshield,
-        I::AntiDragonShield,
-        I::BronzePlatebody,
-        I::IronPlatebody,
-        I::StarmetalPlatebody,
-        I::StarmetalPlatebodyG,
-        I::BronzePlatelegs,
-        I::IronPlatelegs,
-        I::StarmetalPlatelegs,
-        I::StarmetalPlatelegsG,
-        I::BronzeFullHelm,
-        I::IronFullHelm,
-        I::StarmetalFullHelm,
-        I::StarmetalFullHelmG,
-        I::BronzeAxe,
-        I::StarmetalAxe,
-        I::BronzePickaxe,
-        I::StarmetalPickaxe,
-        I::SmallFishingNet,
-        I::Tinderbox,
-        I::Spade,
-        I::ClueScroll,
-        I::RewardCasket,
-        I::Logs,
-        I::OakLogs,
-        I::WillowLogs,
-        I::CopperOre,
-        I::TinOre,
-        I::IronOre,
-        I::Coal,
-        I::RawShrimps,
-        I::Shrimps,
-        I::BurntShrimps,
-        I::RawBeef,
-        I::CookedMeat,
-        I::BurntMeat,
-        I::Bones,
-        I::BigBones,
-        I::DragonBones,
-        I::Cowhide,
-        I::Feather,
-        I::GoblinMail,
-        I::AirRune,
-        I::MindRune,
-        I::WaterRune,
-        I::EarthRune,
-        I::FireRune,
-        I::LawRune,
-        I::NatureRune,
-        I::ChaosRune,
-        I::CosmicRune,
-        I::BodyRune,
-        I::Shortbow,
-        I::BronzeArrow,
-        I::ArrowShaft,
-        I::HeadlessArrow,
-        I::BronzeArrowtips,
-        I::Bowstring,
-        I::UnstrungShortbow,
-        I::FineSilk,
-        I::SeedDibber,
-        I::BronzeBar,
-        I::IronBar,
-        I::SteelBar,
-        I::AttackPotion2,
-        I::AttackPotion1,
-        I::Vial,
-        I::SagewortPotionUnf,
-        I::MarshBeetle,
-        I::RawAnchovies,
-        I::Anchovies,
-        I::BurntAnchovies,
-        I::PotOfFlour,
-        I::BucketOfMilk,
-        I::Egg,
-        I::WoodAsh,
-    ]
+    ItemId::ALL.to_vec()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coin_piles_grow_with_the_stack() {
+        use crate::assets::icons::COIN_TIERS;
+        let sizes: Vec<usize> = (0..COIN_TIERS.len()).map(|t| coin_pile(t).len()).collect();
+        assert!(
+            sizes.windows(2).all(|w| w[0] < w[1]),
+            "each tier adds coins: {sizes:?}"
+        );
+        assert_eq!(sizes[0], 1, "a single coin is one coin");
+        for t in 0..COIN_TIERS.len() {
+            let (_, lo, hi) = bake(&coin_pile(t));
+            assert!(lo.y >= -0.05 && (hi - lo).max_element() < 0.9, "tier {t}");
+        }
+    }
 
     #[test]
     fn every_item_has_a_distinct_model() {

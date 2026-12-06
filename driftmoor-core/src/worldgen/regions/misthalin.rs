@@ -111,8 +111,19 @@ fn bank(b: &mut Builder, x0: i32, y0: i32, x1: i32, y1: i32) {
     doorstep(b, x0, y0, x1, y1, ((x0 + x1) / 2, y1));
 }
 
-/// A horizontal inner wall with gaps.
+/// A horizontal inner wall with gaps. It runs on to meet the building's outer walls
+/// (which stand on the edges of the tiles at its ends).
 fn wall_h(b: &mut Builder, y: i32, x0: i32, x1: i32, gaps: &[i32], w: T) {
+    let x0 = if b.has_walls(t(x0 - 1, y)) {
+        x0 - 1
+    } else {
+        x0
+    };
+    let x1 = if b.has_walls(t(x1 + 1, y)) {
+        x1 + 1
+    } else {
+        x1
+    };
     for x in x0..=x1 {
         if !gaps.contains(&x) {
             b.block(t(x, y), w);
@@ -120,8 +131,18 @@ fn wall_h(b: &mut Builder, y: i32, x0: i32, x1: i32, gaps: &[i32], w: T) {
     }
 }
 
-/// A vertical inner wall with gaps.
+/// A vertical inner wall with gaps, running on to meet the outer walls (see `wall_h`).
 fn wall_v(b: &mut Builder, x: i32, y0: i32, y1: i32, gaps: &[i32], w: T) {
+    let y0 = if b.has_walls(t(x, y0 - 1)) {
+        y0 - 1
+    } else {
+        y0
+    };
+    let y1 = if b.has_walls(t(x, y1 + 1)) {
+        y1 + 1
+    } else {
+        y1
+    };
     for y in y0..=y1 {
         if !gaps.contains(&y) {
             b.block(t(x, y), w);
@@ -230,6 +251,13 @@ fn castle_river(b: &mut Builder) {
 
 fn millbrook(b: &mut Builder) {
     b.label("Millbrook", t(840, 612), L::Town);
+    // The castle (the old town's walled keep) is roofed as a keep: tall walls, corner
+    // towers and a gatehouse over its east gate, two floors above (`floors`).
+    b.roof(crate::roofs::Roof::new(
+        t(830, 609),
+        t(846, 627),
+        crate::roofs::RoofStyle::Keep,
+    ));
 
     // ---- west quarter, along the road to Fenwick
     shop_house(
@@ -266,10 +294,12 @@ fn millbrook(b: &mut Builder) {
             (I::Egg, 5),
             (I::Knife, 5),
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Tinderbox, 5),
             (I::Hammer, 5),
             (I::Shrimps, 10),
             (I::VialOfWater, 10),
+            (I::Bucket, 5),
         ],
     );
     house(b, 788, 595, 795, 602, (791, 602));
@@ -281,9 +311,10 @@ fn millbrook(b: &mut Builder) {
     house(b, 797, 626, 803, 633, (800, 626));
     // The lane south to the well and the marsh.
     path(b, &[(806, 609), (806, 636), (806, 654)], 2);
-    // The well.
+    // The well, with a bucket left on its paving.
     b.plaza(t(808, 627), t(812, 631));
-    b.set(t(810, 629), T::Water);
+    b.well(t(810, 629));
+    spawn(b, 811, 631, I::Bucket, 1, 100);
     // Gardens.
     field(b, t(785, 611), t(794, 622), t(790, 611), Some(T::DarkGrass));
     b.object(t(788, 615), O::FarmingHerbPatch);
@@ -370,9 +401,9 @@ fn fenwick(b: &mut Builder) {
 
     // ---- the market square east of the old village
     b.plaza(t(760, 579), t(786, 596));
-    for x in [764, 769, 774] {
-        b.object(t(x, 584), O::SilkStall);
-    }
+    b.object(t(764, 584), O::SilkStall);
+    b.object(t(769, 585), O::MarketStall(crate::stalls::Wares::Fruit));
+    b.object(t(774, 583), O::MarketStall(crate::stalls::Wares::Bread));
     shop_house(
         b,
         "Fenwick Seeds and Tools",
@@ -400,6 +431,7 @@ fn fenwick(b: &mut Builder) {
         &[
             (I::Knife, 5),
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Tinderbox, 5),
             (I::Hammer, 5),
             (I::VialOfWater, 10),
@@ -504,6 +536,8 @@ fn gloomwood(b: &mut Builder) {
 
 fn ashford(b: &mut Builder) {
     b.label("Ashford", t(842, 450), L::City);
+    // The square's fountain, where the old town had a plain pool.
+    b.fountain(t(841, 454), 3, 2);
 
     // ---- streets first, so walls and houses leave them open
     street(b, &[(806, 447), (828, 447)], 3);
@@ -624,6 +658,7 @@ fn ashford(b: &mut Builder) {
             (I::BucketOfMilk, 5),
             (I::Knife, 5),
             (I::Needle, 5),
+            (I::Thread, 20),
             (I::Tinderbox, 10),
             (I::Hammer, 10),
             (I::BronzePickaxe, 5),
@@ -660,11 +695,16 @@ fn ashford(b: &mut Builder) {
         (819, 475),
         &[
             (I::LeatherBody, 5),
+            (I::LeatherGloves, 5),
+            (I::LeatherBoots, 5),
             (I::Needle, 10),
+            (I::Thread, 50),
             (I::Wool, 20),
             (I::Cowhide, 10),
         ],
     );
+    // The tanner works by the leather counter.
+    b.npc(N::Tanner, t(816, 472));
 
     // ---- middle east: the apothecary and houses
     shop_house(
@@ -820,6 +860,7 @@ fn edgemere(b: &mut Builder) {
             (I::Shrimps, 20),
             (I::VialOfWater, 10),
             (I::Needle, 5),
+            (I::Thread, 20),
         ],
     );
     house(b, 770, 389, 778, 397, (774, 397));
@@ -885,6 +926,21 @@ fn dungeons(b: &mut Builder) {
     fenwick_sewers(b);
     marsh_caverns(b);
     castle_cellar(b);
+    essence_cavern(b);
+}
+
+/// The essence cavern: one round cave with an outcrop of essence in each quarter and the
+/// way-out portal in the middle. No ladder reaches it; Magus Hollis teleports you in.
+/// https://oldschool.runescape.wiki/w/Rune_essence_mine
+fn essence_cavern(b: &mut Builder) {
+    use crate::essence_mine as ess;
+    let c = ess::CENTER;
+    b.cave_room(c, 13, 10);
+    for p in ess::rock_tiles() {
+        b.object(p, O::EssenceRock);
+    }
+    b.object(ess::PORTAL, O::EssencePortal);
+    b.region("Essence cavern", c);
 }
 
 /// A stone sewer corridor with a channel of water down the middle and a footbridge

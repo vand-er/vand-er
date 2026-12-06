@@ -28,6 +28,7 @@ impl GameState {
         self.tick_dying();
         self.tick_player_timers();
         self.move_player();
+        self.follow_route();
         self.tolerance.tick(self.player_pos, self.player_prev_pos);
         self.tick_pending_interaction();
         self.tick_firemaking();
@@ -71,6 +72,7 @@ impl GameState {
             self.action.play(Act::None, None, 1);
         }
         self.action.tick();
+        self.tick_music();
 
         // Regeneration.
         self.regenerate_hitpoints();
@@ -78,6 +80,26 @@ impl GameState {
         self.reward_quest_completion();
         self.xp_tracker.observe(&self.skills, self.tick_count);
         self.tick_alerts();
+    }
+
+    /// Walking into a new area unlocks its track and, in Area mode, fades over to it.
+    /// https://oldschool.runescape.wiki/w/Music
+    fn tick_music(&mut self) {
+        use driftmoor_core::music;
+        let t = music::track_at(&self.world, self.player_pos);
+        if self.music_area == Some(t) {
+            return;
+        }
+        self.music_area = Some(t);
+        if self.music.unlock(t) {
+            self.log_game(format!(
+                "You have unlocked a new music track: {}.",
+                music::TRACKS[t].name
+            ));
+        }
+        if self.music_pick.is_none() {
+            self.emit(crate::event::Event::Track(t));
+        }
     }
 
     /// Finishing a quest restores run energy and cures poison.

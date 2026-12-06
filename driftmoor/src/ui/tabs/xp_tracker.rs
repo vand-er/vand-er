@@ -8,7 +8,7 @@ use driftmoor_core::trackers::{actions_left, clock, secs_to_level, xp_left};
 
 /// The skills trained this session, the most recent first.
 pub(super) fn draw(_ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     text("XP Tracker", px, py + 16.0, 19.0, HIGHLIGHT);
     let drops = if v.settings.xp_drops {
         "Drops: on"
@@ -39,7 +39,7 @@ pub(super) fn draw(_ui: &mut UiState, v: &HudView, input: &Input, action: &mut O
         draw_rectangle(px, y, pw, 53.0, Color::new(0.0, 0.0, 0.0, 0.18));
         text(skill.name(), px + 4.0, y + 15.0, 15.0, INK);
         let gained = format!("+{}", commas(t.gained() as u64));
-        let w = measure_text(&gained, None, 15, 1.0).width;
+        let w = measure(&gained, 15.0);
         text(&gained, px + pw - w - 4.0, y + 15.0, 15.0, HIGHLIGHT);
         let rate = t.xp_per_hour(v.tick);
         let left = xp_left(v.skills, *skill);

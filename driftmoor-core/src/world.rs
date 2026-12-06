@@ -1,4 +1,5 @@
-use crate::types::{ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH, TilePos, in_map, tile_index};
+pub use crate::stalls::Wares;
+use crate::types::{ItemId, ItemStack, TilePos, in_map, tile_index};
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,7 +46,7 @@ impl Terrain {
             Terrain::Bridge => (110, 72, 38),
             Terrain::CastleWall => (225, 225, 225),
             Terrain::BlightAsh => (72, 68, 66),
-            Terrain::BlightDitch => (210, 95, 30),
+            Terrain::BlightDitch => (108, 70, 46),
             Terrain::DarkGrass => (38, 86, 32),
             Terrain::Swamp => (66, 80, 48),
             Terrain::Wheat => (205, 172, 80),
@@ -123,10 +124,38 @@ pub enum ObjectKind {
     BoxTrap(TrapState),
     /// Where furniture can be built (see `rules::construction`).
     BuildingPlot,
-    /// A town's respawn stone (an index into `respawn::WAYSTONES`).
-    Waystone(u8),
     /// A ladder, ship, spirit tree... see `World::stations`.
     Transport(TransportKind),
+    /// A town well: a stone ring with a winch. Fills buckets (see `rules::water`).
+    Well,
+    /// One tile of a fountain's basin; a fountain is a rectangle of these.
+    Fountain(Basin),
+    /// A trader's stall you can browse (the silk stall is `SilkStall`). See `stalls`.
+    MarketStall(Wares),
+    /// A signpost at a road junction (an index into `World::signposts`). See `signposts`.
+    Signpost(u16),
+    /// A door in a wall: on its tile's `Side` edge, the doorway. See `walls`.
+    Door(crate::walls::Side, crate::walls::DoorState),
+    /// One end of an agility shortcut (an index into `World::shortcuts`). See `shortcuts`.
+    Shortcut(crate::shortcuts::ShortcutKind, u16),
+    /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
+    ArenaProp(crate::arenas::Prop),
+    /// One tile of a great outcrop of raw essence in the essence cavern: mined with any
+    /// pickaxe, it never runs dry. See `essence_mine`.
+    EssenceRock,
+    /// The essence cavern's way out, back to Magus Hollis. See `essence_mine`.
+    EssencePortal,
+}
+
+/// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
+/// tile (`dx`, `dy`) from its north-west corner. Kept small (at most 2 deep on one side)
+/// so every tile can be reached from outside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Basin {
+    pub w: u8,
+    pub h: u8,
+    pub dx: u8,
+    pub dy: u8,
 }
 
 /// The different kinds of travel objects.
@@ -231,8 +260,16 @@ impl ObjectKind {
             ObjectKind::Grave => "Grave",
             ObjectKind::BoxTrap(TrapState::Caught) => "Shaking box trap",
             ObjectKind::BoxTrap(_) => "Box trap",
-            ObjectKind::Waystone(_) => "Waystone",
             ObjectKind::Transport(t) => t.name(),
+            ObjectKind::Well => "Well",
+            ObjectKind::Fountain(_) => "Fountain",
+            ObjectKind::MarketStall(w) => w.stall_name(),
+            ObjectKind::Signpost(_) => "Signpost",
+            ObjectKind::Door(..) => "Door",
+            ObjectKind::Shortcut(k, _) => k.name(),
+            ObjectKind::ArenaProp(p) => p.name(),
+            ObjectKind::EssenceRock => "Essence",
+            ObjectKind::EssencePortal => "Portal",
         }
     }
 
@@ -242,7 +279,8 @@ impl ObjectKind {
             ObjectKind::CopperRock
             | ObjectKind::TinRock
             | ObjectKind::IronRock
-            | ObjectKind::CoalRock => "Mine",
+            | ObjectKind::CoalRock
+            | ObjectKind::EssenceRock => "Mine",
             ObjectKind::FishingSpotNet => "Net",
             ObjectKind::CookingRange | ObjectKind::Fire => "Cook",
             ObjectKind::BankBooth => "Bank",
@@ -264,8 +302,15 @@ impl ObjectKind {
             ObjectKind::Grave => "Loot",
             ObjectKind::BoxTrap(TrapState::Caught) => "Check",
             ObjectKind::BoxTrap(_) => "Dismantle",
-            ObjectKind::Waystone(_) => "Attune",
             ObjectKind::Transport(t) => t.action(),
+            ObjectKind::Well | ObjectKind::Fountain(_) => "Fill",
+            ObjectKind::MarketStall(_) => "Browse",
+            ObjectKind::Signpost(_) => "Read",
+            ObjectKind::Door(_, crate::walls::DoorState::Closed) => "Open",
+            ObjectKind::Door(..) => "Close",
+            ObjectKind::Shortcut(k, _) => k.action(),
+            ObjectKind::ArenaProp(p) => p.action(),
+            ObjectKind::EssencePortal => "Use",
         }
     }
 
@@ -282,14 +327,16 @@ impl ObjectKind {
                 | ObjectKind::TinRock
                 | ObjectKind::IronRock
                 | ObjectKind::CoalRock
+                | ObjectKind::EssenceRock
                 | ObjectKind::GateClosed
                 | ObjectKind::TollGate
                 | ObjectKind::KeepDoor
                 | ObjectKind::BankBooth
                 | ObjectKind::MarketBooth
                 | ObjectKind::SilkStall
+                | ObjectKind::MarketStall(_)
                 | ObjectKind::Furnace
-        )
+        ) || matches!(self, ObjectKind::ArenaProp(p) if p.blocks_sight())
     }
 
     pub fn blocks_movement(self) -> bool {
@@ -299,9 +346,11 @@ impl ObjectKind {
                 | ObjectKind::GateOpen
                 | ObjectKind::Fire
                 | ObjectKind::AgilityLogBalance
+                | ObjectKind::Shortcut(..)
                 | ObjectKind::FarmingHerbPatch
                 | ObjectKind::Grave
                 | ObjectKind::BoxTrap(_)
+                | ObjectKind::Door(..)
                 | ObjectKind::Transport(
                     TransportKind::Trapdoor
                         | TransportKind::FairyRing
@@ -309,7 +358,7 @@ impl ObjectKind {
                         | TransportKind::Portal
                         | TransportKind::Carpet
                 )
-        )
+        ) && !matches!(self, ObjectKind::ArenaProp(p) if !p.blocks_movement())
     }
 }
 
@@ -388,14 +437,18 @@ impl GroundItem {
 #[derive(Clone)]
 pub struct World {
     pub tiles: Vec<Terrain>,
+    /// Ground height at every tile corner, generated with the terrain and shared by every
+    /// copy of the world. Drawing and click picking only: movement stays on the tile grid.
+    pub heights: std::sync::Arc<crate::heightfield::Heightfield>,
     pub objects: Vec<WorldObject>,
     pub ground_items: Vec<GroundItem>,
     pub next_ground_id: usize,
     pub region_names: Vec<crate::worldgen::RegionName>,
-    /// Tiles blocked by objects, rebuilt every tick (pathfinding hot path).
-    pub blocked: Vec<bool>,
-    /// Tiles whose object blocks line of sight, rebuilt with `blocked`.
-    pub sight_blocked: Vec<bool>,
+    /// The collision grid (see `walls`): per tile, walls and closed doors on its edges and
+    /// whether an object on it blocks movement or sight. Kept up as objects change.
+    pub collision: Vec<u16>,
+    /// Ticks until each opened door swings shut again, by object id.
+    pub door_ttl: HashMap<usize, u32>,
     /// Remaining burn time of lit fires, by object id.
     pub fire_ttl: std::collections::HashMap<usize, u32>,
     /// Each fishing spot's (object id, home tile, ticks until it moves), set up on the
@@ -406,6 +459,8 @@ pub struct World {
     pub next_fire_id: usize,
     /// Transport stops (ships, ladders, spirit trees...).
     pub stations: Vec<crate::worldgen::Station>,
+    /// Stairs and ladders between a building's floors (see `crate::floors`).
+    pub climbs: Vec<crate::floors::Climb>,
     /// Items that lie in fixed spots and come back after being picked up.
     pub item_spawns: Vec<crate::worldgen::ItemSpawn>,
     /// Names on the world map.
@@ -414,6 +469,14 @@ pub struct World {
     pub npc_spawns: Vec<(crate::combat::NpcKind, TilePos)>,
     /// Shops placed by world generation.
     pub shops: Vec<crate::worldgen::ShopDef>,
+    /// Signposts at road junctions (`ObjectKind::Signpost` indexes this).
+    pub signposts: Vec<crate::signposts::Signpost>,
+    /// Agility shortcuts (`ObjectKind::Shortcut` indexes this).
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
+    /// The ship moored at each gangplank that has water to float one (see `moorings`).
+    pub moorings: Vec<(TilePos, crate::moorings::Berth)>,
+    /// One roof per building (see `roofs`), shared by every copy of the world.
+    pub roofs: std::sync::Arc<Vec<crate::roofs::Roof>>,
 }
 
 /// The Blightlands: from the ditch north to BLIGHT_NORTH, between BLIGHT_WEST and BLIGHT_EAST.
@@ -466,23 +529,30 @@ impl World {
                 let built = crate::worldgen::generate();
                 let mut world = Self {
                     tiles: built.tiles,
+                    heights: std::sync::Arc::new(built.heights),
                     objects: built.objects,
                     ground_items: Vec::new(),
                     next_ground_id: 1,
                     region_names: built.regions,
-                    blocked: Vec::new(),
-                    sight_blocked: Vec::new(),
+                    collision: built.walls,
+                    door_ttl: HashMap::new(),
                     fire_ttl: std::collections::HashMap::new(),
                     spot_timers: Vec::new(),
                     moved_spots: Vec::new(),
                     next_fire_id: 10_000_000.max(built.next_obj + 1),
                     stations: built.stations,
+                    climbs: built.climbs,
                     item_spawns: built.item_spawns,
                     labels: built.labels,
                     npc_spawns: built.spawns,
                     shops: built.shops,
+                    signposts: built.signposts,
+                    shortcuts: built.shortcuts,
+                    moorings: Vec::new(),
+                    roofs: std::sync::Arc::new(built.roofs),
                 };
-                world.rebuild_blocked();
+                world.moorings = crate::moorings::moor_all(&world);
+                world.rebuild_collision();
                 world.tick_item_spawns(true);
                 world
             })
@@ -953,6 +1023,17 @@ impl World {
                 .min(56)
         }
     }
+    /// The ground height at world point (x, z) (x east, z = tile y), interpolated between
+    /// tile corners. A tile's centre is (pos.x + 0.5, pos.y + 0.5).
+    pub fn height_at(&self, x: f32, z: f32) -> f32 {
+        self.heights.height_at(x, z)
+    }
+    /// The height of what stands at (x, z) stands on: the ground, the water over it or a
+    /// bridge deck (`Heightfield::surface_at`). Actors, objects and markers use this.
+    pub fn surface_at(&self, x: f32, z: f32) -> f32 {
+        self.heights.surface_at(x, z)
+    }
+
     pub fn get_terrain(&self, pos: TilePos) -> Terrain {
         if !in_map(pos.x, pos.y) {
             return Terrain::Water;
@@ -963,17 +1044,19 @@ impl World {
         if !self.get_terrain(pos).is_walkable() {
             return false;
         }
-        if self.blocked.is_empty() {
+        if self.collision.is_empty() {
             return !self
                 .objects
                 .iter()
                 .any(|o| o.pos == pos && o.kind.blocks_movement());
         }
-        !self.blocked[tile_index(pos.x, pos.y)]
+        self.collision[tile_index(pos.x, pos.y)] & crate::walls::OBJECT == 0
     }
     pub fn object_at(&self, pos: TilePos) -> Option<&WorldObject> {
         self.objects.iter().find(|o| o.pos == pos)
     }
+    /// Object `id`, to change its timers. Change its kind with `set_object_kind`, which
+    /// keeps the collision grid right.
     pub fn object_at_mut(&mut self, id: usize) -> Option<&mut WorldObject> {
         self.objects.iter_mut().find(|o| o.id == id)
     }
@@ -982,13 +1065,14 @@ impl World {
         if self.get_terrain(pos).blocks_sight() {
             return true;
         }
-        if self.sight_blocked.is_empty() {
+        if self.collision.is_empty() {
             return self
                 .objects
                 .iter()
                 .any(|o| o.pos == pos && o.kind.blocks_sight());
         }
-        in_map(pos.x, pos.y) && self.sight_blocked[tile_index(pos.x, pos.y)]
+        in_map(pos.x, pos.y)
+            && self.collision[tile_index(pos.x, pos.y)] & crate::walls::OBJECT_SIGHT != 0
     }
 
     /// True when nothing that blocks sight lies strictly between `a` and `b`. The line is
@@ -1007,12 +1091,14 @@ impl World {
         );
         let (mut x, mut y, mut err) = (a.x, a.y, dx + dy);
         loop {
+            if (x, y) != (a.x, a.y) && (x, y) != (b.x, b.y) && self.blocks_sight(TilePos::new(x, y))
+            {
+                return false;
+            }
             if (x, y) == (b.x, b.y) {
                 return true;
             }
-            if (x, y) != (a.x, a.y) && self.blocks_sight(TilePos::new(x, y)) {
-                return false;
-            }
+            let from = TilePos::new(x, y);
             let e2 = 2 * err;
             if e2 >= dy {
                 err += dy;
@@ -1022,16 +1108,20 @@ impl World {
                 err += dx;
                 y += sy;
             }
+            if !self.sight_crosses(from, TilePos::new(x, y)) {
+                return false;
+            }
         }
     }
     pub fn spawn_ground_item(&mut self, stack: ItemStack, pos: TilePos) {
-        // Only stackable items share a pile; each non-stackable item lies on its own.
-        if !stack.id.def().stackable {
+        // Only stackable items (and notes) share a pile; each other item lies on its own.
+        if !stack.stacks() {
             for _ in 0..stack.amount {
                 self.push_ground_item(
                     ItemStack {
                         id: stack.id,
                         amount: 1,
+                        noted: false,
                     },
                     pos,
                 );
@@ -1041,7 +1131,7 @@ impl World {
         if let Some(existing) = self
             .ground_items
             .iter_mut()
-            .find(|g| g.pos == pos && g.stack.id == stack.id)
+            .find(|g| g.pos == pos && g.stack.id == stack.id && g.stack.noted == stack.noted)
         {
             existing.stack.amount += stack.amount;
             existing.despawn_ticks = GROUND_ITEM_TICKS;
@@ -1058,28 +1148,6 @@ impl World {
         });
         self.next_ground_id += 1;
     }
-    pub fn rebuild_blocked(&mut self) {
-        let n = (MAP_WIDTH * MAP_HEIGHT) as usize;
-        if self.blocked.len() == n {
-            self.blocked.fill(false);
-        } else {
-            self.blocked = vec![false; n];
-        }
-        if self.sight_blocked.len() == n {
-            self.sight_blocked.fill(false);
-        } else {
-            self.sight_blocked = vec![false; n];
-        }
-        for obj in &self.objects {
-            if !in_map(obj.pos.x, obj.pos.y) {
-                continue;
-            }
-            let i = tile_index(obj.pos.x, obj.pos.y);
-            self.blocked[i] |= obj.kind.blocks_movement();
-            self.sight_blocked[i] |= obj.kind.blocks_sight();
-        }
-    }
-
     /// Respawn fixed ground items that have been picked up. With `now`, every missing
     /// item appears immediately (used when the world is created).
     pub fn tick_item_spawns(&mut self, now: bool) {
@@ -1122,11 +1190,16 @@ impl World {
             cut_ticks: 0,
             depleted_total: 0,
         });
+        self.refresh_tile(pos);
         id
     }
 
     pub fn remove_object(&mut self, id: usize) {
+        let Some(pos) = self.objects.iter().find(|o| o.id == id).map(|o| o.pos) else {
+            return;
+        };
         self.objects.retain(|o| o.id != id);
+        self.refresh_tile(pos);
     }
 
     /// How long the fire lit at `pos` has left, in ticks.
@@ -1153,6 +1226,7 @@ impl World {
             depleted_total: 0,
         });
         self.fire_ttl.insert(id, fire_lifetime());
+        self.refresh_tile(pos);
         true
     }
 
@@ -1172,13 +1246,14 @@ impl World {
                     ItemStack {
                         id: ItemId::WoodAsh,
                         amount: 1,
+                        noted: false,
                     },
                     pos,
                 );
             }
-            self.objects.retain(|o| o.id != id);
+            self.remove_object(id);
         }
-        self.rebuild_blocked();
+        self.tick_doors();
         for obj in &mut self.objects {
             if obj.depleted_ticks > 0 {
                 obj.depleted_ticks -= 1;
@@ -1229,15 +1304,18 @@ impl World {
             }
             let to = spots[crate::rng::gen_range(0, spots.len())];
             self.objects[at].pos = to;
+            self.refresh_tile(here);
+            self.refresh_tile(to);
             self.moved_spots.push(id);
         }
     }
 
-    /// Water with dry land directly beside it and nothing already there: somewhere a
-    /// fishing spot can be fished from the shore.
+    /// Water with dry land directly beside it and nothing already there (not even a moored
+    /// ship): somewhere a fishing spot can be fished from the shore.
     fn is_fishable(&self, p: TilePos) -> bool {
         self.get_terrain(p) == Terrain::Water
             && self.object_at(p).is_none()
+            && !crate::moorings::under_hull(self, p)
             && [(1, 0), (-1, 0), (0, 1), (0, -1)]
                 .iter()
                 .any(|&(dx, dy)| self.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy)))
@@ -1248,6 +1326,9 @@ impl World {
     pub fn current_region(&self, pos: TilePos) -> &'static str {
         if self.is_blightlands(pos) {
             return "Blightlands (PvP Danger!)";
+        }
+        if let Some((_, floor)) = crate::floors::floor_at(pos) {
+            return floor.name;
         }
         let names = self
             .region_names
@@ -1267,8 +1348,17 @@ impl World {
     /// A* over 8 directions (no corner cutting), for bots and NPCs. Gives up after
     /// exploring 60,000 tiles.
     pub fn find_path(&self, start: TilePos, goal: TilePos, adjacent_ok: bool) -> VecDeque<TilePos> {
-        self.find_path_until(start, goal, |p| {
+        self.find_path_until(start, goal, 60_000, true, |p| {
             p == goal || (adjacent_ok && p.is_adjacent(goal))
+        })
+    }
+
+    /// A walking route across the continent to `goal` (or beside it) for the map's route
+    /// guide: the same A* with a far larger search, through closed doors (the player
+    /// opens them on the way). Empty when there is none.
+    pub fn long_route(&self, start: TilePos, goal: TilePos) -> VecDeque<TilePos> {
+        self.find_path_until(start, goal, 3_000_000, false, |p| {
+            p == goal || p.is_adjacent(goal)
         })
     }
 
@@ -1315,27 +1405,32 @@ impl World {
         start: TilePos,
         fp: crate::types::Footprint,
     ) -> VecDeque<TilePos> {
-        self.player_search(start, fp.sw, |p| fp.in_melee_reach(p), false)
+        self.player_search(
+            start,
+            fp.sw,
+            |p| fp.in_melee_reach(p) && self.melee_reach(p, fp.nearest(p)),
+            false,
+        )
     }
 
     /// A route to a tile directly beside `target` (not diagonal), where melee can reach it.
     /// https://oldschool.runescape.wiki/w/Attack_range
     pub fn find_path_to_melee(&self, start: TilePos, target: TilePos) -> VecDeque<TilePos> {
-        self.player_search(start, target, |p| p.is_cardinal_to(target), false)
+        self.player_search(start, target, |p| self.melee_reach(p, target), false)
     }
 
     /// Can someone at `from` talk to someone at `to`? From a tile beside them (not a
     /// diagonal), or across a bank booth when `over_counter` (bankers stand behind theirs).
     /// https://oldschool.runescape.wiki/w/Pathfinding
     pub fn can_converse(&self, from: TilePos, to: TilePos, over_counter: bool) -> bool {
-        if from.is_cardinal_to(to) {
+        if self.melee_reach(from, to) {
             return true;
         }
         over_counter
             && from.chebyshev_distance(to) <= 2
             && self.objects.iter().any(|o| {
                 o.kind == ObjectKind::BankBooth
-                    && from.is_cardinal_to(o.pos)
+                    && self.melee_reach(from, o.pos)
                     && o.pos.chebyshev_distance(to) <= 1
             })
     }
@@ -1356,10 +1451,12 @@ impl World {
     }
 
     /// Whether a single step from `from` to the neighbouring `to` is allowed: the tile is
-    /// walkable, and a diagonal step doesn't cut a blocked corner.
+    /// walkable, no wall or closed door stands on the edges crossed, and a diagonal step
+    /// doesn't cut a blocked corner.
     pub fn can_step(&self, from: TilePos, to: TilePos) -> bool {
         let (dx, dy) = (to.x - from.x, to.y - from.y);
         self.is_tile_walkable(to)
+            && self.edges_open(from, to)
             && (dx == 0
                 || dy == 0
                 || (self.is_tile_walkable(TilePos::new(from.x + dx, from.y))
@@ -1413,7 +1510,7 @@ impl World {
     /// the north-east corner of its centre. With `fallback`, an unreachable goal gives a
     /// route to the nearest reachable tile instead (see `player_path`).
     /// https://oldschool.runescape.wiki/w/Pathfinding
-    fn player_search(
+    pub(crate) fn player_search(
         &self,
         start: TilePos,
         goal: TilePos,
@@ -1479,10 +1576,13 @@ impl World {
     }
 
     /// A* from `start` until `done` (bots and NPCs). The goal itself may be stepped onto.
+    /// Closed doors block the way only with `doors_shut`.
     fn find_path_until(
         &self,
         start: TilePos,
         goal: TilePos,
+        limit: usize,
+        doors_shut: bool,
         done: impl Fn(TilePos) -> bool,
     ) -> VecDeque<TilePos> {
         use std::cmp::Reverse;
@@ -1517,7 +1617,7 @@ impl World {
                 continue;
             }
             visited_count += 1;
-            if visited_count > 60_000 {
+            if visited_count > limit {
                 break;
             }
             if done(curr) {
@@ -1527,6 +1627,14 @@ impl World {
             for (dx, dy) in DIRS {
                 let next = TilePos::new(curr.x + dx, curr.y + dy);
                 if next != goal && !self.is_tile_walkable(next) {
+                    continue;
+                }
+                let passable = if doors_shut {
+                    self.edges_open(curr, next)
+                } else {
+                    self.edges_open_but_doors(curr, next)
+                };
+                if !passable {
                     continue;
                 }
                 if dx != 0 && dy != 0 {

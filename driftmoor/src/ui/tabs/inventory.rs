@@ -18,7 +18,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         left_clicked,
         ..
     } = *input;
-    let (px, py) = (PANEL_INNER_X, PANEL_Y + 6.0);
+    let (px, py) = panel_origin();
     let (cw, ch) = (PANEL_INNER_W / 4.0, 48.0);
     let trading = active_trade.is_some();
     // A "Use" pick lapses when its item leaves the slot or a window opens.
@@ -112,6 +112,10 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
                 _ => hover_label(ui, trading, stack.id, v.shop),
             },
         };
+        if stack.noted && ui.selected_use.is_none() && !window {
+            let name = stack.id.def().name;
+            ui.hover_text = format!("{name} (note): a bank swaps it back / right-click for more");
+        }
         let shift = is_key_down(KeyCode::LeftShift) || is_key_down(KeyCode::RightShift);
         if left_clicked && shift && v.settings.shift_drop && !window {
             *action = Some(Command::DropInventorySlot(idx));
@@ -182,7 +186,7 @@ fn primary(ui: &UiState, v: &HudView, trading: bool, idx: usize, item: ItemId) -
     } else if ui.market_open {
         Command::MarketPlaceSell(item)
     } else if ui.bank_open {
-        Command::DepositInventorySlot(idx, ui.bank_quantity)
+        Command::DepositInventorySlot(idx, ui.bank_amount(v.settings))
     } else {
         Command::UseInventorySlot(idx)
     }
@@ -210,6 +214,8 @@ fn hover_label(
         format!("Deposit {}", def.name)
     } else if def.equip_slot.is_some() {
         format!("Wear {} / right-click for more options", def.name)
+    } else if item == ItemId::TrackingGem {
+        format!("Check {} / right-click for more options", def.name)
     } else if def.heal_amount > 0 {
         format!("Eat {} / right-click for more options", def.name)
     } else {
@@ -260,9 +266,14 @@ fn open_item_menu(
         );
         Some(o)
     } else if ui.bank_open {
-        let mut o = quantity::options("Deposit", name, &quantity::BANK, Some(count), |n| {
-            Command::DepositInventorySlot(idx, n)
-        });
+        let mut o = quantity::bank_options(
+            "Deposit",
+            name,
+            v.settings.bank_last_x,
+            Some(count),
+            |n| Command::DepositInventorySlot(idx, n),
+            crate::sim::command::BankX::Deposit(idx),
+        );
         // Food, potions and gear can still be used with the bank open.
         if let Some(verb) = bank_use_verb(item) {
             o.push(item_option(

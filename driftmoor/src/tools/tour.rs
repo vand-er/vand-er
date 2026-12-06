@@ -10,6 +10,7 @@ use crate::combat::NpcKind;
 use crate::assets::item_models::{self, ItemModels};
 use crate::app::login::LoginScreen;
 use crate::types::{ItemId, ItemStack, SidebarTab, Skill, TilePos};
+use crate::render::text as font;
 use crate::sim::command::Command;
 use crate::ui::{ChatFilter, MenuOption, RightClickMenu};
 use macroquad::prelude::*;
@@ -24,6 +25,9 @@ pub struct Tour {
     step: usize,
     frame: u32,
     done: Vec<String>,
+    /// `DRIFTMOOR_TOUR_LAYOUT=resizable`: every step in the Resizable client layout (with
+    /// `DRIFTMOOR_WINDOW=WxH` for a bigger window).
+    resizable: bool,
 }
 
 /// Animation steps take longer so the character has turned to face its target.
@@ -36,6 +40,7 @@ const ANIM_STEPS: &[&str] = crate::tools::anim_tour::STEPS;
 const STEPS: &[&str] = &[
     "login",
     "login-new-name",
+    "login-look",
     "login-delete",
     "guide",
     "guide-skilling",
@@ -54,6 +59,7 @@ const STEPS: &[&str] = &[
     "leaderboard",
     "music",
     "settings",
+    "settings-display",
     "friends",
     "logout",
     "loot-tracker",
@@ -63,7 +69,11 @@ const STEPS: &[&str] = &[
     "bank-search",
     "skill-guide",
     "shop",
+    "makeover",
+    "tailor",
     "trading-post",
+    "trading-post-search",
+    "trading-post-buy",
     "trade-window",
     "context-menu",
     "ground-items",
@@ -95,6 +105,65 @@ const STEPS: &[&str] = &[
     "place:Leafhaven",
     "place:Crystalspire",
     "place:Deephammer",
+    // Close-ups of a well and a fountain (x, y, camera distance, yaw, name).
+    "shot:810,631,5,NaN,well",
+    "shot:842,457,6,NaN,fountain",
+    // Trees from the default camera: mixed woods, willows, snow pines, the haunted east,
+    // and a close-up of someone beside a tree.
+    "shot:617,603,20,0.78,trees-woods",
+    "shot:742,626,20,0.78,trees-willows",
+    "shot:412,162,20,0.78,trees-snow",
+    "shot:1155,443,20,0.78,trees-haunted",
+    "shot:792,619,7,0.78,trees-close",
+    // Rolling hills on open land (terrain height).
+    "shot:700,460,22,0.78,hills",
+    "shot:700,465,7,2.4,hills-close",
+    // Mountains as raised ground: a road through a pass, crags, a desert hill.
+    "shot:552,398,22,0.78,mountain-pass",
+    "shot:576,264,24,0.78,mountain-crags",
+    "shot:968,752,20,0.78,mountain-desert",
+    // Water below its banks: a diagonal river, a bridge, a close look at a shore.
+    "shot:630,650,18,0.78,water-diagonal",
+    "shot:640,670,16,0.78,water-bridge",
+    "shot:630,650,7,2.4,water-close",
+    // A raised bridge over Millbrook's river, and a pier's broad end on posts.
+    "shot:866,581,10,0.78,bridge",
+    "shot:866,581,8,2.4,bridge-low",
+    "shot:503,469,8,2.4,pier",
+    // Frostpeak's snowy summit, wide and close.
+    "shot:678,404,26,0.78,frostpeak",
+    "shot:678,402,11,0.78,frostpeak-close",
+    // Biome borders: the frozen north, the troll highlands, the Blightlands, the desert.
+    "shot:470,240,24,0.78,border-snow",
+    "shot:575,300,24,0.78,border-troll",
+    "shot:800,378,24,0.78,border-blight",
+    "shot:930,530,24,0.78,border-desert",
+    "shot:982,300,24,0.78,border-blight-east",
+    // The Blightlands ditch (#194): its dug trench, a road's causeway over it, and the
+    // bones, stones, dead tufts and dead trees on the ash beyond.
+    "shot:790,378,7,0.78,ditch-close",
+    "shot:886,378,10,2.4,ditch-crossing",
+    "shot:800,340,20,0.78,blight-litter",
+    // Ardenmoor's market square, wide and close.
+    "shot:378,547,9,1.57,market",
+    "shot:389,558,14,-1.57,market-south",
+    "shot:396,557,6,-1.2,market-fish",
+    // Signposts at road junctions: a four-way outside Ashford and a fork by Coalcart Mine.
+    "shot:807,451,3,-0.6,signpost",
+    "shot:365,405,5,NaN,signpost-fork",
+    // Ships moored at Hearthcoast's pier and at Corsair Isle, a glider platform in the
+    // fields, and a river landing with no ship in.
+    "shot:505,463,20,1.2,ship",
+    "shot:1219,832,16,0.5,ship-corsair",
+    "shot:928,453,10,2.4,glider",
+    "shot:990,435,5,NaN,landing",
+    // Boss arenas (#100): the lair's crags, the walled Crypts, the Ember Pits crater.
+    "shot:683,112,22,0.78,arena-lair",
+    "shot:1124,566,14,2.0,arena-crypts",
+    "shot:558,680,20,0.78,arena-pits",
+    // The essence cavern's pale outcrops round its portal, and Magus Hollis by the air altar.
+    "shot:165,1203,13,0.8,essence-cavern",
+    "shot:851,621,10,NaN,magus-hollis",
     "blightlands",
     "ember-pits",
     "dragon-lair",
@@ -140,6 +209,7 @@ impl Tour {
             step: 0,
             frame: 0,
             done: Vec::new(),
+            resizable: std::env::var("DRIFTMOOR_TOUR_LAYOUT").is_ok_and(|v| v == "resizable"),
         })
     }
 
@@ -187,9 +257,7 @@ impl Tour {
         draw_texture_ex(&tex, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(crate::types::MAP_WIDTH as f32 * s, crate::types::SURFACE_H as f32 * s)), ..Default::default() });
         for l in &world.labels {
             if l.pos.y < crate::types::SURFACE_H && matches!(l.kind, crate::worldgen::LabelKind::City | crate::worldgen::LabelKind::Town) {
-                let w = measure_text(l.name, None, 12, 1.0).width;
-                draw_text(l.name, l.pos.x as f32 * s - w / 2.0 + 1.0, l.pos.y as f32 * s + 1.0, 12.0, BLACK);
-                draw_text(l.name, l.pos.x as f32 * s - w / 2.0, l.pos.y as f32 * s, 12.0, WHITE);
+                font::centred_hard_shadow(l.name, l.pos.x as f32 * s, l.pos.y as f32 * s, 12.0, WHITE);
             }
         }
     }
@@ -218,6 +286,18 @@ impl Tour {
                 screen.show_list();
             }
             "login-new-name" => screen.show_new_name("Rowan", Some("A character called Rowan already exists.")),
+            "login-look" => {
+                let look = driftmoor_core::appearance::Appearance {
+                    build: driftmoor_core::appearance::Build::Slight,
+                    hair_style: 5,
+                    hair: 4,
+                    top: 5,
+                    bottoms: 3,
+                    shoes: 2,
+                    ..Default::default()
+                };
+                screen.show_creator("Rowan", look, 0.9);
+            }
             "login-delete" => screen.show_delete_confirm(),
             _ => {}
         }
@@ -239,9 +319,13 @@ impl Tour {
         g.ui.shop_open = false;
         g.ui.market_open = false;
         g.ui.leaderboard_open = false;
+        g.ui.makeover = None;
         g.ui.context_menu = None;
         g.settings.chat_filter = ChatFilter::All;
         g.ui.active_tab = SidebarTab::Inventory;
+        if self.resizable {
+            g.settings.display.layout = driftmoor_core::settings::ClientLayout::Resizable;
+        }
         if let Some(t) = g.active_trade.take() {
             t.cancel(&mut g.inventory);
         }
@@ -295,16 +379,15 @@ impl Tour {
                 g.active_prayers.insert(crate::types::Prayer::WardMelee);
                 g.spec.poison.inflict(3);
                 g.player_hitsplats.push(crate::types::HitSplat {
-                    damage: 14,
                     ticks_remaining: 200,
-                    kind: crate::types::SplatKind::MaxHit,
+                    ..crate::types::HitSplat::new(14, crate::types::SplatKind::MaxHit)
                 });
                 for (damage, kind) in [
                     (0, crate::types::SplatKind::Damage),
                     (3, crate::types::SplatKind::Poison),
                     (12, crate::types::SplatKind::Damage),
                 ] {
-                    g.player_hitsplats.push(crate::types::HitSplat { damage, ticks_remaining: 200, kind });
+                    g.player_hitsplats.push(crate::types::HitSplat { ticks_remaining: 200, ..crate::types::HitSplat::new(damage, kind) });
                 }
                 // The opponent box on the nearest monster, and a Slayer task under it.
                 let me = g.player_pos;
@@ -312,8 +395,7 @@ impl Tour {
                     .min_by_key(|n| n.pos.chebyshev_distance(me))
                 {
                     g.fighting = Some((crate::PendingInteraction::AttackNpc(n.id), g.tick_count));
-                }
-                g.pvm.assign_slayer_task(&g.skills);
+                }                g.pvm.assign_slayer_task(&g.skills);
                 g.skills.boost(crate::types::Skill::Attack, 4);
             }
             "skills" => {
@@ -330,8 +412,25 @@ impl Tour {
                 g.ui.active_tab = SidebarTab::Leaderboard;
                 g.ui.leaderboard_open = true;
             }
-            "music" => g.ui.active_tab = SidebarTab::Music,
-            "settings" => g.ui.active_tab = SidebarTab::Settings,
+            "music" => {
+                // A few places visited: some tracks green, the rest still red.
+                for t in [3, 5, 10] {
+                    g.music.unlock(t);
+                }
+                g.music_area = Some(driftmoor_core::music::track_at(&g.world, g.player_pos));
+                if let Some(t) = g.music_area {
+                    g.music.unlock(t);
+                }
+                g.ui.active_tab = SidebarTab::Music;
+            }
+            "settings" => {
+                g.ui.active_tab = SidebarTab::Settings;
+                g.ui.settings_page = 0;
+            }
+            "settings-display" => {
+                g.ui.active_tab = SidebarTab::Settings;
+                g.ui.settings_page = 1;
+            }
             "friends" => g.ui.active_tab = SidebarTab::Friends,
             "logout" => g.ui.active_tab = SidebarTab::Logout,
             "loot-tracker" => {
@@ -395,7 +494,7 @@ impl Tour {
                 .into_iter()
                 .enumerate()
                 {
-                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7 });
+                    g.bank.push(ItemStack { id, amount: 1 + k as u32 * 7, noted: false });
                 }
                 g.bank[3].amount = 0;
                 // Weapons in tab 1, shields in tab 2.
@@ -409,7 +508,7 @@ impl Tour {
             "bank-search" => {
                 g.ui.bank_open = true;
                 for id in [ItemId::Logs, ItemId::Coins, ItemId::OakLogs, ItemId::Shrimps] {
-                    g.bank.push(ItemStack { id, amount: 20 });
+                    g.bank.push(ItemStack { id, amount: 20, noted: false });
                 }
                 g.ui.bank_search = Some("log".to_string());
             }
@@ -419,12 +518,62 @@ impl Tour {
                 g.ui.level_up_popup = Some((Skill::Woodcutting, 15));
             }
             "shop" => g.ui.shop_open = true,
+            "makeover" => {
+                g.appearance = driftmoor_core::appearance::Appearance {
+                    hair_style: 2,
+                    beard: 3,
+                    hair: 1,
+                    top: 2,
+                    ..Default::default()
+                };
+                g.open_makeover();
+                if let Some(c) = g.ui.makeover.as_mut() {
+                    c.hold(0.6);
+                }
+            }
+            "tailor" => {
+                // The tailor in Millbrook, and a player in a look of their own beside her.
+                g.appearance = driftmoor_core::appearance::Appearance {
+                    build: driftmoor_core::appearance::Build::Slight,
+                    skin: 4,
+                    hair_style: 3,
+                    hair: 0,
+                    top: 3,
+                    bottoms: 2,
+                    shoes: 2,
+                    ..Default::default()
+                };
+                if let Some(n) = g.npcs.iter().find(|n| n.kind == crate::combat::NpcKind::Tailor) {
+                    let p = crate::types::TilePos::new(n.pos.x + 1, n.pos.y);
+                    g.teleport_player(p);
+                }
+                g.cam_yaw = 0.5;
+                g.cam_dist = 5.5;
+                g.cam_dist_target = 5.5;
+                g.cam_pitch = 0.45;
+            }
             "trading-post" => {
                 g.inventory.add_or_overflow(ItemId::Coins, 100_000);
-                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+                let price = crate::economy::TradingPost::market_guide_price(ItemId::Shrimps);
+                g.apply_command(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
                 g.inventory.add_or_overflow(ItemId::Logs, 1);
                 g.apply_command(Command::MarketPlaceSell(ItemId::Logs));
                 g.ui.market_open = true;
+            }
+            "trading-post-search" => {
+                g.ui.market_open = true;
+                g.ui.market_buy.open = true;
+                g.ui.market_buy.search = Some("sc".to_string());
+            }
+            "trading-post-buy" => {
+                g.inventory.add_or_overflow(ItemId::Coins, 100_000);
+                g.ui.market_open = true;
+                g.ui.market_buy.open = true;
+                g.ui.market_buy.choose(ItemId::StarmetalScimitar);
+                if let Some(d) = g.ui.market_buy.draft.as_mut() {
+                    d.quantity = 3;
+                    d.step_price(true);
+                }
             }
             "trade-window" => {
                 let bot = g.bots[0].id;
@@ -483,7 +632,7 @@ impl Tour {
                 g.teleport_player(at);
                 for (n, id) in item_models::all_items().into_iter().enumerate() {
                     let p = TilePos::new(at.x - 5 + (n % 10) as i32, at.y - 6 + (n / 10) as i32);
-                    g.world.spawn_ground_item(ItemStack { id, amount: 1 }, p);
+                    g.world.spawn_ground_item(ItemStack { id, amount: 1, noted: false }, p);
                 }
             }
             "item-icons" => {}
@@ -542,12 +691,13 @@ impl Tour {
     /// Draws the full-screen icon gallery for the "item-icons" step.
     pub fn draw_gallery(models: &ItemModels) {
         clear_background(Color::from_rgba(70, 60, 50, 255));
+        // 13 a row, so every item fits on the 1020x671 window.
         for (n, id) in item_models::all_items().into_iter().enumerate() {
-            let (x, y) = ((n % 12) as f32 * 84.0 + 10.0, (n / 12) as f32 * 76.0 + 10.0);
-            draw_rectangle(x, y, 56.0, 56.0, Color::from_rgba(50, 42, 36, 255));
-            models.draw_icon(id, x, y, 56.0);
-            let name: String = id.def().name.chars().take(12).collect();
-            draw_text(&name, x, y + 68.0, 13.0, WHITE);
+            let (x, y) = ((n % 13) as f32 * 78.0 + 4.0, (n / 13) as f32 * 60.0 + 3.0);
+            draw_rectangle(x, y, 48.0, 48.0, Color::from_rgba(50, 42, 36, 255));
+            models.draw_icon(id, x, y, 48.0);
+            // Cut to leave a gap before the next column.
+            font::text(&font::fit(id.def().name, 11.0, 74.0), x, y + 57.0, 11.0, WHITE);
         }
     }
 

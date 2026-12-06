@@ -15,14 +15,22 @@ pub mod wilderness;
 use super::Builder;
 
 pub fn build_all(b: &mut Builder) {
-    misthalin::build(b);
-    asgarnia::build(b);
-    kandarin::build(b);
-    fremennik::build(b);
-    wilderness::build(b);
-    desert::build(b);
-    morytania::build(b);
-    karamja::build(b);
-    tirannwn::build(b);
-    underworld::build(b);
+    use super::Realm;
+    let passes: [(Realm, fn(&mut Builder)); 10] = [
+        (Realm::Misthalin, misthalin::build),
+        (Realm::Asgarnia, asgarnia::build),
+        (Realm::Kandarin, kandarin::build),
+        (Realm::Fremennik, fremennik::build),
+        (Realm::Wilderness, wilderness::build),
+        (Realm::Desert, desert::build),
+        (Realm::Morytania, morytania::build),
+        (Realm::Karamja, karamja::build),
+        (Realm::Tirannwn, tirannwn::build),
+        (Realm::Underworld, underworld::build),
+    ];
+    for (realm, build) in passes {
+        b.realm = Some(realm);
+        build(b);
+    }
+    b.realm = None;
 }

@@ -1,6 +1,7 @@
 //! The quest journal page.
 
 use super::*;
+use crate::render::text::{bold, centred, measure_bold, text as sharp};
 
 const PARCHMENT_INK: Color = Color::new(0.18, 0.11, 0.05, 1.0);
 const RED: Color = Color::new(0.50, 0.10, 0.04, 1.0);
@@ -8,11 +9,6 @@ const DONE: Color = Color::new(0.35, 0.30, 0.22, 0.75);
 const FUTURE: Color = Color::new(0.18, 0.11, 0.05, 0.38);
 const STEP_SIZE: f32 = 16.0;
 const LINE_H: f32 = 19.0;
-
-/// Text on whole pixels, so the small parchment text stays crisp.
-fn sharp(t: &str, tx: f32, ty: f32, sz: f32, c: Color) {
-    draw_text(t, tx.round(), ty.round(), sz, c);
-}
 
 /// The journal page of one quest, on parchment in the game view: every step in order,
 /// done ones ticked and struck through, the current one highlighted with a hint, and
@@ -25,14 +21,20 @@ pub(super) fn draw_quest_journal(
     mouse: Vec2,
     clicked: bool,
 ) -> bool {
+    let free = crate::ui::frame::layout().free;
     let steps = q.steps();
     let current = quests.current_step(q, inv);
     let status = quests.status(q);
     let w = 470.0;
     let body_w = w - 64.0;
+    // The current step is drawn bold, a pixel wider, so it is wrapped at that width.
     let wrapped: Vec<Vec<String>> = steps
         .iter()
-        .map(|s| crate::ui::help::wrap(s, STEP_SIZE, body_w))
+        .enumerate()
+        .map(|(i, s)| match i == current {
+            true => crate::ui::help::wrap_by(s, body_w, |t| measure_bold(t, STEP_SIZE)),
+            false => crate::ui::help::wrap(s, STEP_SIZE, body_w),
+        })
         .collect();
     let hint = step_hint(q, quests, inv, status, body_w);
     let steps_h: f32 = wrapped.iter().map(|l| l.len() as f32 * LINE_H + 8.0).sum();
@@ -59,8 +61,8 @@ pub(super) fn draw_quest_journal(
         12.0
     };
     let h = (78.0 + steps_h + hint_h + items_h + footer_h).max(200.0);
-    let x = VIEW_X + (VIEW_W - w) / 2.0;
-    let y = VIEW_Y + (VIEW_H - h) / 2.0;
+    let x = free.x + (free.w - w) / 2.0;
+    let y = free.y + (free.h - h) / 2.0;
     wood(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     brass_border(x - 6.0, y - 6.0, w + 12.0, h + 12.0);
     draw_rectangle(
@@ -102,8 +104,7 @@ pub(super) fn draw_quest_journal(
     }
     if status == QuestStatus::Completed {
         let msg = "QUEST COMPLETE!";
-        let mw = measure_text(msg, None, 22, 1.0).width;
-        sharp(msg, x + (w - mw) / 2.0, ty + 14.0, 22.0, RED);
+        centred(msg, x + w / 2.0, ty + 14.0, 22.0, RED);
     }
     clicked && close.contains(mouse)
 }
@@ -132,15 +133,13 @@ fn step_hint(
 
 /// The quest's name, its points and where it starts, over a rule.
 fn draw_header(q: QuestId, x: f32, y: f32, w: f32) {
-    let title_w = measure_text(q.name(), None, 24, 1.0).width;
-    sharp(q.name(), x + (w - title_w) / 2.0, y + 28.0, 24.0, RED);
+    centred(q.name(), x + w / 2.0, y + 28.0, 24.0, RED);
     let sub = format!(
         "Quest Points: {}   -   {}",
         q.quest_points(),
         q.start_hint()
     );
-    let sub_w = measure_text(&sub, None, 14, 1.0).width;
-    sharp(&sub, x + (w - sub_w) / 2.0, y + 46.0, 14.0, PARCHMENT_INK);
+    centred(&sub, x + w / 2.0, y + 46.0, 14.0, PARCHMENT_INK);
     draw_line(
         x + 20.0,
         y + 54.0,
@@ -195,13 +194,14 @@ fn draw_steps(wrapped: &[Vec<String>], current: usize, hint: &[String], x: f32, 
             );
         }
         for line in lines {
-            sharp(line, tx, ty, size, col);
             if is_current {
-                // Faux bold for the step you are on.
-                sharp(line, tx + 0.6, ty, size, col);
+                // Bold for the step you are on.
+                bold(line, tx, ty, size, col);
+            } else {
+                sharp(line, tx, ty, size, col);
             }
             if done {
-                let lw = measure_text(line, None, size as u16, 1.0).width;
+                let lw = measure(line, size);
                 draw_line(tx, ty - 5.0, tx + lw, ty - 5.0, 1.2, DONE);
             }
             ty += line_h;

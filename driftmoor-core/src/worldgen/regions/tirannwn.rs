@@ -195,6 +195,7 @@ fn crystalspire(b: &mut Builder) {
             (ItemId::BronzePickaxe, 5),
             (ItemId::SmallFishingNet, 5),
             (ItemId::Needle, 5),
+            (ItemId::Thread, 20),
             (ItemId::VialOfWater, 20),
             (ItemId::BoxTrap, 5),
         ],
@@ -215,10 +216,11 @@ fn crystalspire(b: &mut Builder) {
     );
     // The market square with a fountain and stalls.
     b.plaza(p(84, 541), p(109, 552));
-    b.fill(p(89, 545), p(92, 547), Terrain::Water);
-    for s in [p(86, 543), p(86, 550), p(103, 543), p(103, 550)] {
-        b.object(s, O::SilkStall);
-    }
+    b.fountain(p(90, 545), 2, 2);
+    b.object(p(86, 543), O::SilkStall);
+    b.object(p(86, 550), O::MarketStall(crate::stalls::Wares::Fruit));
+    b.object(p(103, 543), O::MarketStall(crate::stalls::Wares::Pottery));
+    b.object(p(103, 550), O::SilkStall);
     b.npc(crate::combat::NpcKind::Man, p(88, 548));
     b.npc(crate::combat::NpcKind::Woman, p(101, 546));
     b.house(p(84, 556), p(94, 566), p(89, 556));

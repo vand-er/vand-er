@@ -48,6 +48,7 @@ impl GameState {
         let slot_of = |id: ItemId| if x == id { a } else { b };
         match combine(x, y) {
             Combo::Fletch(recipes) => self.offer_fletching(&recipes),
+            Combo::Sew => self.offer_sewing(),
             Combo::Light(logs) => {
                 let idx = slot_of(logs);
                 self.burn_logs(idx, logs);
@@ -110,6 +111,10 @@ impl GameState {
                 self.spec.poison.cure();
                 self.log_game("You drink the antipoison. The poison is cured.");
             }
+            ItemId::TrackingGem => {
+                let check = self.pvm.check_task();
+                self.log_game(check);
+            }
             ItemId::ClueScroll => {
                 let hint = self.clues.current_hint().to_string();
                 self.action.play(Act::Read, None, 4);
@@ -143,7 +148,7 @@ impl GameState {
                 let (id, _) = r.makes;
                 self.action.play(Act::Fletch, None, 3);
                 self.log_spam(format!("You make {} {}.", n, id.def().name));
-                self.grant_xp(Skill::Fletching, (xp_tenths + 5) / 10);
+                self.grant_xp_tenths(Skill::Fletching, xp_tenths);
             }
             fletching::Made::TooLow => self.log_game(format!(
                 "You need a Fletching level of {} to do that.",
@@ -184,7 +189,8 @@ impl GameState {
 
     /// Tool-on-material skilling (fletching, crafting, herblore, construction).
     pub(crate) fn use_for_skill(&mut self, idx: usize, id: ItemId) -> bool {
-        if self.use_for_fletching(id) || self.use_for_herblore(idx, id) {
+        if self.use_for_fletching(id) || self.use_for_crafting(id) || self.use_for_herblore(idx, id)
+        {
             return true;
         }
         let Some((skill, xp, msg)) = skilling_expanded::try_inventory_skill_use(
@@ -226,6 +232,7 @@ impl GameState {
                 self.inventory.slots[idx] = Some(ItemStack {
                     id: ItemId::CleanSagewort,
                     amount: 1,
+                    noted: false,
                 });
                 self.action.play(Act::Herblore, None, 2);
                 self.log_spam("You clean the dirt from the sagewort.");
@@ -313,6 +320,7 @@ impl GameState {
             self.inventory.slots[idx] = Some(ItemStack {
                 id: dose.next,
                 amount: 1,
+                noted: false,
             });
             self.action.play(Act::Drink, None, 3);
             let base = self.skills.get_level(dose.skill);
@@ -328,7 +336,7 @@ impl GameState {
             ));
             return true;
         }
-        if def.prayer_xp > 0 {
+        if def.prayer_xp_tenths > 0 {
             if self.bury_delay > 0 {
                 return true;
             }
@@ -336,7 +344,7 @@ impl GameState {
             self.inventory.remove_one_at(idx);
             self.action.play(Act::Bury, None, 3);
             self.log_spam("You bury the bones.");
-            self.grant_xp(Skill::Prayer, def.prayer_xp);
+            self.grant_xp_tenths(Skill::Prayer, def.prayer_xp_tenths);
             return true;
         }
         false
@@ -379,6 +387,9 @@ impl GameState {
     /// Wears the item in `idx`, swapping out whatever was in its slot.
     pub(super) fn equip_from_slot(&mut self, idx: usize, stack: ItemStack) {
         let def = stack.id.def();
+        if stack.noted {
+            return;
+        }
         if matches!(
             stack.id,
             ItemId::StarmetalPlatebody | ItemId::StarmetalPlatebodyG

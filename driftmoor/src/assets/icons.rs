@@ -1,4 +1,6 @@
-//! Flat 2D pixel-art icons for every item (inventory, bank, shop, equipment, trade).
+//! The icon atlas for every item (inventory, bank, shop, equipment, trade), and the flat
+//! 2D pixel-art icons painted by hand. The atlas renders each icon from the item's ground
+//! model (model_icons.rs); the painted icon here is the fallback when a model is too small.
 //!
 //! Each icon is painted on a 24x24 grid from simple shapes, then gets an automatic dark
 //! outline and a soft drop shadow, and is shown at 2x with nearest-neighbour filtering.
@@ -13,14 +15,14 @@ const COLS: usize = 16;
 
 type Px = Option<[f32; 3]>;
 
-struct Canvas {
+pub(super) struct Canvas {
     px: [[Px; GRID]; GRID],
 }
 
-fn c(r: u8, g: u8, b: u8) -> [f32; 3] {
+pub(super) fn c(r: u8, g: u8, b: u8) -> [f32; 3] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0]
 }
-fn mul(a: [f32; 3], f: f32) -> [f32; 3] {
+pub(super) fn mul(a: [f32; 3], f: f32) -> [f32; 3] {
     [
         (a[0] * f).min(1.0),
         (a[1] * f).min(1.0),
@@ -29,17 +31,17 @@ fn mul(a: [f32; 3], f: f32) -> [f32; 3] {
 }
 
 impl Canvas {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             px: [[None; GRID]; GRID],
         }
     }
-    fn set(&mut self, x: i32, y: i32, col: [f32; 3]) {
+    pub(super) fn set(&mut self, x: i32, y: i32, col: [f32; 3]) {
         if (0..GRID as i32).contains(&x) && (0..GRID as i32).contains(&y) {
             self.px[y as usize][x as usize] = Some(col);
         }
     }
-    fn rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
+    pub(super) fn rect(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
         for y in y0..=y1 {
             for x in x0..=x1 {
                 self.set(x, y, col);
@@ -47,14 +49,14 @@ impl Canvas {
         }
     }
     /// Rectangle with a light top-left edge and dark bottom-right edge.
-    fn block(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
+    pub(super) fn block(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, col: [f32; 3]) {
         self.rect(x0, y0, x1, y1, col);
         self.rect(x0, y0, x1, y0, mul(col, 1.25));
         self.rect(x0, y0, x0, y1, mul(col, 1.15));
         self.rect(x0, y1, x1, y1, mul(col, 0.7));
         self.rect(x1, y0, x1, y1, mul(col, 0.8));
     }
-    fn disc(&mut self, cx: f32, cy: f32, r: f32, col: [f32; 3]) {
+    pub(super) fn disc(&mut self, cx: f32, cy: f32, r: f32, col: [f32; 3]) {
         for y in 0..GRID as i32 {
             for x in 0..GRID as i32 {
                 let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
@@ -67,7 +69,7 @@ impl Canvas {
             }
         }
     }
-    fn ellipse(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, col: [f32; 3]) {
+    pub(super) fn ellipse(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, col: [f32; 3]) {
         for y in 0..GRID as i32 {
             for x in 0..GRID as i32 {
                 let (dx, dy) = ((x as f32 + 0.5 - cx) / rx, (y as f32 + 0.5 - cy) / ry);
@@ -79,7 +81,7 @@ impl Canvas {
         }
     }
     /// A thick line; `w` is the half-width.
-    fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, col: [f32; 3]) {
+    pub(super) fn line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, w: f32, col: [f32; 3]) {
         let steps = ((x1 - x0).abs().max((y1 - y0).abs()) * 3.0) as i32 + 1;
         for i in 0..=steps {
             let t = i as f32 / steps as f32;
@@ -98,7 +100,7 @@ impl Canvas {
             }
         }
     }
-    fn poly(&mut self, pts: &[(f32, f32)], col: [f32; 3]) {
+    pub(super) fn poly(&mut self, pts: &[(f32, f32)], col: [f32; 3]) {
         for y in 0..GRID as i32 {
             for x in 0..GRID as i32 {
                 let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -121,25 +123,25 @@ impl Canvas {
 }
 
 // Palette
-fn wood() -> [f32; 3] {
+pub(super) fn wood() -> [f32; 3] {
     c(130, 86, 44)
 }
-fn dark_wood() -> [f32; 3] {
+pub(super) fn dark_wood() -> [f32; 3] {
     c(88, 56, 30)
 }
-fn gold() -> [f32; 3] {
+pub(super) fn gold() -> [f32; 3] {
     c(226, 184, 62)
 }
-fn steel() -> [f32; 3] {
+pub(super) fn steel() -> [f32; 3] {
     c(186, 190, 198)
 }
-fn bone() -> [f32; 3] {
+pub(super) fn bone() -> [f32; 3] {
     c(232, 226, 204)
 }
-fn paper() -> [f32; 3] {
+pub(super) fn paper() -> [f32; 3] {
     c(238, 228, 196)
 }
-fn stone() -> [f32; 3] {
+pub(super) fn stone() -> [f32; 3] {
     c(140, 134, 126)
 }
 const BRONZE: [f32; 3] = [0.72, 0.45, 0.2];
@@ -151,7 +153,7 @@ const STARMETAL: [f32; 3] = [0.35, 0.8, 0.9];
 
 // ------------------------------------------------------------------ shapes
 
-fn blade(k: &mut Canvas, from: (f32, f32), to: (f32, f32), w: f32, col: [f32; 3]) {
+pub(super) fn blade(k: &mut Canvas, from: (f32, f32), to: (f32, f32), w: f32, col: [f32; 3]) {
     k.line(from.0, from.1, to.0, to.1, w, col);
     // Bright edge along the blade.
     k.line(
@@ -164,7 +166,7 @@ fn blade(k: &mut Canvas, from: (f32, f32), to: (f32, f32), w: f32, col: [f32; 3]
     );
 }
 
-fn hilt(k: &mut Canvas, at: (f32, f32), guard: [f32; 3]) {
+pub(super) fn hilt(k: &mut Canvas, at: (f32, f32), guard: [f32; 3]) {
     k.line(at.0 - 2.5, at.1 - 2.5, at.0 + 2.5, at.1 + 2.5, 0.8, guard);
     k.line(
         at.0 - 1.0,
@@ -177,7 +179,7 @@ fn hilt(k: &mut Canvas, at: (f32, f32), guard: [f32; 3]) {
     k.disc(at.0 - 4.5, at.1 + 4.5, 1.3, guard);
 }
 
-fn sword(k: &mut Canvas, col: [f32; 3]) {
+pub(super) fn sword(k: &mut Canvas, col: [f32; 3]) {
     blade(k, (8.0, 15.0), (20.0, 3.0), 1.2, col);
     hilt(k, (7.5, 15.5), gold());
 }
@@ -209,7 +211,7 @@ fn dagger(k: &mut Canvas, col: [f32; 3]) {
     hilt(k, (8.5, 14.5), mul(col, 0.75));
 }
 
-fn axe(k: &mut Canvas, head: [f32; 3]) {
+pub(super) fn axe(k: &mut Canvas, head: [f32; 3]) {
     k.line(5.0, 20.0, 16.0, 5.0, 0.9, wood());
     k.poly(
         &[
@@ -224,7 +226,7 @@ fn axe(k: &mut Canvas, head: [f32; 3]) {
     k.line(14.0, 4.0, 19.5, 4.5, 0.3, mul(head, 1.35));
 }
 
-fn pickaxe(k: &mut Canvas, head: [f32; 3]) {
+pub(super) fn pickaxe(k: &mut Canvas, head: [f32; 3]) {
     k.line(6.0, 21.0, 15.0, 6.0, 0.9, wood());
     k.line(4.0, 9.0, 10.0, 4.5, 1.0, head);
     k.line(10.0, 4.5, 16.0, 4.5, 1.2, head);
@@ -287,7 +289,7 @@ fn helm(k: &mut Canvas, col: [f32; 3], trim: Option<[f32; 3]>) {
     }
 }
 
-fn kiteshield(k: &mut Canvas, col: [f32; 3], emblem: [f32; 3]) {
+pub(super) fn kiteshield(k: &mut Canvas, col: [f32; 3], emblem: [f32; 3]) {
     k.poly(
         &[
             (5.0, 3.0),
@@ -311,7 +313,7 @@ fn kiteshield(k: &mut Canvas, col: [f32; 3], emblem: [f32; 3]) {
     );
 }
 
-fn logs(k: &mut Canvas, bark: [f32; 3], end: [f32; 3]) {
+pub(super) fn logs(k: &mut Canvas, bark: [f32; 3], end: [f32; 3]) {
     for (y, x0) in [(15.0, 3.0), (9.0, 6.0)] {
         k.line(x0 + 2.0, y, x0 + 14.0, y, 3.0, bark);
         k.line(x0 + 2.0, y - 2.0, x0 + 14.0, y - 2.0, 0.4, mul(bark, 1.3));
@@ -420,7 +422,7 @@ fn coin_pile(k: &mut Canvas, tier: usize) {
     }
 }
 
-fn vial(k: &mut Canvas, liquid: [f32; 3]) {
+pub(super) fn vial(k: &mut Canvas, liquid: [f32; 3]) {
     k.rect(10, 3, 13, 5, c(120, 80, 45));
     k.rect(10, 6, 13, 8, c(200, 225, 230));
     k.disc(11.5, 15.0, 6.0, c(200, 225, 230));
@@ -777,6 +779,45 @@ fn paint(k: &mut Canvas, id: ItemId) {
             k.ellipse(9.0, 10.0, 3.0, 2.0, c(40, 34, 30));
             k.ellipse(15.0, 15.0, 3.5, 2.5, c(40, 34, 30));
         }
+        I::Leather => {
+            // A tanned hide, folded once, with a stitched edge.
+            k.poly(
+                &[
+                    (4.0, 7.0),
+                    (9.0, 4.0),
+                    (18.0, 5.0),
+                    (20.0, 10.0),
+                    (19.0, 18.0),
+                    (12.0, 20.0),
+                    (5.0, 18.0),
+                ],
+                c(150, 100, 58),
+            );
+            k.poly(
+                &[(4.0, 7.0), (9.0, 4.0), (12.0, 20.0), (5.0, 18.0)],
+                c(122, 80, 44),
+            );
+            k.line(9.0, 4.0, 12.0, 20.0, 0.4, c(95, 60, 32));
+        }
+        I::TrackingGem => {
+            // A cut violet gem with a light catching its top face.
+            k.poly(
+                &[(12.0, 3.0), (20.0, 10.0), (12.0, 21.0), (4.0, 10.0)],
+                c(130, 50, 160),
+            );
+            k.poly(&[(12.0, 3.0), (20.0, 10.0), (4.0, 10.0)], c(185, 110, 210));
+            k.line(8.0, 7.0, 11.0, 5.0, 0.4, c(240, 220, 250));
+        }
+        I::Thread => {
+            // A spool: wooden ends and pale thread wound between them.
+            k.rect(8, 6, 16, 18, c(225, 222, 210));
+            for y in [8, 11, 14] {
+                k.rect(8, y, 16, y, c(195, 190, 175));
+            }
+            k.rect(6, 4, 18, 6, c(150, 105, 60));
+            k.rect(6, 18, 18, 20, c(150, 105, 60));
+            k.line(16.0, 12.0, 21.0, 16.0, 0.3, c(225, 222, 210));
+        }
         I::Feather => {
             k.line(5.0, 20.0, 18.0, 4.0, 0.3, c(200, 195, 180));
             k.poly(
@@ -845,6 +886,36 @@ fn paint(k: &mut Canvas, id: ItemId) {
         I::ChaosRune => rune(k, c(235, 150, 40)),
         I::CosmicRune => rune(k, c(215, 215, 70)),
         I::BodyRune => rune(k, c(120, 90, 170)),
+        I::LeatherGloves => {
+            // A pair of mitts, thumbs out, with darker cuffs.
+            for (x, flip) in [(7.5f32, -1.0f32), (16.5, 1.0)] {
+                k.ellipse(x, 11.0, 3.6, 4.8, c(118, 76, 42));
+                k.ellipse(x + 3.2 * flip, 12.5, 1.4, 2.4, c(118, 76, 42));
+                k.rect(x as i32 - 3, 15, x as i32 + 3, 19, c(80, 50, 28));
+            }
+        }
+        I::LeatherBoots => {
+            for x in [5.0f32, 13.0] {
+                k.rect(x as i32, 6, x as i32 + 4, 17, c(104, 66, 36));
+                k.rect(x as i32, 15, x as i32 + 7, 19, c(104, 66, 36));
+                k.rect(x as i32, 18, x as i32 + 7, 19, c(58, 38, 22));
+                k.rect(x as i32, 6, x as i32 + 4, 7, c(140, 96, 56));
+            }
+        }
+        I::AmberAmulet => {
+            // A cord hanging in a V to a brass clasp and the stone.
+            for (a, b) in [
+                ((6.0, 3.0), (7.5, 10.0)),
+                ((7.5, 10.0), (11.0, 14.0)),
+                ((18.0, 3.0), (16.5, 10.0)),
+                ((16.5, 10.0), (13.0, 14.0)),
+            ] {
+                k.line(a.0, a.1, b.0, b.1, 0.6, c(120, 95, 50));
+            }
+            k.rect(11, 13, 13, 14, c(200, 160, 60));
+            k.disc(12.0, 17.0, 3.2, c(205, 120, 30));
+            k.disc(11.0, 16.0, 1.1, c(250, 200, 110));
+        }
         I::WoodAsh => {
             k.disc(12.0, 15.0, 7.5, c(110, 106, 100));
             k.disc(10.0, 13.0, 4.5, c(150, 146, 140));
@@ -911,6 +982,20 @@ fn paint(k: &mut Canvas, id: ItemId) {
             k.line(12.0, 2.0, 19.0, 7.0, 0.3, IRON);
         }
         I::Egg => k.ellipse(12.0, 13.0, 5.5, 7.0, c(246, 238, 220)),
+        I::Bucket | I::BucketOfWater => {
+            k.poly(
+                &[(5.0, 7.0), (19.0, 7.0), (17.5, 20.0), (6.5, 20.0)],
+                c(150, 150, 160),
+            );
+            let inside = if id == I::Bucket {
+                c(70, 70, 78)
+            } else {
+                c(80, 140, 225)
+            };
+            k.ellipse(12.0, 7.5, 7.0, 1.8, inside);
+            k.line(5.0, 7.0, 12.0, 2.0, 0.3, IRON);
+            k.line(12.0, 2.0, 19.0, 7.0, 0.3, IRON);
+        }
         I::VialOfWater => vial(k, c(90, 150, 232)),
         I::AttackPotion => vial(k, c(70, 172, 232)),
         I::AttackPotion2 | I::AttackPotion1 => {
@@ -984,7 +1069,7 @@ fn paint(k: &mut Canvas, id: ItemId) {
 }
 
 /// Outline and drop shadow, then convert to RGBA.
-fn finish(k: &Canvas) -> [[[u8; 4]; GRID]; GRID] {
+pub(super) fn finish(k: &Canvas) -> [[[u8; 4]; GRID]; GRID] {
     let mut out = [[[0u8; 4]; GRID]; GRID];
     let filled = |x: i32, y: i32| {
         (0..GRID as i32).contains(&x)
@@ -1019,7 +1104,7 @@ pub struct Icons {
 }
 
 impl Icons {
-    /// Paints every item's icon into one texture atlas.
+    /// Renders every item's icon into one texture atlas.
     pub fn build(items: &[ItemId]) -> Self {
         let rows = (items.len() + COIN_TIERS.len()).div_ceil(COLS).max(1);
         let mut img = Image::gen_image_color(
@@ -1037,10 +1122,14 @@ impl Icons {
         for (n, id) in cells.enumerate() {
             let mut k = Canvas::new();
             match id {
-                Some(id) => paint(&mut k, id),
+                Some(id) => {
+                    if !super::model_icons::paint_item(&mut k, id) {
+                        paint(&mut k, id);
+                    }
+                }
                 None => {
                     let tier = n - items.len();
-                    coin_pile(&mut k, tier);
+                    super::model_icons::paint_coins(&mut k, tier);
                     coin_cells[tier] = n;
                 }
             }

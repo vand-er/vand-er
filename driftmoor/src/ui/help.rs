@@ -2,11 +2,12 @@
 //! banner shown when entering an area, the active-quest tracker, and examine texts.
 
 use crate::combat::NpcKind;
-use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK, VIEW_H, VIEW_W, VIEW_X, VIEW_Y};
+use crate::ui::frame::{self, BRASS, HIGHLIGHT, INK};
 use crate::items::Inventory;
 use crate::quests::{QuestId, QuestLog, QuestStatus};
 use crate::types::{ItemId, Skill};
 use crate::world::ObjectKind;
+use crate::render::text::{centred_shadow, measure, shadow_text, text as plain_text};
 use macroquad::prelude::*;
 
 /// Seconds the area name stays on screen after entering an area.
@@ -116,37 +117,24 @@ const CONTROLS: &[(&str, &str)] = &[
     ("F1", "This help panel"),
 ];
 
-/// Text at whole pixels: the default font smears thin letters at fractional positions.
-fn sharp_text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    draw_text(t, x.round(), y.round(), size, col);
-}
-
-fn text(t: &str, x: f32, y: f32, size: f32, col: Color) {
-    sharp_text(t, x + 1.0, y + 1.0, size, Color::new(0.0, 0.0, 0.0, 0.7));
-    sharp_text(t, x, y, size, col);
-}
-
-fn centered(t: &str, cx: f32, y: f32, size: f32, col: Color) {
-    let w = measure_text(t, None, size as u16, 1.0).width;
-    text(t, cx - w / 2.0, y, size, col);
-}
-
 /// A labelled button; true when clicked.
 fn button(label: &str, r: Rect, mouse: Vec2, clicked: bool) -> bool {
     let hover = r.contains(mouse);
     frame::button(r.x, r.y, r.w, r.h, false, hover);
-    centered(label, r.x + r.w / 2.0, r.y + r.h / 2.0 + 5.0, 16.0, if hover { HIGHLIGHT } else { INK });
+    centred_shadow(label, r.x + r.w / 2.0, r.y + r.h / 2.0 + 5.0, 16.0, if hover { HIGHLIGHT } else { INK });
     hover && clicked
 }
 
 fn guide_rect() -> Rect {
+    let free = frame::layout().free;
     let (w, h) = (540.0, 176.0);
-    Rect::new(VIEW_X + (VIEW_W - w) / 2.0, VIEW_Y + VIEW_H - h - 12.0, w, h)
+    Rect::new(free.x + (free.w - w) / 2.0, free.y + free.h - h - 12.0, w, h)
 }
 
 fn controls_rect() -> Rect {
+    let free = frame::layout().free;
     let (w, h) = (440.0, 424.0);
-    Rect::new(VIEW_X + (VIEW_W - w) / 2.0, VIEW_Y + (VIEW_H - h) / 2.0, w, h)
+    Rect::new(free.x + (free.w - w) / 2.0, free.y + (free.h - h) / 2.0, w, h)
 }
 
 impl HelpState {
@@ -194,6 +182,7 @@ impl HelpState {
     /// Draws the area banner, quest tracker, guide and controls panel. Call after the
     /// HUD so they sit on top.
     pub fn draw(&mut self, quests: &QuestLog, inv: &Inventory, view_covered: bool) {
+        let free = frame::layout().free;
         let mouse = Vec2::from(mouse_position());
         let clicked = is_mouse_button_pressed(MouseButton::Left);
         let dt = get_frame_time();
@@ -206,16 +195,16 @@ impl HelpState {
                 *t -= dt;
                 let alpha = (*t / 0.6).min(1.0).max(0.0);
                 let size = 30.0;
-                let w = measure_text(name, None, size as u16, 1.0).width;
-                let cx = VIEW_X + VIEW_W / 2.0;
-                let y = if cx + w / 2.0 > VIEW_X + VIEW_W - 262.0 {
-                    (VIEW_Y + 70.0).max(tracker_bottom + 36.0)
+                let w = measure(name, size);
+                let cx = free.x + free.w / 2.0;
+                let y = if cx + w / 2.0 > free.x + free.w - 262.0 {
+                    (free.y + 70.0).max(tracker_bottom + 36.0)
                 } else {
-                    VIEW_Y + 70.0
+                    free.y + 70.0
                 };
                 draw_rectangle(cx - w / 2.0 - 16.0, y - 30.0, w + 32.0, 44.0, Color::new(0.0, 0.0, 0.0, 0.35 * alpha));
-                sharp_text(name, cx - w / 2.0 + 2.0, y + 2.0, size, Color::new(0.0, 0.0, 0.0, 0.8 * alpha));
-                sharp_text(name, cx - w / 2.0, y, size, Color::new(1.0, 0.86, 0.45, alpha));
+                plain_text(name, cx - w / 2.0 + 2.0, y + 2.0, size, Color::new(0.0, 0.0, 0.0, 0.8 * alpha));
+                plain_text(name, cx - w / 2.0, y, size, Color::new(1.0, 0.86, 0.45, alpha));
                 draw_line(cx - w / 2.0, y + 8.0, cx + w / 2.0, y + 8.0, 1.0, Color::new(BRASS.r, BRASS.g, BRASS.b, alpha));
                 if *t <= 0.0 {
                     self.banner = None;
@@ -230,13 +219,13 @@ impl HelpState {
             draw_rectangle(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 8.0, Color::new(0.87, 0.80, 0.62, 1.0));
             let p = &GUIDE[page.min(GUIDE.len() - 1)];
             let ink = Color::new(0.18, 0.11, 0.05, 1.0);
-            sharp_text(p.title, r.x + 14.0, r.y + 26.0, 22.0, Color::new(0.45, 0.12, 0.05, 1.0));
+            plain_text(p.title, r.x + 14.0, r.y + 26.0, 22.0, Color::new(0.45, 0.12, 0.05, 1.0));
             let step = format!("{} / {}", page + 1, GUIDE.len());
-            let sw = measure_text(&step, None, 15, 1.0).width;
-            sharp_text(&step, r.x + r.w - sw - 14.0, r.y + 24.0, 15.0, ink);
+            let sw = measure(&step, 15.0);
+            plain_text(&step, r.x + r.w - sw - 14.0, r.y + 24.0, 15.0, ink);
             let body = wrap(&p.lines.join(" "), 16.0, r.w - 28.0);
             for (i, line) in body.iter().enumerate() {
-                sharp_text(line, r.x + 14.0, r.y + 50.0 + i as f32 * 18.0, 16.0, ink);
+                plain_text(line, r.x + 14.0, r.y + 50.0 + i as f32 * 18.0, 16.0, ink);
             }
             let by = r.y + r.h - 32.0;
             let last = page + 1 >= GUIDE.len();
@@ -255,15 +244,15 @@ impl HelpState {
 
         if self.controls_open {
             let r = controls_rect();
-            draw_rectangle(VIEW_X, VIEW_Y, VIEW_W, VIEW_H, Color::new(0.0, 0.0, 0.0, 0.35));
+            draw_rectangle(free.x, free.y, free.w, free.h, Color::new(0.0, 0.0, 0.0, 0.35));
             frame::wood(r.x - 6.0, r.y - 6.0, r.w + 12.0, r.h + 12.0);
             frame::brass_border(r.x - 6.0, r.y - 6.0, r.w + 12.0, r.h + 12.0);
             frame::slate(r.x, r.y + 28.0, r.w, r.h - 28.0);
-            text("Help - Controls", r.x + 8.0, r.y + 20.0, 20.0, HIGHLIGHT);
+            shadow_text("Help - Controls", r.x + 8.0, r.y + 20.0, 20.0, HIGHLIGHT);
             for (i, (key, what)) in CONTROLS.iter().enumerate() {
                 let y = r.y + 52.0 + i as f32 * 22.0;
-                text(key, r.x + 14.0, y, 17.0, HIGHLIGHT);
-                text(what, r.x + 150.0, y, 17.0, INK);
+                shadow_text(key, r.x + 14.0, y, 17.0, HIGHLIGHT);
+                shadow_text(what, r.x + 150.0, y, 17.0, INK);
             }
             let by = r.y + r.h - 34.0;
             if button("Getting started guide", Rect::new(r.x + 14.0, by, 190.0, 26.0), mouse, clicked) {
@@ -279,6 +268,7 @@ impl HelpState {
 /// The in-progress quests and what to do next, at the top-right of the game view.
 /// Returns the bottom edge of the box (the view's top when there is nothing to show).
 fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
+    let free = frame::layout().free;
     let active: Vec<(QuestId, String)> = QuestId::ALL
         .iter()
         .filter(|&&q| quests.status(q) == QuestStatus::InProgress)
@@ -286,35 +276,40 @@ fn draw_quest_tracker(quests: &QuestLog, inv: &Inventory) -> f32 {
         .take(3)
         .collect();
     if active.is_empty() {
-        return VIEW_Y;
+        return free.y;
     }
     let w = 250.0;
-    let x = VIEW_X + VIEW_W - w - 8.0;
-    let mut y = VIEW_Y + 8.0;
+    let x = free.x + free.w - w - 8.0;
+    let mut y = free.y + 8.0;
     let wrapped: Vec<(QuestId, Vec<String>)> = active.into_iter().map(|(q, s)| (q, wrap(&s, 14.0, w - 12.0))).collect();
     let h = 8.0 + wrapped.iter().map(|(_, l)| 18.0 + l.len() as f32 * 15.0 + 4.0).sum::<f32>();
     draw_rectangle(x, y, w, h, Color::new(0.06, 0.05, 0.04, 0.62));
     draw_rectangle_lines(x, y, w, h, 1.0, Color::new(BRASS.r, BRASS.g, BRASS.b, 0.7));
     y += 4.0;
     for (q, lines) in wrapped {
-        text(q.name(), x + 6.0, y + 14.0, 16.0, Color::new(1.0, 0.9, 0.3, 1.0));
+        shadow_text(q.name(), x + 6.0, y + 14.0, 16.0, Color::new(1.0, 0.9, 0.3, 1.0));
         y += 18.0;
         for l in lines {
-            text(&l, x + 6.0, y + 12.0, 14.0, INK);
+            shadow_text(&l, x + 6.0, y + 12.0, 14.0, INK);
             y += 15.0;
         }
         y += 4.0;
     }
-    VIEW_Y + 8.0 + h
+    free.y + 8.0 + h
 }
 
 /// Splits text into lines no wider than `max_w` at the given font size.
 pub fn wrap(s: &str, size: f32, max_w: f32) -> Vec<String> {
+    wrap_by(s, max_w, |t| measure(t, size))
+}
+
+/// Splits text into lines no wider than `max_w`, as measured by `width`.
+pub fn wrap_by(s: &str, max_w: f32, width: impl Fn(&str) -> f32) -> Vec<String> {
     let mut lines = Vec::new();
     let mut cur = String::new();
     for word in s.split_whitespace() {
         let candidate = if cur.is_empty() { word.to_string() } else { format!("{} {}", cur, word) };
-        if !cur.is_empty() && measure_text(&candidate, None, size as u16, 1.0).width > max_w {
+        if !cur.is_empty() && width(&candidate) > max_w {
             lines.push(std::mem::replace(&mut cur, word.to_string()));
         } else {
             cur = candidate;
@@ -485,6 +480,13 @@ pub fn object_examine(kind: ObjectKind) -> String {
         ObjectKind::MarketBooth => " Buy and sell with other players.",
         ObjectKind::Transport(_) => " Travel to another town for a fee.",
         ObjectKind::BoxTrap(_) => " Your box trap.",
+        ObjectKind::Well => " A long drop to cold water. Fill a bucket here.",
+        ObjectKind::Fountain(_) => " Clear water: fill buckets and vials here.",
+        ObjectKind::MarketStall(_) => " A counter under a striped awning. Browse the wares.",
+        ObjectKind::Signpost(_) => " Roads meet here. Read it to see where they go.",
+        ObjectKind::ArenaProp(prop) => prop.examine(),
+        ObjectKind::EssenceRock => " A pale outcrop that never runs dry. You need a pickaxe to mine it.",
+        ObjectKind::EssencePortal => " A shimmering way back to Magus Hollis.",
         _ => "",
     };
     let req = object_requirement(kind)

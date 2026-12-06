@@ -1,6 +1,7 @@
 //! The minimap, compass and world map orb.
 
 use super::*;
+use driftmoor_core::walls::Side;
 
 /// Pixels per tile on the minimap, from the saved zoom.
 fn tile_px(v: &HudView) -> f32 {
@@ -47,7 +48,8 @@ pub(super) fn draw_minimap(
         left_clicked,
         ..
     } = *input;
-    let (map_r, map_cx, map_cy) = (MAP_R, MAP_CX, MAP_CY);
+    let l = frame::layout();
+    let (map_r, map_cx, map_cy) = (MAP_R, l.map_center().x, l.map_center().y);
     draw_disc(v);
     draw_rectangle(map_cx - 2.0, map_cy - 2.0, 4.0, 4.0, WHITE);
     let at = |p: TilePos| {
@@ -66,6 +68,13 @@ pub(super) fn draw_minimap(
         if d.length() < map_r - 8.0 && crate::worldgen::same_area(icon.pos, player_pos) {
             let p = vec2(map_cx + d.x, map_cy + d.y);
             super::map_icons::draw_icon(icon.kind, icon.quest, p, 5.0);
+        }
+    }
+    // The route guide's next stretch, as dots.
+    for p in v.route.iter().step_by(2) {
+        let d = at(*p);
+        if d.length() < map_r - 4.0 && crate::worldgen::same_area(*p, player_pos) {
+            draw_circle(map_cx + d.x, map_cy + d.y, 1.6, Color::new(1.0, 0.85, 0.25, 1.0));
         }
     }
     if let Some(dest) = v.destination {
@@ -93,9 +102,10 @@ pub(super) fn draw_minimap(
             rim_arrow(map_cx, map_cy, map_r, d.normalize(), col);
         }
     }
-    frame::compass(COMPASS.0, COMPASS.1, cam_yaw);
+    let compass = l.compass();
+    frame::compass(compass.x, compass.y, cam_yaw);
     world_map_orb(ui, player_pos, input);
-    if (mouse - vec2(COMPASS.0, COMPASS.1)).length() < 20.0 {
+    if (mouse - compass).length() < 20.0 {
         ui.hover_text = "Face north".to_string();
         if left_clicked {
             ui.reset_camera = true;
@@ -129,8 +139,8 @@ pub(super) fn draw_minimap(
 }
 
 /// The brass ring, the ground around the player one square per tile (turned with the
-/// camera), walls and fences as white lines, gates and doors as red ones, and dots for
-/// ground items (red), NPCs (yellow) and bots (white).
+/// camera, open ground in its region's tint), walls and fences as white lines, gates and
+/// doors as red ones, and dots for ground items (red), NPCs (yellow) and bots (white).
 fn draw_disc(v: &HudView) {
     let HudView {
         world,
@@ -140,7 +150,7 @@ fn draw_disc(v: &HudView) {
         cam_yaw,
         ..
     } = *v;
-    let (map_r, c) = (MAP_R, vec2(MAP_CX, MAP_CY));
+    let (map_r, c) = (MAP_R, frame::layout().map_center());
     draw_circle(c.x, c.y, map_r + 6.0, BRASS_DARK);
     draw_circle(c.x, c.y, map_r + 3.0, BRASS);
     draw_circle(c.x, c.y, map_r, SLATE_DARK);
@@ -153,6 +163,7 @@ fn draw_disc(v: &HudView) {
     let tile = |dx: i32, dy: i32| TilePos::new(player_pos.x + dx, player_pos.y + dy);
     let shown = |p: TilePos| crate::worldgen::same_area(p, player_pos);
     let terrain = |p: TilePos| world.get_terrain(p);
+    let mut styles = crate::render::ground::StyleField::default();
     // Ground: each tile a square turned with the camera (a touch oversized so no seams
     // show). A wall or fence takes the colour of the ground beside it; its line comes after.
     for dy in -scan..=scan {
@@ -174,7 +185,13 @@ fn draw_disc(v: &HudView) {
                     }
                 }
                 let (r, g, b) = t.map_rgb();
-                Color::from_rgba(r, g, b, 255)
+                let col = Color::from_rgba(r, g, b, 255);
+                // Open ground takes its region's tint, as in the 3D view.
+                if crate::render::terrain::blends(t) {
+                    styles.tinted(col, p.x, p.y)
+                } else {
+                    col
+                }
             };
             let h = 0.53;
             let (a, b, cc, d) = (
@@ -221,9 +238,41 @@ fn draw_disc(v: &HudView) {
             }
         }
     }
-    // Gates and doors: a red line across the tile, along the wall they sit in.
+    // Walls on tile edges: a white line along each, drawn by the tile south or east of it.
+    for dy in -scan..=scan {
+        for dx in -scan..=scan {
+            let (fx, fy) = (dx as f32, dy as f32);
+            let p = tile(dx, dy);
+            let edges = world.edges_at(p);
+            if edges & driftmoor_core::walls::WALLS == 0 || !shown(p) || !inside(fx, fy, 4.0) {
+                continue;
+            }
+            for side in [Side::N, Side::W] {
+                if edges & side.bit() != 0 {
+                    let (a, b) = edge_line(side, fx, fy);
+                    let (a, b) = (at(a.0, a.1), at(b.0, b.1));
+                    draw_line(a.x, a.y, b.x, b.y, 1.5, wall_white);
+                }
+            }
+        }
+    }
+    let door_red = Color::new(0.9, 0.15, 0.1, 1.0);
+    // Gates and doors: a red line across the tile, along the wall they sit in. A door in an
+    // edge wall is a red mark on its edge.
     for o in &world.objects {
         use driftmoor_core::world::ObjectKind;
+        if let ObjectKind::Door(side, _) = o.kind {
+            let (fx, fy) = (
+                (o.pos.x - player_pos.x) as f32,
+                (o.pos.y - player_pos.y) as f32,
+            );
+            if shown(o.pos) && inside(fx, fy, 4.0) {
+                let (a, b) = edge_line(side, fx, fy);
+                let (a, b) = (at(a.0, a.1), at(b.0, b.1));
+                draw_line(a.x, a.y, b.x, b.y, 2.0, door_red);
+            }
+            continue;
+        }
         if !matches!(
             o.kind,
             ObjectKind::GateClosed
@@ -250,13 +299,12 @@ fn draw_disc(v: &HudView) {
         } else {
             (at(fx, fy - 0.5), at(fx, fy + 0.5))
         };
-        draw_line(a.x, a.y, b.x, b.y, 2.0, Color::new(0.9, 0.15, 0.1, 1.0));
+        draw_line(a.x, a.y, b.x, b.y, 2.0, door_red);
     }
     let dot = |x: i32, y: i32, r: f32, col: Color| {
         let (dx, dy) = ((x - player_pos.x) as f32, (y - player_pos.y) as f32);
         if shown(TilePos::new(x, y)) && inside(dx, dy, 4.0) {
-            let p = at(dx, dy);
-            draw_circle(p.x, p.y, r, col);
+            map_dot(at(dx, dy), r, col);
         }
     };
     // Marked tiles: a small square in their colour.
@@ -272,15 +320,26 @@ fn draw_disc(v: &HudView) {
         }
     }
     for g in &world.ground_items {
-        dot(g.pos.x, g.pos.y, 1.8, RED);
+        dot(g.pos.x, g.pos.y, 1.5, RED);
     }
     for n in npcs.iter().filter(|n| n.is_alive()) {
-        dot(n.pos.x, n.pos.y, 2.0, YELLOW);
+        dot(n.pos.x, n.pos.y, 1.5, YELLOW);
     }
     for b in bots {
-        dot(b.pos.x, b.pos.y, 2.2, WHITE);
+        dot(b.pos.x, b.pos.y, 1.5, WHITE);
     }
 }
+
+/// A minimap dot: a small square (`half` pixels from its centre to each side) with a
+/// one-pixel dark outline, so dots in a crowd stay apart instead of running together.
+fn map_dot(p: Vec2, half: f32, col: Color) {
+    let (x, y) = (p.x.round(), p.y.round());
+    let s = half * 2.0;
+    draw_rectangle(x - half - 1.0, y - half - 1.0, s + 2.0, s + 2.0, MAP_DOT_OUTLINE);
+    draw_rectangle(x - half, y - half, s, s, col);
+}
+
+const MAP_DOT_OUTLINE: Color = Color::new(0.05, 0.04, 0.03, 1.0);
 
 /// The globe at the bottom right of the minimap opens and closes the world map.
 fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {
@@ -289,7 +348,7 @@ fn world_map_orb(ui: &mut UiState, player_pos: TilePos, input: &Input) {
         left_clicked,
         ..
     } = *input;
-    let globe = vec2(MAP_CX + 70.0, MAP_CY + 74.0);
+    let globe = frame::layout().globe();
     draw_circle(globe.x, globe.y, 15.0, BRASS_DARK);
     draw_circle(globe.x, globe.y, 13.0, Color::new(0.2, 0.45, 0.75, 1.0));
     draw_circle(
@@ -344,6 +403,17 @@ fn draw_flag(x: f32, y: f32) {
         1.0,
         BLACK,
     );
+}
+
+/// The ends of the `side` edge of the tile centred at (fx, fy), in tiles from the player.
+fn edge_line(side: Side, fx: f32, fy: f32) -> ((f32, f32), (f32, f32)) {
+    let (ox, oy) = side.delta();
+    let (cx, cy) = (fx + ox as f32 * 0.5, fy + oy as f32 * 0.5);
+    if oy != 0 {
+        ((cx - 0.5, cy), (cx + 0.5, cy))
+    } else {
+        ((cx, cy - 0.5), (cx, cy + 0.5))
+    }
 }
 
 #[cfg(test)]

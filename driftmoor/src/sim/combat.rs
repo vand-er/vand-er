@@ -71,11 +71,10 @@ impl GameState {
     /// Attack range); ranged reaches 7 tiles with line of sight.
     pub(crate) fn in_attack_reach(&self, target: TilePos) -> bool {
         if !self.is_using_ranged() {
-            return self.player_pos.is_cardinal_to(target);
+            return self.world.melee_reach(self.player_pos, target);
         }
         let dist = self.player_pos.chebyshev_distance(target);
-        dist <= self.ranged_reach()
-            && (dist <= 1 || self.world.has_line_of_sight(self.player_pos, target))
+        dist <= self.ranged_reach() && self.world.has_line_of_sight(self.player_pos, target)
     }
 
     /// Follows a target that may be moving: builds a path with `build` when there is none, or
@@ -204,8 +203,8 @@ impl GameState {
         if dmg == 0 {
             return;
         }
-        // 1.33 XP per damage, rounded (OSRS wiki: Combat Options).
-        let third = (dmg * 4 + 1) / 3;
+        // 1.33 XP per damage, kept in tenths (OSRS wiki: Combat Options).
+        let third = dmg * 40 / 3;
         let style = self.effective_style();
         if ranged {
             if style == CombatStyle::Defensive {
@@ -221,13 +220,13 @@ impl GameState {
                 CombatStyle::Aggressive => self.grant_xp(Skill::Strength, dmg * 4),
                 CombatStyle::Defensive => self.grant_xp(Skill::Defence, dmg * 4),
                 CombatStyle::Controlled => {
-                    self.grant_xp(Skill::Attack, third);
-                    self.grant_xp(Skill::Strength, third);
-                    self.grant_xp(Skill::Defence, third);
+                    self.grant_xp_tenths(Skill::Attack, third);
+                    self.grant_xp_tenths(Skill::Strength, third);
+                    self.grant_xp_tenths(Skill::Defence, third);
                 }
             }
         }
-        self.grant_xp(Skill::Hitpoints, third);
+        self.grant_xp_tenths(Skill::Hitpoints, third);
     }
 
     /// Puts down the loot of monsters whose death animation has finished.

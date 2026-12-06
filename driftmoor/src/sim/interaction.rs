@@ -4,7 +4,7 @@
 use crate::assets::anim::Act;
 use crate::banner_clash;
 use crate::banner_clash::CwTeam;
-use crate::combat::{calculate_melee_hit, is_trimmed_max_hit, melee_max_hit, Npc, NpcKind};
+use crate::combat::{Npc, NpcKind, calculate_melee_hit, is_trimmed_max_hit, melee_max_hit};
 use crate::keep::{self, KeepState};
 use crate::quests::QuestStatus;
 use crate::rules::{hit_delay, multi};
@@ -29,7 +29,8 @@ impl GameState {
             PendingInteraction::AttackBot(bot_id) => self.attack_bot(bot_id),
             PendingInteraction::TradeBot(bot_id) => self.trade_bot(bot_id),
             PendingInteraction::FollowBot(bot_id) => self.follow_bot(bot_id),
-            PendingInteraction::TalkNpc(npc_id) => self.talk_npc(npc_id),
+            PendingInteraction::TalkNpc(npc_id) => self.talk_npc(npc_id, false),
+            PendingInteraction::SlayerRewards(npc_id) => self.talk_npc(npc_id, true),
             PendingInteraction::TakeGroundItem(gid) => self.take_ground_item(gid),
         }
     }
@@ -40,10 +41,10 @@ impl GameState {
             // The Keep Door can be opened from anywhere inside the throne room.
             let leaving_keep =
                 obj.kind == ObjectKind::KeepDoor && keep::in_throne_room(self.player_pos);
-            if self.player_pos.chebyshev_distance(obj.pos) <= 1 || leaving_keep {
+            if self.world.can_use_object(self.player_pos, &obj) || leaving_keep {
                 self.handle_object_interaction(obj_id);
             } else if self.player_path.is_empty() {
-                self.player_path = self.world.player_path(self.player_pos, obj.pos, true);
+                self.player_path = self.world.player_path_to_object(self.player_pos, &obj);
                 if self.player_path.is_empty() {
                     self.pending_interaction = None;
                     self.log_game("I can't reach that!");
@@ -132,8 +133,11 @@ impl GameState {
             let weapon = self.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id);
             if let Some(spec) = crate::assets::anim::spec_for(weapon) {
                 let ticks = self.attack_cooldown.max(2);
-                self.action
-                    .play(crate::assets::anim::Act::Special(spec), Some(npc_pos), ticks);
+                self.action.play(
+                    crate::assets::anim::Act::Special(spec),
+                    Some(npc_pos),
+                    ticks,
+                );
             }
             // Venomfang only poisons when the special actually lands.
             if spec_dmg > 0
@@ -190,6 +194,17 @@ impl GameState {
         let Some(bidx) = self.bots.iter().position(|b| b.id == bot_id) else {
             return;
         };
+        // In the Blightlands the combat-level gap must fit the Blightlands level.
+        // https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+        if !banner_clash::in_arena(self.player_pos)
+            && !self.bots[bidx].can_pk(&self.world, self.player_pos, self.skills.combat_level())
+        {
+            self.log_game(
+                "Your level difference is too great! You need to move deeper into the Blightlands.",
+            );
+            self.pending_interaction = None;
+            return;
+        }
         let bpos = self.bots[bidx].pos;
         if !self.in_attack_reach(bpos) {
             self.chase(bpos, |g| g.path_into_reach(bpos));
@@ -283,7 +298,8 @@ impl GameState {
     }
 
     /// Walks to an NPC and talks to it (quests, banks, shops, minigames).
-    fn talk_npc(&mut self, npc_id: usize) {
+    /// Walks up to an NPC and talks to it, or (`rewards`) opens the slayer master's rewards.
+    fn talk_npc(&mut self, npc_id: usize, rewards: bool) {
         let Some(npc) = self.npcs.iter().find(|n| n.id == npc_id).cloned() else {
             self.pending_interaction = None;
             return;
@@ -297,7 +313,13 @@ impl GameState {
                 Act::Talk
             };
             self.action.play(talk, Some(npc.pos), 4);
-            self.converse(&npc);
+            if rewards {
+                self.close_windows();
+                self.ui.slayer_rewards = Some(0);
+                self.window_anchor = Some(self.player_pos);
+            } else {
+                self.converse(&npc);
+            }
         } else {
             // Follow the NPC wherever it wanders.
             let npos = npc.pos;
@@ -319,6 +341,7 @@ impl GameState {
         match npc.kind {
             NpcKind::Visitor(kind) => self.greet_visitor(kind),
             NpcKind::Pell => self.talk_to_herald(),
+            NpcKind::Hollis => self.talk_to_hollis(),
             NpcKind::Banker => {
                 self.collect_death_storage();
                 self.ui.bank_open = true;
@@ -332,6 +355,12 @@ impl GameState {
             NpcKind::MarketClerk => {
                 self.ui.market_open = true;
                 self.window_anchor = Some(self.player_pos);
+            }
+            NpcKind::Tailor => self.open_makeover(),
+            NpcKind::Tanner => self.talk_to_tanner(npc.kind.stats().name),
+            NpcKind::Steward(i) => {
+                let reply = self.pvm.respawn.choose(i, &mut self.inventory);
+                self.log_game(format!("{}: {reply}", npc.kind.stats().name));
             }
             _ => {
                 self.log_game(format!("{}: Good day, adventurer!", npc.kind.stats().name));
@@ -398,9 +427,9 @@ impl GameState {
         if let Some(pos_idx) = self.world.ground_items.iter().position(|g| g.id == gid) {
             let gpos = self.world.ground_items[pos_idx].pos;
             let beside = !self.world.is_tile_walkable(gpos);
-            if gpos == self.player_pos || (beside && self.player_pos.is_adjacent(gpos)) {
+            if gpos == self.player_pos || (beside && self.world.touches(self.player_pos, gpos)) {
                 let item = self.world.ground_items[pos_idx].stack;
-                if self.inventory.add(item.id, item.amount) {
+                if self.inventory.add_stack(item) {
                     self.world.ground_items.remove(pos_idx);
                     self.action.play(Act::Pickup, None, 2);
                 } else {

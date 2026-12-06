@@ -15,11 +15,17 @@ use crate::quests::QuestStatus;
 use crate::types::{CombatStyle, EquipSlot, ItemId, ItemStack, Prayer, Skill, SkillSet, TilePos};
 use crate::sim::command::Command;
 use driftmoor_core::settings::{ChatFilter, Settings};
+use driftmoor_core::walls::{DoorState, Side};
 use driftmoor_core::spells::CombatSpell;
 use crate::world::{ObjectKind, TrapState};
 use driftmoor_core::rules::smithing::Job;
 
 type Outcome = Result<(), String>;
+
+/// An item's Trading Post guide price.
+fn guide(item: ItemId) -> u32 {
+    driftmoor_core::economy::TradingPost::market_guide_price(item)
+}
 
 macro_rules! check {
     ($cond:expr, $($msg:tt)*) => {
@@ -103,7 +109,8 @@ impl Sim {
                 .npcs
                 .iter()
                 .any(|n| n.is_alive() && n.pos == p && n.footprint().contains(t));
-            if self.g.world.is_tile_walkable(t) && !under {
+            // And on the same side of any wall.
+            if self.g.world.is_tile_walkable(t) && !under && self.g.world.edges_open(t, p) {
                 self.tp(t);
                 return Ok(());
             }
@@ -156,7 +163,7 @@ impl Sim {
     }
 
     fn set_level(&mut self, s: Skill, lvl: u32) {
-        self.g.skills.xp.insert(s, SkillSet::xp_for_level(lvl));
+        self.g.skills.set_xp(s, SkillSet::xp_for_level(lvl));
         self.g.known_levels.insert(s, lvl);
         if s == Skill::Hitpoints {
             self.g.player_hp = lvl;
@@ -166,12 +173,21 @@ impl Sim {
         }
     }
 
+    /// Copies a bot's melee levels onto the player, so the two are in Blightlands range.
+    fn match_bot(&mut self, bot_id: usize) {
+        let bot = self.g.bots.iter().find(|b| b.id == bot_id).map(|b| b.skills.clone());
+        for k in [Skill::Attack, Skill::Strength, Skill::Defence, Skill::Hitpoints] {
+            let lvl = bot.as_ref().map_or(1, |b| b.get_level(k));
+            self.set_level(k, lvl);
+        }
+    }
+
     fn log_has(&self, text: &str) -> bool {
         self.g.chat_log.iter().any(|m| m.text.contains(text))
     }
 
     fn equip(&mut self, slot: EquipSlot, id: ItemId, amount: u32) {
-        self.g.equipment.worn.insert(slot, ItemStack { id, amount });
+        self.g.equipment.worn.insert(slot, ItemStack { id, amount, noted: false });
     }
 
     /// Makes the player sturdy enough that unrelated monsters can't end a scenario.
@@ -264,6 +280,72 @@ fn walking_and_running() -> Outcome {
             && m.chebyshev_distance(s.g.player_pos) == 1),
         "a run step didn't record its middle tile: {mid:?}"
     );
+    Ok(())
+}
+
+/// Bridges are raised decks over their rivers (#75): walking across one, the player
+/// climbs its end ramp onto the span, stands high above the water there, and comes down
+/// to the far bank's ground.
+fn walking_over_a_raised_bridge() -> Outcome {
+    use driftmoor_core::worldgen::heights::BRIDGE_RISE;
+    let mut s = Sim::new();
+    let me = s.g.player_pos;
+    // The nearest bridge tile at its full rise on a bridge that runs east-west.
+    let heights = s.g.world.heights.clone();
+    let span = (0..crate::types::MAP_HEIGHT)
+        .flat_map(|y| (0..crate::types::MAP_WIDTH).map(move |x| TilePos::new(x, y)))
+        .filter(|p| {
+            heights
+                .deck(p.x, p.y)
+                .is_some_and(|d| d.bridge && d.along_x && d.center() >= BRIDGE_RISE - 0.01)
+        })
+        .min_by_key(|p| p.chebyshev_distance(me))
+        .ok_or("no raised bridge on the map")?;
+    let end = |dx: i32| {
+        let mut x = span.x;
+        while heights.deck(x, span.y).is_some() {
+            x += dx;
+        }
+        TilePos::new(x, span.y)
+    };
+    let (west, east) = (end(-1), end(1));
+    check!(
+        s.g.world.is_tile_walkable(west) && s.g.world.is_tile_walkable(east),
+        "the bridge at {span:?} has no banks"
+    );
+    s.tp(west);
+    s.g.running = false;
+    s.act(Command::WalkHere(east));
+    let ground = |g: &GameState| {
+        let p = crate::render::camera::interp_run_vec3(
+            g.player_prev_pos,
+            g.player_mid_pos,
+            g.player_pos,
+            1.0,
+        );
+        (g.player_pos, crate::render::camera::on_ground(&g.world, p).y)
+    };
+    let mut walk = vec![ground(&s.g)];
+    for _ in 0..(east.x - west.x + 6) {
+        s.tick(1);
+        walk.push(ground(&s.g));
+    }
+    check!(s.g.player_pos == east, "never crossed: {walk:?}");
+    let bank = |p: TilePos| s.g.world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+    let top = walk.iter().map(|w| w.1).fold(f32::MIN, f32::max);
+    check!(
+        top >= bank(west).min(bank(east)) + BRIDGE_RISE - 0.01,
+        "the span is not raised: {walk:?}"
+    );
+    check!(
+        (walk.last().unwrap().1 - bank(east)).abs() < 1e-4,
+        "not back on the ground: {walk:?}"
+    );
+    for (p, y) in &walk {
+        if let Some(level) = s.g.world.heights.water_level(p.x, p.y) {
+            check!(*y > level, "in the water at {p:?}: {walk:?}");
+        }
+    }
     Ok(())
 }
 
@@ -683,8 +765,10 @@ fn firemaking() -> Outcome {
         s.count(ItemId::RawShrimps) == 0,
         "couldn't cook on the fire"
     );
+    // It burns for 100 to 198 ticks from lighting (a seeded roll): wait out what's left.
+    let left = s.g.world.fire_left(here).ok_or("the first fire is already out")?;
     check!(
-        s.until(120, |g| !g
+        s.until(left + 1, |g| !g
             .world
             .objects
             .iter()
@@ -759,31 +843,6 @@ fn smithing() -> Outcome {
     Ok(())
 }
 
-fn use_item_skill(
-    tool: ItemId,
-    material: Option<(ItemId, u32)>,
-    product: ItemId,
-    skill: Skill,
-) -> Outcome {
-    let mut s = Sim::new();
-    s.give(tool, 1);
-    if let Some((m, n)) = material {
-        s.give(m, n);
-    }
-    let before = s.xp(skill);
-    // Chance-based skills (Hunter) may need a few tries.
-    for _ in 0..20 {
-        let slot = s.slot(tool)?;
-        s.act(Command::UseInventorySlot(slot));
-        if s.count(product) > 0 {
-            break;
-        }
-    }
-    check!(s.count(product) > 0, "{:?} produced no {:?}", tool, product);
-    check!(s.xp(skill) > before, "no {:?} XP", skill);
-    Ok(())
-}
-
 /// Logs -> arrow shafts -> headless arrows -> bronze arrows, and an unstrung bow strung,
 /// each step with its level and XP. The knife asks when there is more than one thing it
 /// could make (#162, #91).
@@ -855,13 +914,97 @@ fn fletching() -> Outcome {
     );
     Ok(())
 }
+/// Cowhide -> leather at the tanner for a coin each -> gloves, boots or a body with a needle
+/// and thread, each at its Crafting level; a spool of thread lasts five items (#91).
 fn crafting() -> Outcome {
-    use_item_skill(
-        ItemId::Needle,
-        Some((ItemId::Cowhide, 1)),
-        ItemId::LeatherBody,
-        Skill::Crafting,
-    )
+    use crate::sim::making::MakeJob;
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    s.give(ItemId::Needle, 1);
+    s.give(ItemId::Cowhide, 6);
+    s.give(ItemId::Coins, 10);
+    // A raw hide can't be sewn.
+    s.act(Command::UseItemOn(
+        s.slot(ItemId::Needle)?,
+        s.slot(ItemId::Cowhide)?,
+    ));
+    check!(
+        s.log_has("tanned") && s.count(ItemId::Cowhide) == 6 && s.xp(Skill::Crafting) == 0,
+        "a needle on a raw hide should say to tan it first"
+    );
+    let (id, pos) = s.npc(NpcKind::Tanner)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::TalkNpc(id));
+    check!(
+        s.until(10, |g| g.inventory.count(ItemId::Leather) == 6),
+        "the tanner didn't tan the hides"
+    );
+    check!(
+        s.count(ItemId::Cowhide) == 0 && s.count(ItemId::Coins) == 4,
+        "tanning six hides should cost six coins, left {}",
+        s.count(ItemId::Coins)
+    );
+    // No thread, no sewing.
+    s.act(Command::UseInventorySlot(s.slot(ItemId::Needle)?));
+    check!(
+        s.log_has("thread") && s.g.ui.make_menu.is_none(),
+        "sewing without thread should say so"
+    );
+    s.give(ItemId::Thread, 1);
+    s.act(Command::UseItemOn(
+        s.slot(ItemId::Leather)?,
+        s.slot(ItemId::Thread)?,
+    ));
+    let menu =
+        s.g.ui
+            .make_menu
+            .clone()
+            .ok_or("leather and thread opened no menu")?;
+    let products: Vec<_> = menu.iter().map(|c| (c.product, c.can)).collect();
+    check!(
+        products
+            == vec![
+                (ItemId::LeatherGloves, true),
+                (ItemId::LeatherBoots, false),
+                (ItemId::LeatherBody, false),
+            ],
+        "at Crafting 1 the menu is {products:?}"
+    );
+    // Make All gloves: the one spool runs out after five.
+    s.act(Command::Make(menu[0].job, 0));
+    s.tick(20);
+    check!(
+        s.count(ItemId::LeatherGloves) == 5
+            && s.count(ItemId::Thread) == 0
+            && s.count(ItemId::Leather) == 1,
+        "one spool should sew five gloves, made {}",
+        s.count(ItemId::LeatherGloves)
+    );
+    check!(
+        s.xp(Skill::Crafting) == 69,
+        "five gloves should give 69 XP, got {}",
+        s.xp(Skill::Crafting)
+    );
+    // A body needs Crafting 14.
+    s.give(ItemId::Thread, 1);
+    let body = MakeJob::Sew(2);
+    s.act(Command::Make(body, 1));
+    check!(
+        s.log_has("Crafting level of 14") && s.count(ItemId::LeatherBody) == 0,
+        "a leather body was sewn below level 14"
+    );
+    s.set_level(Skill::Crafting, 14);
+    let xp = s.xp(Skill::Crafting);
+    s.act(Command::Make(body, 1));
+    check!(
+        s.count(ItemId::LeatherBody) == 1 && s.xp(Skill::Crafting) == xp + 25,
+        "a leather body should give 25 XP"
+    );
+    check!(
+        s.g.save_data().thread_used == 1 && s.count(ItemId::Needle) == 1,
+        "the spool's use should be saved and the needle kept"
+    );
+    Ok(())
 }
 fn hunter() -> Outcome {
     let mut s = Sim::new();
@@ -1444,6 +1587,73 @@ fn poison() -> Outcome {
     let hp = s.g.player_hp;
     s.tick(35);
     check!(s.g.player_hp < hp, "poison did no damage");
+    Ok(())
+}
+
+/// Each visible worn item changes how the character is drawn
+/// (https://oldschool.runescape.wiki/w/Equipment).
+fn worn_gear_shows() -> Outcome {
+    use crate::assets::armour::gear_of;
+    let mut s = Sim::new();
+    let shown = |s: &Sim| gear_of(s.g.equipment.worn.values().map(|w| w.id));
+    check!(shown(&s).helm.is_none() && shown(&s).gloves.is_none(), "a fresh player already wears a helm or gloves");
+    for id in [ItemId::BronzeFullHelm, ItemId::LeatherGloves, ItemId::LeatherBoots, ItemId::AmberAmulet] {
+        s.give(id, 1);
+        let slot = s.slot(id)?;
+        s.act(Command::UseInventorySlot(slot));
+    }
+    let g = shown(&s);
+    check!(g.helm.is_some(), "the helm doesn't show");
+    check!(g.gloves.is_some() && g.boots.is_some(), "gloves or boots don't show");
+    check!(g.amulet.is_some(), "the amulet doesn't show");
+    s.act(Command::UnequipSlot(EquipSlot::Head));
+    check!(shown(&s).helm.is_none(), "the helm still shows after taking it off");
+    check!(
+        s.g.bots.iter().all(|b| !gear_of(b.worn.iter().map(|w| w.1)).eq(&crate::assets::armour::Gear::NONE)),
+        "a bot wears nothing that shows"
+    );
+    Ok(())
+}
+
+/// A new look is taken at the tailor, free, and kept with the save
+/// (https://oldschool.runescape.wiki/w/Makeover).
+fn tailor_makeover_is_saved() -> Outcome {
+    use driftmoor_core::appearance::{Appearance, Build};
+    let mut s = Sim::new();
+    s.g.start_session("Dressed".to_string(), None);
+    let old = s.g.appearance;
+    let new = Appearance { build: Build::Slight, hair_style: 4, beard: 2, top: 3, ..old };
+    // Only the open makeover window can change the look.
+    s.act(Command::SetAppearance(new));
+    check!(s.g.appearance == old, "the look changed without visiting the tailor");
+    let (id, pos) = s.npc(NpcKind::Tailor)?;
+    check!(
+        pos.chebyshev_distance(crate::legacy::legacy(34, 107)) <= 8,
+        "the tailor isn't near Millbrook's start: {pos:?}"
+    );
+    s.tp_next_to(pos)?;
+    let coins = s.count(ItemId::Coins);
+    s.act(Command::TalkNpc(id));
+    check!(s.until(10, |g| g.ui.makeover.is_some()), "talking to the tailor didn't open the makeover");
+    check!(
+        s.g.ui.makeover.as_ref().is_some_and(|c| c.look == old),
+        "the makeover doesn't start from the current look"
+    );
+    s.act(Command::SetAppearance(new));
+    check!(s.g.appearance == new, "the new look wasn't taken");
+    check!(s.g.ui.makeover.is_none(), "the window stayed open after Done");
+    check!(s.count(ItemId::Coins) == coins, "the makeover cost coins");
+    // Closing without Done keeps the look.
+    s.act(Command::TalkNpc(id));
+    check!(s.until(10, |g| g.ui.makeover.is_some()), "the makeover didn't reopen");
+    s.act(Command::CloseMakeover);
+    check!(s.g.appearance == new && s.g.ui.makeover.is_none(), "closing changed the look");
+    // Kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(s.g.appearance == Appearance::default(), "a new character took the old look");
+    s.g.start_session("Dressed".to_string(), Some(data));
+    check!(s.g.appearance == new, "the look wasn't restored on login");
     Ok(())
 }
 
@@ -2137,6 +2347,7 @@ fn grave_reclaim() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Coins,
         amount: 5000,
+        noted: false,
     });
     for _ in 0..3 {
         s.give(ItemId::VoidlashWhip, 1);
@@ -3560,6 +3771,10 @@ fn npcs_wander_and_never_stack() -> Outcome {
         .take(3)
         .collect();
     check!(starts.len() == 3, "no room for three goblins");
+    // Nobody fights them (no bots, no auto-retaliate), so all three are still standing at
+    // the end: a bot hunting goblins used to finish one off, depending on the rolls.
+    s.g.settings.auto_retaliate = false;
+    s.g.bots.clear();
     s.tp(player_at);
     for (&id, &at) in ids.iter().zip(&starts) {
         let n =
@@ -3660,6 +3875,7 @@ fn quantities() -> Outcome {
     s.g.bank = vec![ItemStack {
         id: ItemId::Logs,
         amount: 30,
+        noted: false,
     }];
     let banked = |s: &Sim| {
         s.g.bank
@@ -4450,8 +4666,21 @@ fn transport_fares() -> Outcome {
         s.g.player_pos == s.g.world.stations[b].arrive,
         "didn't arrive by charter"
     );
-    // Gliders are free.
-    let gl = net(&s, "Gnome gliders");
+    // Gliders won't fly anyone before Star-Crossed Letters, then they're free.
+    // Their network keeps an original name (no OSRS "gnome gliders" in game text).
+    let gl = net(&s, "Treetop gliders");
+    check!(
+        (s.g.world.stations.iter())
+            .all(|st| !st.network.contains("Gnome") && !st.name.contains("Gnome")),
+        "a network or stop still has an OSRS name"
+    );
+    trip(&mut s, gl[0], gl[1]);
+    check!(
+        s.g.player_pos == s.g.world.stations[gl[0]].arrive
+            && s.log_has("complete Star-Crossed Letters before the treetop gliders"),
+        "a glider flew before its quest was done"
+    );
+    s.g.quests.star_crossed_letters = QuestStatus::Completed;
     let coins = s.count(ItemId::Coins);
     trip(&mut s, gl[0], gl[1]);
     check!(s.count(ItemId::Coins) == coins, "the glider charged");
@@ -4669,7 +4898,7 @@ fn opponent_box_and_slayer_task() -> Outcome {
     let line = s.g.slayer_line();
     check!(
         line.as_deref()
-            .is_some_and(|l| l.starts_with("Slayer: ") && l.ends_with(" left")),
+            .is_some_and(|l| l.starts_with("Slayer: ") && l.contains(" left")),
         "after \"{msg}\" the task line is {line:?}"
     );
     Ok(())
@@ -4804,6 +5033,7 @@ fn deposit_worn_and_collect_all() -> Outcome {
             quantity_total: 10,
             quantity_filled: 10,
             coins_or_items_ready: 10,
+            coins_back: 0,
         },
         crate::economy::MarketOffer {
             slot: 1,
@@ -4813,6 +5043,7 @@ fn deposit_worn_and_collect_all() -> Outcome {
             quantity_total: 5,
             quantity_filled: 2,
             coins_or_items_ready: 8,
+            coins_back: 0,
         },
     ];
     let coins =
@@ -4868,10 +5099,12 @@ fn drag_swaps_inventory_slots() -> Outcome {
     s.g.inventory.slots[0] = Some(ItemStack {
         id: ItemId::Logs,
         amount: 1,
+        noted: false,
     });
     s.g.inventory.slots[5] = Some(ItemStack {
         id: ItemId::Shrimps,
         amount: 1,
+        noted: false,
     });
     s.act(Command::SwapInventorySlots(0, 5));
     check!(
@@ -5036,9 +5269,18 @@ fn toll_gate_charges_ten_coins() -> Outcome {
             "a toll gate tile can be walked through"
         );
     }
+    // The border fence (on the tile edges) runs right up to the gate.
     for y in [gates[0].1.y - 1, gates[2].1.y + 1] {
-        let t = s.g.world.get_terrain(TilePos::new(gate.x, y));
-        check!(t == crate::world::Terrain::Fence, "the fence doesn't meet the gate: {t:?} at y {y}");
+        let (w, at, e) = (
+            TilePos::new(gate.x - 1, y),
+            TilePos::new(gate.x, y),
+            TilePos::new(gate.x + 1, y),
+        );
+        let world = &s.g.world;
+        check!(
+            world.wall_between(w, at) || world.wall_between(at, e),
+            "the fence doesn't meet the gate at y {y}"
+        );
     }
     let west = TilePos::new(gate.x - 1, gate.y);
     s.tp(west);
@@ -5062,36 +5304,37 @@ fn toll_gate_charges_ten_coins() -> Outcome {
     Ok(())
 }
 
-fn waystone_sets_respawn() -> Outcome {
+fn steward_sets_respawn() -> Outcome {
     let mut s = Sim::new();
     s.tank();
-    let stones = (s.g.world.objects.iter())
-        .filter(|o| matches!(o.kind, ObjectKind::Waystone(_)))
+    let stewards = (s.g.npcs.iter())
+        .filter(|n| matches!(n.kind, NpcKind::Steward(_)))
         .count();
-    check!(stones == 4, "{stones} waystones in the world, not 4");
-    let (id, stone) = (s.g.world.objects.iter())
-        .find(|o| o.kind == ObjectKind::Waystone(1))
-        .map(|o| (o.id, o.pos))
-        .ok_or("no Fenwick waystone")?;
-    s.tp_next_to(stone)?;
+    check!(stewards == 4, "{stewards} stewards in the world, not 4");
     let coins = s.count(ItemId::Coins);
     s.g.inventory.remove_amount(ItemId::Coins, coins);
-    s.act(Command::InteractObject(id));
-    s.tick(2);
-    check!(s.log_has("costs 5,000 coins"), "attuned without paying");
+    talk_to(&mut s, NpcKind::Steward(1))?;
+    check!(
+        s.log_has("5,000 coins, once"),
+        "changed the respawn without paying"
+    );
+    check!(
+        s.g.pvm.respawn.town() == "Millbrook",
+        "the respawn moved for free"
+    );
     s.give(ItemId::Coins, 5_000);
-    s.act(Command::InteractObject(id));
-    s.tick(2);
+    talk_to(&mut s, NpcKind::Steward(1))?;
     check!(
         s.g.pvm.respawn.town() == "Fenwick",
-        "the waystone didn't take"
+        "the steward didn't set it"
     );
     check!(s.count(ItemId::Coins) == 0, "the fee wasn't 5,000 coins");
+    let point = driftmoor_core::respawn::RESPAWN_POINTS[1].anchor;
     die(&mut s)?;
     check!(
         s.until(20, |g| g.dying_ticks == 0
-            && g.player_pos.chebyshev_distance(stone) <= 1),
-        "woke at {:?}, not beside the Fenwick waystone",
+            && g.player_pos.chebyshev_distance(point) <= 9),
+        "woke at {:?}, not in Fenwick",
         s.g.player_pos
     );
     check!(s.log_has("You wake in Fenwick"), "no wake-up line");
@@ -5267,6 +5510,7 @@ fn loot_lists_hide_and_highlight_piles() -> Outcome {
     let bones = ItemStack {
         id: ItemId::Bones,
         amount: 1,
+        noted: false,
     };
     s.g.world.spawn_ground_item(bones, at);
     let pile = |s: &Sim| {
@@ -5368,6 +5612,409 @@ fn use_item_on_items_and_objects() -> Outcome {
         s.log_has("use that there") && s.count(ItemId::Logs) == 1,
         "logs on a furnace did something"
     );
+    Ok(())
+}
+
+/// Market stalls are counters under striped awnings, facing the street. Ardenmoor's
+/// square has a few mixed stalls instead of rows of one kind; browsing one says what's on
+/// it and changes nothing (#224). https://oldschool.runescape.wiki/w/Market_stall
+fn market_stalls_are_mixed_and_face_the_square() -> Outcome {
+    use driftmoor_core::stalls::{self, Wares};
+    let wares = |k: ObjectKind| match k {
+        ObjectKind::SilkStall => Some(Wares::Silk),
+        ObjectKind::MarketStall(w) => Some(w),
+        _ => None,
+    };
+    let mut s = Sim::new();
+    let all: Vec<(TilePos, Wares)> = (s.g.world.objects.iter())
+        .filter_map(|o| Some((o.pos, wares(o.kind)?)))
+        .collect();
+
+    // Ardenmoor's square: four to six stalls, at least four kinds, all facing in.
+    let (centre, square) = (TilePos::new(386, 552), |p: &TilePos| {
+        (370..=402).contains(&p.x) && (542..=562).contains(&p.y)
+    });
+    let market: Vec<_> = all.iter().filter(|(p, _)| square(p)).collect();
+    check!((4..=6).contains(&market.len()), "{} stalls in Ardenmoor", market.len());
+    let kinds: std::collections::HashSet<_> = market.iter().map(|(_, w)| *w).collect();
+    check!(kinds.len() >= 4, "only {} kinds of stall in Ardenmoor", kinds.len());
+    for (p, w) in &market {
+        let (dx, dy) = stalls::front(&s.g.world, *p).offset();
+        let inward = dx * (centre.x - p.x) + dy * (centre.y - p.y);
+        check!(inward > 0, "the {w:?} stall at {p:?} turns its back on the square");
+    }
+
+    // Everywhere: a stall's front is open ground, and no town lines up three of a kind.
+    for (p, w) in &all {
+        let (dx, dy) = stalls::front(&s.g.world, *p).offset();
+        let before = TilePos::new(p.x + dx, p.y + dy);
+        check!(
+            s.g.world.get_terrain(before).is_walkable(),
+            "the {w:?} stall at {p:?} faces a wall"
+        );
+        let near = (all.iter())
+            .filter(|(q, v)| v == w && q.chebyshev_distance(*p) <= 12)
+            .count();
+        check!(near <= 2, "{near} {w:?} stalls within 12 tiles of {p:?}");
+    }
+
+    // Browsing: the stall's line in the chat, nothing taken.
+    let (id, pos) = s.obj(ObjectKind::MarketStall(Wares::Fish))?;
+    s.tp_next_to(pos)?;
+    let before = format!("{:?}", s.g.inventory);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.log_has(Wares::Fish.browse_line()), "browsing the fish stall said nothing");
+    check!(format!("{:?}", s.g.inventory) == before, "browsing changed the inventory");
+    check!(s.g.pending_interaction.is_none(), "browsing kept going");
+    Ok(())
+}
+
+/// Signposts stand beside road junctions, one arm per road that reaches a named place;
+/// Read lists them north first and changes nothing (#226).
+/// https://oldschool.runescape.wiki/w/Signpost
+fn signposts_stand_at_junctions_and_read_out_their_roads() -> Outcome {
+    use driftmoor_core::signposts::is_road;
+    let mut s = Sim::new();
+    let world = &s.g.world;
+    let signs = &world.signposts;
+    check!(signs.len() >= 40, "only {} signposts", signs.len());
+    for (i, sign) in signs.iter().enumerate() {
+        let obj = world.object_at(sign.pos);
+        check!(
+            obj.map(|o| o.kind) == Some(ObjectKind::Signpost(i as u16)),
+            "signpost {i} isn't on its tile {:?}",
+            sign.pos
+        );
+        // On the verge, touching the road, close to the junction.
+        let t = world.get_terrain(sign.pos);
+        check!(t.is_walkable() && !is_road(t), "signpost on {t:?} at {:?}", sign.pos);
+        let by_road = [(0, -1), (1, 0), (0, 1), (-1, 0)]
+            .iter()
+            .any(|&(dx, dy)| is_road(world.get_terrain(TilePos::new(sign.pos.x + dx, sign.pos.y + dy))));
+        check!(by_road, "signpost at {:?} isn't beside a road", sign.pos);
+        check!(sign.pos.chebyshev_distance(sign.junction) <= 5, "signpost far from its junction");
+        // Two or more arms, each to a different place that isn't where the post stands.
+        let names: Vec<&str> = sign.named_arms().map(|(_, a)| a.to).collect();
+        check!(names.len() >= 2, "signpost at {:?} has {} arms", sign.pos, names.len());
+        let distinct: std::collections::HashSet<_> = names.iter().collect();
+        check!(distinct.len() == names.len(), "repeated arms {names:?}");
+        check!(
+            !names.contains(&world.current_region(sign.junction)),
+            "signpost at {:?} points to where it stands",
+            sign.pos
+        );
+        for other in &signs[i + 1..] {
+            check!(
+                other.junction.chebyshev_distance(sign.junction) >= 24,
+                "signposts at {:?} and {:?} crowd each other",
+                sign.pos,
+                other.pos
+            );
+        }
+    }
+    for town in ["Ardenmoor", "Seer's Rest", "Fenwick", "Sandport"] {
+        check!(
+            signs.iter().any(|g| g.named_arms().any(|(_, a)| a.to == town)),
+            "no signpost points to {town}"
+        );
+    }
+
+    // Reading one: its arms in the chat, nothing else changes.
+    let sign = signs.iter().find(|g| g.named_arms().count() >= 3).cloned();
+    let sign = sign.ok_or("no three-armed signpost")?;
+    let id = (s.g.world.object_at(sign.pos)).map(|o| o.id).ok_or("no post")?;
+    s.tp_next_to(sign.pos)?;
+    let before = format!("{:?}", s.g.inventory);
+    s.act(Command::InteractObject(id));
+    s.tick(3);
+    check!(s.log_has(&sign.reading()), "reading the signpost said nothing");
+    let first = sign.named_arms().next().map(|(_, a)| a.to).unwrap_or("");
+    check!(sign.reading().contains(&format!(": {first}.")), "{}", sign.reading());
+    check!(format!("{:?}", s.g.inventory) == before, "reading changed the inventory");
+    check!(s.g.pending_interaction.is_none(), "reading kept going");
+    Ok(())
+}
+
+/// Ships lie alongside the gangplanks that have water beside them, as ship routes leave
+/// from a dock with a moored ship in OSRS (https://oldschool.runescape.wiki/w/Charter_ship).
+/// Each hull floats, covers nothing you could click, and keeps clear of the other hulls.
+fn ships_moor_at_the_gangplanks() -> Outcome {
+    use crate::world::{Terrain, TransportKind};
+    use driftmoor_core::moorings::berth;
+    let s = Sim::new();
+    let world = &s.g.world;
+    let planks: Vec<_> = world
+        .stations
+        .iter()
+        .filter(|st| world.object_at(st.pos).map(|o| o.kind) == Some(ObjectKind::Transport(TransportKind::Gangplank)))
+        .collect();
+    check!(planks.len() >= 20, "only {} gangplanks", planks.len());
+    let mut hulls: Vec<(TilePos, Vec<TilePos>)> = Vec::new();
+    for st in &planks {
+        let Some(b) = berth(world, st.pos) else { continue };
+        let tiles: Vec<TilePos> = b.hull_tiles(st.pos).collect();
+        let wet = tiles.iter().filter(|&&p| world.get_terrain(p) == Terrain::Water).count();
+        check!(wet * 7 >= tiles.len() * 6, "{} ship at {:?} is aground", st.name, st.pos);
+        for &p in &tiles {
+            check!(world.object_at(p).is_none(), "{} ship covers {:?} at {p:?}", st.name, world.object_at(p).map(|o| o.kind));
+        }
+        // The ramp crosses only quay to reach the hull: nothing is in the way.
+        let (dx, dy) = b.side.offset();
+        for g in 1..=b.gap {
+            let p = TilePos::new(st.pos.x + dx * g, st.pos.y + dy * g);
+            check!(world.get_terrain(p) != Terrain::Water && world.object_at(p).is_none(), "{} ramp blocked at {p:?}", st.name);
+        }
+        for (other, theirs) in &hulls {
+            check!(!tiles.iter().any(|p| theirs.contains(p)), "ships at {:?} and {other:?} overlap", st.pos);
+        }
+        hulls.push((st.pos, tiles));
+    }
+    check!(hulls.len() >= 15, "only {} of {} gangplanks have a ship", hulls.len(), planks.len());
+    for port in ["Hearthcoast", "Palmreach", "Brimharbour", "Corsair Isle", "Saltmouth ferry"] {
+        let st = planks.iter().find(|st| st.name == port);
+        check!(st.is_some_and(|st| berth(world, st.pos).is_some()), "no ship at {port}");
+    }
+    // Fishing spots roam the shore water, but never in under a moored hull.
+    let mut world = world.clone();
+    for _ in 0..2_000 {
+        world.tick();
+        for o in world.objects.iter().filter(|o| o.kind == ObjectKind::FishingSpotNet) {
+            check!(!driftmoor_core::moorings::under_hull(&world, o.pos), "fishing spot under a ship at {:?}", o.pos);
+        }
+    }
+    Ok(())
+}
+
+/// Boss arenas are enclosed and themed: walls all round with only their gates open, every
+/// bit of floor reachable from the boss, bosses and Ember Pits waves on the floor, nothing
+/// else shut in with them, and the props searchable or plain scenery.
+/// https://oldschool.runescape.wiki/w/TzHaar_Fight_Cave (a closed space, one way in)
+/// Walking into an area unlocks its track once, with a chat line, and fades the music over
+/// to it; a track picked from the list plays until Area mode is back; unlocks are saved.
+/// https://oldschool.runescape.wiki/w/Music
+fn music_tracks_unlock_as_you_explore() -> Outcome {
+    use driftmoor_core::event::Event;
+    use driftmoor_core::music::{CAVES, MOOR, TRACKS, track_at};
+    let mut s = Sim::new();
+    s.g.start_session("Alice".to_string(), None);
+    let place = |s: &Sim, name: &str| {
+        s.g.world
+            .region_names
+            .iter()
+            .find(|r| r.name == name)
+            .map(|r| r.pos)
+            .unwrap()
+    };
+    // Out on the moor: the starting track, already unlocked.
+    let moor = (0..400)
+        .map(|x| TilePos::new(700 + x, 560))
+        .find(|&p| track_at(&s.g.world, p) == MOOR && s.g.world.is_tile_walkable(p))
+        .ok_or("no open moor")?;
+    s.g.player_pos = moor;
+    s.tick(1);
+    check!(s.g.music.count() == 1, "{} tracks unlocked at the start", s.g.music.count());
+    check!(
+        s.g.events.contains(&Event::Track(MOOR)),
+        "the moor's track didn't start"
+    );
+    check!(!s.log_has("unlocked a new music track"), "the starting track was announced");
+
+    // Into a town: its kingdom's track unlocks, once.
+    let town = place(&s, "Sandport");
+    let t = track_at(&s.g.world, town);
+    s.g.events.clear();
+    s.g.player_pos = town;
+    s.tick(1);
+    let line = format!("You have unlocked a new music track: {}.", TRACKS[t].name);
+    check!(s.log_has(&line), "no unlock message for {}", TRACKS[t].name);
+    check!(s.g.events.contains(&Event::Track(t)), "the music didn't follow the player");
+    check!(s.g.music.is_unlocked(t) && s.g.music.count() == 2, "the track didn't unlock");
+    s.g.player_pos = moor;
+    s.tick(1);
+    s.g.player_pos = town;
+    s.tick(1);
+    let told = s.g.chat_log.iter().filter(|m| m.text == line).count();
+    check!(told == 1, "the unlock was announced {told} times");
+
+    // Manual: a locked track won't play; an unlocked one plays wherever the player goes.
+    s.act(Command::PlayTrack(Some(CAVES)));
+    check!(s.g.music_pick.is_none(), "a locked track was picked");
+    s.g.events.clear();
+    s.act(Command::PlayTrack(Some(MOOR)));
+    check!(s.g.events.contains(&Event::Track(MOOR)), "the picked track didn't play");
+    s.g.events.clear();
+    s.g.player_pos = TilePos::new(town.x, crate::worldgen::DUNGEON_Y + 40);
+    s.tick(1);
+    check!(s.g.music.is_unlocked(CAVES), "going underground didn't unlock the caves");
+    check!(
+        !s.g.events.iter().any(|e| matches!(e, Event::Track(_))),
+        "Manual mode changed track"
+    );
+    s.act(Command::PlayTrack(None));
+    check!(s.g.events.contains(&Event::Track(CAVES)), "Area mode didn't return");
+
+    // Saved and loaded with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(s.g.music.count() == 1, "a new character kept the unlocks");
+    s.g.start_session("Again".to_string(), Some(data));
+    check!(s.g.music.count() == 3, "{} tracks after loading", s.g.music.count());
+    Ok(())
+}
+
+fn boss_arenas_are_enclosed() -> Outcome {
+    use driftmoor_core::arenas::{ARENAS, Prop, arena_at};
+    let mut s = Sim::new();
+    let world = s.g.world.clone();
+    let open = |p: TilePos| world.is_tile_walkable(p);
+    // A step across a tile edge with no wall on it (the Crypts' walls stand on edges).
+    let step = |p: TilePos, n: TilePos| open(n) && !world.wall_between(p, n);
+    for a in ARENAS {
+        let tiles: Vec<TilePos> = (a.min.y..=a.max.y)
+            .flat_map(|y| (a.min.x..=a.max.x).map(move |x| TilePos::new(x, y)))
+            .filter(|&p| a.contains(p))
+            .collect();
+        // The only ways out are the gates.
+        for &p in tiles.iter().filter(|&&p| open(p)) {
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(p.x + dx, p.y + dy);
+                check!(a.contains(n) || !step(p, n) || a.in_gate(p), "{}: a way out at {p:?} -> {n:?}", a.name);
+            }
+            // Stone walls stand on the edges, so their tiles are floor; rock stays rock.
+            let on_edges = a.wall == crate::world::Terrain::CastleWall;
+            check!(a.in_floor(p) || a.in_gate(p) || on_edges, "{}: open wall tile {p:?}", a.name);
+        }
+        // From the first kept spot, the whole floor and every gate can be reached.
+        let start = a.keep_clear[0];
+        let mut seen = vec![start];
+        let mut i = 0;
+        while i < seen.len() {
+            let p = seen[i];
+            i += 1;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(p.x + dx, p.y + dy);
+                if a.contains(n) && step(p, n) && !seen.contains(&n) {
+                    seen.push(n);
+                }
+            }
+        }
+        for &p in tiles.iter().filter(|&&p| open(p)) {
+            check!(seen.contains(&p), "{}: {p:?} is cut off from the middle", a.name);
+        }
+        for &k in a.keep_clear {
+            check!(open(k), "{}: kept spot {k:?} is blocked", a.name);
+        }
+        let gate_reached = tiles.iter().any(|&p| a.in_gate(p) && seen.contains(&p));
+        check!(gate_reached, "{}: no gate reachable from inside", a.name);
+        // Dressed with its props, and lava (or none) as written.
+        for &(prop, p) in a.props {
+            check!(world.object_at(p).map(|o| o.kind) == Some(ObjectKind::ArenaProp(prop)), "{}: no {prop:?} at {p:?}", a.name);
+        }
+        let lava = tiles.iter().filter(|&&p| world.get_terrain(p) == crate::world::Terrain::Lava).count();
+        check!((lava > 0) == (a.lava > 0), "{}: {lava} lava tiles", a.name);
+    }
+    // The bosses stand on their arena floors, and nothing else is shut in with them.
+    let bosses = [NpcKind::Vyrnax, NpcKind::Morvane, NpcKind::Ulrich, NpcKind::Kessa, NpcKind::Brannoc, NpcKind::Sylas, NpcKind::Ezrin];
+    for n in &s.g.npcs {
+        let Some(a) = arena_at(n.spawn_pos) else { continue };
+        check!(bosses.contains(&n.kind), "a {:?} is shut in {}", n.kind, a.name);
+        check!(a.in_floor(n.spawn_pos), "{:?} spawns in the wall of {}", n.kind, a.name);
+    }
+    for kind in bosses {
+        let n = s.g.npcs.iter().find(|n| n.kind == kind);
+        check!(n.is_some_and(|n| arena_at(n.spawn_pos).is_some()), "{kind:?} has no arena");
+    }
+    // The crypt chest stands at the head of the hall and can be reached.
+    let (_, chest) = s.obj(ObjectKind::CryptChest)?;
+    check!(arena_at(chest).is_some_and(|a| a.name == "the Crypts"), "the chest is outside the Crypts");
+    // Every Ember Pits wave stands on the crater floor, not bunched on the middle.
+    s.tp_next_to(crate::pvm::EMBER_PIT_ENTRANCE)?;
+    s.act(Command::InteractObject(world.object_at(crate::pvm::EMBER_PIT_ENTRANCE).map(|o| o.id).ok_or("no pit entrance")?));
+    check!(s.until(60, |g| g.pvm.ember_pit_wave > 0), "the Ember Pits never started");
+    let pit = arena_at(crate::pvm::EMBER_PIT_ARENA).ok_or("no Ember Pits arena")?;
+    let wave: Vec<TilePos> = s.g.npcs.iter().filter(|n| s.g.pvm.ember_wave_npcs.contains(&n.id)).map(|n| n.pos).collect();
+    check!(wave.len() >= 2 && wave.iter().all(|&p| pit.in_floor(p)), "wave at {wave:?}");
+    check!(wave[0] != wave[1], "the wave is bunched up at {:?}", wave[0]);
+    s.g.end_ember_pits();
+    // Searching a sarcophagus says something; a pillar offers only Examine.
+    let (id, pos) = (s.g.world.objects.iter())
+        .find(|o| o.kind == ObjectKind::ArenaProp(Prop::Sarcophagus))
+        .map(|o| (o.id, o.pos))
+        .ok_or("no sarcophagus")?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    s.tick(3);
+    check!(s.log_has(Prop::Sarcophagus.search_line()), "searching the sarcophagus said nothing");
+    check!(ObjectKind::ArenaProp(Prop::Pillar).default_action().is_empty(), "a pillar has a click action");
+    Ok(())
+}
+
+/// Wells fill buckets; fountains fill buckets and vials; one container a tick, in its slot.
+/// https://oldschool.runescape.wiki/w/Well, https://oldschool.runescape.wiki/w/Vial_of_water
+fn wells_and_fountains_fill_containers() -> Outcome {
+    let full = |g: &GameState, id: ItemId| g.inventory.count(id);
+    // Every fountain tile can be reached from a free tile beside it.
+    let s0 = Sim::new();
+    let world = &s0.g.world;
+    let fountains: Vec<TilePos> = (world.objects.iter())
+        .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
+        .map(|o| o.pos)
+        .collect();
+    check!(fountains.len() >= 4 * 4, "only {} fountain tiles", fountains.len());
+    for &f in &fountains {
+        let mut open = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)));
+        let reachable = open.any(|(dx, dy)| world.is_tile_walkable(TilePos::new(f.x + dx, f.y + dy)));
+        check!(reachable, "fountain tile {f:?} can't be reached");
+    }
+
+    // The well: Fill fills the buckets, one a tick, and leaves the vial alone.
+    let mut s = Sim::new();
+    let (well, pos) = s.obj(ObjectKind::Well)?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::Bucket, 2);
+    s.give(ItemId::Vial, 1);
+    s.act(Command::InteractObject(well));
+    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) >= 1), "the well filled nothing");
+    check!(full(&s.g, ItemId::BucketOfWater) == 1, "both buckets filled in one tick");
+    s.tick(1);
+    check!(full(&s.g, ItemId::BucketOfWater) == 2, "the second bucket didn't fill next tick");
+    s.tick(2);
+    check!(
+        s.count(ItemId::Vial) == 1 && s.g.pending_interaction.is_none(),
+        "the well touched the vial or kept going"
+    );
+    let vial = s.slot(ItemId::Vial)?;
+    s.act(Command::UseItemOnObject(vial, well));
+    s.tick(2);
+    check!(
+        s.log_has("vial won't reach") && s.count(ItemId::Vial) == 1,
+        "a vial on a well didn't say why it can't be filled"
+    );
+
+    // A fountain: a vial used on it fills only vials; Fill then does the bucket.
+    let mut s = Sim::new();
+    let (fountain, pos) = (s.g.world.objects.iter())
+        .filter(|o| matches!(o.kind, ObjectKind::Fountain(_)))
+        .min_by_key(|o| o.pos.chebyshev_distance(s.g.player_pos))
+        .map(|o| (o.id, o.pos))
+        .ok_or("no fountain")?;
+    s.tp_next_to(pos)?;
+    s.give(ItemId::Vial, 2);
+    s.give(ItemId::Bucket, 1);
+    let vial = s.slot(ItemId::Vial)?;
+    s.act(Command::UseItemOnObject(vial, fountain));
+    check!(s.until(6, |g| full(g, ItemId::VialOfWater) == 2), "the fountain didn't fill both vials");
+    check!(s.count(ItemId::Bucket) == 1, "a vial used on the fountain filled the bucket too");
+    s.tick(2);
+    check!(s.g.pending_interaction.is_none(), "filling didn't stop");
+    s.act(Command::InteractObject(fountain));
+    check!(s.until(4, |g| full(g, ItemId::BucketOfWater) == 1), "Fill at the fountain skipped the bucket");
+    // With nothing left to fill, a fresh click says so.
+    s.tick(2);
+    s.act(Command::InteractObject(fountain));
+    s.tick(2);
+    check!(s.log_has("nothing to fill"), "an empty-handed Fill said nothing");
     Ok(())
 }
 
@@ -5497,9 +6144,7 @@ fn player_paths_take_fewest_ticks() -> Outcome {
         for (x, c) in row.chars().enumerate() {
             let i = tile_index(o.x + x as i32, o.y + y as i32);
             s.g.world.tiles[i] = if c == '.' { Terrain::Grass } else { Terrain::Water };
-            if !s.g.world.blocked.is_empty() {
-                s.g.world.blocked[i] = false;
-            }
+            s.g.world.collision[i] &= !driftmoor_core::walls::OBJECT;
         }
     }
     let goal = TilePos::new(o.x + 8, o.y + 8);
@@ -5799,7 +6444,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank] {
-        s.g.bank.push(ItemStack { id, amount: 3 });
+        s.g.bank.push(ItemStack { id, amount: 3, noted: false });
     }
     let free = s.g.inventory.free_slots();
     check!(free >= 6, "the pack needs room ({free} free)");
@@ -5812,7 +6457,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     // The Placeholder option keeps the slot even with the switch off.
     s.act(Command::WithdrawPlaceholder(0));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0 } && s.count(ItemId::Needle) == 3,
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 0, noted: false } && s.count(ItemId::Needle) == 3,
         "Placeholder should withdraw all and leave an empty line: {:?}",
         s.g.bank[0]
     );
@@ -5829,7 +6474,7 @@ fn bank_placeholders_keep_slots() -> Outcome {
     let slot = s.slot(ItemId::Needle)?;
     s.act(Command::DepositInventorySlot(slot, u32::MAX));
     check!(
-        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3 },
+        s.g.bank[0] == ItemStack { id: ItemId::Needle, amount: 3, noted: false },
         "the deposit should fill the needle placeholder, not append: {:?}",
         s.g.bank
     );
@@ -5852,7 +6497,7 @@ fn bank_tabs_sort_the_bank() -> Outcome {
     let mut s = Sim::new();
     s.g.bank.clear();
     for id in [ItemId::Wool, ItemId::Needle, ItemId::Plank, ItemId::Hammer, ItemId::Knife] {
-        s.g.bank.push(ItemStack { id, amount: 2 });
+        s.g.bank.push(ItemStack { id, amount: 2, noted: false });
     }
     for id in [ItemId::Needle, ItemId::Hammer, ItemId::Knife] {
         s.act(Command::SetBankTab(id, 1));
@@ -5961,10 +6606,14 @@ fn fairy_rings_are_dialled() -> Outcome {
     Ok(())
 }
 
-fn loadouts_restore_gear_and_pack() -> Outcome {
+/// Loadouts work like OSRS's bank tag layouts: showing one filters the bank and outlines what
+/// differs, but nothing is withdrawn or worn by itself (one-click presets are RS3).
+/// https://oldschool.runescape.wiki/w/Bank (17 June 2026: bank tags)
+fn loadouts_show_but_never_withdraw() -> Outcome {
     use crate::types::EquipSlot;
     let mut s = Sim::new();
     s.g.bank.clear();
+    s.g.equipment.worn.clear();
     s.g.inventory = crate::items::Inventory::default();
     s.give(ItemId::BronzeSword, 1);
     let slot = s.slot(ItemId::BronzeSword)?;
@@ -5976,28 +6625,40 @@ fn loadouts_restore_gear_and_pack() -> Outcome {
     s.g.ui.bank_open = true;
     s.act(Command::SaveLoadout);
     check!(s.g.settings.loadouts.len() == 1, "no loadout saved");
-    let saved = s.g.inventory.slots.clone();
-    // Bank everything, worn gear too, then withdraw the loadout.
+    // Bank everything, worn gear too, then show the loadout.
     s.act(Command::DepositAll);
     s.act(Command::DepositWorn);
     s.give(ItemId::Logs, 1);
     s.act(Command::ShowLoadout(Some(0)));
+    check!(s.g.ui.bank_loadout == Some(0), "the loadout isn't shown");
     let l = s.g.settings.loadouts[0].clone();
     check!(
         l.mismatched(&s.g.inventory).contains(&0),
         "the stray logs aren't outlined as a mismatch"
     );
-    let slot = s.slot(ItemId::Logs)?;
-    s.act(Command::DepositInventorySlot(slot, u32::MAX));
-    s.act(Command::WithdrawLoadout(0));
     check!(
-        s.g.equipment.worn.get(&EquipSlot::Weapon).map(|w| w.id) == Some(ItemId::BronzeSword),
-        "the sword wasn't worn again"
+        l.missing(&s.g.bank, &s.g.equipment, &s.g.inventory).is_empty(),
+        "everything is banked, yet something is listed as missing"
+    );
+    // Showing it took nothing out and put nothing on.
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).is_none(),
+        "showing the loadout wore the sword"
     );
     check!(
-        s.g.inventory.slots == saved,
-        "the pack doesn't match the loadout: {:?}",
-        s.g.inventory.slots.iter().flatten().collect::<Vec<_>>()
+        s.count(ItemId::Shrimps) == 0 && s.count(ItemId::Coins) == 0,
+        "showing the loadout withdrew items"
+    );
+    // Withdrawing by hand clears the outline for that slot.
+    let line = (s.g.bank.iter())
+        .position(|b| b.id == ItemId::Shrimps)
+        .ok_or("no shrimps in the bank")?;
+    let slot = s.slot(ItemId::Logs)?;
+    s.act(Command::DepositInventorySlot(slot, u32::MAX));
+    s.act(Command::WithdrawBankIndex(line, 1));
+    check!(
+        !l.mismatched(&s.g.inventory).contains(&0),
+        "the hand-withdrawn shrimps in slot 0 are still outlined"
     );
     // Loadouts are kept with the character.
     let data = s.g.save_data();
@@ -6104,6 +6765,7 @@ fn map_icons_mark_services_and_quests() -> Outcome {
         IconKind::Range,
         IconKind::Transport,
         IconKind::Dungeon,
+        IconKind::Water,
     ] {
         check!(count(k) > 0, "no {k:?} icons: {counts:?}");
     }
@@ -6135,6 +6797,1612 @@ fn map_icons_mark_services_and_quests() -> Outcome {
         "search for MILLB: {found:?}"
     );
     check!(search(&s.g.world, &icons, "  ", 8).is_empty(), "blank search matched");
+    Ok(())
+}
+
+fn route_guide_leads_to_the_goal() -> Outcome {
+    let mut s = Sim::new();
+    let start = s.g.player_pos;
+    // Somewhere a long walk away: a town label far from the start.
+    let far = (s.g.world.labels.iter())
+        .filter(|l| l.pos.y < crate::types::SURFACE_H)
+        .map(|l| l.pos)
+        .filter(|p| start.manhattan_distance(*p) > 150)
+        // Not inside a building, whose door would have to be opened on the way.
+        .filter(|p| !matches!(s.g.world.get_terrain(*p), crate::world::Terrain::WoodFloor | crate::world::Terrain::StoneFloor))
+        .find(|p| s.g.world.is_tile_walkable(*p))
+        .ok_or("no far walkable label")?;
+    s.act(Command::SetRoute(Some(far)));
+    check!(!s.g.route.is_empty(), "no route planned to {far:?}");
+    let first = s.g.route.len();
+    check!(first > 100, "a route of only {first} tiles");
+    check!(
+        s.g.route.last().is_some_and(|g| g.manhattan_distance(far) <= 2),
+        "the route does not end at the goal"
+    );
+    // Walking along it eats the route up, and arriving clears it.
+    for _ in 0..4000 {
+        if s.g.route.is_empty() {
+            break;
+        }
+        let next = s.g.route[s.g.route.len().min(20) - 1];
+        s.act(Command::WalkHere(next));
+        s.tick(6);
+    }
+    check!(s.g.route.is_empty(), "the route never finished: {} left", s.g.route.len());
+    check!(
+        s.g.player_pos.manhattan_distance(far) <= 3,
+        "the walk ended at {:?}, not {far:?}",
+        s.g.player_pos
+    );
+    check!(s.log_has("end of your route"), "no arrival message");
+    s.act(Command::SetRoute(Some(start)));
+    check!(!s.g.route.is_empty(), "no route back");
+    s.act(Command::SetRoute(None));
+    check!(s.g.route.is_empty(), "Clear route left dots");
+    Ok(())
+}
+
+/// The bank's Note switch: unstackable items come out as one stack of notes that can't be
+/// eaten, worn or used, and a deposit or a booth turns them back into items.
+/// https://oldschool.runescape.wiki/w/Bank_note
+fn bank_notes_withdraw_as_one_stack() -> Outcome {
+    use crate::types::EquipSlot;
+    let mut s = Sim::new();
+    let (booth, bpos) = s.obj(ObjectKind::BankBooth)?;
+    s.tp_next_to(bpos)?;
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.bank = vec![
+        ItemStack { id: ItemId::Shrimps, amount: 40, noted: false },
+        ItemStack { id: ItemId::BronzeSword, amount: 2, noted: false },
+        ItemStack { id: ItemId::Coins, amount: 100, noted: false },
+    ];
+    let line = |s: &Sim, id| s.g.bank.iter().position(|l| l.id == id).unwrap_or(usize::MAX);
+    s.g.ui.bank_open = true;
+    s.act(Command::ToggleBankNoted);
+    check!(s.g.settings.bank_withdraw_noted, "the Note switch didn't turn on");
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    let held: Vec<ItemStack> = s.g.inventory.slots.iter().flatten().copied().collect();
+    check!(
+        held == vec![ItemStack { id: ItemId::Shrimps, amount: 40, noted: true }],
+        "40 shrimps didn't come out as one stack of notes: {held:?}"
+    );
+    check!(s.count(ItemId::Shrimps) == 0, "notes count as shrimps");
+    // Each withdrawal joins the same note stack; coins have no note and come as coins.
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::BronzeSword), 1));
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Coins), u32::MAX));
+    check!(
+        s.g.inventory.count_noted(ItemId::BronzeSword) == 2 && s.g.inventory.free_slots() == 25,
+        "two sword notes didn't share a slot: {:?}",
+        s.g.inventory.slots.iter().flatten().collect::<Vec<_>>()
+    );
+    check!(s.count(ItemId::Coins) == 100, "coins came out as notes");
+    // Notes can't be eaten, worn or used on another item.
+    s.g.player_hp = 3;
+    let shrimp = s.slot(ItemId::Shrimps)?;
+    let sword = s.slot(ItemId::BronzeSword)?;
+    s.act(Command::UseInventorySlot(shrimp));
+    check!(
+        s.g.player_hp == 3 && s.g.inventory.count_noted(ItemId::Shrimps) == 40,
+        "a shrimp note was eaten"
+    );
+    let wielded = s.g.equipment.worn.get(&EquipSlot::Weapon).copied();
+    s.act(Command::UseInventorySlot(sword));
+    check!(
+        s.g.equipment.worn.get(&EquipSlot::Weapon).copied() == wielded
+            && s.g.inventory.count_noted(ItemId::BronzeSword) == 2,
+        "a sword note was wielded"
+    );
+    s.act(Command::UseItemOn(shrimp, sword));
+    check!(s.g.inventory.count_noted(ItemId::BronzeSword) == 2, "a note was used on another");
+    // Depositing turns notes back into items in the bank.
+    s.act(Command::DepositInventorySlot(shrimp, u32::MAX));
+    check!(
+        s.g.bank.iter().any(|l| *l == ItemStack { id: ItemId::Shrimps, amount: 40, noted: false }),
+        "the deposited notes aren't 40 shrimps in the bank: {:?}",
+        s.g.bank
+    );
+    // Using notes on a booth swaps them back too.
+    s.g.ui.bank_open = false;
+    s.act(Command::UseItemOnObject(sword, booth));
+    s.tick(3);
+    check!(
+        s.count(ItemId::BronzeSword) == 2 && s.g.inventory.count_noted(ItemId::BronzeSword) == 0,
+        "the booth didn't swap the sword notes back"
+    );
+    // The switch and any notes carried are kept with the character.
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), u32::MAX));
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.settings.bank_withdraw_noted, "the Note switch was lost on load");
+    check!(
+        s.g.inventory.count_noted(ItemId::Shrimps) == 40,
+        "the shrimp notes were lost on load"
+    );
+    // Back on Item, withdrawals are items again.
+    s.act(Command::DepositAll);
+    s.act(Command::ToggleBankNoted);
+    s.act(Command::WithdrawBankIndex(line(&s, ItemId::Shrimps), 3));
+    check!(
+        s.count(ItemId::Shrimps) == 3 && s.g.inventory.free_slots() == 25,
+        "Item mode didn't withdraw 3 shrimps"
+    );
+    Ok(())
+}
+
+/// The Trading Post buys anything by name: search finds an item the player has never
+/// held, the quantity and price are set on the buy screen, and the whole cost is set aside.
+/// The market's bots sell at the guide price, so a buy 5% over it fills and pays the
+/// difference back, and a lowball never fills (OSRS: Grand Exchange buy offers).
+fn trading_post_buys_anything_by_search() -> Outcome {
+    use crate::ui::market::MarketField;
+    let mut s = Sim::new();
+    let item = ItemId::StarmetalScimitar;
+    check!(s.count(item) == 0, "already had a scimitar");
+    s.give(ItemId::Coins, 100_000);
+    let start = s.count(ItemId::Coins);
+    s.g.ui.market_open = true;
+    let buy = &mut s.g.ui.market_buy;
+    buy.open = true;
+    buy.search = Some("starmetal sc".to_string());
+    // Enter takes the first match, at one for the guide price.
+    buy.enter();
+    let each = guide(item);
+    let d = buy.draft.ok_or("Enter didn't pick an item")?;
+    check!(
+        d.item == item && d.quantity == 1 && d.price == each,
+        "search set up {d:?}"
+    );
+    // Type a quantity, then +5% on the price.
+    buy.entry = Some((MarketField::Quantity, "3".to_string()));
+    buy.enter();
+    let d = buy.draft.as_mut().ok_or("draft lost")?;
+    d.step_price(true);
+    let d = *d;
+    check!(
+        d.quantity == 3 && d.price == each + each / 20,
+        "quantity/price not set: {d:?}"
+    );
+    s.act(Command::MarketPlaceBuy(d.item, d.quantity, d.price));
+    check!(
+        s.count(ItemId::Coins) == start - 3 * d.price,
+        "offer set aside {} coins, not {}",
+        start - s.count(ItemId::Coins),
+        3 * d.price
+    );
+    check!(
+        s.until(200, |g| g.market.offers[0].quantity_filled == 3),
+        "a buy over the guide price never filled"
+    );
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(item) == 3 && s.count(ItemId::Coins) == start - 3 * each,
+        "collected {} scimitars and {} coins; the overpay should come back",
+        s.count(item),
+        s.count(ItemId::Coins)
+    );
+    // A lowball (half the guide price) sits unfilled; aborting refunds all of it.
+    let coins = s.count(ItemId::Coins);
+    let low = guide(ItemId::BigBones) / 2;
+    s.act(Command::MarketPlaceBuy(ItemId::BigBones, 10, low));
+    check!(
+        s.count(ItemId::Coins) == coins - 10 * low,
+        "lowball not placed"
+    );
+    s.tick(300);
+    check!(
+        s.g.market.offers.first().map(|o| o.quantity_filled) == Some(0),
+        "a buy at half the guide price filled"
+    );
+    s.act(Command::MarketAbortSlot(0));
+    check!(
+        s.count(ItemId::Coins) == coins,
+        "abort didn't refund the lowball"
+    );
+    // Coins and quest items aren't for sale.
+    check!(
+        driftmoor_core::buy_offer::search("coins", 5).is_empty(),
+        "search offers coins"
+    );
+    Ok(())
+}
+
+/// Blightlands PKers only fight players within the Blightlands level of their own combat
+/// level, both ways: far out of range, neither side can attack; level-matched, they can.
+/// https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+fn pkers_respect_combat_range() -> Outcome {
+    let mut s = Sim::new();
+    for k in [
+        Skill::Attack,
+        Skill::Strength,
+        Skill::Defence,
+        Skill::Hitpoints,
+        Skill::Prayer,
+        Skill::Ranged,
+        Skill::Magic,
+    ] {
+        s.set_level(k, 99);
+    }
+    let (bid, bpos, bot_cb) =
+        s.g.bots
+            .iter()
+            .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
+            .map(|b| (b.id, b.pos, b.skills.combat_level()))
+            .ok_or("no PKer")?;
+    let gap = s.g.skills.combat_level() - bot_cb;
+    check!(gap > 56, "test needs a gap past the deepest level, got {gap}");
+    s.tp_next_to(bpos)?;
+    let hp = s.g.player_hp;
+    check!(
+        !s.until(40, |g| g.player_hp < hp),
+        "a PKer {gap} combat levels away attacked at Blightlands level {}",
+        s.g.world.blight_level(s.g.player_pos)
+    );
+    s.act(Command::AttackBot(bid));
+    s.tick(2);
+    check!(
+        s.log_has("level difference is too great"),
+        "the player attacked a bot out of combat range"
+    );
+    // Level-matched, the same PKer hunts the player down.
+    s.match_bot(bid);
+    for k in [Skill::Prayer, Skill::Ranged, Skill::Magic] {
+        s.set_level(k, 1);
+    }
+    let bpos = s.g.bots.iter().find(|b| b.id == bid).ok_or("PKer gone")?.pos;
+    s.tp_next_to(bpos)?;
+    let hp = s.g.player_hp;
+    check!(
+        s.until(60, |g| g.player_hp < hp),
+        "a level-matched PKer ignored the player"
+    );
+    Ok(())
+}
+
+/// No random events in boss lairs or minigame areas, and a visitor who follows the player
+/// into one leaves.
+/// https://oldschool.runescape.wiki/w/Random_events#Locations_without_random_events
+fn no_random_events_in_boss_lairs() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let home = s.g.player_pos;
+    let lair =
+        s.g.npcs
+            .iter()
+            .find(|n| n.kind.is_boss())
+            .map(|n| n.spawn_pos)
+            .ok_or("no boss")?;
+    let event_since = |g: &GameState, n: usize| {
+        g.chat_log
+            .iter()
+            .skip(n)
+            .any(|m| m.text.starts_with("Random Event"))
+    };
+    s.tp(TilePos::new(lair.x, lair.y + 6));
+    s.g.random_events.ticks_until_next_roll = 1;
+    let n = s.g.chat_log.len();
+    s.tick(5);
+    check!(!event_since(&s.g, n), "a random event turned up in a boss lair");
+    check!(s.g.visitor.is_none(), "a visitor spawned in a boss lair");
+    // A visitor met in town leaves when the player walks into the lair.
+    s.tp(home);
+    s.g.random_events.ticks_until_next_roll = 1;
+    check!(s.until(5, |g| g.visitor.is_some()), "no random event in town");
+    s.tp(TilePos::new(lair.x, lair.y + 6));
+    s.tick(1);
+    check!(s.g.visitor.is_none(), "the visitor followed the player into a boss lair");
+    Ok(())
+}
+
+/// Run energy doesn't come back while crossing an agility obstacle.
+/// https://oldschool.runescape.wiki/w/Energy
+fn no_run_energy_on_obstacles() -> Outcome {
+    let mut s = Sim::new();
+    let (id, pos) = s.obj(ObjectKind::AgilityLogBalance)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(id));
+    check!(
+        s.until(10, |g| g.agility_ticks > 0),
+        "never started crossing the log"
+    );
+    s.g.run_energy = 5000;
+    let mut ticks = 0;
+    while s.g.agility_ticks > 0 && ticks < 10 {
+        s.tick(1);
+        ticks += 1;
+        if s.g.agility_ticks > 0 {
+            check!(
+                s.g.run_energy == 5000,
+                "run energy went to {} on the obstacle",
+                s.g.run_energy
+            );
+        }
+    }
+    check!(ticks >= 3, "the crossing took only {ticks} ticks");
+    s.tick(2);
+    check!(s.g.run_energy > 5000, "run energy didn't come back after the log");
+    Ok(())
+}
+
+/// The bank's X amount: Withdraw-X and Deposit-X ask for a number ("2k" is 2,000), which is
+/// remembered as the last X, kept with the character, and offered as Withdraw-n after.
+/// https://oldschool.runescape.wiki/w/Bank#Withdrawals
+fn bank_x_amounts() -> Outcome {
+    use crate::sim::command::BankX;
+    let mut s = Sim::new();
+    let (_, bpos) = s.obj(ObjectKind::BankBooth)?;
+    s.tp_next_to(bpos)?;
+    s.g.inventory = crate::items::Inventory::default();
+    s.g.bank = vec![
+        ItemStack { id: ItemId::Coins, amount: 5000, noted: false },
+        ItemStack { id: ItemId::Logs, amount: 30, noted: false },
+    ];
+    s.g.ui.bank_open = true;
+    s.act(Command::BankAskX(BankX::Withdraw(0)));
+    check!(s.g.ui.bank_x == Some((BankX::Withdraw(0), String::new())), "no X prompt opened");
+    let typed = driftmoor_core::buy_offer::parse_amount("2k");
+    check!(typed == Some(2000), "2k didn't read as 2,000: {typed:?}");
+    s.act(Command::BankEnterX(BankX::Withdraw(0), 2000));
+    check!(s.g.ui.bank_x.is_none(), "the prompt stayed open");
+    check!(s.count(ItemId::Coins) == 2000, "Withdraw-X 2k took {} coins", s.count(ItemId::Coins));
+    check!(s.g.bank[0].amount == 3000, "the bank kept {} coins", s.g.bank[0].amount);
+    check!(s.g.settings.bank_last_x == 2000, "the X amount wasn't remembered");
+    // Deposit-X: 7 logs out with Withdraw-X, then 3 back with Deposit-X.
+    s.act(Command::BankEnterX(BankX::Withdraw(1), 7));
+    check!(s.count(ItemId::Logs) == 7, "Withdraw-X 7 took {} logs", s.count(ItemId::Logs));
+    let logs = s.slot(ItemId::Logs)?;
+    s.act(Command::BankEnterX(BankX::Deposit(logs), 3));
+    check!(s.count(ItemId::Logs) == 4, "Deposit-X 3 left {} logs", s.count(ItemId::Logs));
+    check!(s.g.settings.bank_last_x == 3, "the last X isn't the newest amount");
+    // The X button: left-clicks then move the last X.
+    s.act(Command::BankEnterX(BankX::LeftClick, 5));
+    check!(
+        s.g.ui.bank_quantity == crate::ui::BANK_LAST_X && s.g.ui.bank_amount(&s.g.settings) == 5,
+        "the X button doesn't move the last X"
+    );
+    // Withdraw-All with 28 free slots and 30 logs moves 28.
+    s.act(Command::DepositAll);
+    s.act(Command::WithdrawBankIndex(1, u32::MAX));
+    check!(s.count(ItemId::Logs) == 28, "Withdraw-All moved {} logs", s.count(ItemId::Logs));
+    // The last X is kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(s.g.settings.bank_last_x == 5, "the last X was lost on load");
+    Ok(())
+}
+
+/// Fishing spots are moving water beside a walkable shore, fished from the land.
+/// https://oldschool.runescape.wiki/w/Fishing_spot
+fn fishing_spots_sit_on_water() -> Outcome {
+    let s = Sim::new();
+    let w = &s.g.world;
+    let spots: Vec<TilePos> = w
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::FishingSpotNet)
+        .map(|o| o.pos)
+        .collect();
+    check!(spots.len() >= 20, "only {} fishing spots", spots.len());
+    for p in spots {
+        check!(
+            w.get_terrain(p) == crate::world::Terrain::Water,
+            "the spot at {p:?} sits on {:?}",
+            w.get_terrain(p)
+        );
+        check!(
+            [(1, 0), (-1, 0), (0, 1), (0, -1)]
+                .iter()
+                .any(|&(dx, dy)| w.is_tile_walkable(TilePos::new(p.x + dx, p.y + dy))),
+            "no shore to fish the spot at {p:?} from"
+        );
+    }
+    Ok(())
+}
+
+/// A monster's health bar shows only in combat, not whenever its HP is below max (#53).
+fn npc_hp_bar_only_in_combat() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    let (id, pos) = s.npc(NpcKind::Goblin)?;
+    let idx = s.g.npcs.iter().position(|n| n.id == id).ok_or("no goblin")?;
+    s.g.npcs[idx].current_hp = s.g.npcs[idx].kind.stats().max_hp - 1;
+    s.tick(1);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "a hurt goblin out of combat shows its health bar"
+    );
+    s.tp_next_to(pos)?;
+    s.act(Command::AttackNpc(id));
+    let mut seen = false;
+    for _ in 0..20 {
+        s.g.npcs[idx].current_hp = s.g.npcs[idx].current_hp.max(2);
+        s.tick(1);
+        if !s.g.npcs[idx].hitsplats.is_empty() {
+            seen = true;
+            break;
+        }
+    }
+    check!(seen, "the goblin was never hit");
+    check!(
+        s.g.npcs[idx].shows_hp_bar(),
+        "no health bar on a goblin being hit"
+    );
+    // Walk off: the fight ends and the bar fades though its HP is still down.
+    s.act(Command::ToggleAutoRetaliate);
+    s.g.pending_interaction = None;
+    s.g.fighting = None;
+    s.g.npcs[idx].target_player = false;
+    s.g.npcs[idx].current_hp = 1;
+    s.tick(20);
+    check!(
+        !s.g.npcs[idx].shows_hp_bar(),
+        "the goblin's health bar stayed up after the fight"
+    );
+    Ok(())
+}
+
+/// The Display page's "Game client layout": Fixed (the default) or Resizable, saved with
+/// the character. https://oldschool.runescape.wiki/w/Update:Resizable_Mode
+fn client_layout_switches_and_is_saved() -> Outcome {
+    use driftmoor_core::settings::ClientLayout;
+    let mut s = Sim::new();
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "a new character doesn't start in Fixed"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Resizable));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "choosing Resizable didn't change the layout"
+    );
+    let json = driftmoor_core::save::to_json(&s.g.save_data())?;
+    let data = driftmoor_core::save::from_json(&json)?;
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Resizable,
+        "the layout was lost on load"
+    );
+    s.act(Command::SetClientLayout(ClientLayout::Fixed));
+    check!(
+        s.g.settings.display.layout == ClientLayout::Fixed,
+        "choosing Fixed didn't put the fixed frame back"
+    );
+    Ok(())
+}
+
+/// Modify offer changes an open Trading Post offer's quantity and price without aborting it:
+/// a buy gets its unfilled coins back and sets the new cost aside, a sell returns the items it
+/// no longer offers, and Collect on an unfilled offer leaves it alone (OSRS: Modify Offer,
+/// Poll 84, Jun 2025) (#59).
+fn trading_post_modify_offer() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Coins, 100_000);
+    let coins = s.count(ItemId::Coins);
+    let bones = ItemId::BigBones;
+    let low = guide(bones) / 2;
+    s.act(Command::MarketPlaceBuy(bones, 10, low));
+    s.tick(100);
+    // Clicking an unfilled offer collects nothing and keeps it.
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.g.market.offers.first().map(|o| (o.quantity_filled, o.quantity_total)) == Some((0, 10)),
+        "a click on a fresh offer changed it: {:?}",
+        s.g.market.offers.first()
+    );
+    // Modify opens the setup screen on the offer, with what is left and its price.
+    s.act(Command::MarketOpenModify(0));
+    let d = s.g.ui.market_buy.draft.ok_or("Modify opened no offer")?;
+    check!(
+        s.g.ui.market_buy.open && (d.item, d.quantity, d.price) == (bones, 10, low),
+        "Modify set up {d:?}"
+    );
+    // Fewer at a price over the guide: the old coins come back, the new cost is set aside.
+    let high = guide(bones) * 2;
+    s.act(Command::MarketModifySlot(0, 4, high));
+    check!(
+        s.count(ItemId::Coins) == coins - 4 * high,
+        "modify left {} coins, not {}",
+        s.count(ItemId::Coins),
+        coins - 4 * high
+    );
+    check!(
+        s.g.market.offers.len() == 1 && s.g.market.offers[0].price_each == high,
+        "the offer wasn't modified in place: {:?}",
+        s.g.market.offers
+    );
+    check!(
+        s.until(300, |g| g.market.offers[0].quantity_filled == 4),
+        "the modified offer never filled"
+    );
+    s.act(Command::MarketCollectSlot(0));
+    check!(
+        s.count(bones) == 4 && s.count(ItemId::Coins) == coins - 4 * guide(bones),
+        "collected {} bones and {} coins",
+        s.count(bones),
+        s.count(ItemId::Coins)
+    );
+    check!(s.g.market.offers.is_empty(), "the finished offer stayed");
+    // A modify the coins can't pay for changes nothing.
+    let before = s.count(ItemId::Coins);
+    s.act(Command::MarketPlaceBuy(bones, 1, low));
+    s.act(Command::MarketModifySlot(0, 1_000, 1_000));
+    check!(
+        s.count(ItemId::Coins) == before - low && s.g.market.offers[0].quantity_total == 1,
+        "an unaffordable modify went through"
+    );
+    s.act(Command::MarketAbortSlot(0));
+    // A sell offer: offering fewer gives the rest back.
+    s.act(Command::MarketPlaceSell(bones));
+    check!(s.count(bones) == 0, "the sell offer didn't take the bones");
+    s.act(Command::MarketModifySlot(0, 1, guide(bones) * 10));
+    check!(
+        s.count(bones) == 3 && s.g.market.offers[0].quantity_total == 1,
+        "modifying the sell offer returned {} bones",
+        s.count(bones)
+    );
+    Ok(())
+}
+
+fn chat_public_and_trade_modes() -> Outcome {
+    use driftmoor_core::settings::{PublicFilter, TradeFilter};
+    let mut s = Sim::new();
+    let me = s.g.profile.clone();
+    let name = s.g.bots[0].name;
+    {
+        let GameState { bots, chat_log, .. } = &mut s.g;
+        bots[0].say("anyone up for a fight?", chat_log, false);
+        bots[0].say("selling oak logs 20 ea", chat_log, true);
+    }
+    s.tick(1);
+    let line = |s: &Sim, trade: bool| {
+        (s.g.chat_log.iter().rev())
+            .find(|m| m.sender.as_deref() == Some(name) && m.is_trade == trade)
+            .cloned()
+            .expect("the bot's line")
+    };
+    let (public, offer) = (line(&s, false), line(&s, true));
+    let shows = |s: &Sim, tab, m| s.g.settings.chat_shows(tab, m, &me);
+    check!(
+        shows(&s, ChatFilter::All, &public) && shows(&s, ChatFilter::Trade, &offer),
+        "public chat and trade offers are not shown by default"
+    );
+    s.act(Command::CyclePublicFilter);
+    check!(s.g.settings.public_filter == PublicFilter::Friends, "Public did not step to friends");
+    check!(!shows(&s, ChatFilter::Public, &public), "a stranger's line shows on friends");
+    check!(!s.g.settings.overhead_shows(name), "a stranger's overhead shows on friends");
+    s.act(Command::ToggleFriend(name.to_string()));
+    check!(shows(&s, ChatFilter::Public, &public), "a friend's line is hidden on friends");
+    s.act(Command::CyclePublicFilter);
+    s.act(Command::CyclePublicFilter);
+    check!(s.g.settings.public_filter == PublicFilter::Hide, "Public did not reach hide");
+    check!(
+        !shows(&s, ChatFilter::All, &public) && s.g.settings.overhead_shows(name),
+        "hide should keep chat overhead only"
+    );
+    s.act(Command::CycleTradeFilter);
+    s.act(Command::CycleTradeFilter);
+    check!(s.g.settings.trade_filter == TradeFilter::Off, "Trade did not reach off");
+    check!(!shows(&s, ChatFilter::Trade, &offer), "trade offers show with Trade off");
+    // The modes and the friend are kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session(me.clone(), Some(data));
+    check!(
+        s.g.settings.trade_filter == TradeFilter::Off
+            && s.g.settings.public_filter == PublicFilter::Hide
+            && s.g.settings.is_friend(name),
+        "chat modes or friends were not restored on login"
+    );
+    Ok(())
+}
+
+fn hide_bots_except_your_foe() -> Outcome {
+    use driftmoor_core::settings::NameLabels;
+    let mut s = Sim::new();
+    let (id, tile, name) = (s.g.bots[0].id, s.g.bots[0].pos, s.g.bots[0].name);
+    let menu = |s: &Sim| crate::input::menus::labels_at(&s.g, tile, false);
+    let trade = format!("Trade with {name}");
+    check!(menu(&s).contains(&trade), "no Trade with on the bot: {:?}", menu(&s));
+    check!(menu(&s).contains(&format!("Add friend {name}")), "no Add friend: {:?}", menu(&s));
+    s.act(Command::ToggleFriend(name.to_string()));
+    check!(menu(&s).contains(&format!("Remove friend {name}")), "no Remove friend: {:?}", menu(&s));
+    // Hidden bots are neither drawn nor clickable.
+    s.act(Command::ToggleHideBots);
+    check!(s.g.bot_hidden(id), "Hide bots did not hide the bot");
+    check!(!menu(&s).contains(&trade), "a hidden bot still has a menu: {:?}", menu(&s));
+    // ...except one fighting the player.
+    s.g.fighting = Some((PendingInteraction::AttackBot(id), s.g.tick_count));
+    check!(!s.g.bot_hidden(id), "the bot fighting you was hidden");
+    check!(menu(&s).contains(&trade), "the bot fighting you has no menu");
+    s.tick(crate::sim::opponent::OPPONENT_SHOW_TICKS as u32 + 2);
+    check!(s.g.bot_hidden(id), "the bot stayed shown after the fight ended");
+    // Name labels: off, friends, all.
+    check!(s.g.settings.bot_names == NameLabels::Off, "bot names are on by default");
+    s.act(Command::CycleBotNames);
+    check!(
+        s.g.settings.bot_names == NameLabels::Friends
+            && s.g.settings.bot_names.names(s.g.settings.is_friend(name))
+            && !s.g.settings.bot_names.names(false),
+        "Friends mode does not name only friends"
+    );
+    s.act(Command::CycleBotNames);
+    check!(s.g.settings.bot_names == NameLabels::All, "names did not step to all");
+    Ok(())
+}
+
+fn tile_outlines_and_destination_colour() -> Outcome {
+    use driftmoor_core::settings::{DisplayToggle, TileColour};
+    let mut s = Sim::new();
+    let d = s.g.settings.display;
+    check!(!d.hovered_tile && !d.true_tile, "tile outlines are on by default");
+    s.act(Command::ToggleDisplay(DisplayToggle::HoveredTile));
+    s.act(Command::ToggleDisplay(DisplayToggle::TrueTile));
+    s.act(Command::CycleDestinationColour);
+    let d = s.g.settings.display;
+    check!(d.hovered_tile && d.true_tile, "the outlines did not switch on");
+    check!(d.destination_colour == TileColour::Red, "the colour did not step: {:?}", d.destination_colour);
+    let data = s.g.save_data();
+    let me = s.g.profile.clone();
+    s.g.start_session(me, Some(data));
+    check!(s.g.settings.display == d, "tile options were not kept");
+    Ok(())
+}
+
+/// The axe and pickaxe drawn in the hands are the ones the chop and mine rules use: the
+/// best one carried that the player has the level for. https://oldschool.runescape.wiki/w/Axe
+fn held_tool_matches_the_one_used() -> Outcome {
+    let mut s = Sim::new();
+    s.g.inventory = crate::items::Inventory::default();
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting).is_none(),
+        "an axe in use with none carried"
+    );
+    s.give(ItemId::BronzeAxe, 1);
+    s.give(ItemId::StarmetalAxe, 1);
+    s.give(ItemId::StarmetalPickaxe, 1);
+    s.set_level(Skill::Woodcutting, 1);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::BronzeAxe),
+        "a starmetal axe used below its level"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining).is_none(),
+        "a starmetal pickaxe used below its level"
+    );
+    s.set_level(Skill::Woodcutting, 41);
+    s.set_level(Skill::Mining, 41);
+    check!(
+        s.g.tool_in_use(Skill::Woodcutting) == Some(ItemId::StarmetalAxe),
+        "the better axe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Mining) == Some(ItemId::StarmetalPickaxe),
+        "the starmetal pickaxe isn't the one swung"
+    );
+    check!(
+        s.g.tool_in_use(Skill::Fishing).is_none(),
+        "fishing has no axe or pickaxe"
+    );
+    Ok(())
+}
+
+/// XP is kept to one decimal but shown whole: bones give 4.5 Prayer XP, so the first shows
+/// as 4 and the second brings it to 9; the tenths survive a save and reload
+/// (OSRS wiki: Experience).
+fn xp_keeps_tenths() -> Outcome {
+    let mut s = Sim::new();
+    s.give(ItemId::Bones, 2);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.xp(Skill::Prayer) == 4 && s.g.skills.get_xp_tenths(Skill::Prayer) == 45,
+        "one bone gave {} tenths, not 45",
+        s.g.skills.get_xp_tenths(Skill::Prayer)
+    );
+    s.tick(2);
+    let slot = s.slot(ItemId::Bones)?;
+    s.act(Command::UseInventorySlot(slot));
+    check!(
+        s.xp(Skill::Prayer) == 9,
+        "two bones showed {} XP, not 9",
+        s.xp(Skill::Prayer)
+    );
+    s.g.skills.add_xp_tenths(Skill::Prayer, 5);
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    s.g.start_session("Player".to_string(), Some(data));
+    check!(
+        s.g.skills.get_xp_tenths(Skill::Prayer) == 95,
+        "the tenths were lost on reload: {}",
+        s.g.skills.get_xp_tenths(Skill::Prayer)
+    );
+    Ok(())
+}
+
+/// The spellbook darkens spells the player lacks the level or runes for, a cast uses the
+/// runes the book lists, and the filter that hides uncastable spells is kept with the save
+/// (https://oldschool.runescape.wiki/w/Standard_spellbook).
+fn spellbook_shows_what_you_can_cast() -> Outcome {
+    let mut s = Sim::new();
+    s.tank();
+    s.g.start_session("Caster".to_string(), None);
+    for id in [ItemId::AirRune, ItemId::MindRune, ItemId::FireRune] {
+        let n = s.count(id);
+        s.g.inventory.remove_amount(id, n);
+    }
+    let can = |s: &Sim, spell: CombatSpell| {
+        spell.castable(s.g.skills.get_level(Skill::Magic), &s.g.inventory)
+    };
+    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable with no runes");
+    s.give(ItemId::AirRune, 1);
+    check!(!can(&s, CombatSpell::GustBolt), "Gust Bolt castable without a Mind rune");
+    s.give(ItemId::MindRune, 1);
+    check!(can(&s, CombatSpell::GustBolt), "Gust Bolt not castable with its runes");
+    for &(id, n) in CombatSpell::FlameBolt.runes() {
+        s.give(id, n);
+    }
+    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt castable below its level");
+    s.set_level(Skill::Magic, CombatSpell::FlameBolt.level());
+    check!(can(&s, CombatSpell::FlameBolt), "Flame Bolt not castable with level and runes");
+    // A cast takes exactly the runes the book shows.
+    s.act(Command::ToggleAutoRetaliate);
+    let (cow, pos) = s.npc(NpcKind::Cow)?;
+    s.tp_next_to(pos)?;
+    let before: Vec<u32> = CombatSpell::FlameBolt.runes().iter().map(|&(id, _)| s.count(id)).collect();
+    s.cast(CombatSpell::FlameBolt, cow);
+    for (&(id, n), had) in CombatSpell::FlameBolt.runes().iter().zip(before) {
+        check!(s.count(id) + n == had, "Flame Bolt took {} of {id:?}, not {n}", had - s.count(id));
+    }
+    check!(!can(&s, CombatSpell::FlameBolt), "Flame Bolt still castable after using its runes");
+    // The filter is a saved setting.
+    check!(!s.g.settings.spell_filter, "the spell filter starts on");
+    s.act(Command::ToggleSpellFilter);
+    check!(s.g.settings.spell_filter, "the filter didn't turn on");
+    let data = s.g.save_data();
+    s.g.start_session("Other".to_string(), None);
+    check!(!s.g.settings.spell_filter, "a new character has the filter on");
+    s.g.start_session("Caster".to_string(), Some(data));
+    check!(s.g.settings.spell_filter, "the filter wasn't kept with the save");
+    Ok(())
+}
+
+/// The nearest door of a house (closed) or a bank (fixed open): (id, doorway tile, side).
+fn find_door(s: &Sim, state: DoorState) -> Result<(usize, TilePos, Side), String> {
+    let me = s.g.player_pos;
+    s.g.world
+        .objects
+        .iter()
+        .filter_map(|o| match o.kind {
+            ObjectKind::Door(side, st) if st == state => Some((o.id, o.pos, side)),
+            _ => None,
+        })
+        .min_by_key(|(_, p, _)| p.chebyshev_distance(me))
+        .ok_or_else(|| format!("no {state:?} door in the world"))
+}
+
+/// Walls stand on tile edges: the tiles along a house's walls are floor you can stand on,
+/// and nothing walks, sees or hits across the wall.
+/// https://oldschool.runescape.wiki/w/Pathfinding
+fn edge_walls_block_but_keep_their_tiles() -> Outcome {
+    let s = Sim::new();
+    let (_, door, side) = find_door(&s, DoorState::Closed)?;
+    let w = &s.g.world;
+    // The border tile beside the doorway, along the wall, and the tile outside it.
+    let along = match side {
+        Side::N | Side::S => TilePos::new(door.x + 1, door.y),
+        Side::E | Side::W => TilePos::new(door.x, door.y + 1),
+    };
+    let outside = side.beyond(along);
+    check!(w.is_tile_walkable(along), "the tile inside the wall at {along:?} is not floor");
+    check!(w.is_tile_walkable(outside), "the tile outside the wall at {outside:?} is blocked");
+    check!(w.wall_between(along, outside), "no wall between {along:?} and {outside:?}");
+    check!(!w.can_step(outside, along), "walked through the wall");
+    check!(!w.can_step(along, outside), "walked out through the wall");
+    check!(!w.has_line_of_sight(outside, along), "saw through the wall");
+    check!(!w.melee_reach(outside, along), "reached through the wall");
+    // No cutting the corner of the doorway either: from outside the door, diagonally in.
+    let door_out = side.beyond(door);
+    check!(!w.can_step(door_out, along), "cut the corner of the wall");
+    // Inside, the tiles along the wall join up as one room.
+    let inner = side.opposite().beyond(along);
+    check!(w.can_step(along, inner), "the border tile is cut off from the room");
+    // And the player's route in goes round to the door, never through the wall.
+    let path = w.find_path(outside, inner, false);
+    check!(path.is_empty(), "a route in with the door shut: {path:?}");
+    let path = w.long_route(outside, inner);
+    check!(path.contains(&door), "the route guide doesn't go in by the door: {path:?}");
+    Ok(())
+}
+
+/// Doors: a closed door blocks the doorway until the player opens it; the player can
+/// close it again, it swings shut by itself after 300 seconds, and a bank's door can't be
+/// closed. https://oldschool.runescape.wiki/w/Door
+fn doors_open_close_and_block() -> Outcome {
+    let mut s = Sim::new();
+    let (id, door, side) = find_door(&s, DoorState::Closed)?;
+    let outside = side.beyond(door);
+    s.tp(outside);
+    // Shut, the pathfinder won't go through it.
+    s.act(Command::WalkHere(door));
+    s.tick(5);
+    check!(s.g.player_pos != door, "walked through a closed door");
+    let state = |s: &Sim| {
+        s.g.world.objects.iter().find(|o| o.id == id).map(|o| o.kind)
+    };
+    // Open it (Open is its first option), then walk in.
+    check!(
+        state(&s).is_some_and(|k| k.default_action() == "Open"),
+        "a closed door's option is not Open"
+    );
+    s.tp(outside);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Open)),
+        "the door didn't open: {:?}",
+        state(&s)
+    );
+    s.act(Command::WalkHere(door));
+    check!(s.until(5, |g| g.player_pos == door), "couldn't walk through the open door");
+    // Close it behind you, from inside: now you can't walk out.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Closed)),
+        "the door didn't close"
+    );
+    s.act(Command::WalkHere(outside));
+    s.tick(5);
+    check!(s.g.player_pos != outside, "walked out through the closed door");
+    // Opened and left alone, it swings shut after 500 ticks.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Open)),
+        "the door didn't open again"
+    );
+    s.tick(driftmoor_core::walls::DOOR_RESET_TICKS - 10);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Open)),
+        "the door closed early"
+    );
+    s.tick(20);
+    check!(
+        state(&s) == Some(ObjectKind::Door(side, DoorState::Closed)),
+        "the door never swung shut"
+    );
+    check!(!s.g.world.can_step(door, outside), "a swung-shut door doesn't block");
+    // A bank's door stands open for good.
+    let (bank_id, bank_door, bank_side) = find_door(&s, DoorState::Fixed)?;
+    s.tp(bank_side.beyond(bank_door));
+    s.act(Command::InteractObject(bank_id));
+    s.tick(2);
+    check!(
+        s.g.world.objects.iter().any(|o| o.id == bank_id
+            && o.kind == ObjectKind::Door(bank_side, DoorState::Fixed)),
+        "the bank door moved"
+    );
+    check!(s.log_has("can't be closed"), "no word that the bank door won't close");
+    check!(
+        s.g.world.can_step(bank_side.beyond(bank_door), bank_door),
+        "the bank's doorway is blocked"
+    );
+    Ok(())
+}
+
+/// Agility shortcuts over, round and through the rock. Below the level the player is told
+/// the level they need and stays put; at it they cross to the far end in a few ticks
+/// (a walk clicked mid-way waits), get the XP, and can cross back. A climb goes over
+/// ground higher than either end.
+/// https://oldschool.runescape.wiki/w/Shortcuts
+fn agility_shortcuts() -> Outcome {
+    use driftmoor_core::shortcuts::{CROSSING_TICKS, SPOTS, ShortcutKind};
+    let mut s = Sim::new();
+    let placed = s.g.world.shortcuts.clone();
+    check!(
+        placed.len() == SPOTS.len(),
+        "{} of {} shortcuts placed",
+        placed.len(),
+        SPOTS.len()
+    );
+    for kind in [ShortcutKind::Climb, ShortcutKind::Ledge, ShortcutKind::Squeeze] {
+        let (i, sc) = placed
+            .iter()
+            .enumerate()
+            .find(|(_, sc)| sc.kind == kind)
+            .ok_or(format!("no {kind:?} shortcut"))?;
+        let end_obj = |s: &Sim, at: TilePos| {
+            s.g.world
+                .objects
+                .iter()
+                .find(|o| o.pos == at && o.kind == ObjectKind::Shortcut(kind, i as u16))
+                .map(|o| o.id)
+                .ok_or(format!("no {kind:?} object at {at:?}"))
+        };
+        let [a, b] = sc.ends;
+        // Every climb goes up or down a rock face, or over a ridge.
+        for c in placed.iter().filter(|c| c.kind == ShortcutKind::Climb) {
+            let h = |p: TilePos| s.g.world.height_at(p.x as f32 + 0.5, p.y as f32 + 0.5);
+            let [ca, cb] = c.ends;
+            let top = c.gap().map(h).fold(f32::MIN, f32::max);
+            check!(
+                (h(ca) - h(cb)).abs() >= 0.5 || top > h(ca).max(h(cb)) + 0.3,
+                "the climb at {ca:?} crosses no height (ends {} and {}, top {top})",
+                h(ca),
+                h(cb)
+            );
+        }
+        // Too low: told the level, no move, no XP.
+        s.set_level(Skill::Agility, sc.level - 1);
+        s.tp(a);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        s.tick(3);
+        check!(
+            s.log_has(&format!("You need an Agility level of {}", sc.level)),
+            "no level message for the {kind:?}"
+        );
+        check!(
+            s.g.player_pos == a && s.xp(Skill::Agility) == xp0,
+            "crossed the {kind:?} below its level"
+        );
+        // At the level: across in one go, held there while crossing.
+        s.set_level(Skill::Agility, sc.level);
+        let xp0 = s.xp(Skill::Agility);
+        s.act(Command::InteractObject(end_obj(&s, a)?));
+        check!(
+            s.until(3, |g| g.player_pos == b),
+            "the {kind:?} didn't take the player from {a:?} to {b:?} (at {:?})",
+            s.g.player_pos
+        );
+        check!(
+            s.g.agility_ticks > 0 && s.g.action.from.is_some(),
+            "the {kind:?} crossing wasn't shown as a crossing"
+        );
+        s.act(Command::WalkHere(a));
+        for _ in 1..CROSSING_TICKS {
+            s.tick(1);
+            if s.g.agility_ticks > 0 {
+                check!(s.g.player_pos == b, "walked off mid-way across the {kind:?}");
+            }
+        }
+        check!(
+            s.xp(Skill::Agility) > xp0,
+            "no Agility XP for the {kind:?}"
+        );
+        // And back the other way.
+        s.tick(3);
+        s.tp(b);
+        s.act(Command::InteractObject(end_obj(&s, b)?));
+        check!(
+            s.until(3, |g| g.player_pos == a),
+            "couldn't cross the {kind:?} back to {a:?}"
+        );
+        s.tick(CROSSING_TICKS as u32);
+    }
+    Ok(())
+}
+
+/// The collision grid is kept up as things change, not rebuilt every tick: after a door
+/// opens and closes, a gate swings and a tree falls, it matches one built from scratch.
+/// https://oldschool.runescape.wiki/w/Pathfinding (#198)
+fn collision_grid_follows_doors_gates_and_trees() -> Outcome {
+    use driftmoor_core::types::MAP_WIDTH;
+    use driftmoor_core::walls::{OBJECT, OBJECT_SIGHT};
+    let mut s = Sim::new();
+    s.tank();
+    let fresh = |s: &Sim, what: &str| -> Outcome {
+        let mut w = s.g.world.clone();
+        w.rebuild_collision();
+        let bad = (0..w.collision.len())
+            .find(|&i| w.collision[i] != s.g.world.collision[i])
+            .map(|i| TilePos::new(i as i32 % MAP_WIDTH, i as i32 / MAP_WIDTH));
+        match bad {
+            Some(p) => Err(format!("after {what} the grid is stale at {p:?}")),
+            None => Ok(()),
+        }
+    };
+    fresh(&s, "a new game")?;
+    // A door: opened, the doorway is open; closed again, shut.
+    let (id, door, side) = find_door(&s, DoorState::Closed)?;
+    let outside = side.beyond(door);
+    s.tp(outside);
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(s.g.world.can_step(outside, door), "the opened door still blocks");
+    fresh(&s, "opening a door")?;
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    check!(!s.g.world.can_step(outside, door), "the closed door lets you through");
+    fresh(&s, "closing a door")?;
+    // A gate: an open one leaves its tile free; swung shut, it fills it.
+    let (gate, at) = s.obj(ObjectKind::GateOpen)?;
+    check!(s.g.world.is_tile_walkable(at), "an open gate blocks");
+    s.tp_next_to(at)?;
+    s.act(Command::InteractObject(gate));
+    s.tick(3);
+    check!(
+        s.g.world.edges_at(at) & (OBJECT | OBJECT_SIGHT) == OBJECT | OBJECT_SIGHT,
+        "the closed gate doesn't block"
+    );
+    fresh(&s, "closing a gate")?;
+    // A tree felled: its stump still stands in the way, and the grid hasn't drifted.
+    s.set_level(Skill::Woodcutting, 99);
+    s.give(ItemId::StarmetalAxe, 1);
+    let (tree, pos) = s.obj(ObjectKind::Tree)?;
+    s.tp_next_to(pos)?;
+    s.act(Command::InteractObject(tree));
+    let felled = |g: &GameState| {
+        (g.world.objects.iter()).any(|o| o.id == tree && o.depleted_ticks > 0)
+    };
+    check!(s.until(60, felled), "the tree never fell");
+    check!(!s.g.world.is_tile_walkable(pos), "a stump can be walked through");
+    fresh(&s, "felling a tree")?;
+    // A fire lit and burnt out leaves the grid as it found it.
+    let here = s.g.player_pos;
+    check!(s.g.world.light_fire(here), "couldn't light a fire");
+    fresh(&s, "lighting a fire")?;
+    s.tick(200);
+    fresh(&s, "a fire burning out")?;
+    Ok(())
+}
+
+/// Every house, hall and small tower has a roof. The one over the player hides while they
+/// are inside (selective) and shows again outside; with "Hide roofs" on, none show.
+/// https://oldschool.runescape.wiki/w/Settings (#31, #39)
+fn roofs_hide_over_the_player() -> Outcome {
+    use driftmoor_core::roofs::RoofStyle;
+    use driftmoor_core::settings::DisplayToggle;
+    let mut s = Sim::new();
+    let roofs = s.g.world.roofs.clone();
+    for style in [
+        RoofStyle::Gable,
+        RoofStyle::Flat,
+        RoofStyle::Spire,
+        RoofStyle::Keep,
+    ] {
+        check!(
+            roofs.iter().any(|r| r.style == style),
+            "no {style:?} roof in the world"
+        );
+    }
+    check!(roofs.len() > 100, "only {} roofs in the world", roofs.len());
+    let (id, door, side) = find_door(&s, DoorState::Closed)?;
+    let roof = *roofs
+        .iter()
+        .find(|r| r.covers(door))
+        .ok_or("the house behind the nearest door has no roof")?;
+    check!(
+        roofs.iter().filter(|r| r.covers(door)).count() == 1,
+        "two roofs over one house"
+    );
+    let outside = side.beyond(door);
+    let hide_all = |s: &Sim| s.g.settings.display.hide_roofs;
+    s.tp(outside);
+    s.tick(1);
+    check!(
+        roof.shown(s.g.player_pos, hide_all(&s)),
+        "the roof is hidden from outside"
+    );
+    // Open the door and walk in: the roof over you lifts.
+    s.act(Command::InteractObject(id));
+    s.tick(2);
+    s.act(Command::WalkHere(door));
+    check!(s.until(5, |g| g.player_pos == door), "couldn't walk in");
+    check!(
+        !roof.shown(s.g.player_pos, hide_all(&s)),
+        "the roof shows over the player inside"
+    );
+    let other = roofs
+        .iter()
+        .find(|r| **r != roof && !r.covers(door))
+        .ok_or("one roof")?;
+    check!(
+        other.shown(s.g.player_pos, hide_all(&s)),
+        "another building's roof hid too"
+    );
+    s.act(Command::WalkHere(outside));
+    check!(s.until(5, |g| g.player_pos == outside), "couldn't walk out");
+    check!(
+        roof.shown(s.g.player_pos, hide_all(&s)),
+        "the roof didn't come back outside"
+    );
+    // "Hide roofs" on: every roof is hidden, wherever you stand.
+    s.act(Command::ToggleDisplay(DisplayToggle::HideRoofs));
+    check!(
+        roofs.iter().all(|r| !r.shown(s.g.player_pos, hide_all(&s))),
+        "Hide roofs left a roof showing"
+    );
+    Ok(())
+}
+
+/// Upper floors (OSRS planes): a staircase moves you one plane up or down, landing beside
+/// it over the same spot of the building; a middle floor's staircase or ladder asks
+/// Climb-up or Climb-down; a save made upstairs loads upstairs, and saves from before the
+/// tower's floors were rebuilt land at its stairs (#40, #192).
+/// https://oldschool.runescape.wiki/w/Staircase
+fn upper_floors_climb_one_plane_at_a_time() -> Outcome {
+    use driftmoor_core::floors::{ground_of, plane};
+    let mut s = Sim::new();
+    let stair = |s: &Sim, at: TilePos, p: u8| {
+        (s.g.world.climbs.iter())
+            .find(|c| ground_of(c.pos) == at && plane(c.pos) == p)
+            .copied()
+    };
+    // Climbs with `cmd`, waiting for the walk and the climb.
+    let climb = |s: &mut Sim, cmd: Command, want: u8| -> Outcome {
+        s.act(cmd);
+        for _ in 0..8 {
+            s.tick(1);
+            if plane(s.g.player_pos) == want {
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "never reached plane {want} (on {})",
+            plane(s.g.player_pos)
+        ))
+    };
+    let castle = TilePos::new(844, 611);
+    let ground = stair(&s, castle, 0).ok_or("no staircase in Millbrook Castle")?;
+    check!(
+        ground.down.is_none(),
+        "the ground-floor staircase goes down"
+    );
+    s.tp(TilePos::new(840, 613));
+    climb(&mut s, Command::InteractObject(ground.object_id), 1)?;
+    check!(s.log_has("You climb up."), "no line for climbing up");
+    check!(
+        ground_of(s.g.player_pos).chebyshev_distance(castle) <= 1,
+        "landed away from the stairs: {:?} is over {:?}",
+        s.g.player_pos,
+        ground_of(s.g.player_pos)
+    );
+    check!(
+        s.g.world.current_region(s.g.player_pos) == "Millbrook Castle, first floor",
+        "the first floor is called {}",
+        s.g.world.current_region(s.g.player_pos)
+    );
+    check!(
+        s.g.world.is_tile_walkable(s.g.player_pos),
+        "landed on a tile you can't stand on"
+    );
+    // The middle staircase asks which way.
+    let mid = stair(&s, castle, 1).ok_or("no staircase on the first floor")?;
+    check!(
+        mid.up.is_some() && mid.down.is_some(),
+        "the middle staircase goes one way"
+    );
+    s.act(Command::InteractObject(mid.object_id));
+    s.tick(2);
+    check!(
+        plane(s.g.player_pos) == 1,
+        "a plain Climb on the middle stairs went somewhere"
+    );
+    let asks = s.g.ui.context_menu.as_ref().is_some_and(|m| {
+        m.options.iter().any(|o| o.label.starts_with("Climb-up"))
+            && m.options.iter().any(|o| o.label.starts_with("Climb-down"))
+    });
+    check!(
+        asks,
+        "the middle staircase didn't ask Climb-up or Climb-down"
+    );
+    s.g.ui.context_menu = None;
+    climb(&mut s, Command::ClimbUp(mid.object_id), 2)?;
+    let top = stair(&s, castle, 2).ok_or("no staircase on the second floor")?;
+    check!(top.up.is_none(), "the top staircase goes up");
+    climb(&mut s, Command::InteractObject(top.object_id), 1)?;
+    // A save made upstairs loads upstairs.
+    let pos = s.g.player_pos;
+    let json = driftmoor_core::save::to_json(&s.g.save_data())?;
+    s.g.start_session(
+        "Tester".to_string(),
+        Some(driftmoor_core::save::from_json(&json)?),
+    );
+    check!(
+        s.g.player_pos == pos,
+        "loaded at {:?}, saved at {:?}",
+        s.g.player_pos,
+        pos
+    );
+    climb(&mut s, Command::ClimbDown(mid.object_id), 0)?;
+    check!(
+        s.g.player_pos.chebyshev_distance(castle) <= 1,
+        "climbed down to {:?}, away from the stairs",
+        s.g.player_pos
+    );
+    // The tower: its staircase to the first floor, then a ladder to the top.
+    let foot = TilePos::new(1016, 353);
+    let stairs = stair(&s, foot, 0).ok_or("no staircase in the tower")?;
+    s.tp(TilePos::new(1016, 355));
+    climb(&mut s, Command::InteractObject(stairs.object_id), 1)?;
+    let ladder = TilePos::new(1016, 368);
+    let l1 = stair(&s, ladder, 1).ok_or("no ladder on the tower's first floor")?;
+    climb(&mut s, Command::InteractObject(l1.object_id), 2)?;
+    let l2 = stair(&s, ladder, 2).ok_or("no ladder on the tower's second floor")?;
+    climb(&mut s, Command::ClimbUp(l2.object_id), 3)?;
+    check!(
+        s.g.world.current_region(s.g.player_pos) == "Tower of Torment, top floor",
+        "the top is called {}",
+        s.g.world.current_region(s.g.player_pos)
+    );
+    // A save from before the rebuild, standing in an old floor hall.
+    let mut old = s.g.save_data();
+    old.version = 15;
+    old.pos = TilePos::new(300, 1250);
+    let data = driftmoor_core::save::from_json(&driftmoor_core::save::to_json(&old)?)?;
+    check!(
+        data.pos == TilePos::new(1016, 354),
+        "an old tower-floor save loaded at {:?}",
+        data.pos
+    );
+    Ok(())
+}
+
+/// Every bank has an unbroken counter: no gap between its booths, a banker behind each
+/// booth, and the staff aisle out of the player's reach. You bank across the booths,
+/// the open-air banks of the old towns included.
+/// https://oldschool.runescape.wiki/w/Bank_booth (#131)
+fn bank_counters_are_unbroken() -> Outcome {
+    let mut s = Sim::new();
+    let w = &s.g.world;
+    let booths: std::collections::HashSet<TilePos> = w
+        .objects
+        .iter()
+        .filter(|o| o.kind == ObjectKind::BankBooth)
+        .map(|o| o.pos)
+        .collect();
+    check!(booths.len() > 50, "only {} bank booths", booths.len());
+    let seen = crate::worldgen_tests::reach::reachable(w, crate::legacy::legacy(34, 107));
+    let reached = |p: TilePos| seen[crate::types::tile_index(p.x, p.y)];
+    let bankers: Vec<TilePos> = s
+        .g
+        .npcs
+        .iter()
+        .filter(|n| n.kind == NpcKind::Banker)
+        .map(|n| n.pos)
+        .collect();
+    for &b in &booths {
+        // No one-tile gap you could step through between two booths of a counter.
+        for (dx, dy) in [(1, 0), (0, 1)] {
+            let gap = TilePos::new(b.x + dx, b.y + dy);
+            let other = TilePos::new(b.x + 2 * dx, b.y + 2 * dy);
+            check!(
+                !(booths.contains(&other) && w.is_tile_walkable(gap) && !booths.contains(&gap)),
+                "a gap in the counter at {gap:?}"
+            );
+        }
+        check!(
+            bankers.iter().any(|p| p.chebyshev_distance(b) <= 1),
+            "no banker behind the booth at {b:?}"
+        );
+    }
+    for &p in &bankers {
+        check!(!reached(p), "players can walk behind the counter to {p:?}");
+    }
+    // The old open-air bank in Edgemere: a booth on every tile of its counter, a banker
+    // behind each, and you bank across it.
+    for x in 30..=36 {
+        let booth = crate::legacy::legacy(x, 31);
+        check!(booths.contains(&booth), "Edgemere's counter breaks at {booth:?}");
+        let staff = crate::legacy::legacy(x, 30);
+        check!(bankers.contains(&staff), "no banker behind {booth:?}");
+    }
+    let (banker, bpos) = s
+        .g
+        .npcs
+        .iter()
+        .find(|n| n.kind == NpcKind::Banker && n.pos == crate::legacy::legacy(33, 30))
+        .map(|n| (n.id, n.pos))
+        .ok_or("no banker in Edgemere")?;
+    s.tp(TilePos::new(bpos.x, bpos.y + 2));
+    s.act(Command::TalkNpc(banker));
+    s.tick(1);
+    check!(s.g.ui.bank_open, "can't bank across Edgemere's counter");
+    Ok(())
+}
+
+/// Slayer as in OSRS: each task kill is worth the monster's Hitpoints in Slayer XP, and a
+/// finished task pays Slayer reward points by streak (none for the first four, 5x on every
+/// 10th), not bonus XP. https://oldschool.runescape.wiki/w/Slayer
+/// https://oldschool.runescape.wiki/w/Slayer_reward_point
+fn slayer_xp_is_hitpoints_and_tasks_pay_points() -> Outcome {
+    use driftmoor_core::pvm::{SLAYER_POINTS_PER_TASK, SlayerTask};
+    let mut s = Sim::new();
+    s.tank();
+    s.g.pvm.slayer_task = Some(SlayerTask {
+        target_kind: NpcKind::Goblin,
+        target_name: "Goblin".to_string(),
+        remaining: 2,
+    });
+    s.g.pvm.slayer_streak = 9;
+    let hp = NpcKind::Goblin.stats().max_hp;
+    let before = s.xp(Skill::Slayer);
+    s.kill(NpcKind::Goblin, 400)?;
+    check!(
+        s.xp(Skill::Slayer) - before == hp,
+        "a goblin gave {} Slayer XP, not its {hp} Hitpoints",
+        s.xp(Skill::Slayer) - before
+    );
+    s.kill(NpcKind::Goblin, 400)?;
+    check!(
+        s.xp(Skill::Slayer) - before == 2 * hp,
+        "finishing the task gave bonus Slayer XP ({} in all)",
+        s.xp(Skill::Slayer) - before
+    );
+    check!(s.g.pvm.slayer_task.is_none(), "the task didn't finish");
+    check!(
+        s.g.pvm.slayer_points == 5 * SLAYER_POINTS_PER_TASK,
+        "the 10th task in a row paid {} points",
+        s.g.pvm.slayer_points
+    );
+    check!(s.log_has("Slayer points"), "no message about the points");
+    let line = s.g.slayer_line();
+    check!(
+        line.as_deref() == Some(&*format!("Slayer points: {}", 5 * SLAYER_POINTS_PER_TASK)),
+        "between tasks the Slayer line is {line:?}"
+    );
+    // Points are kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.pvm.slayer_points == 5 * SLAYER_POINTS_PER_TASK,
+        "the points were lost on load"
+    );
+    Ok(())
+}
+
+/// Obelisks send you to a random other obelisk, with no choice; each town lever goes only to
+/// the keep in the deep Blightlands, and the keep lever back to either town.
+/// https://oldschool.runescape.wiki/w/Wilderness_Obelisk https://oldschool.runescape.wiki/w/Lever
+fn obelisks_are_random_and_levers_go_through_the_keep() -> Outcome {
+    let mut s = Sim::new();
+    let find = |s: &Sim, name: &str| -> Result<usize, String> {
+        (s.g.world.stations.iter())
+            .position(|st| st.name == name)
+            .ok_or(format!("no {name}"))
+    };
+    let obelisks: Vec<usize> = (0..s.g.world.stations.len())
+        .filter(|&i| s.g.world.stations[i].network == "Obelisks")
+        .collect();
+    check!(obelisks.len() >= 3, "too few obelisks");
+    let from = obelisks[0];
+    let mut landed = std::collections::BTreeSet::new();
+    for seed in 0..12 {
+        crate::rng::seed(seed);
+        let st = s.g.world.stations[from].clone();
+        s.tp(st.arrive);
+        s.g.use_station(st.object_id);
+        check!(
+            s.g.ui.context_menu.is_none(),
+            "an obelisk offered a choice of destination"
+        );
+        let at = (obelisks.iter().copied())
+            .find(|&o| s.g.world.stations[o].arrive == s.g.player_pos)
+            .ok_or("the obelisk didn't send the player to an obelisk")?;
+        check!(at != from, "the obelisk sent the player back to itself");
+        landed.insert(at);
+    }
+    check!(landed.len() >= 2, "every trip landed at the same obelisk");
+    check!(
+        s.g.last_trip.get("Obelisks").is_none(),
+        "an obelisk remembered a last destination"
+    );
+    // The same seed lands in the same place.
+    let trip_with = |s: &mut Sim, seed: u64| {
+        crate::rng::seed(seed);
+        let st = s.g.world.stations[from].clone();
+        s.tp(st.arrive);
+        s.g.use_station(st.object_id);
+        s.g.player_pos
+    };
+    check!(
+        trip_with(&mut s, 7) == trip_with(&mut s, 7),
+        "one seed gave two destinations"
+    );
+    // Levers: a town lever goes straight to the keep.
+    let (edge, arden, keep) = (
+        find(&s, "Edgemere lever")?,
+        find(&s, "Ardenmoor lever")?,
+        find(&s, driftmoor_core::rules::transport::KEEP_LEVER)?,
+    );
+    let st = s.g.world.stations[edge].clone();
+    s.tp(st.arrive);
+    s.g.use_station(st.object_id);
+    check!(
+        s.g.player_pos == s.g.world.stations[keep].arrive,
+        "the Edgemere lever didn't go to the keep"
+    );
+    // Asking a town lever for the other town is refused.
+    let st = s.g.world.stations[edge].clone();
+    s.tp(st.arrive);
+    s.g.travel_from = Some(edge);
+    s.act(Command::Travel(arden));
+    check!(
+        s.g.player_pos == st.arrive && s.log_has("doesn't lead there"),
+        "the Edgemere lever went straight to Ardenmoor"
+    );
+    // The keep lever offers both towns.
+    let st = s.g.world.stations[keep].clone();
+    s.tp(st.arrive);
+    s.g.use_station(st.object_id);
+    let menu = s.g.ui.context_menu.take().ok_or("the keep lever gave no choice")?;
+    let to: Vec<usize> = (menu.options.iter())
+        .filter_map(|o| match o.action {
+            Command::Travel(d) => Some(d),
+            _ => None,
+        })
+        .collect();
+    check!(
+        to.contains(&edge) && to.contains(&arden) && !to.contains(&keep),
+        "the keep lever offers {:?}",
+        menu.options.iter().map(|o| &o.target_name).collect::<Vec<_>>()
+    );
+    s.act(Command::Travel(arden));
+    check!(
+        s.g.player_pos == s.g.world.stations[arden].arrive,
+        "the keep lever didn't go to Ardenmoor"
+    );
+    Ok(())
+}
+
+/// The essence cavern: no shop sells raw essence; Magus Hollis sends you in once The Sealed
+/// Letter is done; any pickaxe (here a wielded one) mines an outcrop at Mining 1 for 5 XP an
+/// essence, on and on until the pack is full, and the rock is never used up; the portal
+/// brings you back. https://oldschool.runescape.wiki/w/Rune_essence_mine
+fn essence_cavern_mining() -> Outcome {
+    use driftmoor_core::essence_mine as ess;
+    let mut s = Sim::new();
+    let sells = |st: &crate::economy::GeneralStore| {
+        st.stock.iter().chain(&st.base).any(|i| i.id == ItemId::RawEssence)
+    };
+    check!(
+        !s.g.shops.iter().chain(std::iter::once(&s.g.shop)).any(sells)
+            && !s.g.world.shops.iter().any(|d| sells(&d.store)),
+        "a shop still sells raw essence"
+    );
+    talk_to(&mut s, NpcKind::Hollis)?;
+    s.tick(5);
+    check!(
+        s.g.player_pos.y < crate::worldgen::DUNGEON_Y,
+        "Hollis sent the player before The Sealed Letter"
+    );
+    s.g.quests.the_sealed_letter = QuestStatus::Completed;
+    talk_to(&mut s, NpcKind::Hollis)?;
+    check!(
+        s.until(10, |g| g.player_pos == ess::ARRIVE),
+        "Hollis didn't send the player to the cavern, at {:?}",
+        s.g.player_pos
+    );
+    // No pickaxe, no essence.
+    s.g.inventory.remove_amount(ItemId::BronzePickaxe, 1);
+    let (rock, _) = s.obj(ObjectKind::EssenceRock)?;
+    s.act(Command::InteractObject(rock));
+    check!(
+        s.until(30, |g| g.pending_interaction.is_none()) && s.log_has("You need a pickaxe"),
+        "mined essence without a pickaxe"
+    );
+    // A wielded pickaxe does, at Mining 1, until the pack is full.
+    s.equip(EquipSlot::Weapon, ItemId::BronzePickaxe, 1);
+    check!(s.g.skills.get_level(Skill::Mining) == 1, "not Mining 1");
+    let free = s.g.inventory.slots.iter().filter(|x| x.is_none()).count() as u32;
+    let xp = s.g.skills.get_xp_tenths(Skill::Mining);
+    s.act(Command::InteractObject(rock));
+    check!(
+        s.until(free * 8 + 40, |g| g.inventory.is_full() && g.pending_interaction.is_none()),
+        "mining stopped early with {} essence",
+        s.count(ItemId::RawEssence)
+    );
+    check!(
+        s.count(ItemId::RawEssence) == free,
+        "{} essence for {} free slots",
+        s.count(ItemId::RawEssence),
+        free
+    );
+    check!(
+        s.g.skills.get_xp_tenths(Skill::Mining) - xp == free * ess::XP_TENTHS,
+        "{} tenths of Mining XP for {} essence",
+        s.g.skills.get_xp_tenths(Skill::Mining) - xp,
+        free
+    );
+    check!(s.log_has("too full to hold any more essence"), "no full-pack message");
+    check!(
+        s.g.world.objects.iter().any(|o| o.id == rock && o.depleted_ticks == 0),
+        "the essence rock ran out"
+    );
+    let (portal, _) = s.obj(ObjectKind::EssencePortal)?;
+    s.act(Command::InteractObject(portal));
+    check!(
+        s.until(30, |g| g.player_pos == ess::RETURN),
+        "the portal didn't lead back to Hollis, at {:?}",
+        s.g.player_pos
+    );
+    Ok(())
+}
+
+/// Orrin's Slayer rewards: Rewards on his menu opens the window; points cancel a task (the
+/// streak kept), block a monster he then never assigns, buy items and unlocks, and all of it
+/// is saved. https://oldschool.runescape.wiki/w/Slayer_Rewards
+fn slayer_rewards_shop() -> Outcome {
+    use driftmoor_core::slayer_rewards::{BLOCK_COST, BUY, CANCEL_COST, Unlock};
+    let mut s = Sim::new();
+    let (id, pos) = s.npc(NpcKind::Orrin)?;
+    let labels = crate::input::menus::labels_at(&s.g, pos, false);
+    check!(
+        labels.contains(&"Rewards Orrin (Slayer Master)".to_string()),
+        "no Rewards option on Orrin: {labels:?}"
+    );
+    s.tp_next_to(pos)?;
+    s.act(Command::SlayerRewards(id));
+    check!(
+        s.until(20, |g| g.ui.slayer_rewards.is_some()),
+        "Rewards didn't open the window"
+    );
+    s.act(Command::CloseSlayerRewards);
+    check!(s.g.ui.slayer_rewards.is_none(), "the window didn't close");
+
+    // Earned points, then a task to cancel: 30 points, and the streak stays.
+    s.g.pvm.slayer_points = 300;
+    s.g.pvm.slayer_streak = 12;
+    s.act(Command::SlayerCancelTask);
+    check!(s.g.pvm.slayer_points == 300, "cancelling no task took points");
+    talk_to(&mut s, NpcKind::Orrin)?;
+    check!(s.g.pvm.slayer_task.is_some(), "Orrin gave no task");
+    s.act(Command::SlayerCancelTask);
+    check!(
+        s.g.pvm.slayer_task.is_none() && s.g.pvm.slayer_points == 300 - CANCEL_COST,
+        "cancel left the task or took {} points",
+        300 - s.g.pvm.slayer_points
+    );
+    check!(s.g.pvm.slayer_streak == 12, "cancelling reset the streak");
+
+    // Block the next task: that monster never comes again.
+    talk_to(&mut s, NpcKind::Orrin)?;
+    let blocked = (s.g.pvm.slayer_task.as_ref().map(|t| t.target_kind)).ok_or("no task")?;
+    s.act(Command::SlayerBlockTask);
+    let left = 300 - CANCEL_COST - BLOCK_COST;
+    check!(
+        s.g.pvm.slayer_points == left && s.g.pvm.rewards.blocked == vec![blocked],
+        "block cost {} points and blocked {:?}",
+        300 - CANCEL_COST - s.g.pvm.slayer_points,
+        s.g.pvm.rewards.blocked
+    );
+    for _ in 0..12 {
+        talk_to(&mut s, NpcKind::Orrin)?;
+        let got = s.g.pvm.slayer_task.as_ref().map(|t| t.target_kind);
+        check!(got.is_some() && got != Some(blocked), "Orrin assigned {got:?}");
+        s.g.pvm.slayer_task = None;
+    }
+
+    // Buy a tracking gem, and check the task with it.
+    s.act(Command::SlayerBuy(0));
+    check!(
+        s.count(ItemId::TrackingGem) == 1 && s.g.pvm.slayer_points == left - BUY[0].cost,
+        "the gem wasn't bought for {} points",
+        BUY[0].cost
+    );
+    let gem = s.slot(ItemId::TrackingGem)?;
+    s.act(Command::UseInventorySlot(gem));
+    check!(s.log_has("Streak: 12"), "the gem's check didn't tell the streak");
+
+    // An unlock: tasks half as long again.
+    s.act(Command::SlayerUnlock(Unlock::LongerHunts));
+    let spent = left - BUY[0].cost - Unlock::LongerHunts.def().cost;
+    check!(
+        s.g.pvm.rewards.active(Unlock::LongerHunts) && s.g.pvm.slayer_points == spent,
+        "Longer Hunts wasn't unlocked"
+    );
+
+    // All of it is kept with the character.
+    let data = s.g.save_data();
+    s.g.start_session("Tester".to_string(), Some(data));
+    check!(
+        s.g.pvm.slayer_points == spent
+            && s.g.pvm.rewards.blocked == vec![blocked]
+            && s.g.pvm.rewards.active(Unlock::LongerHunts),
+        "the rewards were lost on load: {:?}",
+        s.g.pvm.rewards
+    );
     Ok(())
 }
 
@@ -6172,6 +8440,7 @@ fn banking() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Coins,
         amount: 5000,
+        noted: false,
     });
     let coins_in_bank =
         s.g.bank
@@ -6224,7 +8493,6 @@ fn general_store() -> Outcome {
     for needed in [
         ItemId::Needle,
         ItemId::VialOfWater,
-        ItemId::RawEssence,
         ItemId::BoxTrap,
         ItemId::Hammer,
         ItemId::Plank,
@@ -6243,7 +8511,8 @@ fn general_store() -> Outcome {
 fn trading_post() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+    let price = guide(ItemId::Shrimps);
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
     check!(!s.g.market.offers.is_empty(), "buy offer not placed");
     check!(
         s.until(300, |g| g
@@ -6807,13 +9076,14 @@ fn blightlands_pvp() -> Outcome {
         s.log_has("can only attack other players"),
         "PvP allowed in a safe area"
     );
-    // In the Blightlands, PKer bots hunt the player.
-    let pker =
+    // In the Blightlands, PKer bots hunt a player in their combat range.
+    let (pid, pker) =
         s.g.bots
             .iter()
             .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
-            .map(|b| b.pos)
+            .map(|b| (b.id, b.pos))
             .ok_or("no PKer bots")?;
+    s.match_bot(pid);
     s.tp_next_to(pker)?;
     let hp = s.g.player_hp;
     check!(
@@ -6863,6 +9133,7 @@ fn save_and_load() -> Outcome {
     s.g.bank.push(ItemStack {
         id: ItemId::Wool,
         amount: 9,
+        noted: false,
     });
     s.act(Command::SaveGame);
     check!(
@@ -7375,10 +9646,10 @@ fn trading_post_six_slots() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 1_000_000);
     for _ in 0..6 {
-        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
+        s.act(Command::MarketPlaceBuy(ItemId::Logs, 1, 4));
     }
     check!(s.g.market.offers.len() == 6, "couldn't fill 6 slots");
-    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1));
+    s.act(Command::MarketPlaceBuy(ItemId::Logs, 1, 4));
     check!(
         s.g.market.offers.len() == 6 && s.log_has("slots are full"),
         "a 7th offer was accepted"
@@ -8089,7 +10360,8 @@ fn shop_stock_persists_and_unique() -> Outcome {
 fn market_collect_full_inventory_reports_failure() -> Outcome {
     let mut s = Sim::new();
     s.give(ItemId::Coins, 100_000);
-    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10));
+    let price = guide(ItemId::Shrimps);
+    s.act(Command::MarketPlaceBuy(ItemId::Shrimps, 10, price));
     check!(
         s.until(300, |g| g
             .market
@@ -8396,6 +10668,7 @@ fn interact_while_walking() -> Outcome {
         ItemStack {
             id: ItemId::Bones,
             amount: 1,
+            noted: false,
         },
         here,
     );
@@ -8459,6 +10732,7 @@ fn attack_bot_with_bow() -> Outcome {
             .find(|b| matches!(b.role, crate::bots::BotRole::BlightPker))
             .map(|b| (b.id, b.pos))
             .ok_or("no PKer")?;
+    s.match_bot(bid);
     s.tp(bpos);
     let str0 = s.xp(Skill::Strength);
     s.act(Command::AttackBot(bid));
@@ -8637,9 +10911,19 @@ type Scenario = (&'static str, &'static str, fn() -> Outcome);
 
 const SCENARIOS: &[Scenario] = &[
     (
+        "Banks",
+        "every bank counter is unbroken with a banker behind each booth",
+        bank_counters_are_unbroken,
+    ),
+    (
         "Core",
         "Walking (1 tile/tick) and running (2 tiles/tick, drains energy)",
         walking_and_running,
+    ),
+    (
+        "Core",
+        "Walking over a bridge climbs its raised deck",
+        walking_over_a_raised_bridge,
     ),
     (
         "Core",
@@ -8674,8 +10958,18 @@ const SCENARIOS: &[Scenario] = &[
     ),
     (
         "Core",
-        "Loadouts save, show and withdraw gear and pack",
-        loadouts_restore_gear_and_pack,
+        "Loadouts filter the bank and never withdraw or equip by themselves",
+        loadouts_show_but_never_withdraw,
+    ),
+    (
+        "Core",
+        "The bank's Note switch withdraws one stack of notes; a bank swaps them back",
+        bank_notes_withdraw_as_one_stack,
+    ),
+    (
+        "Core",
+        "Withdraw-X and Deposit-X take a typed amount (k/m), remembered as the last X",
+        bank_x_amounts,
     ),
     (
         "Core",
@@ -8691,6 +10985,11 @@ const SCENARIOS: &[Scenario] = &[
         "Interface",
         "Map icons mark services, transport and quest starts; the map search finds places",
         map_icons_mark_services_and_quests,
+    ),
+    (
+        "Interface",
+        "The world map's route guide plans a long walk and clears on arrival",
+        route_guide_leads_to_the_goal,
     ),
     (
         "Core",
@@ -8733,7 +11032,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Skills", "Smithing at the furnace", smithing),
     ("Skills", "Fletching in stages: shafts, headless arrows, arrows, bows", fletching),
-    ("Skills", "Crafting (needle + cowhide)", crafting),
+    ("Skills", "Crafting: tan cowhide, sew leather with needle and thread by level", crafting),
     (
         "Skills",
         "Herblore (clean herb, mix and drink a potion)",
@@ -8752,6 +11051,16 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Skills", "Slayer tasks from Master Orrin", slayer_tasks),
     (
+        "Skills",
+        "Slayer XP per kill is the monster's Hitpoints; finished tasks pay Slayer points by streak",
+        slayer_xp_is_hitpoints_and_tasks_pay_points,
+    ),
+    (
+        "Skills",
+        "Slayer rewards at Orrin: cancel or block tasks, buy items and unlocks for points",
+        slayer_rewards_shop,
+    ),
+    (
         "Combat",
         "Melee combat, XP, drops and picking up loot",
         melee_combat_and_drops,
@@ -8769,6 +11078,7 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Combat", "Gust Bolt and Flame Bolt", magic_spells),
     ("Combat", "Frost Storm and Crimson Drain", elder_spells),
+    ("Combat", "The spellbook dims and filters spells you can't cast", spellbook_shows_what_you_can_cast),
     (
         "Combat",
         "Special attack (Venomfang dagger)",
@@ -8780,6 +11090,12 @@ const SCENARIOS: &[Scenario] = &[
         "Equip/unequip and gear requirements",
         equipment_and_requirements,
     ),
+    (
+        "Combat",
+        "Worn helm, gloves, boots and amulet show on the player; bots wear gear too",
+        worn_gear_shows,
+    ),
+    ("World", "The tailor changes your look for free; it is saved", tailor_makeover_is_saved),
     ("Combat", "Eating heals", eating_heals),
     ("Combat", "Death plays out where you fell", death_plays_in_place),
     ("Combat", "Death keeps the 3 most valuable items", death_keeps_three_most_valuable),
@@ -8806,18 +11122,29 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Controlled XP is shared, and only on some weapons", controlled_xp),
     ("Skilling", "Trees fall by the woodcutting rules", trees_fall_by_the_rules),
     ("Skilling", "Rocks respawn by ore", rock_respawn_times),
+    (
+        "Skilling",
+        "Essence cavern: Magus Hollis sends you in, outcrops never run dry, no shop sells essence",
+        essence_cavern_mining,
+    ),
     ("Skilling", "Tools need their skill level", tools_need_their_level),
     ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
     ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),
     ("Combat", "Only one attacker at a time outside multicombat areas", single_way_combat),
     ("Combat", "Spells are aimed, level-gated and can splash", aimed_spells),
     ("Movement", "Run energy drains and recovers by Agility level", run_energy_formulas),
+    ("Movement", "No run energy back while crossing an obstacle", no_run_energy_on_obstacles),
     ("Movement", "Run needs 1% energy; Ctrl+click runs or walks once", run_toggle_and_ctrl_click),
     ("Skills", "Fishing spots move every 250-530 ticks", fishing_spots_move),
     ("Economy", "Trades close when the traders move apart", trade_closes_when_apart),
     ("Quests", "Finishing a quest restores energy and cures poison", quest_completion_restores),
     ("Combat", "Leaving the Ember Pits forfeits the run", ember_pits_forfeit_on_leaving),
     ("Content", "Messages and hints use original wording", original_wording),
+    (
+        "Skilling",
+        "The axe and pickaxe in hand are the ones in use",
+        held_tool_matches_the_one_used,
+    ),
     ("Combat", "Prayers in the same group turn each other off", prayer_groups_exclusive),
     ("Interface", "Shift-click drop can be turned off", shift_drop_setting),
     ("Economy", "Eat and equip with the bank open", eat_and_equip_at_the_bank),
@@ -8825,19 +11152,29 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Follow a bot until another click", follow_a_bot),
     ("World", "Millbrook has a bank, and no two shops share a name", millbrook_has_a_bank),
     ("Skills", "A small net catches anchovies from level 15", net_fishing_anchovies),
+    ("Skills", "Fishing spots sit on water beside a walkable shore", fishing_spots_sit_on_water),
     ("Combat", "Monsters aggro only near their spawn, and walk home after a chase", aggression_from_spawn_and_walk_home),
     ("Combat", "The Hitpoints orb turns green when poisoned and a click drinks a cure", hp_orb_cures_poison),
     ("Combat", "Each special attack plays its own move; plain weapons can't arm one", special_attack_has_its_own_move),
     ("Combat", "Max hits of 10 or more get a gold-trimmed hitsplat (can be turned off)", max_hits_get_a_trimmed_splat),
-    ("Movement", "Charters charge by distance, gliders are free, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
+    (
+        "Movement",
+        "Obelisks send you to a random other obelisk; town levers only go to the keep and back",
+        obelisks_are_random_and_levers_go_through_the_keep,
+    ),
+    ("Movement", "Charters charge by distance, gliders are free after a quest, balloons burn a log, canoes need an axe and level; Last-destination", transport_fares),
     ("Quests", "Starting a quest names it in chat and warns below its recommended combat level", quest_start_is_announced),
     ("Combat", "Bosses keep a kill count, and drops worth 1,000 gp or more get a chat line", boss_kill_counts_and_valuable_drops),
     ("Chat", "Skilling spam can be filtered, lines can show timestamps, and ! commands answer", chat_filter_timestamps_and_commands),
+    ("Chat", "Public and Trade modes step from their tabs, friends get through, and they are kept", chat_public_and_trade_modes),
+    ("Bots", "Hide bots hides every bot but one fighting you, menus included; names are off, friends or all", hide_bots_except_your_foe),
+    ("Display", "Hovered and true tile outlines start off and the destination colour steps", tile_outlines_and_destination_colour),
     ("Combat", "An opponent box shows the target's name, level and Hitpoints; the Slayer task shows on screen", opponent_box_and_slayer_task),
     ("Combat", "The Prayer orb turns chosen quick-prayers on, or every prayer off", quick_prayers_from_the_orb),
     ("Combat", "Poison and potion boosts show as timer infoboxes", poison_and_boost_timers),
     ("Interface", "Loot and XP tracker tabs record drops by monster and XP rates, with resets", loot_and_xp_trackers),
     ("Interface", "Deposit worn items in the bank; Collect all on the Trading Post, to the inventory or bank", deposit_worn_and_collect_all),
+    ("Economy", "Modify an open Trading Post offer's quantity and price", trading_post_modify_offer),
     ("Skills", "A level-up names what it unlocks and shows a box over the chat; the skill guide closes with other windows", level_ups_name_unlocks),
     ("Interface", "Drag an inventory item onto another slot to swap them", drag_swaps_inventory_slots),
     ("Skills", "A fire burns for one to two minutes and leaves wood ash", fires_burn_out_to_ashes),
@@ -8846,14 +11183,24 @@ const SCENARIOS: &[Scenario] = &[
     ("Interface", "Alerts chime once when the player goes idle, the inventory fills or Hitpoints run low", alerts_chime_once),
     ("Interface", "A carried clue's dig spot is marked on the minimap and world map", clue_target_is_marked),
     ("World", "Sandport's toll gate lets you through for 10 coins", toll_gate_charges_ten_coins),
-    ("World", "Attune to a town's waystone (a one-time fee) to wake there after dying", waystone_sets_respawn),
+    ("World", "Walls stand on tile edges: their tiles stay floor, nothing walks, sees or hits across", edge_walls_block_but_keep_their_tiles),
+    ("World", "Doors: closed ones block until opened, close again, swing shut after 300s; bank doors stay open", doors_open_close_and_block),
+    ("World", "Collision grid: kept up as doors, gates and trees change, never rebuilt every tick", collision_grid_follows_doors_gates_and_trees),
+    ("World", "A town steward sets where you wake after dying, for a one-time fee", steward_sets_respawn),
     ("Interface", "A depleted rock shows a respawn pie that empties as it grows back", respawn_timer_counts_down),
     ("Interface", "Every Display switch flips its overlay, status bars included", status_bars_toggle),
+    ("Interface", "The client layout switches between Fixed and Resizable and is saved", client_layout_switches_and_is_saved),
     ("Interface", "A dropped pile's timer runs out in two minutes; cheap piles can be hidden", dropped_loot_times_out_and_hides_when_cheap),
     ("Interface", "Two skills levelled in one tick play one jingle; music and effect volumes step 0-10", two_level_ups_play_one_jingle_and_volume_steps),
     ("Interface", "Camera options: far zoom, zoom speed and inverted drag", camera_options_change_zoom_and_drag),
     ("Interface", "Loot can be hidden or highlighted by item, and is tiered by value", loot_lists_hide_and_highlight_piles),
     ("Skilling", "Use: knife on logs, tinderbox on logs, raw beef on a range, ore on a furnace", use_item_on_items_and_objects),
+    ("World", "Wells fill buckets; fountains fill buckets and vials, one a tick", wells_and_fountains_fill_containers),
+    ("World", "Market stalls: mixed wares facing the square; Browse takes nothing", market_stalls_are_mixed_and_face_the_square),
+    ("World", "Signposts at road junctions: an arm per road, Read names where each goes", signposts_stand_at_junctions_and_read_out_their_roads),
+    ("World", "Ships moor alongside gangplanks with water: afloat, clear of each other and of fishing spots", ships_moor_at_the_gangplanks),
+    ("World", "Music: an area's track unlocks on entry and the music follows; picked tracks, saved unlocks", music_tracks_unlock_as_you_explore),
+    ("Combat", "Boss arenas are enclosed: walls with one way in, bosses and waves on the floor, props to search", boss_arenas_are_enclosed),
     ("Skilling", "Make-X: ten shrimps cooked 5 or All at a time, stopped by walking", make_x_cooks_a_batch),
     ("Combat", "Big monsters stand on several tiles and are fought from an edge", big_monsters_fill_several_tiles),
     ("Movement", "Player routes take the fewest tiles, trying W, E, S, N first", player_paths_take_fewest_ticks),
@@ -8867,6 +11214,7 @@ const SCENARIOS: &[Scenario] = &[
     ("Movement", "Chasing re-paths when the target moves", chase_repaths_to_a_moving_target),
     ("Combat", "Prayer drains by drain effect and prayer bonus", prayer_drain_rates),
     ("World", "NPCs wander in their own range and never stack", npcs_wander_and_never_stack),
+    ("World", "Roofs: hidden over the player inside, shown outside, all hidden with Hide roofs", roofs_hide_over_the_player),
     ("Movement", "Walking away drops the old facing target", walking_away_drops_the_target),
     ("Session", "No logout or load in combat; loading asks first", no_logout_in_combat),
     ("Economy", "Bank, shop and trade move 1/5/10/All", quantities),
@@ -8928,8 +11276,14 @@ const SCENARIOS: &[Scenario] = &[
         "The health bar fades after a fight",
         hp_bar_fades_after_combat,
     ),
+    (
+        "Combat",
+        "A monster's health bar shows only in combat",
+        npc_hp_bar_only_in_combat,
+    ),
     ("Combat", "Food has a 3-tick eat delay", eat_delay),
     ("Combat", "Burying takes 2 ticks per bone", bury_delay),
+    ("Skills", "XP is kept to one decimal and shown whole", xp_keeps_tenths),
     ("Combat", "Death and respawn", death_and_respawn),
     (
         "Economy",
@@ -8942,6 +11296,11 @@ const SCENARIOS: &[Scenario] = &[
         general_store,
     ),
     ("Economy", "Trading Post buy and sell offers", trading_post),
+    (
+        "Economy",
+        "Trading Post buys any item by search, at a set quantity and price",
+        trading_post_buys_anything_by_search,
+    ),
     (
         "Economy",
         "Trading with bots (fair price, decline refunds)",
@@ -8986,12 +11345,14 @@ const SCENARIOS: &[Scenario] = &[
     ),
     ("Minigames", "Random events and genie lamp", random_events),
     ("Minigames", "Random events are rare and harmless", random_events_are_rare),
+    ("Minigames", "No random events in boss lairs", no_random_events_in_boss_lairs),
     ("MMO", "Bots move, train, and chat", bots_live_their_lives),
     (
         "MMO",
         "Blightlands PvP (safe in town, PKers attack outside)",
         blightlands_pvp,
     ),
+    ("MMO", "PKers only fight within the Blightlands level range", pkers_respect_combat_range),
     ("MMO", "Leaderboard", leaderboard),
     (
         "Saves",
@@ -9193,6 +11554,11 @@ const SCENARIOS: &[Scenario] = &[
         agility_log_bounded,
     ),
     (
+        "Agility",
+        "Shortcuts: level gate, crossing over the rock, and back",
+        agility_shortcuts,
+    ),
+    (
         "Regression",
         "Clicking an object/ground item while walking",
         interact_while_walking,
@@ -9231,6 +11597,11 @@ const SCENARIOS: &[Scenario] = &[
         "Regression",
         "Running a single tile doesn't drain energy",
         run_single_tile,
+    ),
+    (
+        "World",
+        "Upper floors: stairs and ladders climb one plane, middle ones ask which way",
+        upper_floors_climb_one_plane_at_a_time,
     ),
 ];
 

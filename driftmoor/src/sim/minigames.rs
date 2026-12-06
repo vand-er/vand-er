@@ -10,6 +10,9 @@ use crate::types::TilePos;
 /// How far from the Ember Pits arena the player can go before the run is forfeit.
 const EMBER_LEAVE: i32 = 12;
 
+/// How far around a boss's spawn its lair reaches, for random events.
+const BOSS_LAIR_RADIUS: i32 = 12;
+
 impl GameState {
     pub(super) fn tick_banner_clash(&mut self) {
         if self.cw.active && !banner_clash::in_arena(self.player_pos) {
@@ -35,12 +38,19 @@ impl GameState {
         let window_open = self.ui.bank_open
             || self.ui.shop_open
             || self.ui.market_open
+            || self.ui.slayer_rewards.is_some()
             || self.ui.lamp_open
             || self.active_trade.is_some();
+        let no_events_here = self.in_event_free_area();
         let in_safe = !self.world.is_blightlands(self.player_pos)
             && !self.cw.active
             && self.pvm.ember_pit_wave == 0
+            && !no_events_here
             && !window_open;
+        // A visitor following the player into a boss lair or minigame leaves for good.
+        if no_events_here && self.visitor.is_some() {
+            self.remove_visitor();
+        }
         // One visitor at a time; they leave after about a minute.
         if let Some((id, until)) = self.visitor
             && self.tick_count >= until
@@ -57,6 +67,18 @@ impl GameState {
         if let Some(kind) = self.random_events.tick(in_safe) {
             self.spawn_visitor(kind);
         }
+    }
+
+    /// Boss lairs and minigame areas, where random events never turn up.
+    /// https://oldschool.runescape.wiki/w/Random_events#Locations_without_random_events
+    fn in_event_free_area(&self) -> bool {
+        let pos = self.player_pos;
+        banner_clash::in_arena(pos)
+            || crate::keep::in_throne_room(pos)
+            || pos.chebyshev_distance(pvm::EMBER_PIT_ARENA) <= EMBER_LEAVE
+            || self.npcs.iter().any(|n| {
+                n.kind.is_boss() && n.spawn_pos.chebyshev_distance(pos) <= BOSS_LAIR_RADIUS
+            })
     }
 
     /// A random-event visitor turns up beside the player.

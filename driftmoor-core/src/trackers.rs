@@ -179,6 +179,7 @@ mod tests {
         let bones = ItemStack {
             id: ItemId::Bones,
             amount: 1,
+            noted: false,
         };
         log.record("Goblin", &[bones]);
         log.record("Cow", &[]);

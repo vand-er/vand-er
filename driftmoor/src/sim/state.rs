@@ -36,6 +36,8 @@ pub(crate) enum PendingInteraction {
     /// Walk after a bot, onto the tile it just left, every tick.
     FollowBot(usize),
     TalkNpc(usize),
+    /// Talk to the slayer master, then open his rewards window.
+    SlayerRewards(usize),
     TakeGroundItem(usize),
     /// Cast a combat spell at an NPC once in range.
     CastNpc(driftmoor_core::spells::CombatSpell, usize),
@@ -64,6 +66,8 @@ pub(crate) struct GameState {
     /// the run is drawn around corners instead of across them.
     pub(crate) player_mid_pos: Option<TilePos>,
     pub(crate) player_path: VecDeque<TilePos>,
+    /// The world map's route guide: the tiles still to walk, last one the goal.
+    pub(crate) route: Vec<TilePos>,
     pub(crate) player_hp: u32,
     pub(crate) prayer_points: f32,
     /// Run energy in units: 10,000 is 100% (`rules::energy`).
@@ -88,6 +92,8 @@ pub(crate) struct GameState {
     pub(crate) last_trip: std::collections::BTreeMap<&'static str, usize>,
     /// Set by Last-destination: the next station used goes straight to the last stop.
     pub(crate) travel_last: bool,
+    /// Set by Climb-up (true) or Climb-down (false): the way the next staircase goes.
+    pub(crate) climb_dir: Option<bool>,
     pub(crate) market: TradingPost,
     pub(crate) active_prayers: ActivePrayers,
     pub(crate) combat_style: CombatStyle,
@@ -117,8 +123,6 @@ pub(crate) struct GameState {
     pub(crate) forge_choice: Option<crate::rules::smithing::Job>,
     /// The piece picked from a building plot's menu (else the best one is built).
     pub(crate) build_choice: Option<usize>,
-    /// XP in tenths not yet granted, per skill (a bronze bar is 6.2, a herb 12.5).
-    pub(crate) xp_tenths: std::collections::BTreeMap<Skill, u32>,
     /// Ticks before another potion can be drunk.
     pub(crate) drink_delay: u8,
     /// Ticks toward the next level of boosts wearing off.
@@ -136,6 +140,16 @@ pub(crate) struct GameState {
     pub(crate) bank_tabs: driftmoor_core::bank_tabs::BankTabs,
     /// Fairy rings visited, by name (the dial window's travel log).
     pub(crate) fairy_log: Vec<String>,
+    /// Items sewn on the current spool of thread (`rules::crafting`); saved.
+    pub(crate) thread_used: u8,
+    /// Music tracks unlocked so far; saved.
+    pub(crate) music: driftmoor_core::music::MusicLog,
+    /// The track of the area the player stood in last tick (None until the first tick).
+    pub(crate) music_area: Option<driftmoor_core::music::TrackId>,
+    /// A track picked from the music list, played instead of the area's (Manual mode).
+    pub(crate) music_pick: Option<driftmoor_core::music::TrackId>,
+    /// The character's look under their armour (saved).
+    pub(crate) appearance: driftmoor_core::appearance::Appearance,
     /// Herb patches with something growing (saved).
     pub(crate) herb_patches: Vec<crate::rules::farming::HerbPatch>,
     /// Quest points as of the last tick, to notice a quest being completed.
@@ -158,7 +172,7 @@ pub(crate) struct GameState {
     pub(crate) death_storage: Vec<ItemStack>,
     pub(crate) pending_interaction: Option<PendingInteraction>,
     /// The item being used on the object the player is walking to.
-    pub(crate) pending_use: Option<ItemId>,
+    pub(crate) pending_use: Option<ItemStack>,
     /// Make-X: what is being made over and over (see `making`).
     pub(crate) making: Option<crate::sim::making::Making>,
     pub(crate) player_hitsplats: Vec<HitSplat>,
@@ -241,15 +255,15 @@ pub(crate) fn starter_kit() -> (Inventory, Equipment, Vec<ItemStack>) {
         (EquipSlot::Weapon, ItemId::BronzeSword),
         (EquipSlot::Shield, ItemId::WoodenShield),
     ] {
-        equipment.worn.insert(slot, ItemStack { id, amount: 1 });
+        equipment.worn.insert(slot, ItemStack { id, amount: 1, noted: false });
     }
     (inventory, equipment, Vec::new())
 }
 
 impl GameState {
     pub(crate) async fn new() -> Self {
-        let sfx = SoundBank::load().await;
-        sfx.start_music();
+        let mut sfx = SoundBank::load().await;
+        sfx.music.play(driftmoor_core::music::MOOR);
         Self::with_sound(sfx)
     }
 
@@ -272,8 +286,7 @@ impl GameState {
             (NpcKind::Guildmaster, legacy(33, 104)),
             (NpcKind::Pell, legacy(31, 105)),
             (NpcKind::Shopkeeper, legacy(36, 104)),
-            (NpcKind::Banker, legacy(12, 122)),
-            (NpcKind::Banker, legacy(16, 122)),
+            (NpcKind::Tailor, legacy(31, 109)),
             (NpcKind::Man, legacy(34, 105)),
             (NpcKind::Woman, legacy(36, 109)),
             (NpcKind::Man, legacy(38, 103)),
@@ -298,9 +311,6 @@ impl GameState {
             (NpcKind::Guard, legacy(82, 60)),
             (NpcKind::Guard, legacy(92, 62)),
             (NpcKind::Guard, legacy(96, 58)),
-            (NpcKind::Banker, legacy(78, 55)),
-            (NpcKind::Banker, legacy(82, 55)),
-            (NpcKind::Banker, legacy(33, 30)),
             (NpcKind::MarketClerk, legacy(64, 39)),
             (NpcKind::MarketClerk, legacy(70, 39)),
             (NpcKind::DarkWizard, legacy(85, 74)),
@@ -327,6 +337,7 @@ impl GameState {
             (NpcKind::Elsie, legacy(36, 110)),
             (NpcKind::Aldwin, legacy(30, 104)),
             (NpcKind::Mirela, legacy(92, 64)),
+            (NpcKind::Hollis, driftmoor_core::essence_mine::MAGE),
             (NpcKind::Grubfoot, legacy(56, 108)),
         ];
         // Everyone the world generator placed: townsfolk, shopkeepers, monsters, bosses.
@@ -371,6 +382,7 @@ impl GameState {
             player_pos: legacy(34, 107),
             player_prev_pos: legacy(34, 107),
             player_mid_pos: None,
+            route: Vec::new(),
             player_path: VecDeque::new(),
             player_hp: 10,
             prayer_points: 1.0,
@@ -392,6 +404,7 @@ impl GameState {
             travel_from: None,
             last_trip: Default::default(),
             travel_last: false,
+            climb_dir: None,
             market: TradingPost::default(),
             active_prayers: ActivePrayers::new(),
             combat_style: CombatStyle::Aggressive,
@@ -408,7 +421,6 @@ impl GameState {
             forging: None,
             forge_choice: None,
             build_choice: None,
-            xp_tenths: Default::default(),
             drink_delay: 0,
             restore_ticks: 0,
             prayer_drain: 0,
@@ -418,6 +430,11 @@ impl GameState {
             minigame_teleport_cooldown: 0,
             bank_tabs: Default::default(),
             fairy_log: Vec::new(),
+            thread_used: 0,
+            music: Default::default(),
+            music_area: None,
+            music_pick: None,
+            appearance: Default::default(),
             herb_patches: Vec::new(),
             quest_points_seen: 0,
             quest_status_seen: Default::default(),
@@ -482,14 +499,16 @@ impl GameState {
     /// Presentation side: plays the sounds the simulation asked for since the last frame.
     pub(crate) fn play_events(&mut self) {
         use driftmoor_core::settings::Settings;
-        self.sfx
-            .set_music_volume(Settings::gain(self.settings.music_volume));
         let sfx_gain = Settings::gain(self.settings.sfx_volume);
+        self.sfx.music.update(
+            macroquad::time::get_frame_time(),
+            Settings::gain(self.settings.music_volume),
+        );
         for e in std::mem::take(&mut self.events) {
             match e {
                 Event::Sound(s) => self.sfx.play(s, sfx_gain),
-                Event::Music(true) => self.sfx.start_music(),
-                Event::Music(false) => self.sfx.stop_music(),
+                Event::Music(on) => self.sfx.music.set_enabled(on),
+                Event::Track(t) => self.sfx.music.play(t),
                 Event::Alert => self.ui.alert_flash = Some(macroquad::time::get_time()),
                 Event::Screenshot(shot) => {
                     if self.settings.auto_shots.wants(shot) {
@@ -538,13 +557,11 @@ impl GameState {
         self.announce_level_ups();
     }
 
-    /// Grants XP given in tenths, carrying the fraction to the next grant.
+    /// Grants XP given in tenths (a bronze bar is 6.2, an oak log 37.5); the skill keeps
+    /// the tenths, so they add up and are saved.
     pub(crate) fn grant_xp_tenths(&mut self, skill: Skill, tenths: u32) {
-        let acc = self.xp_tenths.entry(skill).or_insert(0);
-        *acc += tenths;
-        let whole = *acc / 10;
-        *acc %= 10;
-        self.grant_xp(skill, whole);
+        self.skills.add_xp_tenths(skill, tenths);
+        self.announce_level_ups();
     }
 
     /// Announces any level gained since the last check, whatever granted the XP
@@ -589,10 +606,13 @@ impl GameState {
         self.ui.bank_open = false;
         self.ui.shop_open = false;
         self.ui.market_open = false;
+        self.ui.market_buy.close();
         self.ui.quest_journal = None;
         self.ui.skill_guide = None;
         self.ui.lamp_open = false;
         self.ui.fairy_dial = None;
+        self.ui.slayer_rewards = None;
+        self.ui.makeover = None;
         self.window_anchor = None;
     }
 
@@ -688,9 +708,7 @@ impl GameState {
         } else {
             TrapState::Sprung
         };
-        if let Some(o) = self.world.objects.iter_mut().find(|o| o.id == id) {
-            o.kind = ObjectKind::BoxTrap(state);
-        }
+        self.world.set_object_kind(id, ObjectKind::BoxTrap(state));
     }
 
     /// Checking a shaking trap takes the catch; any other trap is picked back up.

@@ -48,14 +48,26 @@ pub struct SimBot {
     pub overhead_text: Option<(String, u8)>,
     pub level_up_firework_ticks: u8,
     pub hitsplats: Vec<HitSplat>,
-    /// Outfit colours, as (r, g, b). The renderer turns them into draw colours.
+    /// Ticks the health bar stays up after the last hitsplat (see `HitSplat::age`).
+    pub hp_bar_ticks: u8,
+    /// Outfit colours, as (r, g, b), for what armour doesn't cover. The renderer
+    /// turns them into draw colours.
     pub shirt_color: Rgb,
     pub legs_color: Rgb,
-    pub weapon_color: Rgb,
-    pub has_shield: bool,
+    /// What the bot wears and wields (see `bot_gear`).
+    pub worn: crate::bot_gear::Worn,
+    /// Build, skin, hair and beard under the gear, fixed by the bot's name
+    /// (`Appearance::for_bot`). Its clothes colours are the two above.
+    pub appearance: crate::appearance::Appearance,
 }
 
 impl SimBot {
+    /// Whether the overhead health bar is up: only in combat, while hitsplats show and for
+    /// a few ticks after (OSRS wiki: Hitpoints).
+    pub fn shows_hp_bar(&self) -> bool {
+        self.hp_bar_ticks > 0 || !self.hitsplats.is_empty()
+    }
+
     pub fn spawn_mmo_population() -> Vec<Self> {
         let configs: [(
             &'static str,
@@ -64,7 +76,6 @@ impl SimBot {
             u32,
             u32,
             u32,
-            Rgb,
             Rgb,
             Rgb,
             bool,
@@ -79,7 +90,6 @@ impl SimBot {
                 55,
                 (70, 185, 205),
                 (70, 185, 205),
-                (70, 185, 205),
                 true,
             ),
             (
@@ -91,7 +101,6 @@ impl SimBot {
                 12,
                 (65, 115, 55),
                 (95, 70, 45),
-                (70, 185, 205),
                 false,
             ),
             (
@@ -103,7 +112,6 @@ impl SimBot {
                 30,
                 (185, 190, 200),
                 (185, 190, 200),
-                (85, 105, 175),
                 true,
             ),
             (
@@ -115,7 +123,6 @@ impl SimBot {
                 5,
                 (145, 95, 50),
                 (65, 85, 130),
-                (70, 185, 205),
                 false,
             ),
             (
@@ -125,7 +132,6 @@ impl SimBot {
                 20,
                 22,
                 20,
-                (85, 105, 175),
                 (85, 105, 175),
                 (85, 105, 175),
                 true,
@@ -139,7 +145,6 @@ impl SimBot {
                 7,
                 (165, 110, 65),
                 (165, 110, 65),
-                (140, 140, 145),
                 true,
             ),
             (
@@ -151,7 +156,6 @@ impl SimBot {
                 1,
                 (160, 45, 45),
                 (40, 40, 45),
-                (140, 140, 145),
                 false,
             ),
             (
@@ -163,7 +167,6 @@ impl SimBot {
                 1,
                 (210, 180, 95),
                 (85, 95, 125),
-                (165, 110, 65),
                 false,
             ),
             (
@@ -175,7 +178,6 @@ impl SimBot {
                 10,
                 (65, 135, 165),
                 (55, 65, 85),
-                (165, 110, 65),
                 false,
             ),
             (
@@ -187,7 +189,6 @@ impl SimBot {
                 15,
                 (115, 95, 75),
                 (75, 75, 85),
-                (70, 185, 205),
                 false,
             ),
             (
@@ -199,7 +200,6 @@ impl SimBot {
                 10,
                 (140, 140, 145),
                 (140, 140, 145),
-                (185, 190, 200),
                 true,
             ),
             (
@@ -211,7 +211,6 @@ impl SimBot {
                 30,
                 (185, 145, 55),
                 (95, 65, 40),
-                (185, 190, 200),
                 true,
             ),
             // Ashford Square & Trading Post Traders
@@ -224,7 +223,6 @@ impl SimBot {
                 55,
                 (215, 175, 45),
                 (45, 45, 55),
-                (70, 185, 205),
                 true,
             ),
             (
@@ -236,7 +234,6 @@ impl SimBot {
                 3,
                 (130, 50, 155),
                 (65, 45, 95),
-                (185, 190, 200),
                 false,
             ),
             (
@@ -248,7 +245,6 @@ impl SimBot {
                 70,
                 (70, 185, 205),
                 (70, 185, 205),
-                (70, 185, 205),
                 true,
             ),
             (
@@ -258,7 +254,6 @@ impl SimBot {
                 40,
                 40,
                 40,
-                (70, 130, 85),
                 (70, 130, 85),
                 (70, 130, 85),
                 true,
@@ -273,7 +268,6 @@ impl SimBot {
                 22,
                 (85, 105, 175),
                 (85, 105, 175),
-                (85, 105, 175),
                 true,
             ),
             (
@@ -285,7 +279,6 @@ impl SimBot {
                 1,
                 (165, 45, 45),
                 (35, 35, 40),
-                (70, 130, 85),
                 false,
             ),
             // Blightlands PKer Bots (North of Blightlands Ditch y < 26)
@@ -298,7 +291,6 @@ impl SimBot {
                 1,
                 (35, 35, 40),
                 (35, 35, 40),
-                (70, 185, 205),
                 false,
             ),
             (
@@ -310,7 +302,6 @@ impl SimBot {
                 45,
                 (65, 125, 65),
                 (65, 125, 65),
-                (70, 185, 205),
                 true,
             ),
             (
@@ -320,7 +311,6 @@ impl SimBot {
                 40,
                 48,
                 40,
-                (70, 185, 205),
                 (70, 185, 205),
                 (70, 185, 205),
                 true,
@@ -334,7 +324,6 @@ impl SimBot {
                 1,
                 (155, 35, 35),
                 (40, 40, 45),
-                (70, 130, 85),
                 false,
             ),
             (
@@ -346,7 +335,6 @@ impl SimBot {
                 40,
                 (45, 65, 145),
                 (45, 65, 145),
-                (70, 185, 205),
                 true,
             ),
             (
@@ -358,7 +346,6 @@ impl SimBot {
                 40,
                 (70, 185, 205),
                 (70, 185, 205),
-                (70, 185, 205),
                 true,
             ),
         ];
@@ -367,25 +354,18 @@ impl SimBot {
             .into_iter()
             .enumerate()
             .map(
-                |(idx, (name, role, pos, att, str_l, def, shirt, legs, weapon, shield))| {
+                |(idx, (name, role, pos, att, str_l, def, shirt, legs, shield))| {
                     let mut skills = SkillSet::default();
-                    skills.xp.insert(Skill::Attack, SkillSet::xp_for_level(att));
-                    skills
-                        .xp
-                        .insert(Skill::Strength, SkillSet::xp_for_level(str_l));
-                    skills
-                        .xp
-                        .insert(Skill::Defence, SkillSet::xp_for_level(def));
+                    skills.set_xp(Skill::Attack, SkillSet::xp_for_level(att));
+                    skills.set_xp(Skill::Strength, SkillSet::xp_for_level(str_l));
+                    skills.set_xp(Skill::Defence, SkillSet::xp_for_level(def));
                     let hp_lvl = ((att + str_l + def) / 3).max(10);
-                    skills
-                        .xp
-                        .insert(Skill::Hitpoints, SkillSet::xp_for_level(hp_lvl));
-                    skills
-                        .xp
-                        .insert(Skill::Woodcutting, SkillSet::xp_for_level(45));
-                    skills.xp.insert(Skill::Fishing, SkillSet::xp_for_level(35));
-                    skills.xp.insert(Skill::Mining, SkillSet::xp_for_level(30));
+                    skills.set_xp(Skill::Hitpoints, SkillSet::xp_for_level(hp_lvl));
+                    skills.set_xp(Skill::Woodcutting, SkillSet::xp_for_level(45));
+                    skills.set_xp(Skill::Fishing, SkillSet::xp_for_level(35));
+                    skills.set_xp(Skill::Mining, SkillSet::xp_for_level(30));
 
+                    let worn = crate::bot_gear::bot_gear(idx + 1, role, &skills, shield);
                     SimBot {
                         id: idx + 1,
                         name,
@@ -407,10 +387,11 @@ impl SimBot {
                         overhead_text: None,
                         level_up_firework_ticks: 0,
                         hitsplats: Vec::new(),
+                        hp_bar_ticks: 0,
                         shirt_color: shirt,
                         legs_color: legs,
-                        weapon_color: weapon,
-                        has_shield: shield,
+                        worn,
+                        appearance: crate::appearance::Appearance::for_bot(name),
                     }
                 },
             )
@@ -434,6 +415,7 @@ impl SimBot {
         world: &mut World,
         npcs: &mut [Npc],
         player_pos: TilePos,
+        player_combat: u32,
         chat_log: &mut Vec<ChatMessage>,
     ) -> bool {
         self.prev_pos = self.pos;
@@ -460,14 +442,7 @@ impl SimBot {
         if self.level_up_firework_ticks > 0 {
             self.level_up_firework_ticks -= 1;
         }
-        self.hitsplats.retain_mut(|h| {
-            if h.ticks_remaining > 1 {
-                h.ticks_remaining -= 1;
-                true
-            } else {
-                false
-            }
-        });
+        HitSplat::age(&mut self.hitsplats, &mut self.hp_bar_ticks);
         if self.action_cooldown > 0 {
             self.action_cooldown -= 1;
         }
@@ -540,7 +515,7 @@ impl SimBot {
         }
         // Move one step along active path
         if let Some(next_step) = self.path.pop_front() {
-            if world.is_tile_walkable(next_step) {
+            if world.can_step(self.pos, next_step) {
                 self.pos = next_step;
                 return false;
             } else {
@@ -606,8 +581,10 @@ impl SimBot {
                 }
             }
             BotRole::BlightPker => {
-                // Attack player if player crosses the Blightlands Ditch (y < 26)
-                if world.is_blightlands(player_pos) && self.pos.chebyshev_distance(player_pos) <= 10
+                // Hunt a player across the Blightlands Ditch, but only one within this
+                // bot's combat range at the current Blightlands levels.
+                if self.can_pk(world, player_pos, player_combat)
+                    && self.pos.chebyshev_distance(player_pos) <= 10
                 {
                     if self.pos.chebyshev_distance(player_pos) <= 1 {
                         if self.action_cooldown == 0 {
@@ -633,6 +610,18 @@ impl SimBot {
             }
         }
         swung_at_player
+    }
+
+    /// Whether this bot may fight a player of combat level `player_combat` at `player_pos`:
+    /// both in the Blightlands, with the level gap within both Blightlands levels.
+    /// https://oldschool.runescape.wiki/w/Wilderness#Wilderness_levels
+    pub fn can_pk(&self, world: &World, player_pos: TilePos, player_combat: u32) -> bool {
+        crate::rules::pvp::in_combat_range(
+            self.skills.combat_level(),
+            world.blight_level(self.pos),
+            player_combat,
+            world.blight_level(player_pos),
+        )
     }
 
     /// One Blightlands PKer swing at the player: a slash with a mid-tier scimitar's
@@ -744,18 +733,15 @@ impl SimBot {
                         let max_hit = (self.skills.get_level(Skill::Strength) / 8 + 2).min(11);
                         let dmg = gen_range(0, max_hit + 1);
                         npc.current_hp = npc.current_hp.saturating_sub(dmg);
-                        npc.hitsplats.push(HitSplat {
-                            damage: dmg,
-                            ticks_remaining: 3,
-                            kind: SplatKind::Damage,
-                        });
+                        npc.hitsplats.push(HitSplat::by_other(dmg, SplatKind::Damage));
                         npc.target_bot_id = Some(self.id);
                         if dmg > 0 {
                             if let Some(new_lvl) = self.skills.add_xp(Skill::Strength, dmg * 4) {
                                 self.level_up_firework_ticks = 6;
                                 self.say(&format!("gz me! {} str!", new_lvl), chat_log, false);
                             }
-                            self.skills.add_xp(Skill::Hitpoints, dmg + 1);
+                            // 1.33 Hitpoints XP per damage, kept in tenths.
+                            self.skills.add_xp_tenths(Skill::Hitpoints, dmg * 40 / 3);
                         }
                         if npc.current_hp == 0 {
                             npc.die();

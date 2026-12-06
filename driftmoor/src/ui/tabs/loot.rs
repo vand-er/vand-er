@@ -14,7 +14,7 @@ pub(super) fn small_button(label: &str, r: Rect, input: &Input) -> bool {
 
 /// Drops by monster, the most recent first; hover a monster for everything it dropped.
 pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Option<Command>) {
-    let (px, py, pw) = (PANEL_INNER_X, PANEL_Y + 6.0, PANEL_INNER_W);
+    let ((px, py), pw) = (panel_origin(), PANEL_INNER_W);
     let gold = Color::new(1.0, 0.82, 0.3, 1.0);
     text("Loot Tracker", px, py + 16.0, 19.0, HIGHLIGHT);
     if small_button("Reset", Rect::new(px + pw - 60.0, py, 58.0, 22.0), input) {
@@ -43,7 +43,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             INK,
         );
         let value = format!("{} gp", commas(src.value()));
-        let w = measure_text(&value, None, 14, 1.0).width;
+        let w = measure(&value, 14.0);
         text(&value, px + pw - w - 4.0, y + 15.0, 14.0, gold);
         let items = src.by_value();
         let mut line = items
@@ -55,15 +55,8 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             line = "Nothing".to_string();
         }
         // Cut the line to the panel width.
-        let fits = |l: &str| measure_text(l, None, 13, 1.0).width <= pw - 8.0;
-        if !fits(&line) {
-            while !line.is_empty() && !fits(&format!("{line}...")) {
-                line.pop();
-            }
-            line = format!("{}...", line.trim_end_matches([',', ' ']));
-        }
         text(
-            &line,
+            &fit(&line, 13.0, pw - 8.0),
             px + 4.0,
             y + 31.0,
             13.0,

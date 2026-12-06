@@ -52,11 +52,10 @@ impl App {
         for _ in 0..2 {
             clear_background(Color::from_rgba(20, 16, 12, 255));
             let msg = "Driftmoor - building the world...";
-            let size = measure_text(msg, None, 28, 1.0);
             let ink = Color::from_rgba(230, 220, 190, 255);
-            draw_text(
+            crate::render::text::centred(
                 msg,
-                (screen_width() - size.width) / 2.0,
+                screen_width() / 2.0,
                 screen_height() / 2.0,
                 28.0,
                 ink,
@@ -94,6 +93,7 @@ impl App {
 
     /// Icons on the first frame, the login screen, quitting, autosave and the tools' turn.
     fn before_play(&mut self) -> Flow {
+        self.place_interface();
         if !self.icons_built {
             self.models.build_icons(&item_models::all_items());
             self.icons_built = true;
@@ -129,6 +129,25 @@ impl App {
         Flow::Draw
     }
 
+    /// Lays out the window for this frame: the login screen is always in the fixed frame
+    /// (settings belong to a character), a bare demo frame has no interface, and play
+    /// follows the character's "Game client layout" setting.
+    fn place_interface(&self) {
+        use crate::ui::layout::{Mode, layout};
+        use driftmoor_core::settings::ClientLayout;
+        let mode = if self.login.is_some() {
+            Mode::Fixed
+        } else if frame::full_view() {
+            Mode::Bare
+        } else {
+            match self.state.settings.display.layout {
+                ClientLayout::Fixed => Mode::Fixed,
+                ClientLayout::Resizable => Mode::Resizable,
+            }
+        };
+        frame::set_layout(layout(mode, screen_width(), screen_height()));
+    }
+
     /// The login screen; picking a character starts the session.
     fn login_frame(&mut self) -> Flow {
         let (state, tour, demo) = (&mut self.state, &mut self.tour, &self.demo);
@@ -149,6 +168,7 @@ impl App {
                 choice = Some(login::LoginChoice::Play {
                     name: "Tourist".to_string(),
                     data: None,
+                    look: None,
                 });
             }
         }
@@ -156,10 +176,14 @@ impl App {
             choice = Some(login::LoginChoice::Play {
                 name: d.name(),
                 data: None,
+                look: None,
             });
         }
-        if let Some(login::LoginChoice::Play { name, data }) = choice {
+        if let Some(login::LoginChoice::Play { name, data, look }) = choice {
             state.start_session(name, data);
+            if let Some(look) = look {
+                state.appearance = look;
+            }
             // A fresh character (or the same one, re-logged) starts its animation afresh.
             self.anims = Animators::new();
             self.login = None;
@@ -172,6 +196,8 @@ impl App {
     /// One frame of play: run the ticks that are due, take input, draw the world and the
     /// interface, then let the tools and the sound have their turn.
     fn play_frame(&mut self) {
+        // Again, after the tools' turn: a demo may have just asked for a bare frame.
+        self.place_interface();
         let dt = get_frame_time().min(0.1);
         let tick_alpha = self.advance_ticks(dt);
         let state = &mut self.state;
@@ -288,6 +314,9 @@ impl App {
                 bank: &state.bank,
                 bank_tabs: &state.bank_tabs,
                 fairy_log: &state.fairy_log,
+                music: &state.music,
+                music_track: state.music_pick.or(state.music_area),
+                music_manual: state.music_pick.is_some(),
                 shop: &state.shop,
                 market: &state.market,
                 active_trade: state.active_trade.as_ref(),
@@ -315,12 +344,14 @@ impl App {
                 slayer: slayer.as_deref(),
                 special_tip: special_tip.as_deref(),
                 timers: &timers,
+                pvm: &state.pvm,
                 loot: &state.pvm.loot,
                 xp_tracker: &state.xp_tracker,
                 tick: state.tick_count,
                 destination: state.player_path.back().copied(),
                 clue_target: state.clue_target(),
                 quest_target: state.quest_target().map(|(p, _)| p),
+                route: &state.route,
             };
             draw_hud_and_handle_ui(&mut state.ui, &v, &mut state.running)
         };

@@ -64,7 +64,9 @@ impl GameState {
                 Command::CloseBank
                     | Command::CloseLamp
                     | Command::CloseShop
+                    | Command::CloseSlayerRewards
                     | Command::CloseGe
+                    | Command::MarketOpenModify(_)
                     | Command::TradeDecline
                     | Command::SetCombatStyle(_)
                     | Command::Examine(_)
@@ -89,11 +91,15 @@ impl GameState {
                     | Command::ToggleMaxHitTrim
                     | Command::ToggleOpponentInfo
                     | Command::ToggleXpDrops
-                    | Command::ToggleBotNames
+                    | Command::ToggleSpellFilter
+                    | Command::CycleBotNames
                     | Command::ToggleBotChatter
+                    | Command::ToggleHideBots
+                    | Command::CycleDestinationColour
                     | Command::ViewDistance(_)
                     | Command::ToggleAlert(_)
                     | Command::ToggleDisplay(_)
+                    | Command::SetClientLayout(_)
                     | Command::LootThreshold(_)
                     | Command::Volume(..)
                     | Command::ToggleInvertDrag
@@ -111,6 +117,9 @@ impl GameState {
                     | Command::CyclePlayerAttackOption
                     | Command::SetChatFilter(_)
                     | Command::CycleGameFilter
+                    | Command::CyclePublicFilter
+                    | Command::CycleTradeFilter
+                    | Command::ToggleFriend(_)
                     | Command::ToggleChatTimestamps
                     | Command::SwapInventorySlots(..)
             )
@@ -149,32 +158,22 @@ impl GameState {
         self.log_game(format!("You wake in {town}."));
     }
 
-    /// A free tile beside the waystone the player is attuned to (Millbrook Castle's
-    /// courtyard by default).
+    /// Where the player wakes: Millbrook Castle's courtyard by default, else the free tile
+    /// nearest the chosen town's respawn point (where its steward stands).
     pub(crate) fn respawn_tile(&self) -> crate::types::TilePos {
-        let point = self.pvm.respawn.point;
-        if point == 0 {
+        let point = self.pvm.respawn.point as usize;
+        let Some(rp) = driftmoor_core::respawn::RESPAWN_POINTS
+            .get(point)
+            .filter(|_| point != 0)
+        else {
             return legacy(25, 107);
-        }
-        let stone = (self.world.objects.iter())
-            .find(|o| o.kind == crate::world::ObjectKind::Waystone(point))
-            .map(|o| o.pos);
-        stone
-            .and_then(|s| {
-                [
-                    (0, 1),
-                    (1, 0),
-                    (0, -1),
-                    (-1, 0),
-                    (1, 1),
-                    (-1, 1),
-                    (1, -1),
-                    (-1, -1),
-                ]
-                .into_iter()
-                .map(|(dx, dy)| crate::types::TilePos::new(s.x + dx, s.y + dy))
-                .find(|&p| self.world.is_tile_walkable(p))
-            })
+        };
+        let a = rp.anchor;
+        (1..10i32)
+            .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (r, dx, dy))))
+            .filter(|&(r, dx, dy)| dx.abs() == r || dy.abs() == r)
+            .map(|(_, dx, dy)| crate::types::TilePos::new(a.x + dx, a.y + dy))
+            .find(|&p| self.world.is_tile_walkable(p))
             .unwrap_or(legacy(25, 107))
     }
 
@@ -202,13 +201,13 @@ impl GameState {
             merge_into(
                 &mut lost,
                 ItemStack {
-                    id: stack.id,
                     amount: stack.amount - keep,
+                    ..*stack
                 },
             );
             let left = (keep > 0).then_some(ItemStack {
-                id: stack.id,
                 amount: keep,
+                ..*stack
             });
             match where_ {
                 Held::Pack(i) => self.inventory.slots[*i] = left,
@@ -300,7 +299,7 @@ impl GameState {
             if self.coins_available() < fee {
                 short_of_coins = true;
                 left.push(s);
-            } else if self.inventory.add(s.id, s.amount) {
+            } else if self.inventory.add_stack(s) {
                 self.pay_coins(fee);
                 taken.push(s);
             } else {

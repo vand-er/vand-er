@@ -229,8 +229,8 @@ captions. The GIF has loop count 0.
 
 ## Recommended itch upload settings (HTML5 build)
 
-- Upload `dist/driftmoor-web.zip` (from `web/build_web.sh`), tick **This file will be
-  played in the browser**, embed at **1020 x 671**, fullscreen button on, mobile
+- Push the build with butler: `driftmoor/web/push_itch.sh` (CI does it on every push; see
+  `docs/web-build.md`). Tick **This file will be played in the browser** once on the html5 upload, embed at **1020 x 671**, fullscreen button on, mobile
   friendly off.
 - Screenshots: upload `01`-`09` in order (or 05-09 first if you want endgame up top).
   Cover: `cover-630x500.png`. Trailer: itch takes a YouTube/Vimeo link, upload the mp4

@@ -1,6 +1,7 @@
 //! The bank window.
 
 use super::*;
+use crate::sim::command::BankX;
 
 /// The bank window.
 pub(super) fn draw_bank(
@@ -14,6 +15,8 @@ pub(super) fn draw_bank(
         bank,
         bank_tabs,
         settings,
+        inventory,
+        equipment,
         ..
     } = *v;
     let Input {
@@ -40,8 +43,10 @@ pub(super) fn draw_bank(
     if ui.bank_tab != 0 && !used.contains(&ui.bank_tab) {
         ui.bank_tab = 0;
     }
-    // While searching the strip shows the search instead (it covers every tab).
-    let strip: Vec<u8> = if ui.bank_search.is_some() {
+    // While searching the strip shows the search instead (it covers every tab), and a shown
+    // loadout shows what it is missing.
+    let loadout_shown = ui.bank_loadout.is_some_and(|i| i < settings.loadouts.len());
+    let strip: Vec<u8> = if ui.bank_search.is_some() || loadout_shown {
         Vec::new()
     } else {
         std::iter::once(0).chain(used.iter().copied()).collect()
@@ -144,14 +149,20 @@ pub(super) fn draw_bank(
                 ui.hovered_item = Some(price_tip(stack.id, stack.amount));
             }
             if left_clicked && !placeholder {
-                *action = Some(Command::WithdrawBankIndex(i, ui.bank_quantity));
+                let n = ui.bank_amount(settings);
+                *action = Some(Command::WithdrawBankIndex(i, n));
             } else if right_clicked && !menu_open {
                 let mut options = if placeholder {
                     Vec::new()
                 } else {
-                    quantity::options("Withdraw", name, &quantity::BANK, Some(stack.amount), |n| {
-                        Command::WithdrawBankIndex(i, n)
-                    })
+                    quantity::bank_options(
+                        "Withdraw",
+                        name,
+                        settings.bank_last_x,
+                        Some(stack.amount),
+                        |n| Command::WithdrawBankIndex(i, n),
+                        BankX::Withdraw(i),
+                    )
                 };
                 let mut extra = vec![if placeholder {
                     ("Release".to_string(), Command::ReleasePlaceholders(Some(i)))
@@ -185,7 +196,7 @@ pub(super) fn draw_bank(
         ("worn items", Command::DepositWorn),
     ];
     for (k, (what, cmd)) in deposits.into_iter().enumerate() {
-        let r = Rect::new(bx + 8.0 + k as f32 * 80.0, by + bh - 104.0, 76.0, 32.0);
+        let r = Rect::new(bx + 8.0 + k as f32 * 74.0, by + bh - 104.0, 70.0, 32.0);
         frame::button(r.x, r.y, r.w, r.h, false, r.contains(mouse));
         centered("Deposit", r.x + r.w / 2.0, r.y + 14.0, 13.0, INK);
         centered(what, r.x + r.w / 2.0, r.y + 27.0, 13.0, INK);
@@ -193,15 +204,9 @@ pub(super) fn draw_bank(
             *action = Some(cmd);
         }
     }
-    quantity::row(
-        bx + 170.0,
-        by + bh - 104.0 + 3.0,
-        &quantity::BANK,
-        &mut ui.bank_quantity,
-        input,
-    );
+    quantity_row(ui, settings, bx + 156.0, by + bh - 101.0, input, action);
     // Search: click to start typing a name, click again (or Esc) to clear it.
-    let sr = Rect::new(bx + bw - 80.0, by + bh - 104.0, 72.0, 32.0);
+    let sr = Rect::new(bx + bw - 70.0, by + bh - 104.0, 62.0, 32.0);
     frame::button(
         sr.x,
         sr.y,
@@ -210,7 +215,7 @@ pub(super) fn draw_bank(
         ui.bank_search.is_some(),
         sr.contains(mouse),
     );
-    centered("Search", sr.x + sr.w / 2.0, sr.y + 21.0, 16.0, INK);
+    centered("Search", sr.x + sr.w / 2.0, sr.y + 21.0, 15.0, INK);
     if left_clicked && sr.contains(mouse) {
         ui.bank_search = match ui.bank_search {
             Some(_) => None,
@@ -272,7 +277,25 @@ pub(super) fn draw_bank(
     if left_clicked && rr.contains(mouse) && held > 0 {
         *action = Some(Command::ReleasePlaceholders(None));
     }
-    // Loadouts: a menu to save, show, withdraw or delete them.
+    // The Note/Item switch: what a withdrawal comes out as.
+    let nr = Rect::new(bx + 332.0, row2, 66.0, 28.0);
+    let noted = settings.bank_withdraw_noted;
+    frame::button(nr.x, nr.y, nr.w, nr.h, noted, nr.contains(mouse));
+    let mode = if noted { "Note" } else { "Item" };
+    centered(mode, nr.x + nr.w / 2.0, nr.y + 19.0, 15.0, INK);
+    if nr.contains(mouse) {
+        ui.hover_text = if noted {
+            "Withdrawing as notes: one stack that can't be used. Click for items"
+        } else {
+            "Withdrawing as items. Click to withdraw as notes"
+        }
+        .to_string();
+        if left_clicked {
+            *action = Some(Command::ToggleBankNoted);
+        }
+    }
+    // Loadouts: a menu to save, show or delete them. Showing one is a view, like OSRS's bank
+    // tag layouts: its items are withdrawn and worn by hand.
     let lr = Rect::new(bx + bw - 112.0, row2, 104.0, 28.0);
     let shown_l = ui.bank_loadout.and_then(|i| settings.loadouts.get(i));
     frame::button(
@@ -287,12 +310,32 @@ pub(super) fn draw_bank(
     if lr.contains(mouse) {
         ui.hover_text = match shown_l {
             Some(l) => format!("Showing {}: click for loadout options", l.name),
-            None => "Save, show and withdraw gear and pack loadouts".to_string(),
+            None => "Save and show gear and pack loadouts".to_string(),
         };
         if left_clicked && !menu_open {
             let menu = loadout_menu(&settings.loadouts, ui.bank_loadout);
             quantity::open_menu(ui, input, menu);
         }
+    }
+    if let Some((_, typed)) = &ui.bank_x {
+        draw_x_prompt(typed, bx + bw / 2.0, by + bh / 2.0 - 40.0);
+    }
+    // A shown loadout names what is nowhere to be found: not worn, carried or banked.
+    if let (Some(l), None) = (shown_l, &ui.bank_search) {
+        let missing = l.missing(bank, equipment, inventory);
+        let line = match missing.as_slice() {
+            [] => format!("{}: everything is here", l.name),
+            ids => {
+                let names: Vec<&str> = ids.iter().map(|id| id.def().name).collect();
+                format!("{}: missing {}", l.name, names.join(", "))
+            }
+        };
+        let color = if missing.is_empty() {
+            HIGHLIGHT
+        } else {
+            Color::new(1.0, 0.35, 0.3, 1.0)
+        };
+        text(&line, bx + 12.0, by + 24.0, 15.0, color);
     }
     if let Some(q) = &ui.bank_search {
         let caret = if (get_time() * 2.0) as i64 % 2 == 0 {
@@ -310,7 +353,50 @@ pub(super) fn draw_bank(
     }
 }
 
-/// The Loadouts button's menu: each loadout's Show / Withdraw / Delete, then Save.
+/// The 1/5/10/X/All buttons. X moves the last typed amount; until one is typed (or on
+/// right-click) it asks for one.
+/// https://oldschool.runescape.wiki/w/Bank#Quantity_toggle
+fn quantity_row(
+    ui: &mut UiState,
+    settings: &Settings,
+    x: f32,
+    y: f32,
+    input: &Input,
+    action: &mut Option<Command>,
+) {
+    let before = ui.bank_quantity;
+    quantity::row(x, y, &quantity::BANK_ROW, &mut ui.bank_quantity, input);
+    let xr = Rect::new(x + 68.0 + 3.0 * 44.0, y, 40.0, 26.0);
+    if xr.contains(input.mouse) {
+        ui.hover_text = match settings.bank_last_x {
+            0 => "Set a custom quantity".to_string(),
+            n => format!("Move {n} at a time / right-click to set a new amount"),
+        };
+        let ask = Some(Command::BankAskX(BankX::LeftClick));
+        if ui.bank_quantity == BANK_LAST_X && before != BANK_LAST_X && settings.bank_last_x == 0 {
+            ui.bank_quantity = before;
+            *action = ask;
+        } else if input.right_clicked && !input.menu_open {
+            *action = ask;
+        }
+    }
+}
+
+/// The amount prompt over the bank: what is typed so far, and how to finish.
+fn draw_x_prompt(typed: &str, cx: f32, y: f32) {
+    let (w, h) = (260.0, 64.0);
+    frame::wood(cx - w / 2.0, y, w, h);
+    frame::brass_border(cx - w / 2.0, y, w, h);
+    centered("Enter amount:", cx, y + 22.0, 16.0, WHITE);
+    let caret = if (get_time() * 2.0) as i64 % 2 == 0 {
+        "*"
+    } else {
+        " "
+    };
+    centered(&format!("{typed}{caret}"), cx, y + 46.0, 18.0, HIGHLIGHT);
+}
+
+/// The Loadouts button's menu: each loadout's Show / Delete, then Save.
 fn loadout_menu(
     list: &[driftmoor_core::loadouts::Loadout],
     shown: Option<usize>,
@@ -330,7 +416,6 @@ fn loadout_menu(
         if shown != Some(i) {
             out.push(opt("Show ", &l.name, Command::ShowLoadout(Some(i))));
         }
-        out.push(opt("Withdraw ", &l.name, Command::WithdrawLoadout(i)));
         out.push(opt("Delete ", &l.name, Command::DeleteLoadout(i)));
     }
     if list.len() < driftmoor_core::loadouts::MAX_LOADOUTS {
@@ -377,7 +462,11 @@ mod tests {
 
     #[test]
     fn search_keeps_bank_indices() {
-        let line = |id| ItemStack { id, amount: 1 };
+        let line = |id| ItemStack {
+            id,
+            amount: 1,
+            noted: false,
+        };
         let bank = [
             line(ItemId::Logs),
             line(ItemId::Coins),

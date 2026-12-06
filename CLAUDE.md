@@ -34,6 +34,8 @@ MEDIA.md, media/).
   cinematic cameras). See the itch and media docs before making marketing material.
 - Commit and push only to the branch you were assigned; never force-push; no model names in
   commits. Don't open PRs unless asked.
+- Upload builds to itch.io only with butler (`driftmoor/web/push_itch.sh`, and the CI `web` job does it on
+  every push); never by hand on the dashboard. See `driftmoor/docs/web-build.md`.
 - When game facts change (skill/town/boss counts, controls), update `driftmoor/README.md` and
   `driftmoor/itch/DESCRIPTION.md` so the store page stays true.
 

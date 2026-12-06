@@ -1,4 +1,4 @@
-//! Make-X: production that repeats. Starting to cook, fletch or mix with materials for more
+//! Make-X: production that repeats. Starting to cook, fletch, sew or mix with materials for more
 //! than one opens a chatbox menu of products and amounts (1, 5, 10, All, the last one
 //! remembered); the chosen product is then made once every few ticks until the amount is
 //! done, the materials run out or the player does something else.
@@ -17,6 +17,8 @@ pub enum MakeJob {
     Fletch(usize),
     /// A skill step made by using this item (see `item_use::PAIRS`).
     Use(ItemId),
+    /// A leather item sewn with a needle and thread (`crafting::LEATHER`).
+    Sew(usize),
 }
 
 /// A product in the menu: what it makes and whether the level allows it.
@@ -43,7 +45,7 @@ impl MakeJob {
     fn interval(self) -> u8 {
         match self {
             MakeJob::Cook(..) => 4,
-            MakeJob::Fletch(_) => 3,
+            MakeJob::Fletch(_) | MakeJob::Sew(_) => 3,
             MakeJob::Use(_) => 2,
         }
     }
@@ -81,6 +83,7 @@ impl GameState {
                 Some((second, _)) => inv.count(first).min(inv.count(second)),
                 None => 0,
             },
+            MakeJob::Sew(_) => self.sew_available(),
         }
     }
 
@@ -134,9 +137,10 @@ impl GameState {
         match job {
             MakeJob::Cook(raw, at) => self.cook(at, Some(raw)),
             MakeJob::Fletch(r) => self.fletch(r),
+            MakeJob::Sew(r) => self.sew(r),
             MakeJob::Use(first) => {
-                if let Some(slot) =
-                    (self.inventory.slots.iter()).position(|s| s.is_some_and(|s| s.id == first))
+                if let Some(slot) = (self.inventory.slots.iter())
+                    .position(|s| s.is_some_and(|s| s.id == first && !s.noted))
                 {
                     self.use_for_skill(slot, first);
                 }

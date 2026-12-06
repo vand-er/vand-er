@@ -1,40 +1,12 @@
 //! Art for the fixed-frame interface: carved walnut frame, brass trim, slate panels,
-//! and hand-drawn tab icons. Pure drawing helpers; layout lives in ui.rs.
+//! and hand-drawn tab icons. Pure drawing helpers; where things go lives in `layout.rs`.
 
 use macroquad::prelude::*;
 
-/// Fixed logical size of the whole interface. The layout follows the classic fixed-frame
-/// arrangement (game view top-left, chat box under it, minimap with orbs top-right, tab rows
-/// above and below the side panel), with Driftmoor's own art.
-pub const FRAME_W: f32 = 1020.0;
-pub const FRAME_H: f32 = 671.0;
-/// The 3D game view inside the frame.
-pub const VIEW_X: f32 = 5.0;
-pub const VIEW_Y: f32 = 5.0;
-pub const VIEW_W: f32 = 683.0;
-pub const VIEW_H: f32 = 445.0;
-/// Chat box under the game view (messages and the input line); the filter buttons sit below it.
-pub const CHAT_X: f32 = 9.0;
-pub const CHAT_Y: f32 = 459.0;
-pub const CHAT_W: f32 = 674.0;
-pub const CHAT_H: f32 = 174.0;
-pub const FILTER_Y: f32 = 640.0;
-pub const FILTER_H: f32 = 28.0;
-/// Right-hand column: minimap with compass and orbs on top, then the tabbed side panel.
-pub const SIDE_X: f32 = 696.0;
-pub const SIDE_W: f32 = 320.0;
-pub const MAP_CX: f32 = 864.0;
-pub const MAP_CY: f32 = 108.0;
-pub const MAP_R: f32 = 88.0;
-pub const COMPASS: (f32, f32) = (750.0, 28.0);
-pub const TAB_H: f32 = 46.0;
-pub const TOP_TABS_Y: f32 = 224.0;
-pub const PANEL_Y: f32 = TOP_TABS_Y + TAB_H;
-pub const PANEL_H: f32 = 351.0;
-pub const BOTTOM_TABS_Y: f32 = PANEL_Y + PANEL_H;
-/// The usable area inside the side panel.
-pub const PANEL_INNER_X: f32 = 733.0;
-pub const PANEL_INNER_W: f32 = 246.0;
+pub use super::layout::{
+    CHAT_H, CHAT_W, FILTER_H, FRAME_H, FRAME_W, Layout, MAP_R, PANEL_H, PANEL_INNER_W, SIDE_W,
+    TAB_H,
+};
 
 /// Demo-only: when set, the 3D view fills the whole frame and no interface is drawn
 /// (see `demo.rs`, `DRIFTMOOR_DEMO_BARE`). Off in normal play.
@@ -48,9 +20,24 @@ pub fn full_view() -> bool {
     FULL_VIEW.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Where the 3D view is drawn: the framed view, or the whole frame in a bare demo.
+thread_local! {
+    static LAYOUT: std::cell::Cell<Layout> = std::cell::Cell::new(Layout::default());
+}
+
+/// Sets where everything is for this frame (the app does this before input and drawing).
+pub fn set_layout(l: Layout) {
+    LAYOUT.with(|c| c.set(l));
+}
+
+/// Where the game view and the interface are this frame.
+pub fn layout() -> Layout {
+    LAYOUT.with(|c| c.get())
+}
+
+/// Where the 3D view is drawn: inside the frame, the whole window (Resizable), or the
+/// whole window with no interface in a bare demo.
 pub fn view_rect() -> Rect {
-    if full_view() { Rect::new(0.0, 0.0, FRAME_W, FRAME_H) } else { Rect::new(VIEW_X, VIEW_Y, VIEW_W, VIEW_H) }
+    layout().view
 }
 
 pub const WALNUT: Color = Color::new(0.33, 0.21, 0.12, 1.0);
@@ -498,7 +485,7 @@ pub fn compass(cx: f32, cy: f32, cam_yaw: f32) {
     );
     draw_triangle(tail, mid + side, mid - side, SLATE_DARK);
     let n = vec2(cx + c * 7.0, cy + s * 7.0);
-    draw_text("N", n.x - 4.0, n.y + 4.0, 13.0, WHITE);
+    crate::render::text::text("N", n.x - 3.0, n.y + 5.0, 13.0, WHITE);
 }
 
 /// A small spade (the clue dig marker), its blade's tip at (x, y).

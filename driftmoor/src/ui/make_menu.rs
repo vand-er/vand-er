@@ -15,7 +15,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         left_clicked,
         ..
     } = *input;
-    let (x, y, w, h) = (CHAT_X, CHAT_Y, CHAT_W, CHAT_H);
+    let Rect { x, y, w, h } = frame::layout().chat();
     draw_rectangle(x, y, w, h, SLATE_DARK);
     draw_rectangle_lines(x, y, w, h, 2.0, BRASS_DARK);
     let amount = v.settings.make_amount;
@@ -57,6 +57,7 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
         let stack = ItemStack {
             id: c.product,
             amount: 1,
+            noted: false,
         };
         v.models
             .draw_stack_icon(stack, r.x + (r.w - 56.0) / 2.0, r.y + 6.0, 56.0);
@@ -64,11 +65,13 @@ pub(super) fn draw(ui: &mut UiState, v: &HudView, input: &Input, action: &mut Op
             draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.55));
         }
         let name = c.product.def().name;
-        let mut size = 14u16;
-        while size > 10 && measure_text(name, None, size, 1.0).width > r.w - 6.0 {
-            size -= 1;
-        }
-        centered(name, r.x + r.w / 2.0, r.y + 78.0, size as f32, INK);
+        centered(
+            &fit(name, 14.0, r.w - 6.0),
+            r.x + r.w / 2.0,
+            r.y + 78.0,
+            14.0,
+            INK,
+        );
         // Products made from different materials say which (shafts from logs or oak).
         if let crate::sim::making::MakeJob::Fletch(rec) = c.job {
             let from = driftmoor_core::rules::fletching::RECIPES[rec].uses[0].0;

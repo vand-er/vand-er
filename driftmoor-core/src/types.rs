@@ -217,6 +217,19 @@ pub enum Prayer {
 }
 
 impl Prayer {
+    /// Every prayer, in prayer-book order (by level).
+    pub const ALL: [Prayer; 9] = [
+        Prayer::HardyHide,
+        Prayer::SurgeOfMight,
+        Prayer::KeenMind,
+        Prayer::StoneHide,
+        Prayer::TitansMight,
+        Prayer::QuickenedMind,
+        Prayer::WardMagic,
+        Prayer::WardMissiles,
+        Prayer::WardMelee,
+    ];
+
     /// Prayers in the same group can't be on together: turning one on turns the others off
     /// (Defence, Strength, Attack, and the three Wards).
     /// https://oldschool.runescape.wiki/w/Prayer
@@ -434,12 +447,178 @@ pub enum ItemId {
     BodyRune,
     /// Left where a fire burns out.
     WoodAsh,
+    // New items go last, and the last one is named in `every_item_is_listed_once`.
+    /// An empty bucket: fill it at a well or a fountain (see `rules::water`).
+    Bucket,
+    BucketOfWater,
+    LeatherGloves,
+    LeatherBoots,
+    AmberAmulet,
+    /// Tanned cowhide, sewn with a needle and thread (`rules::crafting`).
+    Leather,
+    Thread,
+    /// Bought from Orrin for Slayer points: checks the current task (`slayer_rewards`).
+    TrackingGem,
+}
+
+impl ItemId {
+    /// Every item in the game, once each (the icon atlas, item search and tests use it).
+    pub const ALL: [ItemId; 133] = {
+        use ItemId as I;
+        [
+            I::Wool,
+            I::Stake,
+            I::LoveLetter,
+            I::ReplyLetter,
+            I::StrangeTalisman,
+            I::ResearchNotes,
+            I::Antipoison,
+            I::GenieLamp,
+            I::Baguette,
+            I::Kebab,
+            I::Beer,
+            I::VenomfangDagger,
+            I::VoidlashWhip,
+            I::DeathRune,
+            I::BloodRune,
+            I::Knife,
+            I::Needle,
+            I::LeatherBody,
+            I::GrimySagewort,
+            I::CleanSagewort,
+            I::VialOfWater,
+            I::AttackPotion,
+            I::RawEssence,
+            I::BoxTrap,
+            I::Sparkhopper,
+            I::Hammer,
+            I::Plank,
+            I::Nails,
+            I::GlimmerStaff,
+            I::SagewortSeed,
+            I::ClashTicket,
+            I::DecorativePlatebody,
+            I::WarlordChestplate,
+            I::WarlordTassets,
+            I::WarlordGreatsword,
+            I::EmberCape,
+            I::MorvanesGreataxe,
+            I::MorvanesPlatebody,
+            I::UlrichsFlail,
+            I::KessasWarspear,
+            I::Coins,
+            I::BronzeSword,
+            I::IronScimitar,
+            I::SteelScimitar,
+            I::CobaltScimitar,
+            I::OrichalcumScimitar,
+            I::StarmetalScimitar,
+            I::WoodenShield,
+            I::IronKiteshield,
+            I::StarmetalKiteshield,
+            I::AntiDragonShield,
+            I::BronzePlatebody,
+            I::IronPlatebody,
+            I::StarmetalPlatebody,
+            I::StarmetalPlatebodyG,
+            I::BronzePlatelegs,
+            I::IronPlatelegs,
+            I::StarmetalPlatelegs,
+            I::StarmetalPlatelegsG,
+            I::BronzeFullHelm,
+            I::IronFullHelm,
+            I::StarmetalFullHelm,
+            I::StarmetalFullHelmG,
+            I::BronzeAxe,
+            I::StarmetalAxe,
+            I::BronzePickaxe,
+            I::StarmetalPickaxe,
+            I::SmallFishingNet,
+            I::Tinderbox,
+            I::Spade,
+            I::ClueScroll,
+            I::RewardCasket,
+            I::Logs,
+            I::OakLogs,
+            I::WillowLogs,
+            I::CopperOre,
+            I::TinOre,
+            I::IronOre,
+            I::Coal,
+            I::RawShrimps,
+            I::Shrimps,
+            I::BurntShrimps,
+            I::RawBeef,
+            I::CookedMeat,
+            I::BurntMeat,
+            I::Bones,
+            I::BigBones,
+            I::DragonBones,
+            I::Cowhide,
+            I::Feather,
+            I::GoblinMail,
+            I::AirRune,
+            I::MindRune,
+            I::WaterRune,
+            I::EarthRune,
+            I::FireRune,
+            I::LawRune,
+            I::NatureRune,
+            I::ChaosRune,
+            I::CosmicRune,
+            I::BodyRune,
+            I::Shortbow,
+            I::BronzeArrow,
+            I::ArrowShaft,
+            I::HeadlessArrow,
+            I::BronzeArrowtips,
+            I::Bowstring,
+            I::UnstrungShortbow,
+            I::FineSilk,
+            I::SeedDibber,
+            I::BronzeBar,
+            I::IronBar,
+            I::SteelBar,
+            I::AttackPotion2,
+            I::AttackPotion1,
+            I::Vial,
+            I::SagewortPotionUnf,
+            I::MarshBeetle,
+            I::RawAnchovies,
+            I::Anchovies,
+            I::BurntAnchovies,
+            I::PotOfFlour,
+            I::BucketOfMilk,
+            I::Egg,
+            I::WoodAsh,
+            I::Bucket,
+            I::BucketOfWater,
+            I::LeatherGloves,
+            I::LeatherBoots,
+            I::AmberAmulet,
+            I::Leather,
+            I::Thread,
+            I::TrackingGem,
+        ]
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemStack {
     pub id: ItemId,
     pub amount: u32,
+    /// A bank note for `id`: it stacks in the pack but can't be eaten, worn or used until a
+    /// bank (a deposit, or using it on a booth) swaps it back.
+    /// https://oldschool.runescape.wiki/w/Bank_note
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub noted: bool,
+}
+
+impl ItemStack {
+    /// True when more than one fits in a slot: stackable items, and any note.
+    pub fn stacks(&self) -> bool {
+        self.noted || self.id.def().stackable
+    }
 }
 
 /// What a hitsplat shows: a hit (red, blue for 0), healing, or poison (green).
@@ -453,11 +632,54 @@ pub enum SplatKind {
     MaxHit,
 }
 
+/// How many ticks a hitsplat shows: OSRS splats last one to two ticks (OSRS wiki: Hitsplat).
+pub const SPLAT_TICKS: u8 = 2;
+
+/// Ticks an overhead health bar stays up after the last hitsplat fades, so it shows only
+/// while in combat (OSRS wiki: Hitpoints).
+pub const HP_BAR_TICKS: u8 = 8;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HitSplat {
     pub damage: u32,
     pub ticks_remaining: u8,
     pub kind: SplatKind,
+    /// Dealt by or to the player. Hits others deal are drawn tinted (OSRS wiki: Hitsplat).
+    pub mine: bool,
+}
+
+impl HitSplat {
+    /// A splat the player dealt or took, shown for `SPLAT_TICKS`.
+    pub fn new(damage: u32, kind: SplatKind) -> Self {
+        Self {
+            damage,
+            ticks_remaining: SPLAT_TICKS,
+            kind,
+            mine: true,
+        }
+    }
+
+    /// A splat someone else dealt (a bot's hit on a monster): drawn tinted.
+    pub fn by_other(damage: u32, kind: SplatKind) -> Self {
+        Self {
+            mine: false,
+            ..Self::new(damage, kind)
+        }
+    }
+
+    /// Ages an actor's splats one tick and keeps its health bar up while they show and for
+    /// `HP_BAR_TICKS` after.
+    pub fn age(splats: &mut Vec<HitSplat>, hp_bar_ticks: &mut u8) {
+        splats.retain_mut(|h| {
+            h.ticks_remaining = h.ticks_remaining.saturating_sub(1);
+            h.ticks_remaining > 0
+        });
+        *hp_bar_ticks = if splats.is_empty() {
+            hp_bar_ticks.saturating_sub(1)
+        } else {
+            HP_BAR_TICKS
+        };
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -493,8 +715,12 @@ pub struct ChatMessage {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SkillSet {
-    /// Ordered, so a save always lists the skills the same way.
-    pub xp: BTreeMap<Skill, u32>,
+    /// XP in tenths: OSRS keeps XP as a fixed-point number with one decimal (oak logs give
+    /// 37.5) but only ever shows whole XP. https://oldschool.runescape.wiki/w/Experience
+    /// Saved under `xp` (whole XP before save version 13). Ordered, so a save always lists
+    /// the skills the same way.
+    #[serde(rename = "xp")]
+    tenths: BTreeMap<Skill, u32>,
     /// Temporary boosts (or drains) over the base level, from potions; they wear off one
     /// level a minute (`rules::potions`).
     #[serde(default)]
@@ -503,16 +729,19 @@ pub struct SkillSet {
 
 impl Default for SkillSet {
     fn default() -> Self {
-        let mut xp = BTreeMap::new();
+        let mut tenths = BTreeMap::new();
         for skill in Skill::ALL {
-            xp.insert(skill, if skill == Skill::Hitpoints { 1154 } else { 0 });
+            tenths.insert(skill, if skill == Skill::Hitpoints { 11540 } else { 0 });
         }
         Self {
-            xp,
+            tenths,
             boosts: BTreeMap::new(),
         }
     }
 }
+
+/// The most XP a skill can hold, in tenths (200,000,000.0 XP).
+pub const MAX_XP_TENTHS: u32 = 2_000_000_000;
 
 impl SkillSet {
     /// XP needed for each level 1..=99, computed once (this is called thousands of
@@ -544,8 +773,7 @@ impl SkillSet {
     }
 
     pub fn get_level(&self, skill: Skill) -> u32 {
-        let xp = *self.xp.get(&skill).unwrap_or(&0);
-        Self::level_for_xp(xp)
+        Self::level_for_xp(self.get_xp(skill))
     }
 
     /// The level with any boost: what combat rolls use. Requirements, combat level and
@@ -569,19 +797,39 @@ impl SkillSet {
         self.boosts.retain(|_, b| *b != 0);
     }
 
+    /// Whole XP, as the game shows it (the tenths are never shown).
     pub fn get_xp(&self, skill: Skill) -> u32 {
-        *self.xp.get(&skill).unwrap_or(&0)
+        self.get_xp_tenths(skill) / 10
     }
 
+    pub fn get_xp_tenths(&self, skill: Skill) -> u32 {
+        *self.tenths.get(&skill).unwrap_or(&0)
+    }
+
+    /// Sets a skill to exactly `xp` whole XP.
+    pub fn set_xp(&mut self, skill: Skill, xp: u32) {
+        self.tenths
+            .insert(skill, xp.saturating_mul(10).min(MAX_XP_TENTHS));
+    }
+
+    /// Adds whole XP; returns the new level if it went up.
     pub fn add_xp(&mut self, skill: Skill, amount: u32) -> Option<u32> {
+        self.add_xp_tenths(skill, amount.saturating_mul(10))
+    }
+
+    /// Adds XP given in tenths; returns the new level if it went up.
+    pub fn add_xp_tenths(&mut self, skill: Skill, tenths: u32) -> Option<u32> {
         let old_lvl = self.get_level(skill);
-        let entry = self.xp.entry(skill).or_insert(0);
-        *entry = (*entry + amount).min(200_000_000);
-        let new_lvl = Self::level_for_xp(*entry);
-        if new_lvl > old_lvl {
-            Some(new_lvl)
-        } else {
-            None
+        let entry = self.tenths.entry(skill).or_insert(0);
+        *entry = entry.saturating_add(tenths).min(MAX_XP_TENTHS);
+        let new_lvl = self.get_level(skill);
+        (new_lvl > old_lvl).then_some(new_lvl)
+    }
+
+    /// Turns XP saved as whole numbers (saves before version 13) into tenths.
+    pub fn whole_xp_to_tenths(&mut self) {
+        for xp in self.tenths.values_mut() {
+            *xp = xp.saturating_mul(10).min(MAX_XP_TENTHS);
         }
     }
 
@@ -605,9 +853,13 @@ impl SkillSet {
         Skill::ALL.iter().map(|&s| self.get_level(s)).sum()
     }
 
-    /// Experience across every skill.
+    /// Whole experience across every skill.
     pub fn total_xp(&self) -> u64 {
-        Skill::ALL.iter().map(|&s| self.get_xp(s) as u64).sum()
+        Skill::ALL
+            .iter()
+            .map(|&s| self.get_xp_tenths(s) as u64)
+            .sum::<u64>()
+            / 10
     }
 
     /// How far through its current level a skill is, 0..1; 1 at level 99.
@@ -618,6 +870,33 @@ impl SkillSet {
         }
         let (from, to) = (Self::xp_for_level(lvl), Self::xp_for_level(lvl + 1));
         (self.get_xp(skill) - from) as f32 / (to - from) as f32
+    }
+}
+
+#[cfg(test)]
+mod splat_tests {
+    use super::*;
+
+    #[test]
+    fn a_splat_shows_two_ticks_and_the_bar_lingers_after() {
+        let (mut splats, mut bar) = (vec![HitSplat::new(4, SplatKind::Damage)], 0);
+        HitSplat::age(&mut splats, &mut bar);
+        assert_eq!(splats.len(), 1, "gone after one tick");
+        assert_eq!(bar, HP_BAR_TICKS);
+        HitSplat::age(&mut splats, &mut bar);
+        assert!(splats.is_empty(), "a splat outlived two ticks");
+        for _ in 0..HP_BAR_TICKS {
+            HitSplat::age(&mut splats, &mut bar);
+        }
+        assert_eq!(bar, 0, "the health bar stayed up out of combat");
+    }
+
+    #[test]
+    fn hits_by_others_are_marked() {
+        assert!(HitSplat::new(3, SplatKind::Damage).mine);
+        let other = HitSplat::by_other(3, SplatKind::Damage);
+        assert!(!other.mine);
+        assert_eq!(other.ticks_remaining, SPLAT_TICKS);
     }
 }
 
@@ -672,5 +951,36 @@ mod prayer_tests {
         assert!(s.total_xp() > base);
         s.add_xp(Skill::Mining, 14_000_000);
         assert_eq!(s.level_progress(Skill::Mining), 1.0);
+    }
+
+    #[test]
+    fn xp_keeps_tenths_but_shows_whole_xp() {
+        let mut s = SkillSet::default();
+        // Two oak logs: 37.5 then 75.0; the first shows as 37.
+        s.add_xp_tenths(Skill::Woodcutting, 375);
+        assert_eq!(s.get_xp(Skill::Woodcutting), 37);
+        s.add_xp_tenths(Skill::Woodcutting, 375);
+        assert_eq!(s.get_xp(Skill::Woodcutting), 75);
+        assert_eq!(s.get_xp_tenths(Skill::Woodcutting), 750);
+        // Level 2 at 83 XP, not 82.9.
+        s.set_xp(Skill::Mining, 0);
+        s.add_xp_tenths(Skill::Mining, 829);
+        assert_eq!(s.get_level(Skill::Mining), 1);
+        assert_eq!(s.add_xp_tenths(Skill::Mining, 1), Some(2));
+        // Capped at 200,000,000.0 XP.
+        s.add_xp(Skill::Attack, 250_000_000);
+        assert_eq!(s.get_xp(Skill::Attack), 200_000_000);
+    }
+
+    #[test]
+    fn every_item_is_listed_once() {
+        let mut seen: Vec<usize> = ItemId::ALL.iter().map(|&id| id as usize).collect();
+        seen.sort_unstable();
+        let last = ItemId::TrackingGem as usize;
+        assert_eq!(
+            seen,
+            (0..=last).collect::<Vec<_>>(),
+            "ItemId::ALL misses or repeats an item"
+        );
     }
 }

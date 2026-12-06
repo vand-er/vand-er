@@ -24,6 +24,18 @@ impl GameState {
         self.emit(Event::Music(!self.settings.music_muted));
     }
 
+    /// Picks a track from the music list (only unlocked ones play), or back to Area mode.
+    pub(super) fn pick_track(&mut self, t: Option<driftmoor_core::music::TrackId>) {
+        if t.is_some_and(|t| !self.music.is_unlocked(t)) {
+            self.log_game("You haven't unlocked that track yet.");
+            return;
+        }
+        self.music_pick = t;
+        if let Some(t) = t.or(self.music_area) {
+            self.emit(Event::Track(t));
+        }
+    }
+
     pub(super) fn save_game(&mut self) {
         if self.active_trade.is_some() {
             self.log_game("Finish or decline your trade before saving.");

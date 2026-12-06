@@ -39,7 +39,9 @@ pub(crate) fn hotkeys(state: &mut GameState) {
     if is_key_pressed(KeyCode::Escape) {
         // Close the topmost thing: a menu, a help window, the map, then other windows.
         let closed = state.ui.context_menu.take().is_some()
+            || state.ui.bank_x.take().is_some()
             || state.ui.bank_search.take().is_some()
+            || state.ui.market_buy.escape()
             || state.help.close_top()
             || (state.ui.world_map.as_mut()).is_some_and(|m| m.search.take().is_some())
             || state.ui.world_map.take().is_some();
@@ -122,6 +124,7 @@ pub(crate) fn mouse_camera(state: &mut GameState, dt: f32) {
         && !state.ui.bank_open
         && !state.ui.shop_open
         && !state.ui.market_open
+        && state.ui.slayer_rewards.is_none()
         && !state.ui.leaderboard_open
         && state.ui.world_map.is_none()
         && state.ui.quest_journal.is_none()

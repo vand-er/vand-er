@@ -64,9 +64,16 @@ impl GameState {
             }
             return;
         }
-        if let Some(item) = self.pending_use.take() {
+        if let Some(stack) = self.pending_use.take() {
             self.pending_interaction = None;
-            self.use_item_on_object(item, &obj);
+            match (stack.noted, obj.kind) {
+                (false, _) => self.use_item_on_object(stack.id, &obj),
+                // https://oldschool.runescape.wiki/w/Bank_note#Conversion
+                (true, ObjectKind::BankBooth) => self.unnote_at_booth(stack.id),
+                (true, _) => {
+                    self.log_game("A bank note can't be used like that; a bank swaps it back.")
+                }
+            }
             return;
         }
         match obj.kind {
@@ -76,8 +83,10 @@ impl GameState {
             | ObjectKind::TinRock
             | ObjectKind::IronRock
             | ObjectKind::CoalRock => self.mine_rock(&obj),
+            ObjectKind::EssenceRock => self.mine_essence(&obj),
             ObjectKind::FishingSpotNet => self.net_fish(&obj),
             ObjectKind::FarmingHerbPatch => self.farm_herbs(obj.pos),
+            ObjectKind::Well | ObjectKind::Fountain(_) => self.fill_at_water(&obj, None),
             // Everything else acts once.
             kind => {
                 self.pending_interaction = None;
@@ -128,17 +137,30 @@ impl GameState {
                 self.log_game("You recharge your Prayer points.");
             }
             ObjectKind::GateClosed | ObjectKind::GateOpen => self.swing_gate(obj),
+            ObjectKind::Door(..) => self.use_door(obj),
             ObjectKind::TollGate => self.pay_toll(obj.pos),
-            ObjectKind::Waystone(i) => {
-                self.action.play(Act::Talk, Some(obj.pos), 2);
-                let msg = self.pvm.respawn.attune(i, &mut self.inventory);
-                self.log_game(msg);
-            }
             ObjectKind::Furnace | ObjectKind::Anvil => self.start_forging(kind, obj.pos),
             ObjectKind::BuildingPlot => self.build_on_plot(obj.id),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
+            ObjectKind::EssencePortal => self.leave_essence_cavern(),
             ObjectKind::SilkStall => self.steal_silk(obj),
+            ObjectKind::MarketStall(wares) => {
+                self.action.play(Act::Talk, Some(obj.pos), 2);
+                self.log_game(wares.browse_line());
+            }
+            ObjectKind::Shortcut(_, i) => self.use_shortcut(i, obj.pos),
+            ObjectKind::Signpost(i) => {
+                self.action.play(Act::Talk, Some(obj.pos), 2);
+                let reading = self.world.signposts.get(i as usize).map(|s| s.reading());
+                self.log_game(reading.unwrap_or_else(|| "The arms are blank.".to_string()));
+            }
             ObjectKind::AgilityLogBalance => self.cross_log_balance(obj.pos),
+            ObjectKind::ArenaProp(prop) => {
+                if !prop.action().is_empty() {
+                    self.action.play(Act::Talk, Some(obj.pos), 2);
+                    self.log_game(prop.search_line());
+                }
+            }
             ObjectKind::Tree
             | ObjectKind::OakTree
             | ObjectKind::WillowTree
@@ -146,8 +168,11 @@ impl GameState {
             | ObjectKind::TinRock
             | ObjectKind::IronRock
             | ObjectKind::CoalRock
+            | ObjectKind::EssenceRock
             | ObjectKind::FishingSpotNet
-            | ObjectKind::FarmingHerbPatch => unreachable!("gathering is handled by the caller"),
+            | ObjectKind::FarmingHerbPatch
+            | ObjectKind::Well
+            | ObjectKind::Fountain(_) => unreachable!("repeating work is handled by the caller"),
         }
     }
 
@@ -207,7 +232,7 @@ impl GameState {
 
     /// Counts down the gathering clock; true on the tick a roll is due. The first roll comes
     /// `interval` ticks after the click, then one every `interval` ticks.
-    fn gather_roll_due(&mut self, interval: u8) -> bool {
+    pub(super) fn gather_roll_due(&mut self, interval: u8) -> bool {
         let left = self.gather_clock.unwrap_or(interval);
         if left > 1 {
             self.gather_clock = Some(left - 1);
@@ -219,9 +244,20 @@ impl GameState {
     }
 
     /// Stops gathering with `msg` (missing tool, full pack, level too low).
-    fn stop_gathering(&mut self, msg: impl Into<String>) {
+    pub(super) fn stop_gathering(&mut self, msg: impl Into<String>) {
         self.log_game(msg);
         self.pending_interaction = None;
+    }
+
+    /// The axe (Woodcutting) or pickaxe (Mining) the player swings: the best one they carry
+    /// and can use, as the chop and mine rules pick it. https://oldschool.runescape.wiki/w/Axe
+    pub(crate) fn tool_in_use(&self, skill: Skill) -> Option<ItemId> {
+        let (bronze, starmetal) = match skill {
+            Skill::Woodcutting => (ItemId::BronzeAxe, ItemId::StarmetalAxe),
+            Skill::Mining => (ItemId::BronzePickaxe, ItemId::StarmetalPickaxe),
+            _ => return None,
+        };
+        self.best_tool(skill, bronze, starmetal).ok()
     }
 
     /// The best tool of a pair the player carries and has the level for. Errs with why none
@@ -254,12 +290,12 @@ impl GameState {
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more logs.");
         }
-        // Cut chance with a bronze axe, then with a starmetal (rune-tier) one; from each
-        // tree's wiki page.
-        let (req_lvl, log_item, xp, bronze, star) = match obj.kind {
-            ObjectKind::Tree => (1, ItemId::Logs, 25, (64, 200), (224, 700)),
-            ObjectKind::OakTree => (15, ItemId::OakLogs, 38, (32, 100), (112, 350)),
-            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 68, (16, 50), (56, 175)),
+        // XP in tenths (an oak log is 37.5), and the cut chance with a bronze axe, then with
+        // a starmetal (rune-tier) one; from each tree's wiki page.
+        let (req_lvl, log_item, xp_tenths, bronze, star) = match obj.kind {
+            ObjectKind::Tree => (1, ItemId::Logs, 250, (64, 200), (224, 700)),
+            ObjectKind::OakTree => (15, ItemId::OakLogs, 375, (32, 100), (112, 350)),
+            ObjectKind::WillowTree => (30, ItemId::WillowLogs, 675, (16, 50), (56, 175)),
             _ => unreachable!(),
         };
         let (low, high) = if starmetal { star } else { bronze };
@@ -284,7 +320,7 @@ impl GameState {
                 "You get some {}.",
                 log_item.def().name.to_lowercase()
             ));
-            self.grant_xp(Skill::Woodcutting, xp);
+            self.grant_xp_tenths(Skill::Woodcutting, xp_tenths);
             let cut = self.world.object_at_mut(obj.id).map_or(0, |o| o.cut_ticks);
             if depletion::log_fells_tree(obj.kind, cut) {
                 if let Some(wobj) = self.world.object_at_mut(obj.id) {
@@ -297,26 +333,41 @@ impl GameState {
         }
     }
 
-    fn mine_rock(&mut self, obj: &WorldObject) {
-        let interval = match self.best_tool(
+    /// Ticks between mining swings with the best pickaxe the player can use, or `None`
+    /// (and mining stops, saying why) without one.
+    pub(super) fn pickaxe_interval(&mut self) -> Option<u8> {
+        match self.best_tool(
             Skill::Mining,
             ItemId::BronzePickaxe,
             ItemId::StarmetalPickaxe,
         ) {
-            Ok(ItemId::StarmetalPickaxe) => MINE_INTERVAL_STARMETAL,
-            Ok(_) => MINE_INTERVAL_BRONZE,
-            Err(why) if !why.is_empty() => return self.stop_gathering(why),
-            Err(_) => return self.stop_gathering("You need a pickaxe to mine this rock."),
+            Ok(ItemId::StarmetalPickaxe) => Some(MINE_INTERVAL_STARMETAL),
+            Ok(_) => Some(MINE_INTERVAL_BRONZE),
+            Err(why) if !why.is_empty() => {
+                self.stop_gathering(why);
+                None
+            }
+            Err(_) => {
+                self.stop_gathering("You need a pickaxe to mine this rock.");
+                None
+            }
+        }
+    }
+
+    fn mine_rock(&mut self, obj: &WorldObject) {
+        let Some(interval) = self.pickaxe_interval() else {
+            return;
         };
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more ore.");
         }
-        // Mining chance from each rock's wiki page; the pickaxe doesn't change it.
-        let (req_lvl, ore_item, xp, chance) = match obj.kind {
-            ObjectKind::CopperRock => (1, ItemId::CopperOre, 18, SuccessCurve::new(100, 350)),
-            ObjectKind::TinRock => (1, ItemId::TinOre, 18, SuccessCurve::new(100, 350)),
-            ObjectKind::IronRock => (15, ItemId::IronOre, 35, SuccessCurve::new(96, 350)),
-            ObjectKind::CoalRock => (30, ItemId::Coal, 50, SuccessCurve::new(16, 100)),
+        // XP in tenths (copper is 17.5) and mining chance from each rock's wiki page; the
+        // pickaxe doesn't change it.
+        let (req_lvl, ore_item, xp_tenths, chance) = match obj.kind {
+            ObjectKind::CopperRock => (1, ItemId::CopperOre, 175, SuccessCurve::new(100, 350)),
+            ObjectKind::TinRock => (1, ItemId::TinOre, 175, SuccessCurve::new(100, 350)),
+            ObjectKind::IronRock => (15, ItemId::IronOre, 350, SuccessCurve::new(96, 350)),
+            ObjectKind::CoalRock => (30, ItemId::Coal, 500, SuccessCurve::new(16, 100)),
             _ => unreachable!(),
         };
         if self.skills.get_level(Skill::Mining) < req_lvl {
@@ -334,7 +385,7 @@ impl GameState {
                 "You manage to mine some {}.",
                 ore_item.def().name.to_lowercase()
             ));
-            self.grant_xp(Skill::Mining, xp);
+            self.grant_xp_tenths(Skill::Mining, xp_tenths);
             if let Some(wobj) = self.world.object_at_mut(obj.id) {
                 wobj.deplete(depletion::respawn_ticks(obj.kind));
             }
@@ -369,18 +420,15 @@ impl GameState {
     /// Ore picked for a furnace or bars for an anvil choose what is made there.
     pub(crate) fn use_item_on_object_queued(&mut self, slot: usize, obj_id: usize) {
         self.ui.selected_use = None;
-        let Some(item) = self
-            .inventory
-            .slots
-            .get(slot)
-            .copied()
-            .flatten()
-            .map(|s| s.id)
-        else {
+        let Some(stack) = self.inventory.slots.get(slot).copied().flatten() else {
             return;
         };
+        let item = stack.id;
         self.queue_object(obj_id);
-        self.pending_use = Some(item);
+        self.pending_use = Some(stack);
+        if stack.noted {
+            return;
+        }
         let kind = self
             .world
             .objects
@@ -427,6 +475,7 @@ impl GameState {
             ObjectKind::Anvil if smithing::bar(item).is_some() => {
                 self.start_forging(ObjectKind::Anvil, obj.pos)
             }
+            ObjectKind::Well | ObjectKind::Fountain(_) => self.fill_at_water(obj, Some(item)),
             _ => self.log_game("You can't see a way to use that there."),
         }
     }
@@ -733,14 +782,30 @@ impl GameState {
         }
     }
 
-    fn swing_gate(&mut self, obj: &WorldObject) {
-        self.action.play(Act::Push, Some(obj.pos), 2);
-        if let Some(wobj) = self.world.object_at_mut(obj.id) {
-            wobj.kind = match obj.kind {
-                ObjectKind::GateClosed => ObjectKind::GateOpen,
-                _ => ObjectKind::GateClosed,
-            };
+    /// Opens or closes a door. Bank doors stand open for good.
+    /// https://oldschool.runescape.wiki/w/Door
+    fn use_door(&mut self, obj: &WorldObject) {
+        match self.world.toggle_door(obj.id) {
+            Some(_) => self.action.play(Act::Push, Some(obj.pos), 2),
+            None => self.log_game("This door can't be closed."),
         }
+    }
+
+    /// Opens or closes a gate; it won't close on someone standing in it.
+    fn swing_gate(&mut self, obj: &WorldObject) {
+        let occupied = self.player_pos == obj.pos
+            || self.npcs.iter().any(|n| n.pos == obj.pos)
+            || self.bots.iter().any(|b| b.pos == obj.pos);
+        if obj.kind == ObjectKind::GateOpen && occupied {
+            self.log_game("Someone is in the way.");
+            return;
+        }
+        self.action.play(Act::Push, Some(obj.pos), 2);
+        let swung = match obj.kind {
+            ObjectKind::GateClosed => ObjectKind::GateOpen,
+            _ => ObjectKind::GateClosed,
+        };
+        self.world.set_object_kind(obj.id, swung);
     }
 
     /// Pays the gate guards and walks through to the far side.

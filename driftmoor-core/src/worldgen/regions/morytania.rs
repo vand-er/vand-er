@@ -9,6 +9,7 @@
 use crate::combat::NpcKind;
 use crate::creatures::Cr;
 use crate::types::{ItemId as I, TilePos};
+use crate::walls::Side;
 use crate::world::{ObjectKind as O, Terrain, TransportKind as K};
 use crate::worldgen::{Builder, LabelKind as L, at, dungeon_area, hash};
 
@@ -22,6 +23,7 @@ const GENERAL: &[(I, u32)] = &[
     (I::Hammer, 5),
     (I::Spade, 3),
     (I::Needle, 5),
+    (I::Thread, 20),
     (I::BronzePickaxe, 3),
     (I::BronzeAxe, 3),
     (I::VialOfWater, 20),
@@ -55,11 +57,18 @@ fn ruin(b: &mut Builder, a: TilePos, c: TilePos, floor: Terrain) {
             let edge = x == a.x || x == c.x || y == a.y || y == c.y;
             let corner = (x == a.x || x == c.x) && (y == a.y || y == c.y);
             let p = t(x, y);
-            if edge
-                && !corner
-                && hash(x * 3 + 1, y * 5 + 2) % 3 == 0
-                && b.get(p) == Some(Terrain::HouseWall)
-            {
+            if edge && !corner && hash(x * 3 + 1, y * 5 + 2) % 3 == 0 && b.get(p) == Some(floor) {
+                let outer = [
+                    (y == a.y, Side::N),
+                    (x == c.x, Side::E),
+                    (y == c.y, Side::S),
+                    (x == a.x, Side::W),
+                ];
+                for (on, side) in outer {
+                    if on {
+                        b.clear_wall_edge(p, side);
+                    }
+                }
                 b.set(p, Terrain::DarkGrass);
             }
         }
@@ -80,25 +89,6 @@ fn headstones(b: &mut Builder, a: TilePos, c: TilePos, path_y: i32) {
 
 /// A rectangular tower floor in the underground band: walls, stone floor, and a
 /// central chamber with an opening in each side.
-fn tower_floor(b: &mut Builder, a: TilePos, c: TilePos) {
-    b.fill(a, c, Terrain::CastleWall);
-    b.fill(
-        t(a.x + 1, a.y + 1),
-        t(c.x - 1, c.y - 1),
-        Terrain::StoneFloor,
-    );
-    let (cx, cy) = ((a.x + c.x) / 2, (a.y + c.y) / 2);
-    let (ia, ic) = (t(a.x + 12, a.y + 9), t(c.x - 12, c.y - 9));
-    b.ring(ia, ic, Terrain::CastleWall, &|p| {
-        (p.x - cx).abs() <= 1 || (p.y - cy).abs() <= 1
-    });
-    // Pillars along the outer hall.
-    for x in (a.x + 5..c.x - 3).step_by(6) {
-        b.block(t(x, a.y + 4), Terrain::CastleWall);
-        b.block(t(x, c.y - 4), Terrain::CastleWall);
-    }
-}
-
 // ---------------------------------------------------------------------------- the holy river
 fn holy_river(b: &mut Builder) {
     // The river used to start out of nowhere at the edge of the haunted lands; carry
@@ -157,7 +147,12 @@ fn hollowmere(b: &mut Builder) {
     b.shop(
         "Hollowmere Furs and Hides",
         t(1073, 411),
-        &[(I::LeatherBody, 10), (I::Cowhide, 30), (I::Needle, 5)],
+        &[
+            (I::LeatherBody, 10),
+            (I::Cowhide, 30),
+            (I::Needle, 5),
+            (I::Thread, 20),
+        ],
     );
     b.house(t(1039, 406), t(1047, 413), t(1043, 406));
     b.house(t(1050, 406), t(1058, 413), t(1054, 406));
@@ -186,64 +181,8 @@ fn tower_of_torment(b: &mut Builder) {
     b.npc(NpcKind::Guard, t(1014, 368));
     b.label("Tower of Torment", t(1016, 346), L::Dungeon);
 
-    let (x0, y0, _, _) = dungeon_area("morytania");
-    let f1 = (t(x0 + 10, y0 + 10), t(x0 + 60, y0 + 45));
-    let f2 = (t(x0 + 70, y0 + 10), t(x0 + 120, y0 + 45));
-    let f3 = (t(x0 + 130, y0 + 10), t(x0 + 180, y0 + 45));
-    for (a, c) in [f1, f2, f3] {
-        tower_floor(b, a, c);
-    }
-    b.link(
-        "morytania: Tower of Torment, first floor",
-        K::StairsUp,
-        t(1016, 353),
-        t(1016, 354),
-        "Tower of Torment",
-        K::StairsDown,
-        t(f1.0.x + 3, f1.0.y + 2),
-        t(f1.0.x + 3, f1.0.y + 3),
-        "Tower of Torment, first floor",
-    );
-    b.link(
-        "morytania: Tower of Torment, second floor",
-        K::StairsUp,
-        t(f1.1.x - 3, f1.1.y - 2),
-        t(f1.1.x - 3, f1.1.y - 3),
-        "Tower of Torment, first floor (up)",
-        K::StairsDown,
-        t(f2.0.x + 3, f2.0.y + 2),
-        t(f2.0.x + 3, f2.0.y + 3),
-        "Tower of Torment, second floor",
-    );
-    b.link(
-        "morytania: Tower of Torment, top floor",
-        K::StairsUp,
-        t(f2.1.x - 3, f2.1.y - 2),
-        t(f2.1.x - 3, f2.1.y - 3),
-        "Tower of Torment, second floor (up)",
-        K::StairsDown,
-        t(f3.0.x + 3, f3.0.y + 2),
-        t(f3.0.x + 3, f3.0.y + 3),
-        "Tower of Torment, top floor",
-    );
-    let mid = |f: (TilePos, TilePos)| t((f.0.x + f.1.x) / 2, (f.0.y + f.1.y) / 2);
-    // Region names underground, so the corner of the screen says where you are.
-    b.region("Tower of Torment, first floor", mid(f1));
-    b.region("Tower of Torment, second floor", mid(f2));
-    b.region("Tower of Torment, top floor", mid(f3));
-    let m1 = mid(f1);
-    b.creatures(Cr::CrawlingHand, t(m1.x - 15, m1.y), 8, 6);
-    b.creatures(Cr::Banshee, t(m1.x + 15, m1.y), 8, 6);
-    b.creatures(Cr::Banshee, m1, 3, 3);
-    let m2 = mid(f2);
-    b.creatures(Cr::Bloodveld, t(m2.x - 15, m2.y), 7, 6);
-    b.creatures(Cr::Gargoyle, t(m2.x + 15, m2.y), 6, 6);
-    let m3 = mid(f3);
-    b.creatures(Cr::Nechryael, t(m3.x - 15, m3.y), 6, 6);
-    b.creatures(Cr::AbyssalDemon, t(m3.x + 15, m3.y), 6, 6);
-    b.creatures(Cr::AbyssalDemon, m3, 2, 2);
-    b.item_spawn(t(m1.x, m1.y + 12), I::Bones, 1, 100);
-    b.item_spawn(t(m3.x, m3.y - 12), I::DeathRune, 5, 400);
+    // Its staircase and upper floors, with their monsters, are built by
+    // `worldgen::floors` once the underground band is dug.
 }
 
 // ---------------------------------------------------------------------------- Ghostharbour

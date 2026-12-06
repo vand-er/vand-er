@@ -15,8 +15,12 @@
 //! kingdom has its own rectangle there ([`dungeon_area`]).
 
 pub mod base;
+mod edge_walls;
+pub mod floors;
+pub mod heights;
 pub mod legacy_stamp;
 pub mod regions;
+pub mod style;
 pub mod transport;
 
 use crate::combat::NpcKind;
@@ -25,6 +29,7 @@ use crate::economy::GeneralStore;
 use crate::types::{
     ItemId, ItemStack, MAP_HEIGHT, MAP_WIDTH, SURFACE_H, TilePos, in_map, tile_index,
 };
+use crate::walls::{DoorState, Material, Side};
 use crate::world::{ObjectKind, Terrain, TransportKind, WorldObject};
 
 /// Atlas coordinates to tiles. The atlas runs west to east 2160..3910 and south to
@@ -41,7 +46,13 @@ pub const DUNGEON_Y: i32 = 1060;
 /// blocks of `dungeon_area`. Only tiles of the player's own area are drawn, so a dungeon
 /// never shows the surface beside it (OSRS keeps dungeons far from the surface).
 /// https://oldschool.runescape.wiki/w/Edgeville_Dungeon
+///
+/// Each upper floor (`crate::floors`) is a part of its own, so a building's floors never
+/// show each other or the dungeon beside them.
 pub fn area_id(pos: TilePos) -> u8 {
+    if let Some((i, _)) = crate::floors::floor_at(pos) {
+        return 100 + i as u8;
+    }
     if pos.y < DUNGEON_Y {
         0
     } else {
@@ -91,6 +102,8 @@ pub struct Station {
     pub network: &'static str,
     /// Coins charged to travel from this network (0 = free).
     pub cost: u32,
+    /// A quest the player must finish before this network takes them.
+    pub requires: Option<crate::quests::QuestId>,
 }
 
 /// An item that lies on the ground and comes back after it is picked up.
@@ -119,6 +132,23 @@ pub struct RegionName {
     pub pos: TilePos,
     pub reach: i32,
     pub name: &'static str,
+    /// The kingdom pass that named it (None for station names), which picks its music.
+    pub realm: Option<Realm>,
+}
+
+/// The kingdom a named place belongs to. Each has its own music track (`crate::music`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Realm {
+    Misthalin,
+    Asgarnia,
+    Kandarin,
+    Fremennik,
+    Wilderness,
+    Desert,
+    Morytania,
+    Karamja,
+    Tirannwn,
+    Underworld,
 }
 
 impl RegionName {
@@ -157,12 +187,27 @@ pub struct Builder {
     pub spawns: Vec<(NpcKind, TilePos)>,
     pub shops: Vec<ShopDef>,
     pub stations: Vec<Station>,
+    /// Stairs and ladders between planes (see `crate::floors`).
+    pub climbs: Vec<crate::floors::Climb>,
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
+    pub signposts: Vec<crate::signposts::Signpost>,
+    /// The kingdom whose places are being named (see `RegionName::realm`).
+    pub realm: Option<Realm>,
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
+    /// Lone peaks that raise the ground under them (`heights::Peak`).
+    pub peaks: Vec<heights::Peak>,
     /// Spots that must stay open (NPC spawns, arrival tiles...).
     protected: Vec<bool>,
+    /// Walls on tile edges (see `walls`).
+    pub walls: Vec<u16>,
+    /// One roof per building (see `roofs`).
+    pub roofs: Vec<crate::roofs::Roof>,
 }
+
+/// The widest tower ring (in tiles from its centre) that gets a spire.
+const TOWER_SPIRE_R: i32 = 3;
 
 /// Cheap deterministic noise.
 pub fn hash(x: i32, y: i32) -> u32 {
@@ -196,10 +241,17 @@ impl Builder {
             spawns: Vec::new(),
             shops: Vec::new(),
             stations: Vec::new(),
+            climbs: Vec::new(),
             item_spawns: Vec::new(),
             regions: Vec::new(),
             labels: Vec::new(),
+            signposts: Vec::new(),
+            realm: None,
+            shortcuts: Vec::new(),
+            peaks: Vec::new(),
             protected: vec![false; n],
+            walls: crate::walls::empty_grid(),
+            roofs: Vec::new(),
         }
     }
 
@@ -293,6 +345,17 @@ impl Builder {
             }
         }
     }
+    /// A lone peak: the ground within `rx` x `ry` tiles of `c` rises in a rounded dome to
+    /// `height` tiles at the middle, whatever lies on it (see `heights::Peak`).
+    pub fn peak(&mut self, c: TilePos, rx: f32, ry: f32, height: f32) {
+        self.peaks.push(heights::Peak {
+            x: c.x as f32 + 0.5,
+            y: c.y as f32 + 0.5,
+            rx,
+            ry,
+            height,
+        });
+    }
     /// An ellipse over natural ground only.
     pub fn ellipse_ground(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain) {
         for y in c.y - ry..=c.y + ry {
@@ -305,11 +368,13 @@ impl Builder {
             }
         }
     }
-    /// A rough, noisy blob (natural-looking lakes, swamps, rocky outcrops).
+    /// A rough blob with a bending edge (natural-looking lakes, swamps, rocky outcrops).
     pub fn blob(&mut self, c: TilePos, rx: i32, ry: i32, t: Terrain, only_ground: bool) {
         for y in c.y - ry - 2..=c.y + ry + 2 {
             for x in c.x - rx - 2..=c.x + rx + 2 {
-                let n = (hash(x, y) % 100) as f32 / 100.0;
+                // Smooth noise a few tiles across, so the edge bends instead of fraying
+                // into single-tile specks.
+                let n = heights::value_noise(x as f32, y as f32, 4.0, c.x ^ (c.y << 8));
                 let d = ((x - c.x) as f32 / rx.max(1) as f32).powi(2)
                     + ((y - c.y) as f32 / ry.max(1) as f32).powi(2);
                 if d + n * 0.3 < 1.0 {
@@ -499,7 +564,46 @@ impl Builder {
             }
         }
     }
-    /// A building: walls of `wall`, a floor of `floor`, and doorways.
+    /// A wall of `material` on the `side` edge of `p` (and the matching edge beyond).
+    pub fn wall_edge(&mut self, p: TilePos, side: Side, material: Material) {
+        crate::walls::set_wall(&mut self.walls, p, side, material);
+    }
+
+    /// Does a wall stand on any edge of `p`?
+    pub fn has_walls(&self, p: TilePos) -> bool {
+        in_map(p.x, p.y) && self.walls[tile_index(p.x, p.y)] & crate::walls::WALLS != 0
+    }
+
+    /// Is there a wall on the edge between cardinal neighbours `a` and `b`?
+    pub fn wall_between(&self, a: TilePos, b: TilePos) -> bool {
+        crate::walls::shut(&self.walls, a, b, crate::walls::WALLS)
+    }
+
+    /// Knock out the wall on the `side` edge of `p` (a ruin's hole).
+    pub fn clear_wall_edge(&mut self, p: TilePos, side: Side) {
+        crate::walls::set_edge(&mut self.walls, p, side, false, Side::bit);
+    }
+
+    /// Can a building claim this tile (natural ground or a floor, nothing on it, not kept
+    /// open, not part of a moved original town)?
+    fn buildable(&self, p: TilePos) -> bool {
+        self.get(p).is_some_and(|t| {
+            is_soft(t)
+                || matches!(
+                    t,
+                    Terrain::StoneFloor | Terrain::DirtPath | Terrain::WoodFloor | Terrain::Wheat
+                )
+        }) && !self.occupied(p)
+            && !self.is_protected(p)
+            && !self.is_reserved(p)
+    }
+
+    /// A building: a floor of `floor` over the whole rectangle, walls of `wall` on its
+    /// outer edges and a door in each doorway (timber houses get closed doors, stone halls
+    /// doors that stand open, fenced pens plain gaps). Every tile inside the walls can be
+    /// stood on. A border tile that can't be built on (a road, a
+    /// kept-open spot) is left as it is, without walls: a gap. See `walls`.
+    /// https://oldschool.runescape.wiki/w/Pathfinding
     pub fn building(
         &mut self,
         a: TilePos,
@@ -508,31 +612,72 @@ impl Builder {
         floor: Terrain,
         doors: &[TilePos],
     ) {
+        let (material, door) = match wall {
+            Terrain::HouseWall => (Material::Timber, Some(DoorState::Closed)),
+            Terrain::Fence => (Material::Fence, None),
+            _ => (Material::Stone, Some(DoorState::Fixed)),
+        };
         let (x0, x1, y0, y1) = (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y));
-        for y in y0 + 1..y1 {
-            for x in x0 + 1..x1 {
+        let mut border = Vec::new();
+        for y in y0..=y1 {
+            for x in x0..=x1 {
                 let p = TilePos::new(x, y);
-                if let Some(t) = self.get(p) {
-                    if is_soft(t)
-                        || matches!(
-                            t,
-                            Terrain::StoneFloor
-                                | Terrain::DirtPath
-                                | Terrain::WoodFloor
-                                | Terrain::Wheat
-                        )
-                    {
+                let on_border = x == x0 || x == x1 || y == y0 || y == y1;
+                if !on_border {
+                    if self.get(p).is_some_and(|t| {
+                        is_soft(t)
+                            || matches!(
+                                t,
+                                Terrain::StoneFloor
+                                    | Terrain::DirtPath
+                                    | Terrain::WoodFloor
+                                    | Terrain::Wheat
+                            )
+                    }) {
                         self.set(p, floor);
                     }
+                } else if doors.contains(&p) {
+                    if self.get(p).is_some_and(|t| t.is_walkable() || is_soft(t)) {
+                        self.set(p, floor);
+                    }
+                    border.push(p);
+                } else if self.buildable(p) {
+                    self.set(p, floor);
+                    border.push(p);
                 }
             }
         }
-        let doors = doors.to_vec();
-        self.ring(a, b, wall, &|p| doors.contains(&p));
-        for d in doors {
-            if self.get(d).is_some_and(|t| t.is_walkable() || is_soft(t)) {
-                self.set(d, floor);
+        if let Some(style) = crate::roofs::style_for(material) {
+            self.roof(crate::roofs::Roof::new(a, b, style));
+        }
+        for p in border {
+            let outer = [
+                (p.y == y0, Side::N),
+                (p.x == x1, Side::E),
+                (p.y == y1, Side::S),
+                (p.x == x0, Side::W),
+            ];
+            let is_door = doors.contains(&p);
+            // A doorway opens through one outer edge (the first, at a corner).
+            let way_out = outer.iter().find(|o| o.0).map(|o| o.1);
+            for (on, side) in outer {
+                if !on {
+                    continue;
+                }
+                if is_door && Some(side) == way_out {
+                    if let Some(state) = door {
+                        self.object(p, ObjectKind::Door(side, state));
+                    }
+                } else {
+                    self.wall_edge(p, side, material);
+                }
             }
+        }
+    }
+    /// Record a building's roof (none in the dungeons, which have rock overhead).
+    pub fn roof(&mut self, roof: crate::roofs::Roof) {
+        if roof.min.y < DUNGEON_Y {
+            crate::roofs::add(&mut self.roofs, roof);
         }
     }
     /// A timber house with a wooden floor.
@@ -563,6 +708,18 @@ impl Builder {
         }
         if self.get(door).is_some() {
             self.set(door, Terrain::StoneFloor);
+        }
+        // A small tower is capped with a spire; bigger rings are walled yards.
+        if r <= TOWER_SPIRE_R {
+            let (a, b) = (
+                TilePos::new(c.x - r, c.y - r),
+                TilePos::new(c.x + r, c.y + r),
+            );
+            self.roof(crate::roofs::Roof::new(
+                a,
+                b,
+                crate::roofs::RoofStyle::Spire,
+            ));
         }
     }
     /// A plaza of paving.
@@ -613,6 +770,47 @@ impl Builder {
         self.occupant[tile_index(p.x, p.y)] = id;
         Some(id)
     }
+    /// Take away the object on a tile, if there is one (an arena wall going up over a tree).
+    pub fn remove_object(&mut self, p: TilePos) {
+        if !self.occupied(p) {
+            return;
+        }
+        let i = tile_index(p.x, p.y);
+        let id = self.occupant[i];
+        self.objects.retain(|o| o.id != id);
+        self.occupant[i] = 0;
+    }
+    /// A well on paving: replaces whatever was there (an old water tile, say).
+    pub fn well(&mut self, p: TilePos) -> Option<usize> {
+        self.set_raw(p, Terrain::StoneFloor);
+        self.object(p, ObjectKind::Well)
+    }
+    /// A fountain whose basin covers `w` by `h` tiles from `nw`, on paving, with a ring of
+    /// paving around it. At most 2 deep one way, so every basin tile can be reached.
+    pub fn fountain(&mut self, nw: TilePos, w: u8, h: u8) {
+        debug_assert!(
+            w.min(h) <= 2,
+            "a fountain's middle tiles must stay reachable"
+        );
+        for y in -1..=h as i32 {
+            for x in -1..=w as i32 {
+                let p = TilePos::new(nw.x + x, nw.y + y);
+                let inside = (0..w as i32).contains(&x) && (0..h as i32).contains(&y);
+                if inside || self.get(p) == Some(Terrain::Water) {
+                    self.set_raw(p, Terrain::StoneFloor);
+                }
+            }
+        }
+        for dy in 0..h {
+            for dx in 0..w {
+                let p = TilePos::new(nw.x + dx as i32, nw.y + dy as i32);
+                self.object(
+                    p,
+                    ObjectKind::Fountain(crate::world::Basin { w, h, dx, dy }),
+                );
+            }
+        }
+    }
     /// Place an object only where it can't box anything in: natural ground, nothing
     /// around it, no road or protected spot next to it. Used for scattered scenery.
     pub fn scenery(&mut self, p: TilePos, kind: ObjectKind) -> Option<usize> {
@@ -623,7 +821,7 @@ impl Builder {
         for dy in -1..=1 {
             for dx in -1..=1 {
                 let n = TilePos::new(p.x + dx, p.y + dy);
-                if self.occupied(n) || self.is_protected(n) {
+                if self.occupied(n) || self.is_protected(n) || self.has_walls(n) {
                     return None;
                 }
                 if let Some(nt) = self.get(n) {
@@ -733,44 +931,91 @@ impl Builder {
             store: GeneralStore::named(name, stock),
         });
     }
-    /// A bank: booths along `booths` (a row of tiles) with a banker behind each pair.
-    /// Bankers stand on `banker_row_offset` (dx, dy) from each booth.
-    pub fn bank_booths(&mut self, booths: &[TilePos], banker_offset: (i32, i32)) {
-        for (i, &b) in booths.iter().enumerate() {
-            self.object(b, ObjectKind::BankBooth);
-            if i % 2 == 0 {
-                self.npc(
-                    NpcKind::Banker,
-                    TilePos::new(b.x + banker_offset.0, b.y + banker_offset.1),
-                );
+    /// A bank counter: a booth on every tile of the straight row from `a` to `b`, and a
+    /// banker behind each booth, `behind` (dx, dy) from it. The counter is unbroken, so
+    /// the staff aisle behind it is closed to players, who bank across the booths.
+    /// https://oldschool.runescape.wiki/w/Bank_booth
+    pub fn bank_counter(&mut self, a: TilePos, b: TilePos, behind: (i32, i32)) {
+        let (dx, dy) = ((b.x - a.x).signum(), (b.y - a.y).signum());
+        let n = (b.x - a.x).abs().max((b.y - a.y).abs());
+        for k in 0..=n {
+            let p = TilePos::new(a.x + dx * k, a.y + dy * k);
+            self.object(p, ObjectKind::BankBooth);
+            let staff = TilePos::new(p.x + behind.0, p.y + behind.1);
+            if self.object_kind_at(p) == Some(ObjectKind::BankBooth)
+                && self.get(staff).is_some_and(|t| t.is_walkable())
+            {
+                self.npc(NpcKind::Banker, staff);
             }
         }
     }
-    /// A complete bank building: a stone hall with a door on the south side and a row
-    /// of booths along the north wall, bankers behind them.
+    /// The kind of object on `p`, if any.
+    fn object_kind_at(&self, p: TilePos) -> Option<ObjectKind> {
+        if !self.occupied(p) {
+            return None;
+        }
+        let id = self.occupant[tile_index(p.x, p.y)];
+        self.objects.iter().find(|o| o.id == id).map(|o| o.kind)
+    }
+    /// Whether a wall stands on the edge `side` of `p`.
+    fn wall_on(&self, p: TilePos, side: crate::walls::Side) -> bool {
+        in_map(p.x, p.y) && self.walls[tile_index(p.x, p.y)] & side.bit() != 0
+    }
+    /// A bank inside a room built some other way: booths along `booths` (a row of
+    /// tiles), joined into one counter that runs on to the room's walls at both ends
+    /// (when walls are near), with a banker behind each booth at `banker_offset`.
+    pub fn bank_booths(&mut self, booths: &[TilePos], banker_offset: (i32, i32)) {
+        let (Some(&first), Some(&last)) = (booths.first(), booths.last()) else {
+            return;
+        };
+        let along_x = first.y == last.y;
+        let key = |p: &TilePos| if along_x { p.x } else { p.y };
+        let lo = *booths.iter().min_by_key(|p| key(p)).unwrap();
+        let hi = *booths.iter().max_by_key(|p| key(p)).unwrap();
+        let (step, side_lo, side_hi) = if along_x {
+            ((1, 0), crate::walls::Side::W, crate::walls::Side::E)
+        } else {
+            ((0, 1), crate::walls::Side::N, crate::walls::Side::S)
+        };
+        // Run on from an end to the wall, if one stands within a few tiles.
+        let reach = |b: &Self, from: TilePos, sign: i32, side: crate::walls::Side| {
+            let mut p = from;
+            for _ in 0..6 {
+                if b.wall_on(p, side) {
+                    return Some(p);
+                }
+                let q = TilePos::new(p.x + step.0 * sign, p.y + step.1 * sign);
+                if !b.walkable(q) {
+                    return b.get(q).is_some_and(|t| !t.is_walkable()).then_some(p);
+                }
+                p = q;
+            }
+            None
+        };
+        let (a, c) = match (reach(self, lo, -1, side_lo), reach(self, hi, 1, side_hi)) {
+            (Some(a), Some(c)) => (a, c),
+            _ => (lo, hi),
+        };
+        self.bank_counter(a, c, banker_offset);
+    }
+    /// A complete bank building: a stone hall with a door on the south side and an
+    /// unbroken counter of booths across it near the north wall, bankers behind it.
     pub fn bank(&mut self, a: TilePos, b: TilePos) {
         let (x0, x1, y0, y1) = (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y));
         let door = TilePos::new((x0 + x1) / 2, y1);
         self.hall(a, b, &[door]);
-        let booths: Vec<TilePos> = (x0 + 2..x1 - 1)
-            .step_by(2)
-            .map(|x| TilePos::new(x, y0 + 2))
-            .collect();
-        for &bt in &booths {
-            self.object(bt, ObjectKind::BankBooth);
-        }
-        for (i, bt) in booths.iter().enumerate() {
-            if i % 2 == 0 {
-                self.npc(NpcKind::Banker, TilePos::new(bt.x, bt.y - 1));
-            }
-        }
+        self.bank_counter(TilePos::new(x0, y0 + 2), TilePos::new(x1, y0 + 2), (0, -1));
     }
     /// An item lying on the ground that respawns after being picked up.
     pub fn item_spawn(&mut self, p: TilePos, item: ItemId, amount: u32, respawn_ticks: u32) {
         self.protect(p);
         self.item_spawns.push(ItemSpawn {
             pos: p,
-            stack: ItemStack { id: item, amount },
+            stack: ItemStack {
+                id: item,
+                amount,
+                noted: false,
+            },
             respawn_ticks,
             timer: 0,
         });
@@ -785,6 +1030,7 @@ impl Builder {
             pos: p,
             reach,
             name,
+            realm: self.realm,
         });
     }
     /// A name on the world map (also used as a region name).
@@ -830,6 +1076,7 @@ impl Builder {
                 name,
                 network,
                 cost,
+                requires: crate::rules::transport::unlock(network),
             });
         }
     }
@@ -890,8 +1137,101 @@ impl Builder {
         });
     }
 
+    /// Fishing spots are patches of water by a walkable shore, fished from the land
+    /// (https://oldschool.runescape.wiki/w/Fishing_spot). Regions place them on the shore
+    /// tile itself, so move each one onto the nearest free water tile (up to two tiles
+    /// away) that has walkable land beside it, or drop it when there is none.
+    fn spots_onto_water(&mut self) {
+        const SIDES: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        let mut keep = vec![true; self.objects.len()];
+        for i in 0..self.objects.len() {
+            let o = &self.objects[i];
+            if o.kind != ObjectKind::FishingSpotNet {
+                continue;
+            }
+            let from = o.pos;
+            let fishable = |b: &Self, p: TilePos| {
+                b.get(p) == Some(Terrain::Water)
+                    && (!b.occupied(p) || p == from)
+                    && SIDES
+                        .iter()
+                        .any(|&(dx, dy)| b.open_shore(TilePos::new(p.x + dx, p.y + dy)))
+            };
+            if fishable(self, from) {
+                continue;
+            }
+            // Nearest first: the four sides, then the diagonals, then two tiles out.
+            let mut near: Vec<TilePos> = (-2..=2i32)
+                .flat_map(|dy| (-2..=2i32).map(move |dx| TilePos::new(from.x + dx, from.y + dy)))
+                .filter(|&p| p != from)
+                .collect();
+            near.sort_by_key(|p| {
+                let (dx, dy) = ((p.x - from.x).abs(), (p.y - from.y).abs());
+                (dx.max(dy), dx + dy)
+            });
+            // Moving off the shore frees that tile, so it can be the bank fished from.
+            let id = self.occupant[tile_index(from.x, from.y)];
+            self.occupant[tile_index(from.x, from.y)] = 0;
+            match near.into_iter().find(|&p| fishable(self, p)) {
+                Some(to) => {
+                    self.occupant[tile_index(to.x, to.y)] = id;
+                    self.objects[i].pos = to;
+                }
+                None => keep[i] = false,
+            }
+        }
+        let mut k = keep.into_iter();
+        self.objects.retain(|_| k.next().unwrap_or(true));
+    }
+
+    /// Whether `p` is walkable land that opens onto more than a walled-in pocket, so a
+    /// player can stand there to fish.
+    fn open_shore(&self, p: TilePos) -> bool {
+        const ROOMY: usize = 16;
+        if !self.walkable(p) {
+            return false;
+        }
+        let mut seen = vec![p];
+        let mut next = 0;
+        while next < seen.len() && seen.len() < ROOMY {
+            let at = seen[next];
+            next += 1;
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = TilePos::new(at.x + dx, at.y + dy);
+                if self.walkable(n) && !self.wall_between(at, n) && !seen.contains(&n) {
+                    seen.push(n);
+                }
+            }
+        }
+        seen.len() >= ROOMY
+    }
+
     /// Turn everything into the parts a `World` needs.
     pub fn finish(mut self) -> Built {
+        self.settle();
+        edge_walls::convert(&mut self);
+        Built {
+            heights: heights::build(&self.tiles, &self.peaks),
+            tiles: self.tiles,
+            objects: self.objects,
+            next_obj: self.next_obj,
+            spawns: self.spawns,
+            shops: self.shops,
+            stations: self.stations,
+            climbs: self.climbs,
+            item_spawns: self.item_spawns,
+            regions: self.regions,
+            labels: self.labels,
+            signposts: self.signposts,
+            walls: self.walls,
+            shortcuts: self.shortcuts,
+            roofs: self.roofs,
+        }
+    }
+
+    /// Tidying before the walls move onto edges: fishing spots onto water, creatures off
+    /// walls, and roofs for the tile-walled houses.
+    fn settle(&mut self) {
         // A later pass may have flooded the shore under a fishing spot; drop any
         // spot that no longer has dry land beside it.
         let tiles = &self.tiles;
@@ -903,6 +1243,7 @@ impl Builder {
                     .iter()
                     .any(|(dx, dy)| dry(o.pos.x + dx, o.pos.y + dy))
         });
+        self.spots_onto_water();
         // Walls drawn after a creature was placed can land on top of it: move such
         // spawns to the nearest open tile, or drop them.
         let tiles = &self.tiles;
@@ -920,16 +1261,9 @@ impl Builder {
                     .map(|q| (k, q))
             })
             .collect();
-        Built {
-            tiles: self.tiles,
-            objects: self.objects,
-            next_obj: self.next_obj,
-            spawns: self.spawns,
-            shops: self.shops,
-            stations: self.stations,
-            item_spawns: self.item_spawns,
-            regions: self.regions,
-            labels: self.labels,
+        let old_houses = crate::roofs::tile_houses(&self.tiles, MAP_WIDTH, MAP_HEIGHT, &self.roofs);
+        for roof in old_houses {
+            self.roof(roof);
         }
     }
 }
@@ -942,28 +1276,36 @@ impl Default for Builder {
 
 pub struct Built {
     pub tiles: Vec<Terrain>,
+    /// Corner heights built from the finished tiles (never saved).
+    pub heights: crate::heightfield::Heightfield,
     pub objects: Vec<WorldObject>,
     pub next_obj: usize,
     pub spawns: Vec<(NpcKind, TilePos)>,
     pub shops: Vec<ShopDef>,
     pub stations: Vec<Station>,
+    pub climbs: Vec<crate::floors::Climb>,
     pub item_spawns: Vec<ItemSpawn>,
     pub regions: Vec<RegionName>,
     pub labels: Vec<MapLabel>,
+    pub signposts: Vec<crate::signposts::Signpost>,
+    /// Walls on tile edges (see `walls`).
+    pub walls: Vec<u16>,
+    pub shortcuts: Vec<crate::shortcuts::Shortcut>,
+    pub roofs: Vec<crate::roofs::Roof>,
 }
 
 /// Build the whole world, once. `World::new` clones the result.
-/// Each town's waystone on the first free tile nearest its anchor.
-fn place_waystones(b: &mut Builder) {
-    for (i, w) in crate::respawn::WAYSTONES.iter().enumerate() {
+/// Each town's steward on the first free tile nearest its respawn point.
+fn place_stewards(b: &mut Builder) {
+    for (i, w) in crate::respawn::RESPAWN_POINTS.iter().enumerate() {
         let a = w.anchor;
         'search: for r in 1..10 {
             for dy in -r..=r {
                 for dx in -r..=r {
                     let p = TilePos::new(a.x + dx, a.y + dy);
-                    if (dx.abs() == r || dy.abs() == r)
-                        && b.object(p, ObjectKind::Waystone(i as u8)).is_some()
-                    {
+                    let free = b.get(p).is_some_and(|t| t.is_walkable()) && !b.occupied(p);
+                    if (dx.abs() == r || dy.abs() == r) && free {
+                        b.npc(NpcKind::Steward(i as u8), p);
                         break 'search;
                     }
                 }
@@ -972,15 +1314,72 @@ fn place_waystones(b: &mut Builder) {
     }
 }
 
+/// A signpost beside every road junction whose roads lead somewhere named (see
+/// `signposts`). Runs after the towns and roads are all down, before the scattered trees.
+fn place_signposts(b: &mut Builder) {
+    let tiles = b.tiles.clone();
+    let terrain = |p: TilePos| in_map(p.x, p.y).then(|| tiles[tile_index(p.x, p.y)]);
+    for c in crate::signposts::junctions(&terrain, MAP_WIDTH) {
+        let Some(arms) = crate::signposts::arms_at(c, &terrain, &b.regions) else {
+            continue;
+        };
+        let free =
+            |p: TilePos| terrain(p).is_some_and(is_soft) && !b.occupied(p) && !b.is_protected(p);
+        let Some(pos) = crate::signposts::post_spot(c, &terrain, free) else {
+            continue;
+        };
+        let index = b.signposts.len() as u16;
+        if b.object(pos, ObjectKind::Signpost(index)).is_some() {
+            b.signposts.push(crate::signposts::Signpost {
+                pos,
+                junction: c,
+                arms,
+            });
+        }
+    }
+}
+
+/// An object at each end of every agility shortcut (see `shortcuts`). Runs last, so the
+/// ends land clear of trees and the other objects keep their ids.
+fn place_shortcuts(b: &mut Builder) {
+    for spot in crate::shortcuts::SPOTS {
+        let tiles = &b.tiles;
+        let terrain = |p: TilePos| in_map(p.x, p.y).then(|| tiles[tile_index(p.x, p.y)]);
+        let free = |p: TilePos| !b.occupied(p);
+        let Some(ends) = crate::shortcuts::fit(spot, &terrain, &free) else {
+            continue;
+        };
+        let index = b.shortcuts.len() as u16;
+        for end in ends {
+            b.object(end, ObjectKind::Shortcut(spot.kind, index));
+        }
+        b.shortcuts.push(crate::shortcuts::Shortcut {
+            kind: spot.kind,
+            level: spot.level,
+            xp_tenths: spot.xp_tenths,
+            ends,
+        });
+    }
+}
+
 pub fn generate() -> Built {
+    built_up().finish()
+}
+
+/// Every kingdom built, before `Builder::finish`.
+fn built_up() -> Builder {
     let mut b = Builder::new();
     base::paint(&mut b);
     legacy_stamp::stamp(&mut b);
     regions::build_all(&mut b);
+    floors::build(&mut b);
+    crate::arenas::build(&mut b);
     transport::build(&mut b);
+    place_signposts(&mut b);
     base::decorate(&mut b);
-    place_waystones(&mut b);
+    place_stewards(&mut b);
+    place_shortcuts(&mut b);
     debug_assert!(b.tiles.len() == (MAP_WIDTH * MAP_HEIGHT) as usize);
     let _ = SURFACE_H;
-    b.finish()
+    b
 }

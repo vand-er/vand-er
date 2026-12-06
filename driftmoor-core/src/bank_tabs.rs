@@ -66,7 +66,11 @@ mod tests {
 
     #[test]
     fn a_tab_shows_only_its_items_and_all_shows_untabbed_first() {
-        let line = |id| ItemStack { id, amount: 1 };
+        let line = |id| ItemStack {
+            id,
+            amount: 1,
+            noted: false,
+        };
         let bank = [
             line(ItemId::Logs),
             line(ItemId::Coins),

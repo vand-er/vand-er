@@ -21,7 +21,7 @@ pub const CODES: [(&str, Code); 13] = [
     ("Ring of the mudflats", [1, 3, 2]),
     ("Ring of the ogre hills", [2, 1, 1]),
     ("Ring of the elven swamp", [3, 0, 0]),
-    ("Ring of the gnome woods", [0, 2, 3]),
+    ("Ring of the treehold woods", [0, 2, 3]),
     ("Ring of the fishing lake", [1, 1, 2]),
     ("Ring of the troll highlands", [2, 3, 0]),
     ("Ring of the haunted swamp", [3, 2, 3]),

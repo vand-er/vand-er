@@ -1,6 +1,7 @@
 //! The full world map: its view state, its picture, and drawing it.
 
 use super::*;
+use crate::render::text as font;
 
 /// Pan and zoom of the open world map.
 pub struct WorldMapView {
@@ -35,7 +36,8 @@ impl WorldMapView {
 
     /// The map area of the game view (below the title bar).
     pub fn area() -> Rect {
-        Rect::new(VIEW_X, VIEW_Y + MAP_BAR_H, VIEW_W, VIEW_H - MAP_BAR_H)
+        let free = frame::layout().free;
+        Rect::new(free.x, free.y + MAP_BAR_H, free.w, free.h - MAP_BAR_H)
     }
 
     /// The zoom at which the whole continent fits the map area.
@@ -75,7 +77,8 @@ impl WorldMapView {
     }
 }
 
-/// Build the world map picture: one pixel per surface tile, objects as darker dots.
+/// Build the world map picture: one pixel per surface tile, objects as darker dots. A
+/// tile with a wall on an edge takes the wall's colour, and doors are red.
 pub fn build_world_map(world: &World) -> Texture2D {
     let (w, h) = (
         crate::types::MAP_WIDTH as u16,
@@ -84,7 +87,19 @@ pub fn build_world_map(world: &World) -> Texture2D {
     let mut img = Image::gen_image_color(w, h, BLACK);
     for y in 0..h as i32 {
         for x in 0..w as i32 {
-            let (r, g, b) = world.get_terrain(TilePos::new(x, y)).map_rgb();
+            let p = TilePos::new(x, y);
+            let edges = world.edges_at(p);
+            let (r, g, b) = if edges & driftmoor_core::walls::WALLS != 0 {
+                use driftmoor_core::walls::Material;
+                let wall = match Material::of(edges) {
+                    Material::Timber => crate::world::Terrain::HouseWall,
+                    Material::Stone => crate::world::Terrain::CastleWall,
+                    Material::Fence => crate::world::Terrain::Fence,
+                };
+                wall.map_rgb()
+            } else {
+                world.get_terrain(p).map_rgb()
+            };
             img.set_pixel(x as u32, y as u32, Color::from_rgba(r, g, b, 255));
         }
     }
@@ -93,6 +108,10 @@ pub fn build_world_map(world: &World) -> Texture2D {
             let c = match o.kind {
                 crate::world::ObjectKind::Transport(_) => Color::from_rgba(120, 220, 255, 255),
                 crate::world::ObjectKind::BankBooth => Color::from_rgba(255, 215, 60, 255),
+                crate::world::ObjectKind::Well | crate::world::ObjectKind::Fountain(_) => {
+                    Color::from_rgba(60, 110, 200, 255)
+                }
+                crate::world::ObjectKind::Door(..) => Color::from_rgba(230, 40, 25, 255),
                 _ => Color::from_rgba(25, 60, 25, 255),
             };
             img.set_pixel(o.pos.x as u32, o.pos.y as u32, c);
@@ -112,9 +131,11 @@ pub(super) fn draw_world_map(
     clue: Option<TilePos>,
     quest: Option<TilePos>,
     quest_icons: Vec<driftmoor_core::map_icons::MapIcon>,
-    mouse: Vec2,
-    clicked: bool,
+    route: &[TilePos],
+    input: &Input,
 ) {
+    let free = frame::layout().free;
+    let (mouse, clicked) = (input.mouse, input.left_clicked);
     if ui.world_map_tex.is_none() {
         ui.world_map_tex = Some(build_world_map(world));
     }
@@ -139,10 +160,10 @@ pub(super) fn draw_world_map(
         )
     };
     draw_rectangle(
-        VIEW_X,
-        VIEW_Y,
-        VIEW_W,
-        VIEW_H,
+        free.x,
+        free.y,
+        free.w,
+        free.h,
         Color::new(0.08, 0.16, 0.3, 1.0),
     );
     // Only the part of the map that is on screen (all of it when zoomed right out).
@@ -169,7 +190,9 @@ pub(super) fn draw_world_map(
     draw_labels(world, view, zoom, &to_screen);
     let mut icons = map_icons::cached(&mut ui.map_icons, world).to_vec();
     icons.extend(quest_icons);
+    draw_route(route, view, &to_screen);
     let map = ui.world_map.as_mut().unwrap();
+    let on_key = map.key_open || Rect::new(view.x, view.y + view.h - 36.0, 72.0, 36.0).contains(mouse);
     let flash = draw_key(map, mouse, clicked);
     draw_icons(&icons, map.hidden, flash, view, zoom, mouse, &to_screen);
     // The carried clue's dig spot.
@@ -191,6 +214,29 @@ pub(super) fn draw_world_map(
     if view.contains(me) {
         draw_circle(me.x, me.y, 5.0, BLACK);
         draw_circle(me.x, me.y, 3.5, WHITE);
+    }
+    // Right-click the map: walk a route there (Set route here), or clear it.
+    if input.right_clicked && !input.menu_open && view.contains(mouse) && !on_key {
+        let t = center + (mouse - view.center()) / zoom;
+        let tile = TilePos::new(t.x.floor() as i32, t.y.floor() as i32);
+        let white = WHITE;
+        let mut options = vec![MenuOption {
+            label: "Set route here".to_string(),
+            target_name: String::new(),
+            target_color: white,
+            target_level: None,
+            action: Command::SetRoute(Some(tile)),
+        }];
+        if !route.is_empty() {
+            options.push(MenuOption {
+                label: "Clear route".to_string(),
+                target_name: String::new(),
+                target_color: white,
+                target_level: None,
+                action: Command::SetRoute(None),
+            });
+        }
+        quantity::open_menu(ui, input, options);
     }
     let (close, whole) = draw_title_bar(mouse, zoom <= min_zoom + 1e-3);
     let map = ui.world_map.as_mut().unwrap();
@@ -277,16 +323,20 @@ fn draw_labels(world: &World, view: Rect, zoom: f32, to_screen: &dyn Fn(Vec2) ->
             LabelKind::Dungeon => (3, 13.0, Color::new(1.0, 0.75, 0.5, 1.0)),
             LabelKind::Boss => (4, 12.0, Color::new(1.0, 0.45, 0.4, 1.0)),
         };
-        let w = measure_text(l.name, None, size as u16, 1.0).width;
-        let r = Rect::new(p.x - w / 2.0, p.y - size * 0.75, w, size);
+        // Overlap is judged at the size the text is really drawn at.
+        let (w, px) = (font::measure(l.name, size), font::snap_size(size));
+        let r = Rect::new(p.x - w / 2.0, p.y - px * 0.75, w, px);
+        // Whole labels only: the interface sits right beside the map in Resizable.
+        if !view.contains(r.point()) || !view.contains(r.point() + r.size()) {
+            continue;
+        }
         cands.push((rank, r, l.name, size, col));
     }
     let rects: Vec<(u8, Rect)> = cands.iter().map(|c| (c.0, c.1)).collect();
     for i in place_labels(&rects) {
         let (_, r, name, size, col) = cands[i];
-        let (x, y) = (r.x.round(), (r.y + size * 0.75).round());
-        draw_text(name, x + 1.0, y + 1.0, size, BLACK);
-        draw_text(name, x, y, size, col);
+        let y = r.y + font::snap_size(size) * 0.75;
+        font::hard_shadow_text(name, r.x, y, size, col);
     }
 }
 
@@ -327,15 +377,16 @@ mod label_tests {
 
 /// The bar across the top with its "whole map" and close buttons; returns their rectangles.
 fn draw_title_bar(mouse: Vec2, showing_all: bool) -> (Rect, Rect) {
+    let free = frame::layout().free;
     draw_rectangle(
-        VIEW_X,
-        VIEW_Y,
-        VIEW_W,
+        free.x,
+        free.y,
+        free.w,
         MAP_BAR_H,
         Color::new(0.08, 0.06, 0.04, 1.0),
     );
-    text("World map", VIEW_X + 8.0, VIEW_Y + 18.0, 16.0, HIGHLIGHT);
-    let close = Rect::new(VIEW_X + VIEW_W - 30.0, VIEW_Y + 2.0, 26.0, 22.0);
+    text("World map", free.x + 8.0, free.y + 18.0, 16.0, HIGHLIGHT);
+    let close = Rect::new(free.x + free.w - 30.0, free.y + 2.0, 26.0, 22.0);
     frame::button(
         close.x,
         close.y,
@@ -392,7 +443,7 @@ fn draw_icons(
             continue;
         }
         let at = to_screen(vec2(icon.pos.x as f32 + 0.5, icon.pos.y as f32 + 0.5));
-        if !view.contains(at) {
+        if !view.contains(at - Vec2::splat(r)) || !view.contains(at + Vec2::splat(r)) {
             continue;
         }
         if flashing && blink {
@@ -408,7 +459,7 @@ fn draw_icons(
             Some(q) => format!("{} ({})", icon.name, quest_status_word(q)),
             None => icon.name.clone(),
         };
-        let w = measure_text(&label, None, 15, 1.0).width + 10.0;
+        let w = font::measure(&label, 15.0) + 10.0;
         let x = (at.x + 10.0).min(view.x + view.w - w - 2.0);
         let y = (at.y - 24.0).max(view.y + 2.0);
         draw_rectangle(x, y, w, 20.0, Color::new(0.05, 0.04, 0.03, 0.9));
@@ -554,4 +605,28 @@ fn draw_search(
         }
     }
     None
+}
+
+/// The route guide's way ahead: a dotted line on the map, ringed at the goal.
+fn draw_route(route: &[TilePos], view: Rect, to_screen: &dyn Fn(Vec2) -> Vec2) {
+    let Some(goal) = route.last() else {
+        return;
+    };
+    let col = Color::new(1.0, 0.85, 0.25, 1.0);
+    let at = |p: &TilePos| to_screen(vec2(p.x as f32 + 0.5, p.y as f32 + 0.5));
+    let mut last: Option<Vec2> = None;
+    for p in route.iter().filter(|p| p.y < crate::types::SURFACE_H) {
+        let s = at(p);
+        // A dot every few pixels however far the map is zoomed.
+        if last.is_some_and(|l| l.distance(s) < 5.0) || !view.contains(s) {
+            continue;
+        }
+        draw_circle(s.x, s.y, 2.2, BLACK);
+        draw_circle(s.x, s.y, 1.5, col);
+        last = Some(s);
+    }
+    let g = at(goal);
+    if view.contains(g) {
+        draw_circle_lines(g.x, g.y, 6.0, 2.0, col);
+    }
 }

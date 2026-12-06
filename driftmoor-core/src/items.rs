@@ -18,6 +18,9 @@ pub struct EquipmentBonus {
     pub prayer_bonus: i32,
     /// Ammunition's ranged strength, for the ranged max hit.
     pub ranged_strength: i32,
+    /// Magic damage, in percent: raises the max hit of combat spells.
+    /// https://oldschool.runescape.wiki/w/Magic_damage
+    pub magic_damage: i32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -28,7 +31,8 @@ pub struct ItemDef {
     pub req_skill: Option<(Skill, u32)>,
     pub attack_speed_ticks: u8,
     pub heal_amount: u32,
-    pub prayer_xp: u32,
+    /// Prayer XP for burying it, in tenths (bones are 4.5).
+    pub prayer_xp_tenths: u32,
     pub value: u32,
     pub bonus: EquipmentBonus,
 }
@@ -43,7 +47,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
@@ -54,7 +58,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -65,7 +69,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -76,7 +80,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -87,7 +91,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 10,
                 bonus: EquipmentBonus::default(),
             },
@@ -98,7 +102,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -109,7 +113,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 60,
                 bonus: EquipmentBonus::default(),
             },
@@ -120,7 +124,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -131,7 +135,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 6,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus {
                     attack_crush: 1,
@@ -145,7 +149,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 8,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
@@ -156,7 +160,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 2,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
             },
@@ -167,7 +171,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 60)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 30000,
                 bonus: EquipmentBonus {
                     attack_stab: 40,
@@ -183,7 +187,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 70)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1500000,
                 bonus: EquipmentBonus {
                     attack_slash: 82,
@@ -198,7 +202,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 180,
                 bonus: EquipmentBonus::default(),
             },
@@ -209,7 +213,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 320,
                 bonus: EquipmentBonus::default(),
             },
@@ -220,7 +224,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 6,
                 bonus: EquipmentBonus::default(),
             },
@@ -231,7 +235,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -242,7 +246,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 21,
                 bonus: EquipmentBonus {
                     defence_stab: 2,
@@ -258,7 +262,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 12,
                 bonus: EquipmentBonus::default(),
             },
@@ -269,7 +273,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus::default(),
             },
@@ -280,7 +284,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -291,7 +295,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 45,
                 bonus: EquipmentBonus::default(),
             },
@@ -302,7 +306,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 15,
                 bonus: EquipmentBonus::default(),
             },
@@ -313,7 +317,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 38,
                 bonus: EquipmentBonus::default(),
             },
@@ -324,7 +328,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 450,
                 bonus: EquipmentBonus::default(),
             },
@@ -335,7 +339,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -346,7 +350,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 100,
                 bonus: EquipmentBonus::default(),
             },
@@ -357,7 +361,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
@@ -368,7 +372,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1500,
                 bonus: EquipmentBonus {
                     attack_crush: 6,
@@ -385,7 +389,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 25,
                 bonus: EquipmentBonus::default(),
             },
@@ -396,7 +400,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -407,7 +411,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 5)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5000,
                 bonus: EquipmentBonus {
                     defence_stab: 22,
@@ -423,7 +427,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 65)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 18500000,
                 bonus: EquipmentBonus {
                     defence_stab: 98,
@@ -442,7 +446,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 65)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 19200000,
                 bonus: EquipmentBonus {
                     defence_stab: 71,
@@ -461,7 +465,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 75)),
                 attack_speed_ticks: 6,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 12500000,
                 bonus: EquipmentBonus {
                     attack_slash: 132,
@@ -479,7 +483,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 60000,
                 bonus: EquipmentBonus {
                     attack_stab: 1,
@@ -501,7 +505,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 70)),
                 attack_speed_ticks: 7,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 450000,
                 bonus: EquipmentBonus {
                     attack_slash: 103,
@@ -517,7 +521,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 70)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 380000,
                 bonus: EquipmentBonus {
                     defence_stab: 122,
@@ -533,7 +537,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 70)),
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 320000,
                 bonus: EquipmentBonus {
                     attack_crush: 82,
@@ -550,7 +554,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 70)),
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 410000,
                 bonus: EquipmentBonus {
                     attack_stab: 75,
@@ -566,7 +570,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus {
                     defence_stab: 6,
@@ -583,7 +587,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 150000,
                 bonus: EquipmentBonus {
                     defence_stab: 82,
@@ -599,7 +603,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 120000,
                 bonus: EquipmentBonus {
                     defence_stab: 51,
@@ -615,7 +619,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 85000,
                 bonus: EquipmentBonus {
                     defence_stab: 30,
@@ -631,7 +635,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
@@ -642,7 +646,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -653,7 +657,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 500,
                 bonus: EquipmentBonus::default(),
             },
@@ -664,7 +668,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 72,
+                prayer_xp_tenths: 720,
                 value: 2200,
                 bonus: EquipmentBonus::default(),
             },
@@ -675,7 +679,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -686,7 +690,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 26,
                 bonus: EquipmentBonus {
                     attack_stab: 4,
@@ -702,7 +706,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 112,
                 bonus: EquipmentBonus {
                     attack_stab: 2,
@@ -718,7 +722,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 5)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 400,
                 bonus: EquipmentBonus {
                     attack_stab: 3,
@@ -734,7 +738,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 20)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1040,
                 bonus: EquipmentBonus {
                     attack_stab: 4,
@@ -750,7 +754,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 30)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2560,
                 bonus: EquipmentBonus {
                     attack_stab: 5,
@@ -766,7 +770,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 25600,
                 bonus: EquipmentBonus {
                     attack_stab: 7,
@@ -782,7 +786,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus {
                     defence_stab: 4,
@@ -798,7 +802,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 238,
                 bonus: EquipmentBonus {
                     defence_stab: 11,
@@ -814,7 +818,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 54400,
                 bonus: EquipmentBonus {
                     defence_stab: 44,
@@ -830,7 +834,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 160,
                 bonus: EquipmentBonus {
                     defence_stab: 15,
@@ -846,7 +850,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 560,
                 bonus: EquipmentBonus {
                     defence_stab: 21,
@@ -862,7 +866,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 65000,
                 bonus: EquipmentBonus {
                     defence_stab: 82,
@@ -878,7 +882,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 80,
                 bonus: EquipmentBonus {
                     defence_stab: 8,
@@ -895,7 +899,7 @@ impl ItemId {
                 attack_speed_ticks: 4,
                 heal_amount: 0,
 
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 280,
                 bonus: EquipmentBonus {
                     defence_stab: 11,
@@ -911,7 +915,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 64000,
                 bonus: EquipmentBonus {
                     defence_stab: 51,
@@ -927,7 +931,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 44,
                 bonus: EquipmentBonus {
                     defence_stab: 4,
@@ -943,7 +947,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 154,
                 bonus: EquipmentBonus {
                     defence_stab: 6,
@@ -959,7 +963,7 @@ impl ItemId {
                 req_skill: Some((Skill::Defence, 40)),
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 35200,
                 bonus: EquipmentBonus {
                     defence_stab: 30,
@@ -975,7 +979,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 16,
                 bonus: EquipmentBonus {
                     attack_slash: 4,
@@ -990,7 +994,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 40)),
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 12800,
                 bonus: EquipmentBonus {
                     attack_slash: 38,
@@ -1005,7 +1009,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus {
                     attack_stab: 4,
@@ -1020,7 +1024,7 @@ impl ItemId {
                 req_skill: Some((Skill::Attack, 40)),
                 attack_speed_ticks: 5,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 32000,
                 bonus: EquipmentBonus {
                     attack_stab: 38,
@@ -1035,7 +1039,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -1046,7 +1050,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1057,7 +1061,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
@@ -1068,7 +1072,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus::default(),
             },
@@ -1079,7 +1083,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 40,
                 bonus: EquipmentBonus::default(),
             },
@@ -1090,7 +1094,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -1101,7 +1105,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -1112,7 +1116,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 17,
                 bonus: EquipmentBonus::default(),
             },
@@ -1123,7 +1127,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 45,
                 bonus: EquipmentBonus::default(),
             },
@@ -1134,7 +1138,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1145,7 +1149,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 3,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -1156,7 +1160,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 0,
                 bonus: EquipmentBonus::default(),
             },
@@ -1167,7 +1171,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1178,7 +1182,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 3,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
@@ -1189,7 +1193,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 0,
                 bonus: EquipmentBonus::default(),
             },
@@ -1200,7 +1204,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 5, // 4.5 rounded in integer XP
+                prayer_xp_tenths: 45,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1211,7 +1215,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 15,
+                prayer_xp_tenths: 150,
                 value: 10,
                 bonus: EquipmentBonus::default(),
             },
@@ -1222,7 +1226,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
             },
@@ -1233,7 +1237,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
             },
@@ -1244,7 +1248,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 25,
                 bonus: EquipmentBonus::default(),
             },
@@ -1255,7 +1259,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 180,
                 bonus: EquipmentBonus::default(),
             },
@@ -1266,7 +1270,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 150,
                 bonus: EquipmentBonus::default(),
             },
@@ -1277,7 +1281,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 135,
                 bonus: EquipmentBonus::default(),
             },
@@ -1288,7 +1292,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 120,
                 bonus: EquipmentBonus::default(),
             },
@@ -1299,7 +1303,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
             },
@@ -1310,7 +1314,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 90,
                 bonus: EquipmentBonus::default(),
             },
@@ -1321,7 +1325,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
@@ -1332,7 +1336,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
@@ -1343,7 +1347,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
@@ -1354,7 +1358,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
@@ -1365,7 +1369,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
                 bonus: EquipmentBonus::default(),
             },
@@ -1376,7 +1380,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 3,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 50,
                 bonus: EquipmentBonus {
                     attack_ranged: 8,
@@ -1390,7 +1394,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 7,
                 bonus: EquipmentBonus {
                     ranged_strength: 7,
@@ -1404,7 +1408,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1415,7 +1419,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1426,7 +1430,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
             },
@@ -1437,7 +1441,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 5,
                 bonus: EquipmentBonus::default(),
             },
@@ -1448,7 +1452,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus::default(),
             },
@@ -1459,7 +1463,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 60,
                 bonus: EquipmentBonus::default(),
             },
@@ -1470,7 +1474,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 6,
                 bonus: EquipmentBonus::default(),
             },
@@ -1481,7 +1485,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 8,
                 bonus: EquipmentBonus::default(),
             },
@@ -1492,7 +1496,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 28,
                 bonus: EquipmentBonus::default(),
             },
@@ -1503,7 +1507,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 100,
                 bonus: EquipmentBonus::default(),
             },
@@ -1514,7 +1518,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 30,
                 bonus: EquipmentBonus::default(),
             },
@@ -1525,7 +1529,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 15,
                 bonus: EquipmentBonus::default(),
             },
@@ -1536,7 +1540,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 2,
                 bonus: EquipmentBonus::default(),
             },
@@ -1547,7 +1551,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 20,
                 bonus: EquipmentBonus::default(),
             },
@@ -1558,7 +1562,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 3,
                 bonus: EquipmentBonus::default(),
             },
@@ -1569,7 +1573,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 8,
                 bonus: EquipmentBonus::default(),
             },
@@ -1580,7 +1584,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 1,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 10,
                 bonus: EquipmentBonus::default(),
             },
@@ -1591,7 +1595,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 1,
                 bonus: EquipmentBonus::default(),
             },
@@ -1602,7 +1606,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 14,
                 bonus: EquipmentBonus::default(),
             },
@@ -1613,7 +1617,7 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 6,
                 bonus: EquipmentBonus::default(),
             },
@@ -1624,8 +1628,114 @@ impl ItemId {
                 req_skill: None,
                 attack_speed_ticks: 4,
                 heal_amount: 0,
-                prayer_xp: 0,
+                prayer_xp_tenths: 0,
                 value: 4,
+                bonus: EquipmentBonus::default(),
+            },
+            // https://oldschool.runescape.wiki/w/Bucket
+            ItemId::Bucket => ItemDef {
+                name: "Bucket",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 2,
+                bonus: EquipmentBonus::default(),
+            },
+            // https://oldschool.runescape.wiki/w/Bucket_of_water
+            ItemId::BucketOfWater => ItemDef {
+                name: "Bucket of water",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 6,
+                bonus: EquipmentBonus::default(),
+            },
+            ItemId::LeatherGloves => ItemDef {
+                name: "Leather gloves",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Hands),
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 6,
+                bonus: EquipmentBonus {
+                    defence_stab: 1,
+                    defence_slash: 1,
+                    defence_crush: 1,
+                    ..Default::default()
+                },
+            },
+            ItemId::LeatherBoots => ItemDef {
+                name: "Leather boots",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Feet),
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 6,
+                bonus: EquipmentBonus {
+                    defence_stab: 1,
+                    defence_slash: 1,
+                    defence_crush: 1,
+                    ..Default::default()
+                },
+            },
+            ItemId::AmberAmulet => ItemDef {
+                name: "Amber amulet",
+                stackable: false,
+                equip_slot: Some(EquipSlot::Neck),
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 450,
+                bonus: EquipmentBonus {
+                    attack_stab: 3,
+                    attack_slash: 3,
+                    attack_crush: 3,
+                    prayer_bonus: 1,
+                    ..Default::default()
+                },
+            },
+            ItemId::Leather => ItemDef {
+                name: "Leather",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 1,
+                bonus: EquipmentBonus::default(),
+            },
+            ItemId::Thread => ItemDef {
+                name: "Thread",
+                stackable: true,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 1,
+                bonus: EquipmentBonus::default(),
+            },
+            ItemId::TrackingGem => ItemDef {
+                name: "Tracking gem",
+                stackable: false,
+                equip_slot: None,
+                req_skill: None,
+                attack_speed_ticks: 4,
+                heal_amount: 0,
+                prayer_xp_tenths: 0,
+                value: 1,
                 bonus: EquipmentBonus::default(),
             },
         }
@@ -1653,17 +1763,23 @@ impl Inventory {
     pub fn is_full(&self) -> bool {
         self.free_slots() == 0
     }
+    /// Whether the pack holds `id` as an item (notes don't count: they can't be used).
     pub fn contains(&self, id: ItemId) -> bool {
-        self.slots
-            .iter()
-            .flatten()
-            .any(|s| s.id == id && s.amount > 0)
+        self.count(id) > 0
     }
+    /// How many of `id` the pack holds as items, not counting notes.
     pub fn count(&self, id: ItemId) -> u32 {
+        self.count_as(id, false)
+    }
+    /// How many of `id` the pack holds as bank notes.
+    pub fn count_noted(&self, id: ItemId) -> u32 {
+        self.count_as(id, true)
+    }
+    fn count_as(&self, id: ItemId, noted: bool) -> u32 {
         self.slots
             .iter()
             .flatten()
-            .filter(|s| s.id == id)
+            .filter(|s| s.id == id && s.noted == noted)
             .map(|s| s.amount)
             .sum()
     }
@@ -1673,48 +1789,88 @@ impl Inventory {
             return;
         }
         if id.def().stackable {
-            self.overflow.push(ItemStack { id, amount });
+            self.overflow.push(ItemStack {
+                id,
+                amount,
+                noted: false,
+            });
         } else {
             for _ in 0..amount {
                 if !self.add(id, 1) {
-                    self.overflow.push(ItemStack { id, amount: 1 });
+                    self.overflow.push(ItemStack {
+                        id,
+                        amount: 1,
+                        noted: false,
+                    });
                 }
             }
         }
     }
 
+    /// Adds `amount` of `id` as items: stackable ones join their stack, others take a slot
+    /// each. False (and nothing added) when they don't fit.
     pub fn add(&mut self, id: ItemId, mut amount: u32) -> bool {
         if amount == 0 {
             return true;
         }
-        let def = id.def();
-        if def.stackable {
-            for slot in &mut self.slots {
-                if let Some(stack) = slot {
-                    if stack.id == id {
-                        stack.amount = stack.amount.saturating_add(amount);
-                        return true;
-                    }
-                }
+        if id.def().stackable {
+            return self.add_stacked(ItemStack {
+                id,
+                amount,
+                noted: false,
+            });
+        }
+        if self.free_slots() < amount as usize {
+            return false;
+        }
+        for slot in &mut self.slots {
+            if slot.is_none() && amount > 0 {
+                *slot = Some(ItemStack {
+                    id,
+                    amount: 1,
+                    noted: false,
+                });
+                amount -= 1;
             }
-            for slot in &mut self.slots {
-                if slot.is_none() {
-                    *slot = Some(ItemStack { id, amount });
-                    return true;
-                }
-            }
-            false
+        }
+        true
+    }
+
+    /// Adds `amount` of `id` as bank notes, one stack in one slot. Items that already stack
+    /// have no note and come as themselves.
+    pub fn add_noted(&mut self, id: ItemId, amount: u32) -> bool {
+        if amount == 0 || id.def().stackable {
+            return self.add(id, amount);
+        }
+        self.add_stacked(ItemStack {
+            id,
+            amount,
+            noted: true,
+        })
+    }
+
+    /// Adds a stack as it is (a dropped note picked up stays a note).
+    pub fn add_stack(&mut self, stack: ItemStack) -> bool {
+        if stack.noted {
+            self.add_noted(stack.id, stack.amount)
         } else {
-            if self.free_slots() < amount as usize {
-                return false;
+            self.add(stack.id, stack.amount)
+        }
+    }
+
+    /// Joins the matching stack, or takes the first free slot.
+    fn add_stacked(&mut self, add: ItemStack) -> bool {
+        let same = |s: &ItemStack| s.id == add.id && s.noted == add.noted;
+        if let Some(stack) = self.slots.iter_mut().flatten().find(|s| same(s)) {
+            stack.amount = stack.amount.saturating_add(add.amount);
+            return true;
+        }
+        match self.slots.iter_mut().find(|s| s.is_none()) {
+            Some(slot) => {
+                *slot = Some(add);
+                true
             }
-            for slot in &mut self.slots {
-                if slot.is_none() && amount > 0 {
-                    *slot = Some(ItemStack { id, amount: 1 });
-                    amount -= 1;
-                }
-            }
-            true
+            None => false,
         }
     }
     /// Swaps two slots, as dragging one item onto another does.
@@ -1730,16 +1886,24 @@ impl Inventory {
         let item = self.slots[index]?;
         if item.amount > 1 {
             self.slots[index] = Some(ItemStack {
-                id: item.id,
                 amount: item.amount - 1,
+                ..item
             });
         } else {
             self.slots[index] = None;
         }
         Some(item.id)
     }
-    pub fn remove_amount(&mut self, id: ItemId, mut amount: u32) -> bool {
-        if self.count(id) < amount {
+    /// Removes `amount` of `id` carried as items (never notes); false if there aren't that many.
+    pub fn remove_amount(&mut self, id: ItemId, amount: u32) -> bool {
+        self.remove_as(id, amount, false)
+    }
+    /// Removes `amount` of `id` carried as notes; false if there aren't that many.
+    pub fn remove_noted(&mut self, id: ItemId, amount: u32) -> bool {
+        self.remove_as(id, amount, true)
+    }
+    fn remove_as(&mut self, id: ItemId, mut amount: u32, noted: bool) -> bool {
+        if self.count_as(id, noted) < amount {
             return false;
         }
         for slot in &mut self.slots {
@@ -1747,7 +1911,7 @@ impl Inventory {
                 break;
             }
             if let Some(stack) = slot {
-                if stack.id == id {
+                if stack.id == id && stack.noted == noted {
                     let take = stack.amount.min(amount);
                     stack.amount -= take;
                     amount -= take;
@@ -1783,6 +1947,7 @@ impl Equipment {
             total.melee_strength += b.melee_strength;
             total.prayer_bonus += b.prayer_bonus;
             total.ranged_strength += b.ranged_strength;
+            total.magic_damage += b.magic_damage;
         }
         total
     }

@@ -19,10 +19,12 @@ pub enum IconKind {
     Transport,
     Dungeon,
     Quest,
+    /// A well or fountain. Last, so the hidden-kinds bits saved before it keep their meaning.
+    Water,
 }
 
 impl IconKind {
-    pub const ALL: [IconKind; 9] = [
+    pub const ALL: [IconKind; 10] = [
         IconKind::Bank,
         IconKind::Shop,
         IconKind::Altar,
@@ -32,6 +34,7 @@ impl IconKind {
         IconKind::Transport,
         IconKind::Dungeon,
         IconKind::Quest,
+        IconKind::Water,
     ];
 
     /// Its line in the Key.
@@ -46,6 +49,7 @@ impl IconKind {
             IconKind::Transport => "Transport",
             IconKind::Dungeon => "Dungeon entrance",
             IconKind::Quest => "Quest start",
+            IconKind::Water => "Water source",
         }
     }
 
@@ -96,6 +100,7 @@ fn object_icon(kind: ObjectKind) -> Option<IconKind> {
         ObjectKind::Furnace => IconKind::Furnace,
         ObjectKind::CookingRange => IconKind::Range,
         ObjectKind::EmberPitEntrance => IconKind::Dungeon,
+        ObjectKind::Well | ObjectKind::Fountain(_) => IconKind::Water,
         _ => return None,
     })
 }
@@ -137,7 +142,7 @@ pub fn world_icons(world: &World) -> Vec<MapIcon> {
     for shop in &world.shops {
         push(shop.keeper, IconKind::Shop, shop.store.name.clone());
     }
-    for s in &world.stations {
+    for (si, s) in world.stations.iter().enumerate() {
         let Some(obj) = world.objects.iter().find(|o| o.id == s.object_id) else {
             continue;
         };
@@ -147,9 +152,9 @@ pub fn world_icons(world: &World) -> Vec<MapIcon> {
         let Some(kind) = station_icon(t) else {
             continue;
         };
-        let to: Vec<&str> = (world.stations.iter())
-            .filter(|o| o.network == s.network && o.object_id != s.object_id)
-            .map(|o| o.name)
+        let to: Vec<&str> = crate::rules::transport::destinations(&world.stations, si)
+            .into_iter()
+            .map(|d| world.stations[d].name)
             .collect();
         let name = if to.is_empty() || to.len() > 4 {
             format!("{} ({})", s.name, t.name())

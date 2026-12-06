@@ -254,6 +254,7 @@ fn sandport(b: &mut Builder) {
             (ItemId::BronzePickaxe, 5),
             (ItemId::Spade, 3),
             (ItemId::Needle, 3),
+            (ItemId::Thread, 20),
             (ItemId::SmallFishingNet, 3),
         ],
     );
@@ -263,6 +264,7 @@ fn sandport(b: &mut Builder) {
         b.object(p, ObjectKind::MarketBooth);
     }
     b.object(t(924, 670), ObjectKind::SilkStall);
+    b.object(t(927, 671), ObjectKind::MarketStall(crate::stalls::Wares::Spice));
     hut(b, 933, 663, 940, 669, t(933, 666));
     b.shop("Sandport Kebabs", t(937, 666), &[(ItemId::Kebab, 30)]);
     b.group(NpcKind::Man, t(924, 667), 3, 4);
@@ -409,9 +411,11 @@ fn dunerest(b: &mut Builder) {
         t(964, 827),
         &[
             (ItemId::Needle, 5),
+            (ItemId::Thread, 20),
             (ItemId::Knife, 5),
             (ItemId::Tinderbox, 5),
             (ItemId::LeatherBody, 3),
+            (ItemId::AmberAmulet, 2),
         ],
     );
     b.object(t(956, 833), ObjectKind::SilkStall);
@@ -495,7 +499,7 @@ fn wellspring(b: &mut Builder) {
     // A bridge carries the main street across the holy river.
     b.street(&[t(986, 876), t(1044, 876)], 3);
     b.plaza(t(988, 869), t(1006, 888));
-    b.fill(t(995, 881), t(998, 883), Terrain::Water); // the fountain
+    b.fountain(t(996, 881), 3, 2);
     b.bank(t(976, 858), t(985, 866));
     b.protect(t(980, 867));
     hut(b, 976, 869, 984, 874, t(984, 872));

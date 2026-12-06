@@ -1,20 +1,25 @@
 //! Getting around: transport stations, travel between stops, and teleporting.
 
 use crate::assets::anim::Act;
-use crate::ui::frame;
 use crate::sim::command::Command;
 use crate::sim::state::GameState;
 use crate::types::{ItemId, Skill, TilePos};
-use driftmoor_core::rules::fairy_rings;
-use driftmoor_core::rules::transport::{self, Fare};
+use crate::ui::frame;
 use crate::ui::{MenuOption, RightClickMenu};
 use crate::world::{ObjectKind, TransportKind};
+use driftmoor_core::rules::fairy_rings;
+use driftmoor_core::rules::transport::{self, Fare};
 use macroquad::prelude::*;
 
 impl GameState {
     /// Clicked a ladder, ship, spirit tree... Travel straight there if the network has
     /// one other stop, otherwise offer a menu of destinations.
     pub(crate) fn use_station(&mut self, object_id: usize) {
+        let climbs = &self.world.climbs;
+        if let Some(ci) = climbs.iter().position(|c| c.object_id == object_id) {
+            self.use_climb(ci);
+            return;
+        }
         let Some(si) = self
             .world
             .stations
@@ -23,11 +28,21 @@ impl GameState {
         else {
             return;
         };
+        if !self.station_unlocked(si) {
+            return;
+        }
         let network = self.world.stations[si].network;
-        let dests: Vec<usize> = (0..self.world.stations.len())
-            .filter(|&i| i != si && self.world.stations[i].network == network)
-            .collect();
+        let dests = transport::destinations(&self.world.stations, si);
         self.travel_from = Some(si);
+        if transport::is_random(network) && !dests.is_empty() {
+            // An obelisk picks the stop: any other obelisk, at random.
+            // https://oldschool.runescape.wiki/w/Wilderness_Obelisk
+            self.travel_last = false;
+            let d = dests[crate::rng::gen_range(0, dests.len())];
+            self.log_game("The obelisk hums, and old magic flings you across the Blightlands!");
+            self.apply_command(Command::Travel(d));
+            return;
+        }
         let travel_last = self.travel_last;
         if network == "Fairy rings" && !travel_last {
             // A ring is dialled, not picked from a list: open the dials at the last code.
@@ -79,14 +94,81 @@ impl GameState {
                         },
                     );
                 }
+                let free = frame::layout().free;
                 self.ui.context_menu = Some(RightClickMenu {
-                    x: frame::VIEW_X + frame::VIEW_W / 2.0 - 125.0,
-                    y: frame::VIEW_Y + 40.0,
+                    x: free.x + free.w / 2.0 - 125.0,
+                    y: free.y + 40.0,
                     options,
                 });
                 self.log_game(format!("{}: choose a destination.", network));
             }
         }
+    }
+
+    /// Clicked a staircase or ladder between floors: one plane up or down, landing beside
+    /// it. A middle-floor one asks which way (as OSRS's "Climb" does), unless Climb-up or
+    /// Climb-down was chosen.
+    /// https://oldschool.runescape.wiki/w/Staircase
+    fn use_climb(&mut self, ci: usize) {
+        let c = self.world.climbs[ci];
+        let to = match (self.climb_dir.take(), c.up, c.down) {
+            (Some(true), Some(up), _) | (None, Some(up), None) => up,
+            (Some(false), _, Some(down)) | (None, None, Some(down)) => down,
+            (None, Some(_), Some(_)) => {
+                let color = Color::from_rgba(120, 220, 255, 255);
+                let name = self.world.objects.iter().find(|o| o.id == c.object_id);
+                let name = name.map_or("Staircase", |o| o.kind.name());
+                let options = [
+                    ("Climb-up ", Command::ClimbUp(c.object_id)),
+                    ("Climb-down ", Command::ClimbDown(c.object_id)),
+                ]
+                .into_iter()
+                .map(|(label, action)| MenuOption {
+                    label: label.to_string(),
+                    target_name: name.to_string(),
+                    target_color: color,
+                    target_level: None,
+                    action,
+                })
+                .collect();
+                let free = frame::layout().free;
+                self.ui.context_menu = Some(RightClickMenu {
+                    x: free.x + free.w / 2.0 - 125.0,
+                    y: free.y + 40.0,
+                    options,
+                });
+                self.log_game("Climb up or down?");
+                return;
+            }
+            _ => {
+                self.log_game("It doesn't go that way.");
+                return;
+            }
+        };
+        let up = driftmoor_core::floors::plane(to) > driftmoor_core::floors::plane(c.pos);
+        self.teleport_player(to);
+        self.action.play(Act::Climb, None, 3);
+        self.log_game(match up {
+            true => "You climb up.",
+            false => "You climb down.",
+        });
+    }
+
+    /// Whether the player has unlocked station `si`'s network; says what's missing if not.
+    fn station_unlocked(&mut self, si: usize) -> bool {
+        let Some(quest) = self.world.stations.get(si).and_then(|s| s.requires) else {
+            return true;
+        };
+        if self.quests.status(quest) == crate::quests::QuestStatus::Completed {
+            return true;
+        }
+        let network = self.world.stations[si].network;
+        self.log_game(format!(
+            "You need to complete {} before the {} will take you.",
+            quest.name(),
+            network.to_lowercase()
+        ));
+        false
     }
 
     /// What a trip costs, for the destination menu: " (1,200 gp)", " (1 willow logs)"...
@@ -166,6 +248,10 @@ impl GameState {
             self.log_game("You need to be at the departure point to travel.");
             return;
         }
+        if !transport::destinations(&self.world.stations, from).contains(&dest) {
+            self.log_game("It doesn't lead there.");
+            return;
+        }
         if src.network == "Fairy rings" {
             let wielded = (self.equipment.worn.get(&crate::types::EquipSlot::Weapon))
                 .is_some_and(|w| w.id == fairy_rings::STAFF);
@@ -176,10 +262,13 @@ impl GameState {
             self.note_fairy_ring(src.name);
             self.note_fairy_ring(dst.name);
         }
-        if !self.pay_fare(from, dest) {
+        if !self.station_unlocked(from) || !self.pay_fare(from, dest) {
             return;
         }
-        self.last_trip.insert(src.network, dest);
+        // A random network has no last stop to go back to.
+        if !transport::is_random(src.network) {
+            self.last_trip.insert(src.network, dest);
+        }
         let kind = self
             .world
             .objects
@@ -246,5 +335,57 @@ impl GameState {
         self.player_path.clear();
         self.pending_interaction = None;
         self.close_windows();
+    }
+}
+
+impl GameState {
+    /// Plans the route guide's walk to `goal` (`None` clears it).
+    pub(crate) fn set_route(&mut self, goal: Option<TilePos>) {
+        let Some(goal) = goal else {
+            if !self.route.is_empty() {
+                self.log_game("Route cleared.".to_string());
+            }
+            self.route.clear();
+            return;
+        };
+        // A click on water or a wall aims for the nearest walkable tile.
+        let walkable = (0..=8).find_map(|r| {
+            (-r..=r)
+                .flat_map(|dy| (-r..=r).map(move |dx| TilePos::new(goal.x + dx, goal.y + dy)))
+                .find(|&p| self.world.is_tile_walkable(p))
+        });
+        let Some(goal) = walkable else {
+            self.log_game("You can't walk there.".to_string());
+            return;
+        };
+        let path = self.world.long_route(self.player_pos, goal);
+        if path.is_empty() {
+            self.route.clear();
+            self.log_game("There is no way to walk there from here.".to_string());
+            return;
+        }
+        self.route = path.into_iter().collect();
+        self.log_game(format!(
+            "Route set: about {} tiles. Follow the dots.",
+            self.route.len()
+        ));
+    }
+
+    /// Drops the route behind the player, and the whole route on arrival.
+    pub(crate) fn follow_route(&mut self) {
+        let Some(&goal) = self.route.last() else {
+            return;
+        };
+        let me = self.player_pos;
+        let d = |p: &TilePos| (p.x - me.x).abs().max((p.y - me.y).abs());
+        if d(&goal) <= 1 {
+            self.route.clear();
+            self.log_game("You have reached the end of your route.".to_string());
+            return;
+        }
+        // The furthest tile along that the player is beside counts as reached.
+        if let Some(i) = self.route.iter().rposition(|p| d(p) <= 1) {
+            self.route.drain(..=i);
+        }
     }
 }

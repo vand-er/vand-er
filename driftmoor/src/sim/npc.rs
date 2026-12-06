@@ -40,14 +40,7 @@ impl GameState {
         }
         for npc in &mut self.npcs {
             npc.prev_pos = npc.pos;
-            npc.hitsplats.retain_mut(|h| {
-                if h.ticks_remaining > 1 {
-                    h.ticks_remaining -= 1;
-                    true
-                } else {
-                    false
-                }
-            });
+            HitSplat::age(&mut npc.hitsplats, &mut npc.hp_bar_ticks);
             if npc.respawn_timer > 0 {
                 npc.respawn_timer -= 1;
                 if npc.respawn_timer == 0 {
@@ -66,11 +59,7 @@ impl GameState {
             if let Some(dmg) = npc.poison.tick() {
                 let dmg = dmg.min(npc.current_hp);
                 npc.current_hp -= dmg;
-                npc.hitsplats.push(HitSplat {
-                    damage: dmg,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Poison,
-                });
+                npc.hitsplats.push(HitSplat::new(dmg, SplatKind::Poison));
                 if npc.current_hp == 0 {
                     npc.die();
                     poison_deaths.push((npc.kind, npc.pos));
@@ -110,7 +99,9 @@ impl GameState {
                 let fp = npc.footprint();
                 let near = fp.nearest(player_pos);
                 let in_reach = match style {
-                    AttackStyle::Melee => fp.in_melee_reach(player_pos),
+                    AttackStyle::Melee => {
+                        fp.in_melee_reach(player_pos) && self.world.melee_reach(near, player_pos)
+                    }
                     AttackStyle::Ranged | AttackStyle::Magic => {
                         let d = near.chebyshev_distance(player_pos) as u32;
                         (1..=NPC_DISTANCE_REACH).contains(&d)
@@ -185,11 +176,7 @@ impl GameState {
                         }
                         total_dmg_to_player += dmg;
                         self.attacked_by = Some(PendingInteraction::AttackNpc(npc.id));
-                        self.player_hitsplats.push(HitSplat {
-                            damage: dmg,
-                            ticks_remaining: 3,
-                            kind: SplatKind::Damage,
-                        });
+                        self.player_hitsplats.push(HitSplat::new(dmg, SplatKind::Damage));
                     }
                 } else if frozen {
                     // Frozen in place: can still fight back, but can't chase.
@@ -264,6 +251,7 @@ impl GameState {
         let def_level = (self.skills.boosted_level(Skill::Defence) + stance).saturating_sub(1);
         let def_bonus = self.equipment.total_bonuses().defence_slash;
         let warded = self.active_prayers.contains(&Prayer::WardMelee);
+        let player_combat = self.skills.combat_level();
         for bot in &mut self.bots {
             // A bot in a trade window with the player waits for it to finish.
             if trading == Some(bot.id) {
@@ -273,6 +261,7 @@ impl GameState {
                 &mut self.world,
                 &mut self.npcs,
                 self.player_pos,
+                player_combat,
                 &mut self.chat_log,
             );
             if swung {
@@ -280,11 +269,7 @@ impl GameState {
                 total_dmg_to_player += bot_dmg;
                 self.attacked_by = Some(PendingInteraction::AttackBot(bot.id));
                 self.fighting = Some((PendingInteraction::AttackBot(bot.id), self.tick_count));
-                self.player_hitsplats.push(HitSplat {
-                    damage: bot_dmg,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                self.player_hitsplats.push(HitSplat::new(bot_dmg, SplatKind::Damage));
             }
         }
         total_dmg_to_player

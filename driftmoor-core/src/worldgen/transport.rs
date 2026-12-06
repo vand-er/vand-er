@@ -128,8 +128,8 @@ const CHARTER: &[Stop] = &[
 ];
 
 const SPIRIT_TREES: &[Stop] = &[
-    (2542, 3170, "Gnome village"),
-    (2461, 3444, "Gnome stronghold"),
+    (2542, 3170, "Tree Hollow"),
+    (2461, 3444, "Grand Treehold"),
     (3185, 3508, "Trading Post"),
     (2488, 2900, "Ogre hills"),
     (2557, 3259, "Battlefield"),
@@ -141,7 +141,7 @@ const FAIRY_RINGS: &[Stop] = &[
     (2996, 3114, "Ring of the mudflats"),
     (2571, 2956, "Ring of the ogre hills"),
     (2213, 3099, "Ring of the elven swamp"),
-    (2412, 3436, "Ring of the gnome woods"),
+    (2412, 3436, "Ring of the treehold woods"),
     (2655, 3420, "Ring of the fishing lake"),
     (2780, 3613, "Ring of the troll highlands"),
     (3469, 3431, "Ring of the haunted swamp"),
@@ -152,13 +152,13 @@ const FAIRY_RINGS: &[Stop] = &[
 ];
 
 const GLIDERS: &[Stop] = &[
-    (2464, 3501, "Gnome stronghold"),
+    (2464, 3501, "Grand Treehold"),
     (2848, 3497, "White wolf summit"),
-    (3321, 3427, "Dig site"),
+    (3321, 3427, "Stonereach Dig"),
     (3284, 3213, "Sandport"),
     (2895, 2975, "Jungle isle"),
     (2544, 2970, "Ogre hills"),
-    (2712, 2804, "Monkey atoll"),
+    (2712, 2804, "Monkey Atoll"),
 ];
 
 const CANOES: &[Stop] = &[
@@ -177,7 +177,7 @@ const CARPETS: &[Stop] = &[
 ];
 
 const MINECARTS: &[Stop] = &[
-    (3020, 3458, "Ice mountain"),
+    (3020, 3458, "Frostpeak"),
     (2875, 3480, "White wolf foot"),
     (3140, 3504, "Trading Post"),
     (2810, 3700, "Troll highlands"),
@@ -188,8 +188,8 @@ const BALLOONS: &[Stop] = &[
     (2940, 3420, "Druidmere"),
     (2924, 3303, "Crafters' Guild"),
     (3298, 3481, "Ashford"),
-    (2462, 3108, "Castle of war"),
-    (2480, 3490, "Gnome stronghold"),
+    (2462, 3108, "Castle of War"),
+    (2480, 3490, "Grand Treehold"),
 ];
 
 const OBELISKS: &[Stop] = &[
@@ -204,7 +204,8 @@ const OBELISKS: &[Stop] = &[
 const LEVERS: &[Stop] = &[
     (3090, 3475, "Edgemere lever"),
     (2561, 3311, "Ardenmoor lever"),
-    (3154, 3924, "Deep Blightlands lever"),
+    // Each town lever only goes here and back (`rules::transport::destinations`).
+    (3154, 3924, crate::rules::transport::KEEP_LEVER),
 ];
 
 pub fn build(b: &mut Builder) {
@@ -216,7 +217,7 @@ pub fn build(b: &mut Builder) {
         (CHARTER, K::Gangplank, "Charter ships", 200),
         (SPIRIT_TREES, K::SpiritTree, "Spirit trees", 0),
         (FAIRY_RINGS, K::FairyRing, "Fairy rings", 0),
-        (GLIDERS, K::Glider, "Gnome gliders", 50),
+        (GLIDERS, K::Glider, "Treetop gliders", 50),
         (CANOES, K::Canoe, "Canoes", 0),
         (CARPETS, K::Carpet, "Magic carpets", 200),
         (MINECARTS, K::Minecart, "Minecarts", 20),

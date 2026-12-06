@@ -40,6 +40,7 @@ rectangle of the underground band (`worldgen::dungeon_area`).
 | misthalin | Millbrook Marsh | swamp, fishing, frogs (original) | 3200, 3165 |
 | misthalin | Champions' Hall | guild south of Ashford | 3191, 3362 |
 | misthalin | Stonereach Dig | dig site east of Ashford | 3360, 3410 |
+| misthalin | Essence cavern | four essence outcrops that never run dry; reached only by Magus Hollis's teleport from Millbrook (`driftmoor-core/src/essence_mine.rs`) | dungeon band |
 | asgarnia | Whitehold | the white walled city, park, mining guild | 2965, 3380 |
 | asgarnia | Saltmouth | the port: ships south and to the holy isle | 3023, 3208 |
 | asgarnia | Rimwick | cottages and a mine | 2957, 3214 |
@@ -107,7 +108,19 @@ rectangle of the underground band (`worldgen::dungeon_area`).
 ## Getting around
 
 Transport networks are built in `src/worldgen/transport.rs`: ships, charter ships, spirit
-trees, fairy rings, gnome gliders, canoes, magic carpets, minecarts, balloons, the
-Blightlands obelisks and the levers. Fares are in `driftmoor-core/src/rules/transport.rs`.
+trees, fairy rings, treetop gliders, canoes, magic carpets, minecarts, balloons, the
+Blightlands obelisks and the levers. Fares, and where each stop leads (obelisks pick a
+random other obelisk; town levers only go to the deep Blightlands keep and back), are in
+`driftmoor-core/src/rules/transport.rs`.
 Kingdom passes add their own ladders, staircases and
 cave entrances with `Builder::link`.
+
+A few places have no stop at all and are reached by an NPC's teleport: the essence cavern
+(Magus Hollis in Millbrook sends you in, its portal brings you back). The reachability test
+(`driftmoor/src/worldgen_tests.rs`) adds those teleports as links.
+
+Upper floors (OSRS planes 1-3) are listed in `driftmoor-core/src/floors.rs` (`FLOORS`): each
+is a room in the underground band that stands for its building's footprint, drawn over the
+building at its height. `src/worldgen/floors.rs` builds the rooms and the stairs and ladders
+between them (`World::climbs`): Millbrook Castle (planes 1-2) and the Tower of Torment
+(planes 1-3).

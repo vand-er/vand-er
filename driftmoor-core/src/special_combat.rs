@@ -4,6 +4,7 @@ use crate::projectiles::{Projectile, ProjectileKind};
 use crate::rng::gen_range;
 use crate::rules::accuracy;
 use crate::rules::attack_type::MeleeType;
+use crate::spells::{CombatSpell, has_runes};
 use crate::types::{
     ActivePrayers, CombatStyle, EquipSlot, HitSplat, ItemId, SkillSet, SplatKind, TilePos,
 };
@@ -122,16 +123,8 @@ impl SpecialState {
                 );
                 let hit1 = ((d1 as f32) * 1.15).ceil() as u32;
                 let hit2 = ((d2 as f32) * 1.15).ceil() as u32;
-                hitsplats_out.push(HitSplat {
-                    damage: hit1,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
-                hitsplats_out.push(HitSplat {
-                    damage: hit2,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit1, SplatKind::Damage));
+                hitsplats_out.push(HitSplat::new(hit2, SplatKind::Damage));
                 // The poison itself is applied by the caller, and only when the spec lands.
                 let poison = if hit1 + hit2 > 0 { 6 } else { 0 };
                 Some((
@@ -157,11 +150,7 @@ impl SpecialState {
                     )
                 };
                 let hit = roll().max(roll());
-                hitsplats_out.push(HitSplat {
-                    damage: hit,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit, SplatKind::Damage));
                 Some((
                     hit,
                     format!("Special Attack ({}): {} damage!", spec_name, hit),
@@ -179,11 +168,7 @@ impl SpecialState {
                     false,
                 );
                 let hit = ((base as f32) * 1.35).ceil() as u32;
-                hitsplats_out.push(HitSplat {
-                    damage: hit,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit, SplatKind::Damage));
                 Some((
                     hit,
                     format!("Special Attack ({}): {} damage!", spec_name, hit),
@@ -201,11 +186,7 @@ impl SpecialState {
                     false,
                 );
                 let hit = ((base as f32) * 1.20).ceil() as u32;
-                hitsplats_out.push(HitSplat {
-                    damage: hit,
-                    ticks_remaining: 3,
-                    kind: SplatKind::Damage,
-                });
+                hitsplats_out.push(HitSplat::new(hit, SplatKind::Damage));
                 Some((
                     hit,
                     format!("Special Attack ({}): {} damage!", spec_name, hit),
@@ -228,24 +209,20 @@ pub fn cast_ancient_spell(
     npcs: &mut [Npc],
     projectiles: &mut Vec<Projectile>,
 ) -> Result<(u32, u32, String, bool), &'static str> {
-    if is_ice_barrage {
-        if inv.count(ItemId::DeathRune) < 4
-            || inv.count(ItemId::BloodRune) < 2
-            || inv.count(ItemId::WaterRune) < 6
-        {
-            return Err("Frost Storm requires 4 Death runes, 2 Blood runes, and 6 Water runes.");
-        }
-    } else if inv.count(ItemId::DeathRune) < 2 || inv.count(ItemId::BloodRune) < 4 {
-        return Err("Crimson Drain requires 2 Death runes and 4 Blood runes.");
-    }
-
-    if is_ice_barrage {
-        inv.remove_amount(ItemId::DeathRune, 4);
-        inv.remove_amount(ItemId::BloodRune, 2);
-        inv.remove_amount(ItemId::WaterRune, 6);
+    let spell = if is_ice_barrage {
+        CombatSpell::FrostStorm
     } else {
-        inv.remove_amount(ItemId::DeathRune, 2);
-        inv.remove_amount(ItemId::BloodRune, 4);
+        CombatSpell::CrimsonDrain
+    };
+    if !has_runes(spell.runes(), inv) {
+        return Err(if is_ice_barrage {
+            "Frost Storm requires 4 Death runes, 2 Blood runes, and 6 Water runes."
+        } else {
+            "Crimson Drain requires 2 Death runes and 4 Blood runes."
+        });
+    }
+    for &(id, n) in spell.runes() {
+        inv.remove_amount(id, n);
     }
 
     let center = npcs[primary_idx].pos;
@@ -283,14 +260,9 @@ pub fn cast_ancient_spell(
             if idx == primary_idx {
                 primary_hit = true;
             }
-            let max_hit = if is_ice_barrage { 30 } else { 25 };
-            let dmg = gen_range(0, max_hit + 1);
+            let dmg = gen_range(0, spell.max_hit() + 1);
             npc.current_hp = npc.current_hp.saturating_sub(dmg);
-            npc.hitsplats.push(HitSplat {
-                damage: dmg,
-                ticks_remaining: 3,
-                kind: SplatKind::Damage,
-            });
+            npc.hitsplats.push(HitSplat::new(dmg, SplatKind::Damage));
             if is_ice_barrage && dmg > 0 {
                 // Held in place for 32 ticks, as the top ice spell; it can still fight back.
                 // https://oldschool.runescape.wiki/w/Ice_Barrage

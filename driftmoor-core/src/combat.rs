@@ -16,6 +16,8 @@ pub enum NpcKind {
     Elsie,
     Aldwin,
     Mirela,
+    /// The magus who teleports you to the essence cavern (`essence_mine`).
+    Hollis,
     Grubfoot,
     EmberImp,
     CinderHound,
@@ -46,6 +48,12 @@ pub enum NpcKind {
     Banker,
     Shopkeeper,
     MarketClerk,
+    /// Changes a character's look, free of charge (`appearance.rs`).
+    Tailor,
+    /// Tans cowhides into leather for a coin each (`rules::crafting`).
+    Tanner,
+    /// A town steward who sets where you wake after dying (`respawn::RESPAWN_POINTS[i]`).
+    Steward(u8),
     /// A monster or boss from the creature table (`creatures.rs`).
     Creature(crate::creatures::Cr),
     /// A random-event visitor: talk to them for a gift, or dismiss them.
@@ -150,6 +158,9 @@ impl NpcKind {
             NpcKind::Banker
             | NpcKind::Shopkeeper
             | NpcKind::MarketClerk
+            | NpcKind::Tailor
+            | NpcKind::Tanner
+            | NpcKind::Steward(_)
             | NpcKind::Guard
             | NpcKind::Guildmaster
             | NpcKind::Pell
@@ -170,7 +181,8 @@ impl NpcKind {
             | NpcKind::Tomas
             | NpcKind::Elsie
             | NpcKind::Aldwin
-            | NpcKind::Mirela => 2,
+            | NpcKind::Mirela
+            | NpcKind::Hollis => 2,
             NpcKind::Creature(cr) if cr.def().boss => 0,
             _ => 5,
         }
@@ -339,6 +351,21 @@ impl NpcKind {
             },
             NpcKind::Mirela => NpcStats {
                 name: "Sage Mirela",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 30,
+            },
+            NpcKind::Hollis => NpcStats {
+                name: "Magus Hollis",
                 combat_level: 0,
                 max_hp: 10,
                 attack: 1,
@@ -739,6 +766,51 @@ impl NpcKind {
                 attackable: false,
                 respawn_ticks: 10,
             },
+            NpcKind::Tailor => NpcStats {
+                name: "Odile the Tailor",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 10,
+            },
+            NpcKind::Steward(_) => NpcStats {
+                name: "Steward",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 10,
+            },
+            NpcKind::Tanner => NpcStats {
+                name: "Bram the Tanner",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 10,
+            },
         }
     }
 
@@ -750,20 +822,24 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Wool,
                     amount: 1,
+                    noted: false,
                 });
             }
             NpcKind::NightStalker => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 300,
+                    noted: false,
                 });
             }
             NpcKind::EmberImp | NpcKind::CinderHound | NpcKind::MagmaGolem => {}
@@ -771,26 +847,31 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::BigBones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 20000,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 20 {
                     drops.push(ItemStack {
                         id: ItemId::WarlordChestplate,
                         amount: 1,
+                        noted: false,
                     });
                 } else if r < 40 {
                     drops.push(ItemStack {
                         id: ItemId::WarlordTassets,
                         amount: 1,
+                        noted: false,
                     });
                 } else if r < 55 {
                     drops.push(ItemStack {
                         id: ItemId::WarlordGreatsword,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -798,50 +879,60 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::EmberCape,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 16000,
+                    noted: false,
                 });
             }
             NpcKind::Vyrnax => {
                 drops.push(ItemStack {
                     id: ItemId::DragonBones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: 5000,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::StarmetalPlatebodyG,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::ClueScroll,
                     amount: 1,
+                    noted: false,
                 });
             }
             NpcKind::Man | NpcKind::Woman => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 45 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(3, 25),
+                        noted: false,
                     });
                 } else if r < 65 {
                     drops.push(ItemStack {
                         id: ItemId::EarthRune,
                         amount: 4,
+                        noted: false,
                     });
                 } else if r < 80 {
                     drops.push(ItemStack {
                         id: ItemId::MindRune,
                         amount: 6,
+                        noted: false,
                     });
                 }
             }
@@ -849,27 +940,32 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 40 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(1, 15),
+                        noted: false,
                     });
                 } else if r < 55 {
                     drops.push(ItemStack {
                         id: ItemId::GoblinMail,
                         amount: 1,
+                        noted: false,
                     });
                 } else if r < 70 {
                     drops.push(ItemStack {
                         id: ItemId::WaterRune,
                         amount: 6,
+                        noted: false,
                     });
                 } else if r < 82 {
                     drops.push(ItemStack {
                         id: ItemId::BronzeSword,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -877,35 +973,42 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Cowhide,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::RawBeef,
                     amount: 1,
+                    noted: false,
                 });
             }
             NpcKind::Chicken => {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Feather,
                     amount: gen_range(5, 15),
+                    noted: false,
                 });
             }
             NpcKind::GiantFrog => {
                 drops.push(ItemStack {
                     id: ItemId::BigBones,
                     amount: 1,
+                    noted: false,
                 });
                 if gen_range(0, 100) < 50 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(15, 60),
+                        noted: false,
                     });
                 }
             }
@@ -913,22 +1016,26 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 let r = gen_range(0, 100);
                 if r < 45 {
                     drops.push(ItemStack {
                         id: ItemId::AirRune,
                         amount: 10,
+                        noted: false,
                     });
                 } else if r < 75 {
                     drops.push(ItemStack {
                         id: ItemId::FireRune,
                         amount: 10,
+                        noted: false,
                     });
                 } else {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(10, 45),
+                        noted: false,
                     });
                 }
             }
@@ -936,16 +1043,19 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 if gen_range(0, 100) < 55 {
                     drops.push(ItemStack {
                         id: ItemId::Coins,
                         amount: gen_range(8, 35),
+                        noted: false,
                     });
                 } else {
                     drops.push(ItemStack {
                         id: ItemId::IronScimitar,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -953,15 +1063,18 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::Bones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: gen_range(15, 50),
+                    noted: false,
                 });
                 if gen_range(0, 100) < 25 {
                     drops.push(ItemStack {
                         id: ItemId::SteelScimitar,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -969,20 +1082,24 @@ impl NpcKind {
                 drops.push(ItemStack {
                     id: ItemId::BigBones,
                     amount: 1,
+                    noted: false,
                 });
                 drops.push(ItemStack {
                     id: ItemId::Coins,
                     amount: gen_range(120, 460),
+                    noted: false,
                 });
                 if gen_range(0, 100) < 18 {
                     drops.push(ItemStack {
                         id: ItemId::StarmetalFullHelm,
                         amount: 1,
+                        noted: false,
                     });
                 } else if gen_range(0, 100) < 12 {
                     drops.push(ItemStack {
                         id: ItemId::StarmetalScimitar,
                         amount: 1,
+                        noted: false,
                     });
                 }
             }
@@ -1004,6 +1121,8 @@ pub struct Npc {
     pub target_player: bool,
     pub target_bot_id: Option<usize>,
     pub hitsplats: Vec<HitSplat>,
+    /// Ticks the health bar stays up after the last hitsplat (see `HitSplat::age`).
+    pub hp_bar_ticks: u8,
     pub overhead_text: Option<(String, u8)>,
     pub poison: crate::rules::poison::Poison,
     /// Ticks left frozen in place (Frost Storm); a frozen NPC can't move but still fights.
@@ -1049,6 +1168,7 @@ impl Npc {
             target_player: false,
             target_bot_id: None,
             hitsplats: Vec::new(),
+            hp_bar_ticks: 0,
             overhead_text: None,
             poison: Default::default(),
             frozen_ticks: 0,
@@ -1056,6 +1176,12 @@ impl Npc {
             wander_to: None,
         }
     }
+    /// Whether the overhead health bar is up: only in combat, while hitsplats show and for
+    /// a few ticks after (OSRS wiki: Hitpoints).
+    pub fn shows_hp_bar(&self) -> bool {
+        self.hp_bar_ticks > 0 || !self.hitsplats.is_empty()
+    }
+
     /// Marks the NPC dead and starts its respawn timer. A dead NPC keeps no
     /// poison, freeze or targets, so nothing carries over to its respawn.
     pub fn die(&mut self) {

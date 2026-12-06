@@ -25,12 +25,20 @@ mod worldgen_tests;
 use macroquad::prelude::*;
 
 fn window_conf() -> Conf {
+    // The fixed frame's size, or `DRIFTMOOR_WINDOW=WxH` (for screenshots of a bigger window).
+    let (w, h) = std::env::var("DRIFTMOOR_WINDOW")
+        .ok()
+        .and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some((w.trim().parse().ok()?, h.trim().parse().ok()?))
+        })
+        .unwrap_or((ui::frame::FRAME_W as i32, ui::frame::FRAME_H as i32));
     Conf {
         window_title: "Driftmoor".to_string(),
-        // Fixed frame: the interface is laid out for exactly this size.
-        window_width: ui::frame::FRAME_W as i32,
-        window_height: ui::frame::FRAME_H as i32,
-        window_resizable: false,
+        window_width: w,
+        window_height: h,
+        // Fixed mode centres the frame in a bigger window; Resizable fills it.
+        window_resizable: true,
         ..Default::default()
     }
 }
