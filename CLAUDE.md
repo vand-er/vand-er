@@ -65,9 +65,10 @@ Single-context: one root `CONTEXT.md` plus `docs/adr/`, created lazily. See `doc
 
 Mechanics are OSRS, never RS3: `CODING_STANDARDS.md` lists the RS3-only ones review rejects.
 
-The private repo `vand-er/osrs-wiki-local` holds the tools for a local Markdown copy of the OSRS
-wiki, but the built copy is not committed yet (the repo has only `tools/`). Until it is, check OSRS
-rules on the live wiki (oldschool.runescape.wiki) before building a mechanic.
+Check OSRS rules in the local Markdown copy of the wiki before building a mechanic: the private
+repo `vand-er/osrs-wiki-local` (48k pages, text only, no images), cloned next to this one. In a
+cloud session, `add_repo` it, then `git clone --depth 1` it to `../osrs-wiki-local`. Find pages
+with `grep -i "^run energy" index/pages.tsv`; its README covers the layout.
 
 The pre-commit hook (`.githooks/pre-commit`; enable with `git config core.hooksPath .githooks`)
 runs that repo's drift check when it's cloned next to this one, and stops the commit if the copy is
