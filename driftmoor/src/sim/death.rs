@@ -168,7 +168,7 @@ impl GameState {
         else {
             return legacy(25, 107);
         };
-        let a = rp.anchor;
+        let a = rp.at(&self.world);
         (1..10i32)
             .flat_map(|r| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (r, dx, dy))))
             .filter(|&(r, dx, dy)| dx.abs() == r || dy.abs() == r)
