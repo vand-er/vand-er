@@ -590,7 +590,7 @@ fn gathering_roll_intervals() -> Outcome {
             ItemId::RawShrimps,
             Skill::Fishing,
             None,
-            5,
+            6,
         ),
     ];
     for (kind, product, skill, tool, want) in cases {

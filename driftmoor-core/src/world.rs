@@ -494,7 +494,7 @@ pub const LEGACY_H: i32 = 160;
 static TEMPLATE: std::sync::OnceLock<World> = std::sync::OnceLock::new();
 
 /// How far a fishing spot can wander from where it started, on each axis.
-const SPOT_ROAM: i32 = 4;
+pub const SPOT_ROAM: i32 = 4;
 
 /// Ticks a lit fire burns: about one to two minutes, whatever the logs.
 /// https://oldschool.runescape.wiki/w/Fire
