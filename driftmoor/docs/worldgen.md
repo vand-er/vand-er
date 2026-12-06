@@ -1,7 +1,8 @@
 # Building towns and places
 
 How the continent is generated, for anyone placing buildings, stations or terrain in a town.
-Place names and positions are in `driftmoor/WORLD.md`; the town polish plan is spec #284.
+Place names and positions are in `driftmoor/WORLD.md`; the town polish plan is spec #284, and
+each town's counterpart, sizing and loop sheet are in [towns/](towns/README.md).
 
 ## Pipeline
 
