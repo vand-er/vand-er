@@ -201,6 +201,12 @@ fn marsh(b: &mut Builder) {
     b.group(N::GiantFrog, t(812, 650), 5, 8);
     b.group(N::GiantFrog, t(857, 656), 3, 5);
     fishing(b, 790, 662, 826, 684, 4);
+    // The marsh end of Millbrook's fishing loop (`data::loop_sheets`): the spot nearest town.
+    b.anchor_object(
+        crate::data::loop_sheets::MILLBROOK_MARSH_FISHING_SPOT,
+        t(826, 662),
+        O::FishingSpotNet,
+    );
     fishing(b, 846, 660, 863, 684, 3);
     b.label("Marsh caverns", t(806, 656), L::Dungeon);
 }
