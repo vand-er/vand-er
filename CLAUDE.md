@@ -16,6 +16,7 @@ its itch.io release. Human-facing docs: `README.md`, `driftmoor/README.md`,
 | [itch-page-and-marketing.md](driftmoor/docs/itch-page-and-marketing.md) | the live itch page, descriptions, promotion posts, the owner's voice and taste |
 | [architecture.md](driftmoor/docs/architecture.md) | any code change: target structure (core vs presentation), tick order, the 11 rules every change follows |
 | [WORLD.md](driftmoor/WORLD.md) | place positions and each town's OSRS counterpart |
+| [worldgen.md](driftmoor/docs/worldgen.md) | towns, buildings, stations, terrain shaping, inspecting a town |
 | [bot-chatter.md](driftmoor/docs/bot-chatter.md) | what bots say in chat and how it should sound |
 | [survey/](driftmoor/docs/survey/README.md) | the Dec 2026 survey findings (GitHub epics #2-#11) and the terrain plan |
 

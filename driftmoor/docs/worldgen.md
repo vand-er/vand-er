@@ -1,0 +1,58 @@
+# Building towns and places
+
+How the continent is generated, for anyone placing buildings, stations or terrain in a town.
+Place names and positions are in `driftmoor/WORLD.md`; the town polish plan is spec #284.
+
+## Pipeline
+
+`worldgen::generate()` runs, in order: paint the base terrain, stamp the old map's sites,
+build each kingdom (`worldgen/regions/<kingdom>.rs`), build transport, decorate, place
+waystones. Later passes can't build over tiles an earlier pass `reserve`d or `protect`ed,
+so if something you place doesn't appear, look for a reservation first.
+
+## The Builder
+
+All in `worldgen/mod.rs`; read the doc comment on each before using it.
+
+- Terrain: `set`, `fill`, `ellipse`, `blob`, `polygon`, `plaza`, `river`, `ridge`.
+- Roads: `road` (overland) and `street` (in town). `road_atlas`, `river_atlas` and
+  `polygon_atlas` take atlas coordinates.
+- Walls: `town_wall(a, b, gates)`, `ring`.
+- Buildings: `building(a, b, wall, floor, doors)` lays the floor, puts walls on tile edges, a
+  door object in each doorway, and records a roof. Wrappers: `house` (timber, closed door),
+  `hall` (stone, open doors), `tower`, `fenced` (no roof). Kingdom files add their own
+  wrappers (cottage, hut, shop_house…): check the top of the file you're in.
+- Objects: `object(p, kind)` needs a walkable, empty tile and returns `None` otherwise.
+  Stations are `ObjectKind`s in `world.rs`. Also `mine`, `forest`, `scenery`, `bank`
+  (a whole bank hall), `bank_booths`, `shop` (keeper and stock only, no building).
+- Names: `label` (map label), `region` (area name).
+- Travel: `station`, `link` (ladders, stairs, cave entrances).
+
+Roofs are in `driftmoor-core/src/roofs.rs` (data) and `driftmoor/src/render/roofs.rs`
+(drawing and hiding). Their covering comes from the region palette.
+
+## The old map
+
+`legacy_stamp` copies sites from the original 128x160 map (`world.rs` `legacy_grid`, sites
+in `legacy.rs`) into the continent and reserves them. `legacy(x, y)` converts old
+coordinates and is used across bots, quests, clues, respawn and tests, so moving an old
+site breaks those references. Named anchors (spec #284) replace them.
+
+## Seeing a town
+
+- Inspector, no window needed: renders a PNG crop with objects and NPCs marked, writes a
+  text listing of the rectangle, and warns about doors onto walls and unreachable things.
+  `DRIFTMOOR_INSPECT="x,y,w,h" DRIFTMOOR_INSPECT_OUT=out.png cargo test inspect_rect -- --ignored --nocapture`
+- In-game shots at chosen tiles (needs Xvfb, see `CLAUDE.md`):
+  `DRIFTMOOR_CREATIVE=1 DRIFTMOOR_TOUR=<dir> DRIFTMOOR_SHOTS="x,y,name[,dist[,yaw]];..." driftmoor`.
+  `DRIFTMOOR_TOUR_FREEZE=1` makes shots repeatable.
+
+## Tests that pin towns
+
+- `worldgen_tests`: `everything_is_reachable` (every NPC, object and item spawn reachable
+  from Millbrook) and `generation_is_fast_enough`.
+- `feature_tests`: Millbrook has a bank, region names and bounds, map icons, keep doors,
+  and the skill tests that find the nearest station (fishing, smithing, cooking, banking).
+- `tests.rs`: cow-pen bots can reach the bank.
+- `legacy.rs`: old-map sites don't overlap.
+- Bot routes and spawns in `bots.rs` and respawn points in `respawn.rs` use fixed positions.

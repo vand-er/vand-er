@@ -19,6 +19,16 @@ In Claude Code cloud sessions the `gh issue` / `gh pr` porcelain is refused; use
 `gh api repos/vand-er/vand-er/issues/<n>/labels -f "labels[]=..."` to label, and
 `gh api -X PATCH repos/vand-er/vand-er/issues/<n> -f state=closed` to close.
 
+## GitHub gotchas
+
+- An issue holds at most 100 sub-issues. When a breakdown would pass that, hang the extra
+  tickets under a mid-level ticket instead of the spec.
+- A create can fail on a dropped connection after GitHub has already made the issue. Before
+  retrying, look for an issue with the same title, and add its links rather than creating it again.
+- Blocking links: `gh api -X POST repos/vand-er/vand-er/issues/<n>/dependencies/blocked_by -F issue_id=<blocker database id>`.
+  Sub-issues: `gh api -X POST repos/vand-er/vand-er/issues/<parent>/sub_issues -F sub_issue_id=<child database id>`.
+  The database id is `gh api repos/vand-er/vand-er/issues/<n> --jq .id`, not the number.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
