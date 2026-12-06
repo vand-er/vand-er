@@ -128,7 +128,7 @@ bank, so this sheet claims it for Hemmerby; Ardenmoor's sheet (#311) should not 
 Notes: members. There is no real fish in town (the contest spots give nothing outside the
 quest), and the Fishing Guild has its own range a short walk from its bank, so nobody cooks
 here. Listed so Hemmerby keeps the range as a working station. Driftmoor's Hemmerby already
-has a range house (`kandarin.rs`, `p(370, 426)`).
+has a range house (`kandarin/hemmerby.rs`, `p(370, 426)`).
 
 ### Fishing: the contest spots (not a loop)
 
@@ -238,7 +238,7 @@ the nearby bank" (`Fishing_Guild.md`).
 
 ## Loop gaps
 
-Checked against `driftmoor-core` on 2026-12-06 (`worldgen/regions/kandarin.rs::hemmerby_and_anglers`,
+Checked against `driftmoor-core` on 2026-12-06 (`worldgen/regions/kandarin/hemmerby.rs`,
 `world.rs` `ObjectKind`, `combat.rs` `NpcKind`, `creatures.rs`, `rules/`, `types.rs`).
 
 - **Anvils: placement, not a gap.** `ObjectKind::Anvil` and smithing exist (`rules/smithing.rs`);
@@ -260,7 +260,7 @@ Checked against `driftmoor-core` on 2026-12-06 (`worldgen/regions/kandarin.rs::h
   shop, no tower archers. `NpcKind::Ranged` is a generic ranged attacker. The tanner NPC
   (`NpcKind::Tanner`, `rules/crafting.rs`) exists and could be placed there.
 - **Guild bank level gate: difference, not a gap.** Driftmoor's Anglers' Guild bank has no
-  Fishing requirement (`bank(b, 369, 483, 381, 491)` inside a plain `fenced` compound), so it
+  Fishing requirement (`kandarin.rs`, `bank(b, 369, 483, 381, 491)` inside a plain `fenced` compound), so it
   serves every Hemmerby loop above. The counterpart's needs 68 Fishing; the owner decides
   whether the guild gate gets a level check.
 - **Farming patches** (allotment, flower, gardener): Ardenmoor's gap, not Hemmerby's. Only
