@@ -19,11 +19,11 @@ names, art and text are original.
 - **Bank note** (or note): a stackable slip standing for unstackable items (`ItemStack::noted`). It can be dropped, traded or sold but not used; a deposit or a bank booth swaps it back.
 - **Survey finding**: one verified change from the Dec 2026 survey; each is a GitHub issue under an area epic.
 - **Settings**: the single store of player options, including plugin-style features.
-- **Town**: a lived-in settlement with a bank or a skilling loop. Guilds, camps, lone towers and dungeons are not towns.
+- **Town**: a lived-in settlement that stands in for an OSRS town or village, whether or not it has a bank or a skilling loop (a small place with neither gets an original loop). Guilds, camps, lone towers and dungeons are not towns.
 - **Counterpart**: the OSRS town a Driftmoor town stands in for (Millbrook for Lumbridge, Ashford for Varrock, Whitehold for Falador).
 - **Skilling loop**: the set of points one skill is trained between in a town (source, processing station, store) and the walking distance in tiles between each pair. The player picks the route: banking, dropping, or walking further to a better bank are all valid.
 - **Original loop**: a skilling loop with no counterpart, added where the OSRS way of training a skill is long and laborious. Bots must be able to run it.
-- **Loop gap**: a station or mechanic a loop needs that Driftmoor does not have yet.
+- **Loop gap**: a station, mechanic or monster a loop needs that Driftmoor does not have yet.
 - **Source**: where a loop's raw materials come from: a resource node (rock, tree, fishing spot), a monster that drops them, a shop, or a farming patch. Skills like Herblore take theirs from drops, shops and patches.
 - **Bot chatter**: bots in the same area talking to each other the way OSRS players do. A player near a loop can pick up how it works from it, but it never reads like a tutorial.
 - **Loop sheet**: the record of a town's skilling loops as its counterpart has them, with the tile distance of every leg.
