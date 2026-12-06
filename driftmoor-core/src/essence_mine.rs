@@ -9,19 +9,25 @@
 //! https://oldschool.runescape.wiki/w/Rune_essence_mine
 //! https://oldschool.runescape.wiki/w/Rune_Essence_(rock)
 
-use crate::legacy::legacy;
 use crate::types::TilePos;
 
-/// Where Magus Hollis stands, by the air altar south of Millbrook courtyard.
-pub const MAGE: TilePos = legacy(37, 113);
+/// Where Magus Hollis stands, by the air altar south of Millbrook courtyard (Millbrook's
+/// named anchor "Millbrook Hollis").
+pub fn mage() -> TilePos {
+    crate::anchors::anchor("Millbrook Hollis")
+}
+
+/// Where the portal sets you down: beside the magus.
+pub fn return_spot() -> TilePos {
+    let m = mage();
+    TilePos::new(m.x, m.y - 1)
+}
 /// The middle of the cavern, in Misthalin's underground block.
 pub const CENTER: TilePos = TilePos::new(165, 1205);
 /// Where the magus's teleport sets you down.
 pub const ARRIVE: TilePos = TilePos::new(CENTER.x, CENTER.y - 2);
 /// The way out.
 pub const PORTAL: TilePos = TilePos::new(CENTER.x, CENTER.y);
-/// Where the portal sets you down: beside the magus.
-pub const RETURN: TilePos = TilePos::new(MAGE.x, MAGE.y - 1);
 /// The south-west tile of each 2x2 outcrop of essence.
 pub const OUTCROPS: [TilePos; 4] = [
     TilePos::new(CENTER.x - 8, CENTER.y - 6),
@@ -50,7 +56,7 @@ mod tests {
     #[test]
     fn the_cavern_is_underground_and_apart_from_the_portal() {
         assert!(CENTER.y >= crate::worldgen::DUNGEON_Y);
-        assert!(MAGE.y < crate::worldgen::DUNGEON_Y);
+        assert!(mage().y < crate::worldgen::DUNGEON_Y);
         assert_eq!(rock_tiles().count(), 16);
         assert!(rock_tiles().all(|r| r != PORTAL && r != ARRIVE));
         assert_eq!(XP_TENTHS, 50, "5 XP an essence");

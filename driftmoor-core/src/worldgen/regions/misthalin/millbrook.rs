@@ -5,8 +5,40 @@
 use super::*;
 
 pub(super) fn build(b: &mut Builder) {
+    castle(b);
     castle_river(b);
     millbrook(b);
+}
+
+/// The castle, its courtyard and the chapel south of it: still the old town's block of
+/// the original map (`old_town`, not reserved), with the named places in it.
+fn castle(b: &mut Builder) {
+    use crate::data::loop_sheets::MILLBROOK_CASTLE_RANGE;
+    old_town(b, "Millbrook");
+    b.anchor_on(MILLBROOK_CASTLE_RANGE, t(834, 624), O::CookingRange);
+    // Quest givers, the clue spot and the Banner Clash lobby.
+    b.anchor("Millbrook Aldwin", t(844, 615));
+    b.anchor("Millbrook Banner Clash lobby", t(845, 617));
+    b.anchor("Millbrook Elsie", t(850, 621));
+    b.anchor("Millbrook Pell", t(845, 616));
+    b.anchor("Millbrook cook", t(835, 623));
+    b.anchor("Millbrook courtyard dig spot", t(848, 618));
+    b.anchor("Millbrook guildmaster", t(847, 615));
+    // Magus Hollis, by the air altar south of the courtyard (`essence_mine`).
+    b.anchor("Millbrook Hollis", t(851, 624));
+    // Where new players start, the home teleport lands and the dead respawn.
+    b.anchor("Millbrook home teleport", t(846, 618));
+    b.anchor("Millbrook respawn", t(839, 618));
+    b.anchor("Millbrook start", t(848, 618));
+    // The bots standing about the courtyard.
+    b.anchor("Millbrook MillbrookGuide's spot", t(845, 618));
+    b.anchor("Millbrook buying_wyrmbones's spot", t(849, 618));
+    // Townsfolk the game's own NPC list puts here (`GameState`).
+    b.anchor("Millbrook man 1", t(848, 616));
+    b.anchor("Millbrook man 2", t(852, 614));
+    b.anchor("Millbrook shopkeeper", t(850, 615));
+    b.anchor("Millbrook tailor", t(845, 620));
+    b.anchor("Millbrook woman", t(850, 620));
 }
 
 /// The castle river after the old towns were stamped in: it bends around the west

@@ -5,6 +5,15 @@
 use super::*;
 
 pub(super) fn build(b: &mut Builder) {
+    // The bank and the houses round it: still the old town's block of the original map
+    // (`old_town`, not reserved), with the named places in it.
+    old_town(b, "Edgemere");
+    open_air_bank(b, 745, 751, 394);
+    b.anchor_on("Edgemere bank", t(748, 394), O::BankBooth);
+    b.anchor("Edgemere bank dig spot", t(748, 396));
+    b.anchor("Edgemere respawn", t(748, 396));
+    b.anchor("Edgemere Orrin", t(750, 396));
+
     b.label("Edgemere", t(744, 400), L::Town);
     shop_house(
         b,
