@@ -18,3 +18,9 @@ names, art and text are original.
 - **Ward prayers**: Driftmoor's protection prayers (melee, missiles, magic).
 - **Survey finding**: one verified change from the Dec 2026 survey; each is a GitHub issue under an area epic.
 - **Settings**: the single store of player options, including plugin-style features.
+- **Town**: a lived-in settlement with a bank or a skilling loop. Guilds, camps, lone towers and dungeons are not towns.
+- **Counterpart**: the OSRS town a Driftmoor town stands in for (Millbrook for Lumbridge, Ashford for Varrock, Whitehold for Falador).
+- **Skilling loop**: the set of points one skill is trained between in a town (resource, processing station, store) and the walking distance in tiles between each pair. The player picks the route: banking, dropping, or walking further to a better bank are all valid.
+- **Loop sheet**: the record of a town's skilling loops as its counterpart has them, with the tile distance of every leg.
+- **Building**: a structure with a footprint, a door and a style. Not just a ring of wall tiles.
+- **Named anchor**: a named point in the world (for example "Millbrook bank") that other rules refer to instead of a raw coordinate.
