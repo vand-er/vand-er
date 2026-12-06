@@ -15,6 +15,7 @@ its itch.io release. Human-facing docs: `README.md`, `driftmoor/README.md`,
 | [demo-mode-and-media.md](driftmoor/docs/demo-mode-and-media.md) | `DRIFTMOOR_DEMO` capture mode, screenshots, trailer, banners, `driftmoor/itch/media/` |
 | [itch-page-and-marketing.md](driftmoor/docs/itch-page-and-marketing.md) | the live itch page, descriptions, promotion posts, the owner's voice and taste |
 | [architecture.md](driftmoor/docs/architecture.md) | any code change: target structure (core vs presentation), tick order, the 11 rules every change follows |
+| [bot-chatter.md](driftmoor/docs/bot-chatter.md) | what bots say in chat and how it should sound |
 | [survey/](driftmoor/docs/survey/README.md) | the Dec 2026 survey findings (GitHub epics #2-#11) and the terrain plan |
 
 `driftmoor/itch/` holds the marketing source files (DESCRIPTION.md, ITCH_PAGE.md, PROMOTION.md,

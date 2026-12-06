@@ -19,4 +19,14 @@ names, art and text are original.
 - **Bank note** (or note): a stackable slip standing for unstackable items (`ItemStack::noted`). It can be dropped, traded or sold but not used; a deposit or a bank booth swaps it back.
 - **Survey finding**: one verified change from the Dec 2026 survey; each is a GitHub issue under an area epic.
 - **Settings**: the single store of player options, including plugin-style features.
+- **Town**: a lived-in settlement with a bank or a skilling loop. Guilds, camps, lone towers and dungeons are not towns.
+- **Counterpart**: the OSRS town a Driftmoor town stands in for (Millbrook for Lumbridge, Ashford for Varrock, Whitehold for Falador).
+- **Skilling loop**: the set of points one skill is trained between in a town (source, processing station, store) and the walking distance in tiles between each pair. The player picks the route: banking, dropping, or walking further to a better bank are all valid.
+- **Original loop**: a skilling loop with no counterpart, added where the OSRS way of training a skill is long and laborious. Bots must be able to run it.
+- **Loop gap**: a station or mechanic a loop needs that Driftmoor does not have yet.
+- **Source**: where a loop's raw materials come from: a resource node (rock, tree, fishing spot), a monster that drops them, a shop, or a farming patch. Skills like Herblore take theirs from drops, shops and patches.
+- **Bot chatter**: bots in the same area talking to each other the way OSRS players do. A player near a loop can pick up how it works from it, but it never reads like a tutorial.
+- **Loop sheet**: the record of a town's skilling loops as its counterpart has them, with the tile distance of every leg.
+- **Building**: a structure with a footprint, a door and a style. Not just a ring of wall tiles.
+- **Named anchor**: a named point in the world (for example "Millbrook bank") that other rules refer to instead of a raw coordinate.
 - **Client layout**: how the window is arranged, a Display setting. **Fixed** is the classic frame at its design size (centred in a bigger window); **Resizable** fills the window with the game view and pins the interface to the corners without scaling it. In code, a `Layout` (`driftmoor/src/ui/layout.rs`) says where the view and each interface cluster are this frame.
