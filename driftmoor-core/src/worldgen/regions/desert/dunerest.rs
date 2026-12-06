@@ -5,7 +5,9 @@
 use super::*;
 
 pub(super) fn build(b: &mut Builder) {
-    // The original town sits at x 948..967, y 812..821. A market spreads south of it.
+    // The original town sits at x 948..967, y 812..821: still the old town's block of the
+    // original map, not reserved (a rebuild drops this call). A market spreads south of it.
+    crate::worldgen::legacy_stamp::stamp_town(b, "Dunerest");
     b.plaza(t(950, 824), t(967, 834));
     b.fill(t(957, 829), t(960, 831), Terrain::Water); // the spring-fed town pool
     for p in [t(952, 826), t(965, 826), t(952, 832), t(965, 832)] {
