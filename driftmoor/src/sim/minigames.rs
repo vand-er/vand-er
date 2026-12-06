@@ -38,6 +38,7 @@ impl GameState {
         let window_open = self.ui.bank_open
             || self.ui.shop_open
             || self.ui.market_open
+            || self.ui.slayer_rewards.is_some()
             || self.ui.lamp_open
             || self.active_trade.is_some();
         let no_events_here = self.in_event_free_area();

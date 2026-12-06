@@ -799,6 +799,15 @@ fn paint(k: &mut Canvas, id: ItemId) {
             );
             k.line(9.0, 4.0, 12.0, 20.0, 0.4, c(95, 60, 32));
         }
+        I::TrackingGem => {
+            // A cut violet gem with a light catching its top face.
+            k.poly(
+                &[(12.0, 3.0), (20.0, 10.0), (12.0, 21.0), (4.0, 10.0)],
+                c(130, 50, 160),
+            );
+            k.poly(&[(12.0, 3.0), (20.0, 10.0), (4.0, 10.0)], c(185, 110, 210));
+            k.line(8.0, 7.0, 11.0, 5.0, 0.4, c(240, 220, 250));
+        }
         I::Thread => {
             // A spool: wooden ends and pale thread wound between them.
             k.rect(8, 6, 16, 18, c(225, 222, 210));

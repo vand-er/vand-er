@@ -13,7 +13,7 @@ use crate::types::{CombatStyle, ItemStack, SkillSet, TilePos};
 use serde::{Deserialize, Serialize};
 
 /// The version this game writes. Each older one has a step in `STEPS`.
-pub const SAVE_VERSION: u32 = 17;
+pub const SAVE_VERSION: u32 = 18;
 
 fn default_true() -> bool {
     true
@@ -177,6 +177,12 @@ const STEPS: &[Step] = &[
     // `xp_per_kill` is dropped on load: a kill is now worth the monster's Hitpoints.
     Step {
         to: 17,
+        apply: |_| {},
+    },
+    // Version 18 keeps what Slayer points bought (`PvmState::rewards`: blocked monsters
+    // and unlocks); older saves have bought nothing.
+    Step {
+        to: 18,
         apply: |_| {},
     },
 ];

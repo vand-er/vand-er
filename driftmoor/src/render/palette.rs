@@ -52,6 +52,7 @@ pub fn item_color(id: ItemId) -> Color {
         ItemId::AmberAmulet => (205, 120, 30, 255),
         ItemId::Leather => (150, 100, 58, 255),
         ItemId::Thread => (225, 222, 210, 255),
+        ItemId::TrackingGem => (150, 60, 175, 255),
         ItemId::MorvanesGreataxe => (95, 115, 85, 255),
         ItemId::MorvanesPlatebody => (95, 115, 85, 255),
         ItemId::UlrichsFlail => (155, 145, 115, 255),

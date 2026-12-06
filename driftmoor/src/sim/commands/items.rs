@@ -111,6 +111,10 @@ impl GameState {
                 self.spec.poison.cure();
                 self.log_game("You drink the antipoison. The poison is cured.");
             }
+            ItemId::TrackingGem => {
+                let check = self.pvm.check_task();
+                self.log_game(check);
+            }
             ItemId::ClueScroll => {
                 let hint = self.clues.current_hint().to_string();
                 self.action.play(Act::Read, None, 4);

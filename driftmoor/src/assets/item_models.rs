@@ -1047,6 +1047,10 @@ pub(super) fn item_model(id: ItemId) -> Vec<Part> {
                 rgb(110, 40, 40),
             ),
         ],
+        I::TrackingGem => vec![
+            cyl(vec3(0.0, 0.0, 0.0), 0.07, 0.04, 0.05, rgb(130, 50, 160)),
+            cyl(vec3(0.0, 0.05, 0.0), 0.04, 0.07, 0.025, rgb(185, 110, 210)),
+        ],
         I::StrangeTalisman => vec![
             cyl(vec3(0.0, 0.0, 0.0), 0.09, 0.09, 0.03, rgb(180, 190, 200)),
             bx(

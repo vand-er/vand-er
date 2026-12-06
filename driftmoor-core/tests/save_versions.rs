@@ -232,3 +232,22 @@ fn a_version_16_save_loads_with_no_slayer_points_and_keeps_them_after() {
     let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
     assert_eq!(back.pvm.slayer_points, 48);
 }
+
+#[test]
+fn a_version_17_save_loads_with_no_slayer_rewards_and_keeps_them_after() {
+    use driftmoor_core::combat::NpcKind;
+    use driftmoor_core::slayer_rewards::Unlock;
+    let mut value: serde_json::Value = serde_json::from_str(V14).unwrap();
+    value["version"] = 17.into();
+    value["pvm"]["slayer_points"] = 90.into();
+    let mut data = save::from_json(&value.to_string()).unwrap();
+    assert_eq!(data.version, SAVE_VERSION);
+    assert_eq!(data.pvm.slayer_points, 90);
+    assert!(data.pvm.rewards.blocked.is_empty());
+    assert!(data.pvm.rewards.unlocked.is_empty());
+    data.pvm.rewards.blocked.push(NpcKind::Cow);
+    data.pvm.rewards.unlocked.push(Unlock::LongerHunts);
+    data.pvm.rewards.switched_off.push(Unlock::LongerHunts);
+    let back = save::from_json(&save::to_json(&data).unwrap()).unwrap();
+    assert_eq!(back.pvm.rewards, data.pvm.rewards);
+}

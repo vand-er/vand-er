@@ -36,6 +36,8 @@ pub(crate) enum PendingInteraction {
     /// Walk after a bot, onto the tile it just left, every tick.
     FollowBot(usize),
     TalkNpc(usize),
+    /// Talk to the slayer master, then open his rewards window.
+    SlayerRewards(usize),
     TakeGroundItem(usize),
     /// Cast a combat spell at an NPC once in range.
     CastNpc(driftmoor_core::spells::CombatSpell, usize),
@@ -609,6 +611,7 @@ impl GameState {
         self.ui.skill_guide = None;
         self.ui.lamp_open = false;
         self.ui.fairy_dial = None;
+        self.ui.slayer_rewards = None;
         self.ui.makeover = None;
         self.window_anchor = None;
     }

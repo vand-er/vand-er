@@ -41,6 +41,7 @@ pub mod settings;
 pub mod shortcuts;
 pub mod signposts;
 pub mod skilling_expanded;
+pub mod slayer_rewards;
 pub mod special_combat;
 pub mod spells;
 pub mod stalls;
