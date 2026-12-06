@@ -19,6 +19,8 @@ mod sim;
 mod tools;
 use sim::state::{GameState, PendingInteraction};
 #[cfg(test)]
+mod loop_sheet_tests;
+#[cfg(test)]
 mod tests;
 mod ui;
 #[cfg(test)]
