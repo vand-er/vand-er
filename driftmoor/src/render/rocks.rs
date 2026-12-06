@@ -137,6 +137,73 @@ pub(crate) fn boulder(b: &mut LitBatch, p: Vec3, scale: f32, col: Color) {
     b.frame = saved;
 }
 
+/// A great outcrop of raw essence centred at `p`, two tiles across: a pale, faceted mound
+/// with tall crystal slabs leaning out of it, taller than a person, so it reads from across
+/// the cavern. Its slabs and turn come from where it stands.
+/// https://oldschool.runescape.wiki/w/Rune_Essence_(rock)
+pub(crate) fn essence_outcrop(b: &mut LitBatch, p: Vec3) {
+    let mut s = Seeded::at(p);
+    let yaw = s.range(0.0, std::f32::consts::TAU);
+    let model = Mat4::from_translation(p) * Mat4::from_rotation_y(yaw);
+    let saved = b.frame;
+    b.frame = model;
+    b.cylinder_sides(
+        vec3(0.0, 0.006, 0.0),
+        1.05,
+        1.05,
+        0.004,
+        pal::ROCK_SHADOW,
+        10,
+    );
+    // The mound: one wide lump and a few shoulders, cut coarse so it reads as rock.
+    b.ellipsoid_n(
+        vec3(0.0, 0.45, 0.0),
+        vec3(0.98, 0.95, 0.92),
+        7,
+        4,
+        pal::ESSENCE_STONE,
+    );
+    for k in 0..3 {
+        let a = k as f32 * 2.1 + s.range(-0.3, 0.3);
+        let r = s.range(0.32, 0.4);
+        b.ellipsoid_n(
+            vec3(a.cos() * 0.62, 0.25, a.sin() * 0.62),
+            vec3(r, s.range(0.5, 0.7), r),
+            6,
+            3,
+            pal::ESSENCE_STONE_DARK,
+        );
+    }
+    b.frame = saved;
+    // The slabs: tall pale crystals leaning out from the middle, the tallest near the top.
+    let n = s.int(5, 7);
+    for k in 0..n {
+        let a = k as f32 * std::f32::consts::TAU / n as f32 + s.range(-0.35, 0.35);
+        let out = s.range(0.4, 0.6);
+        let lean = s.range(0.1, 0.22);
+        let h = if k == 0 { 2.6 } else { s.range(1.6, 2.2) };
+        let w = s.range(0.34, 0.46);
+        let dir = vec3(a.cos(), 0.0, a.sin());
+        let q = Quat::from_axis_angle(vec3(dir.z, 0.0, -dir.x), lean)
+            * Quat::from_rotation_y(s.range(0.0, std::f32::consts::PI));
+        let base = dir * out * if k == 0 { 0.2 } else { 1.0 } + vec3(0.0, 0.2, 0.0);
+        let m = model * Mat4::from_rotation_translation(q, base);
+        let col = if k % 2 == 0 {
+            pal::ESSENCE_CRYSTAL
+        } else {
+            pal::ESSENCE_STONE
+        };
+        b.cube_in(&m, vec3(0.0, h * 0.5, 0.0), vec3(w, h, w * 0.8), col);
+        // A pointed cap on each slab.
+        b.cube_in(
+            &(m * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_4)),
+            vec3(0.0, h, 0.0),
+            vec3(w * 0.55, w * 0.55, w * 0.55),
+            pal::ESSENCE_CRYSTAL,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,6 +229,29 @@ mod tests {
         let shapes: std::collections::HashSet<usize> =
             (0..12).map(|k| build(600 + k, 600, ore).len()).collect();
         assert!(shapes.len() > 1, "every rock has the same lumps");
+    }
+
+    #[test]
+    fn an_essence_outcrop_is_pale_and_taller_than_a_person() {
+        let mut b = LitBatch::new();
+        essence_outcrop(&mut b, vec3(165.0, 0.0, 1200.0));
+        let tris = b.triangles();
+        let top = tris
+            .iter()
+            .flat_map(|(t, _)| t.iter().map(|v| v.y))
+            .fold(0.0, f32::max);
+        assert!(top > 2.3, "only {top} tall");
+        let lum = |c: Color| 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        assert!(lum(pal::ESSENCE_STONE) > lum(pal::ORE_STONE) + 0.1);
+        // Two tiles across: it stays inside its 2x2 tiles.
+        for (t, _) in &tris {
+            for v in t {
+                assert!(
+                    (v.x - 165.0).abs() < 1.3 && (v.z - 1200.0).abs() < 1.3,
+                    "{v:?}"
+                );
+            }
+        }
     }
 
     #[test]

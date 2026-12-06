@@ -158,6 +158,7 @@ pub fn npc_colors(kind: NpcKind) -> (Color, Color) {
         NpcKind::Elsie => ((170, 60, 80, 255), (225, 185, 150, 255)),
         NpcKind::Aldwin => ((120, 30, 40, 255), (225, 185, 150, 255)),
         NpcKind::Mirela => ((60, 70, 150, 255), (225, 185, 150, 255)),
+        NpcKind::Hollis => ((88, 52, 120, 255), (225, 185, 150, 255)),
         NpcKind::Grubfoot => ((80, 120, 50, 255), (90, 140, 60, 255)),
         NpcKind::EmberImp => ((200, 70, 20, 255), (240, 140, 40, 255)),
         NpcKind::CinderHound => ((70, 40, 30, 255), (230, 90, 30, 255)),
@@ -388,6 +389,14 @@ pub const OBELISK: Color = rgba8(70, 60, 80, 255);
 pub const OBELISK_GEM: Color = rgba8(150, 90, 220, 255);
 /// The swirl inside a portal's stone frame.
 pub const PORTAL: Color = rgba8(120, 80, 220, 200);
+/// Raw essence in the cavern's outcrops: a pale, faintly blue-white stone.
+pub const ESSENCE_STONE: Color = rgba8(206, 210, 222, 255);
+/// The outcrops' lower shoulders, a little greyer.
+pub const ESSENCE_STONE_DARK: Color = rgba8(176, 180, 194, 255);
+/// The crystal slabs rising out of an outcrop.
+pub const ESSENCE_CRYSTAL: Color = rgba8(226, 232, 246, 255);
+/// The swirl in the essence cavern's way-out portal.
+pub const ESSENCE_PORTAL: Color = rgba8(150, 190, 235, 210);
 /// A minecart's iron body.
 pub const MINECART: Color = rgba8(90, 90, 95, 255);
 /// A headstone.

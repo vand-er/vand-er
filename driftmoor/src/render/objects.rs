@@ -130,6 +130,11 @@ pub(crate) fn draw_objects(world: &World, around: TilePos, view_r: i32, fog: Col
             crate::render::rocks::ore_rock(&mut b, p, None);
         } else if let (true, Some((r, ring))) = (obj.depleted_ticks > 0, stump_of(obj.kind)) {
             draw_stump(&mut b, p, r, ring);
+        } else if obj.kind == ObjectKind::EssenceRock {
+            // One model for each 2x2 outcrop, drawn from its south-west tile.
+            if driftmoor_core::essence_mine::OUTCROPS.contains(&obj.pos) {
+                crate::render::rocks::essence_outcrop(&mut b, p + vec3(0.5, 0.0, 0.5));
+            }
         } else if let ObjectKind::Door(side, state) = obj.kind {
             crate::render::walls::draw_door(&mut b, world, obj.pos, side, state);
         } else if matches!(obj.kind, ObjectKind::GateClosed | ObjectKind::GateOpen) {
@@ -158,6 +163,24 @@ fn draw_fire(b: &mut LitBatch, p: Vec3) {
         b.cone(base, 0.26 - k * 0.05, h, pal::FLAME_OUTER);
         b.cone(base, 0.14 - k * 0.03, h * 1.2, pal::FLAME_INNER);
     }
+}
+
+/// The essence cavern's way out: a ring of three leaning standing stones round a pale
+/// swirl that slowly turns.
+fn draw_essence_portal(b: &mut LitBatch, p: Vec3, t: f32) {
+    for k in 0..3 {
+        let a = k as f32 * std::f32::consts::TAU / 3.0 + 0.4;
+        let at = p + vec3(a.cos() * 0.42, 0.0, a.sin() * 0.42);
+        b.cube(at + vec3(0.0, 0.8, 0.0), vec3(0.18, 1.6, 0.18), pal::CAVE_ROCK);
+    }
+    let spin = t * 0.8;
+    for k in 0..4 {
+        let a = spin + k as f32 * std::f32::consts::FRAC_PI_2;
+        let r = 0.22 + 0.04 * k as f32;
+        b.sphere(p + vec3(a.cos() * r, 0.9 + 0.12 * k as f32, a.sin() * r), 0.13, pal::ESSENCE_PORTAL);
+    }
+    b.ellipsoid(p + vec3(0.0, 1.0, 0.0), vec3(0.18, 0.6, 0.18), pal::ESSENCE_PORTAL);
+    b.cylinder(p + vec3(0.0, 0.01, 0.0), 0.5, 0.5, 0.02, pal::ESSENCE_PORTAL);
 }
 
 /// A building plot: a pegged-out square of boards with a sawhorse on it.
@@ -254,6 +277,8 @@ fn draw_object_at(b: &mut LitBatch, kind: ObjectKind, p: Vec3, t: f32) {
         ObjectKind::Fire => draw_fire(b, p),
         ObjectKind::Well => crate::render::water_features::draw_well(p),
         ObjectKind::Fountain(basin) => crate::render::water_features::draw_fountain(basin, p),
+        ObjectKind::EssenceRock => crate::render::rocks::essence_outcrop(b, p),
+        ObjectKind::EssencePortal => draw_essence_portal(b, p, t),
         ObjectKind::AirRunebindingAltar => {
             b.cylinder(p, 0.58, 0.52, 1.1, pal::ALTAR_STONE);
             b.sphere(p + vec3(0.0, 1.25, 0.0), 0.25, pal::AIR_ORB);

@@ -335,6 +335,7 @@ impl GameState {
             (NpcKind::Elsie, legacy(36, 110)),
             (NpcKind::Aldwin, legacy(30, 104)),
             (NpcKind::Mirela, legacy(92, 64)),
+            (NpcKind::Hollis, driftmoor_core::essence_mine::MAGE),
             (NpcKind::Grubfoot, legacy(56, 108)),
         ];
         // Everyone the world generator placed: townsfolk, shopkeepers, monsters, bosses.

@@ -161,6 +161,9 @@ const STEPS: &[&str] = &[
     "shot:683,112,22,0.78,arena-lair",
     "shot:1124,566,14,2.0,arena-crypts",
     "shot:558,680,20,0.78,arena-pits",
+    // The essence cavern's pale outcrops round its portal, and Magus Hollis by the air altar.
+    "shot:165,1203,13,0.8,essence-cavern",
+    "shot:851,621,10,NaN,magus-hollis",
     "blightlands",
     "ember-pits",
     "dragon-lair",

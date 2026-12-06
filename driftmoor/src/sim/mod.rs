@@ -8,6 +8,7 @@ mod crafting;
 pub(crate) mod combat;
 mod commands;
 mod death;
+mod essence;
 pub(crate) mod hits;
 mod interaction;
 mod makeover;

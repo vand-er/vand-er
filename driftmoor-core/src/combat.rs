@@ -16,6 +16,8 @@ pub enum NpcKind {
     Elsie,
     Aldwin,
     Mirela,
+    /// The magus who teleports you to the essence cavern (`essence_mine`).
+    Hollis,
     Grubfoot,
     EmberImp,
     CinderHound,
@@ -179,7 +181,8 @@ impl NpcKind {
             | NpcKind::Tomas
             | NpcKind::Elsie
             | NpcKind::Aldwin
-            | NpcKind::Mirela => 2,
+            | NpcKind::Mirela
+            | NpcKind::Hollis => 2,
             NpcKind::Creature(cr) if cr.def().boss => 0,
             _ => 5,
         }
@@ -348,6 +351,21 @@ impl NpcKind {
             },
             NpcKind::Mirela => NpcStats {
                 name: "Sage Mirela",
+                combat_level: 0,
+                max_hp: 10,
+                attack: 1,
+                strength: 1,
+                defence: 1,
+                attack_bonus: 0,
+                strength_bonus: 0,
+                defence_bonus: 0,
+                attack_speed: 4,
+                aggressive: false,
+                attackable: false,
+                respawn_ticks: 30,
+            },
+            NpcKind::Hollis => NpcStats {
+                name: "Magus Hollis",
                 combat_level: 0,
                 max_hp: 10,
                 attack: 1,

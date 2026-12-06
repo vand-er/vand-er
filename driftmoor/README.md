@@ -159,6 +159,11 @@ Levels, Quests and Bosses each take a screenshot on their own at that moment.
 - **Crafting**: Bram the Tanner in Ashford's leather shop tans cowhides into leather for a
   coin each. Use a needle and thread on leather to sew gloves (level 1), boots (7) or a body
   (14); a spool of thread lasts five items.
+- **Runebinding and the essence cavern**: no shop sells raw essence. Once The Sealed Letter
+  is done, Magus Hollis by Millbrook's air altar teleports you (Talk-to or Teleport) to the
+  essence cavern, where four great pale outcrops never run dry: any pickaxe mines them from
+  Mining 1, 5 XP an essence, until your pack is full. The portal in the middle takes you
+  back beside him, a few steps from the altar.
 - **Agility shortcuts**: seven places where you can cross the rock instead of walking round:
   footholds up and over a ridge (Clamber), a ledge round a crag (Sidle-along) and cracks in
   cave walls (Squeeze-through). Each needs an Agility level (8 to 57), gives a little XP and

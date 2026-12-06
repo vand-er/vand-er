@@ -8246,6 +8246,80 @@ fn obelisks_are_random_and_levers_go_through_the_keep() -> Outcome {
     Ok(())
 }
 
+/// The essence cavern: no shop sells raw essence; Magus Hollis sends you in once The Sealed
+/// Letter is done; any pickaxe (here a wielded one) mines an outcrop at Mining 1 for 5 XP an
+/// essence, on and on until the pack is full, and the rock is never used up; the portal
+/// brings you back. https://oldschool.runescape.wiki/w/Rune_essence_mine
+fn essence_cavern_mining() -> Outcome {
+    use driftmoor_core::essence_mine as ess;
+    let mut s = Sim::new();
+    let sells = |st: &crate::economy::GeneralStore| {
+        st.stock.iter().chain(&st.base).any(|i| i.id == ItemId::RawEssence)
+    };
+    check!(
+        !s.g.shops.iter().chain(std::iter::once(&s.g.shop)).any(sells)
+            && !s.g.world.shops.iter().any(|d| sells(&d.store)),
+        "a shop still sells raw essence"
+    );
+    talk_to(&mut s, NpcKind::Hollis)?;
+    s.tick(5);
+    check!(
+        s.g.player_pos.y < crate::worldgen::DUNGEON_Y,
+        "Hollis sent the player before The Sealed Letter"
+    );
+    s.g.quests.the_sealed_letter = QuestStatus::Completed;
+    talk_to(&mut s, NpcKind::Hollis)?;
+    check!(
+        s.until(10, |g| g.player_pos == ess::ARRIVE),
+        "Hollis didn't send the player to the cavern, at {:?}",
+        s.g.player_pos
+    );
+    // No pickaxe, no essence.
+    s.g.inventory.remove_amount(ItemId::BronzePickaxe, 1);
+    let (rock, _) = s.obj(ObjectKind::EssenceRock)?;
+    s.act(Command::InteractObject(rock));
+    check!(
+        s.until(30, |g| g.pending_interaction.is_none()) && s.log_has("You need a pickaxe"),
+        "mined essence without a pickaxe"
+    );
+    // A wielded pickaxe does, at Mining 1, until the pack is full.
+    s.equip(EquipSlot::Weapon, ItemId::BronzePickaxe, 1);
+    check!(s.g.skills.get_level(Skill::Mining) == 1, "not Mining 1");
+    let free = s.g.inventory.slots.iter().filter(|x| x.is_none()).count() as u32;
+    let xp = s.g.skills.get_xp_tenths(Skill::Mining);
+    s.act(Command::InteractObject(rock));
+    check!(
+        s.until(free * 8 + 40, |g| g.inventory.is_full() && g.pending_interaction.is_none()),
+        "mining stopped early with {} essence",
+        s.count(ItemId::RawEssence)
+    );
+    check!(
+        s.count(ItemId::RawEssence) == free,
+        "{} essence for {} free slots",
+        s.count(ItemId::RawEssence),
+        free
+    );
+    check!(
+        s.g.skills.get_xp_tenths(Skill::Mining) - xp == free * ess::XP_TENTHS,
+        "{} tenths of Mining XP for {} essence",
+        s.g.skills.get_xp_tenths(Skill::Mining) - xp,
+        free
+    );
+    check!(s.log_has("too full to hold any more essence"), "no full-pack message");
+    check!(
+        s.g.world.objects.iter().any(|o| o.id == rock && o.depleted_ticks == 0),
+        "the essence rock ran out"
+    );
+    let (portal, _) = s.obj(ObjectKind::EssencePortal)?;
+    s.act(Command::InteractObject(portal));
+    check!(
+        s.until(30, |g| g.player_pos == ess::RETURN),
+        "the portal didn't lead back to Hollis, at {:?}",
+        s.g.player_pos
+    );
+    Ok(())
+}
+
 fn death_and_respawn() -> Outcome {
     let mut s = Sim::new();
     let (_, dragon) = s.npc(NpcKind::Vyrnax)?;
@@ -8333,7 +8407,6 @@ fn general_store() -> Outcome {
     for needed in [
         ItemId::Needle,
         ItemId::VialOfWater,
-        ItemId::RawEssence,
         ItemId::BoxTrap,
         ItemId::Hammer,
         ItemId::Plank,
@@ -10958,6 +11031,11 @@ const SCENARIOS: &[Scenario] = &[
     ("Combat", "Controlled XP is shared, and only on some weapons", controlled_xp),
     ("Skilling", "Trees fall by the woodcutting rules", trees_fall_by_the_rules),
     ("Skilling", "Rocks respawn by ore", rock_respawn_times),
+    (
+        "Skilling",
+        "Essence cavern: Magus Hollis sends you in, outcrops never run dry, no shop sells essence",
+        essence_cavern_mining,
+    ),
     ("Skilling", "Tools need their skill level", tools_need_their_level),
     ("Minigames", "A lamp lets you pick the skill", lamp_lets_you_pick_the_skill),
     ("Minigames", "Random events are visitors you can talk to or dismiss", random_event_visitors),

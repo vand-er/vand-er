@@ -44,7 +44,8 @@ in the Blightlands.
   or synthesized in code. The music is procedural. Inventory icons are rendered from the
   same models the items have when they lie on the ground.
 - **23 skills, each trained to 99.** Combat, gathering, production and support skills,
-  including Runebinding, Construction, Hunter, Farming and Slayer.
+  including Runebinding, Construction, Hunter, Farming and Slayer. Essence isn't sold
+  anywhere: a mage teleports you to a cavern to mine it yourself.
 - **92 kinds of creature and 25+ bosses**, from rats to the dragon **Vyrnax**, the
   six **Crypt Lords**, **Warlord Grukk**, **Magmaw** of the Ember Pits, **Mossheart**,
   **Burrowmaw**, **Ursok the Ancient**, the **Frostwyrm** and the **Spirit Colossus**.

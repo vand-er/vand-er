@@ -333,6 +333,7 @@ impl GameState {
         match npc.kind {
             NpcKind::Visitor(kind) => self.greet_visitor(kind),
             NpcKind::Pell => self.talk_to_herald(),
+            NpcKind::Hollis => self.talk_to_hollis(),
             NpcKind::Banker => {
                 self.collect_death_storage();
                 self.ui.bank_open = true;

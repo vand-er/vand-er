@@ -447,6 +447,15 @@ fn npc_options(
                     Command::TalkNpc(npc.id),
                 ));
             }
+            if npc.kind == crate::combat::NpcKind::Hollis {
+                // Straight to the essence cavern, as talking does.
+                options.push(opt(
+                    "Teleport ",
+                    stats.name,
+                    YELLOW,
+                    Command::TalkNpc(npc.id),
+                ));
+            }
             if matches!(npc.kind, crate::combat::NpcKind::Visitor(_)) {
                 options.push(opt(
                     "Dismiss ",
@@ -674,6 +683,14 @@ mod tests {
         assert!(m.contains(&"Talk-to".to_string()), "{m:?}");
         state.settings.set_left_click("Orrin (Slayer Master)", None);
         assert_eq!(menu_on(&state, NpcKind::Orrin)[0], "Talk-to");
+    }
+
+    #[test]
+    fn the_essence_magus_offers_a_teleport() {
+        let state = GameState::new_headless();
+        let m = menu_on(&state, NpcKind::Hollis);
+        assert_eq!(m[0], "Talk-to", "{m:?}");
+        assert!(m.contains(&"Teleport".to_string()), "{m:?}");
     }
 
     #[test]

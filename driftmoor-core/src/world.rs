@@ -140,6 +140,11 @@ pub enum ObjectKind {
     Shortcut(crate::shortcuts::ShortcutKind, u16),
     /// Scenery dressing a boss arena: a sarcophagus, brazier, pillar... See `arenas`.
     ArenaProp(crate::arenas::Prop),
+    /// One tile of a great outcrop of raw essence in the essence cavern: mined with any
+    /// pickaxe, it never runs dry. See `essence_mine`.
+    EssenceRock,
+    /// The essence cavern's way out, back to Magus Hollis. See `essence_mine`.
+    EssencePortal,
 }
 
 /// Where one fountain tile sits in its basin: the basin is `w` by `h` tiles and this is
@@ -263,6 +268,8 @@ impl ObjectKind {
             ObjectKind::Door(..) => "Door",
             ObjectKind::Shortcut(k, _) => k.name(),
             ObjectKind::ArenaProp(p) => p.name(),
+            ObjectKind::EssenceRock => "Essence",
+            ObjectKind::EssencePortal => "Portal",
         }
     }
 
@@ -272,7 +279,8 @@ impl ObjectKind {
             ObjectKind::CopperRock
             | ObjectKind::TinRock
             | ObjectKind::IronRock
-            | ObjectKind::CoalRock => "Mine",
+            | ObjectKind::CoalRock
+            | ObjectKind::EssenceRock => "Mine",
             ObjectKind::FishingSpotNet => "Net",
             ObjectKind::CookingRange | ObjectKind::Fire => "Cook",
             ObjectKind::BankBooth => "Bank",
@@ -302,6 +310,7 @@ impl ObjectKind {
             ObjectKind::Door(..) => "Close",
             ObjectKind::Shortcut(k, _) => k.action(),
             ObjectKind::ArenaProp(p) => p.action(),
+            ObjectKind::EssencePortal => "Use",
         }
     }
 
@@ -318,6 +327,7 @@ impl ObjectKind {
                 | ObjectKind::TinRock
                 | ObjectKind::IronRock
                 | ObjectKind::CoalRock
+                | ObjectKind::EssenceRock
                 | ObjectKind::GateClosed
                 | ObjectKind::TollGate
                 | ObjectKind::KeepDoor

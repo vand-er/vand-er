@@ -468,6 +468,7 @@ fn object_color(k: ObjectKind) -> Color {
     match k {
         ObjectKind::Tree | ObjectKind::OakTree | ObjectKind::WillowTree => rgb(12, 52, 12),
         ObjectKind::CopperRock | ObjectKind::TinRock | ObjectKind::IronRock | ObjectKind::CoalRock => rgb(150, 105, 70),
+        ObjectKind::EssenceRock => rgb(206, 210, 222),
         ObjectKind::Transport(_) | ObjectKind::EmberPitEntrance => rgb(0, 255, 255),
         ObjectKind::BankBooth => rgb(255, 230, 0),
         ObjectKind::GateClosed | ObjectKind::GateOpen | ObjectKind::KeepDoor => rgb(255, 130, 0),

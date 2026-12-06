@@ -181,11 +181,6 @@ impl Default for GeneralStore {
                     noted: false,
                 },
                 ItemStack {
-                    id: ItemId::RawEssence,
-                    amount: 50,
-                    noted: false,
-                },
-                ItemStack {
                     id: ItemId::BoxTrap,
                     amount: 5,
                     noted: false,

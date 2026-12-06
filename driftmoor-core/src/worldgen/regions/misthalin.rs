@@ -926,6 +926,21 @@ fn dungeons(b: &mut Builder) {
     fenwick_sewers(b);
     marsh_caverns(b);
     castle_cellar(b);
+    essence_cavern(b);
+}
+
+/// The essence cavern: one round cave with an outcrop of essence in each quarter and the
+/// way-out portal in the middle. No ladder reaches it; Magus Hollis teleports you in.
+/// https://oldschool.runescape.wiki/w/Rune_essence_mine
+fn essence_cavern(b: &mut Builder) {
+    use crate::essence_mine as ess;
+    let c = ess::CENTER;
+    b.cave_room(c, 13, 10);
+    for p in ess::rock_tiles() {
+        b.object(p, O::EssenceRock);
+    }
+    b.object(ess::PORTAL, O::EssencePortal);
+    b.region("Essence cavern", c);
 }
 
 /// A stone sewer corridor with a channel of water down the middle and a footbridge

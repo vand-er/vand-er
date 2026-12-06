@@ -46,6 +46,13 @@ pub(crate) mod reach {
         for c in &w.climbs {
             by_pos.entry(c.pos).or_default().extend(c.up.into_iter().chain(c.down));
         }
+        // Teleports by NPC and the portals back: Magus Hollis sends you to the essence
+        // cavern (talked to from beside him), and its portal brings you back.
+        {
+            use driftmoor_core::essence_mine as ess;
+            by_pos.entry(ess::MAGE).or_default().push(ess::ARRIVE);
+            by_pos.entry(ess::PORTAL).or_default().push(ess::RETURN);
+        }
         let mut seen = vec![false; (MAP_WIDTH * MAP_HEIGHT) as usize];
         let mut q = VecDeque::from([start]);
         seen[tile_index(start.x, start.y)] = true;

@@ -83,6 +83,7 @@ impl GameState {
             | ObjectKind::TinRock
             | ObjectKind::IronRock
             | ObjectKind::CoalRock => self.mine_rock(&obj),
+            ObjectKind::EssenceRock => self.mine_essence(&obj),
             ObjectKind::FishingSpotNet => self.net_fish(&obj),
             ObjectKind::FarmingHerbPatch => self.farm_herbs(obj.pos),
             ObjectKind::Well | ObjectKind::Fountain(_) => self.fill_at_water(&obj, None),
@@ -141,6 +142,7 @@ impl GameState {
             ObjectKind::Furnace | ObjectKind::Anvil => self.start_forging(kind, obj.pos),
             ObjectKind::BuildingPlot => self.build_on_plot(obj.id),
             ObjectKind::AirRunebindingAltar => self.bind_air_runes(obj.pos),
+            ObjectKind::EssencePortal => self.leave_essence_cavern(),
             ObjectKind::SilkStall => self.steal_silk(obj),
             ObjectKind::MarketStall(wares) => {
                 self.action.play(Act::Talk, Some(obj.pos), 2);
@@ -166,6 +168,7 @@ impl GameState {
             | ObjectKind::TinRock
             | ObjectKind::IronRock
             | ObjectKind::CoalRock
+            | ObjectKind::EssenceRock
             | ObjectKind::FishingSpotNet
             | ObjectKind::FarmingHerbPatch
             | ObjectKind::Well
@@ -229,7 +232,7 @@ impl GameState {
 
     /// Counts down the gathering clock; true on the tick a roll is due. The first roll comes
     /// `interval` ticks after the click, then one every `interval` ticks.
-    fn gather_roll_due(&mut self, interval: u8) -> bool {
+    pub(super) fn gather_roll_due(&mut self, interval: u8) -> bool {
         let left = self.gather_clock.unwrap_or(interval);
         if left > 1 {
             self.gather_clock = Some(left - 1);
@@ -241,7 +244,7 @@ impl GameState {
     }
 
     /// Stops gathering with `msg` (missing tool, full pack, level too low).
-    fn stop_gathering(&mut self, msg: impl Into<String>) {
+    pub(super) fn stop_gathering(&mut self, msg: impl Into<String>) {
         self.log_game(msg);
         self.pending_interaction = None;
     }
@@ -330,16 +333,30 @@ impl GameState {
         }
     }
 
-    fn mine_rock(&mut self, obj: &WorldObject) {
-        let interval = match self.best_tool(
+    /// Ticks between mining swings with the best pickaxe the player can use, or `None`
+    /// (and mining stops, saying why) without one.
+    pub(super) fn pickaxe_interval(&mut self) -> Option<u8> {
+        match self.best_tool(
             Skill::Mining,
             ItemId::BronzePickaxe,
             ItemId::StarmetalPickaxe,
         ) {
-            Ok(ItemId::StarmetalPickaxe) => MINE_INTERVAL_STARMETAL,
-            Ok(_) => MINE_INTERVAL_BRONZE,
-            Err(why) if !why.is_empty() => return self.stop_gathering(why),
-            Err(_) => return self.stop_gathering("You need a pickaxe to mine this rock."),
+            Ok(ItemId::StarmetalPickaxe) => Some(MINE_INTERVAL_STARMETAL),
+            Ok(_) => Some(MINE_INTERVAL_BRONZE),
+            Err(why) if !why.is_empty() => {
+                self.stop_gathering(why);
+                None
+            }
+            Err(_) => {
+                self.stop_gathering("You need a pickaxe to mine this rock.");
+                None
+            }
+        }
+    }
+
+    fn mine_rock(&mut self, obj: &WorldObject) {
+        let Some(interval) = self.pickaxe_interval() else {
+            return;
         };
         if self.inventory.is_full() {
             return self.stop_gathering("Your inventory is too full to hold any more ore.");

@@ -14,6 +14,7 @@ pub mod clues;
 pub mod combat;
 pub mod creatures;
 pub mod economy;
+pub mod essence_mine;
 pub mod event;
 pub mod floors;
 pub mod heightfield;

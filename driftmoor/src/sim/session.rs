@@ -123,6 +123,12 @@ impl GameState {
                 self.shop.base = self.shops[0].base.clone();
             }
         }
+        // No shop sells raw essence any more (it is mined in the essence cavern); saves
+        // from before then still list it.
+        for shop in self.shops.iter_mut().chain(std::iter::once(&mut self.shop)) {
+            shop.base.retain(|s| s.id != ItemId::RawEssence);
+            shop.stock.retain(|s| s.id != ItemId::RawEssence);
+        }
         // Visitors aren't saved.
         self.remove_visitor();
         // Ground items aren't saved; piles made after the save must go.
