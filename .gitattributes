@@ -1,0 +1,2 @@
+# CONTEXT.md is an append-only glossary: parallel sessions both add terms, keep both.
+CONTEXT.md merge=union
